@@ -1,0 +1,9 @@
+Jimmy includes:
+- wllama 4.0.0 and wllama-compat 4.0.0, MIT License
+  https://github.com/ngxson/wllama
+- llama.cpp, MIT License
+  https://github.com/ggml-org/llama.cpp
+- Vite 8.4.0, MIT License (build-time tool; not required at runtime)
+  https://github.com/vitejs/vite
+
+The model weights are licensed separately under the included LFM Open License v1.0.
