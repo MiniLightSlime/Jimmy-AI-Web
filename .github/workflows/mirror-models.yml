@@ -84,6 +84,16 @@ jobs:
         run: |
           set -euo pipefail
           tag="jimmy-models-v1"
+
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Jimmy AI model mirrors" \
+              --notes-file mirror/README.txt \
+              --prerelease
+          fi
+
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.id')"
           assets=(
             mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf
             mirror/LFM2.5-350M-QAD-Q4_0.gguf
@@ -92,12 +102,32 @@ jobs:
             mirror/README.txt
           )
 
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$tag" "${assets[@]}" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "Jimmy AI model mirrors" \
-              --notes-file mirror/README.txt \
-              --prerelease
-          fi
+          for asset in "${assets[@]}"; do
+            asset_name="${asset##*/}"
+            uploaded=false
+
+            for attempt in 1 2 3 4; do
+              echo "Uploading $asset_name (attempt $attempt of 4)..."
+              if gh release upload "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --clobber; then
+                asset_state="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" \
+                  --jq ".[] | select(.name == \"$asset_name\") | .state" | tail -n 1 || true)"
+                if [[ "$asset_state" == "uploaded" ]]; then
+                  uploaded=true
+                  break
+                fi
+                echo "GitHub did not finish storing $asset_name (state: ${asset_state:-missing})."
+              fi
+
+              asset_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" \
+                --jq ".[] | select(.name == \"$asset_name\") | .id" | head -n 1 || true)"
+              if [[ -n "$asset_id" ]]; then
+                gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" || true
+              fi
+              sleep $((attempt * 10))
+            done
+
+            if [[ "$uploaded" != true ]]; then
+              echo "::error::GitHub did not accept $asset_name after four attempts."
+              exit 1
+            fi
+          done
