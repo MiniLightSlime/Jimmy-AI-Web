@@ -26,12 +26,151 @@ permissions:
 
 jobs:
   package-release:
-    name: Package and publish the static app
+    name: Verify, package, and publish the static app
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Check out the public site
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: |
+          npm install --prefix /tmp/jimmy-check --no-audit --no-fund playwright@1.56.1
+          /tmp/jimmy-check/node_modules/.bin/playwright install chromium
+
+      - name: Verify both model sources and all crystal themes in Chromium
+        shell: bash
+        run: |
+          cat > /tmp/verify-public.mjs <<'EOF'
+          import http from "node:http";
+          import { readFile } from "node:fs/promises";
+          import path from "node:path";
+          import { chromium } from "/tmp/jimmy-check/node_modules/playwright/index.mjs";
+
+          const root = process.cwd();
+          const mime = {
+            ".html": "text/html; charset=utf-8",
+            ".js": "text/javascript; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".webmanifest": "application/manifest+json",
+            ".png": "image/png",
+            ".svg": "image/svg+xml",
+            ".wasm": "application/wasm",
+            ".txt": "text/plain; charset=utf-8"
+          };
+
+          const server = http.createServer(async (request, response) => {
+            try {
+              const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+              const relative = pathname === "/" ? "index.html" : pathname.replace(/^\\/+/, "");
+              const file = path.resolve(root, relative);
+              if (!file.startsWith(root + path.sep) && file !== path.join(root, "index.html")) {
+                response.writeHead(403).end();
+                return;
+              }
+              const bytes = await readFile(file);
+              response.writeHead(200, {
+                "Content-Type": mime[path.extname(file)] || "application/octet-stream",
+                "Cross-Origin-Opener-Policy": "same-origin",
+                "Cross-Origin-Embedder-Policy": "require-corp",
+                "Cross-Origin-Resource-Policy": "same-origin",
+                "Cache-Control": "no-cache"
+              });
+              response.end(bytes);
+            } catch {
+              response.writeHead(404).end("Not found");
+            }
+          });
+
+          await new Promise(resolve => server.listen(4178, "127.0.0.1", resolve));
+          let browser;
+          try {
+            browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+            const page = await browser.newPage();
+            const pageErrors = [];
+            page.on("pageerror", error => pageErrors.push(error.message));
+
+            await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
+
+            const downloads = await page.evaluate(() => {
+              const links = [...document.querySelectorAll(".model-download")];
+              const hostsFor = filename => links
+                .filter(link => link.href.includes(filename))
+                .map(link => new URL(link.href).hostname);
+              return {
+                model1_2b: hostsFor("LFM2.5-1.2B-Instruct-Q4_K_M.gguf"),
+                model350m: hostsFor("LFM2.5-350M-QAD-Q4_0.gguf"),
+                license: document.querySelector('a[href*="LFM-Open-License-v1.0.txt"]')?.href || "",
+                checksums: document.querySelector('a[href*="SHA256SUMS.txt"]')?.href || ""
+              };
+            });
+            const hasBothSources = hosts => hosts.length === 2 &&
+              hosts.includes("huggingface.co") && hosts.includes("github.com");
+            if (!hasBothSources(downloads.model1_2b) ||
+                !hasBothSources(downloads.model350m) ||
+                !downloads.license || !downloads.checksums) {
+              throw new Error("The two models must each offer Hugging Face and GitHub, with license and checksum links.");
+            }
+
+            const expectedTiers = [
+              { value: "256", label: "Quartz" },
+              { value: "512", label: "Amethyst" },
+              { value: "1024", label: "Topaz" },
+              { value: "2048", label: "Sapphire" },
+              { value: "4096", label: "Emerald" },
+              { value: "8192", label: "Ruby" }
+            ];
+            const tiers = await page.locator("#response-level option").evaluateAll(options =>
+              options.map(option => ({ value: option.value, label: option.textContent.trim() }))
+            );
+            if (JSON.stringify(tiers) !== JSON.stringify(expectedTiers)) {
+              throw new Error("All six gemstone response tiers must be available.");
+            }
+
+            const expectedThemes = [
+              { value: "256", name: "quartz", accent: "#aebbd0" },
+              { value: "512", name: "amethyst", accent: "#a987e8" },
+              { value: "1024", name: "topaz", accent: "#e4ae55" },
+              { value: "2048", name: "sapphire", accent: "#5f9af0" },
+              { value: "4096", name: "emerald", accent: "#56c58b" },
+              { value: "8192", name: "ruby", accent: "#e96a7e" }
+            ];
+            for (const theme of expectedThemes) {
+              await page.locator("#response-level").selectOption(theme.value);
+              const active = await page.evaluate(() => ({
+                name: document.documentElement.dataset.crystal,
+                accent: document.documentElement.style.getPropertyValue("--crystal").trim()
+              }));
+              if (active.name !== theme.name || active.accent !== theme.accent) {
+                throw new Error("The " + theme.name + " selection did not update the app theme.");
+              }
+            }
+
+            await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+            await page.reload({ waitUntil: "networkidle" });
+            await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+            const isolation = await page.evaluate(() => ({
+              isolated: window.crossOriginIsolated,
+              sharedArrayBuffer: typeof SharedArrayBuffer === "function"
+            }));
+            if (!isolation.isolated || !isolation.sharedArrayBuffer) {
+              throw new Error("The public static app did not establish cross-origin isolation.");
+            }
+            if (pageErrors.length) {
+              throw new Error("Browser page errors: " + pageErrors.join("; "));
+            }
+            console.log("Public app browser verification passed.");
+          } finally {
+            if (browser) await browser.close();
+            server.close();
+          }
+          EOF
+          node /tmp/verify-public.mjs
 
       - name: Create the static site archive
         shell: bash
@@ -57,6 +196,6 @@ jobs:
             gh release create "$TAG" "$archive" \
               --repo "$GITHUB_REPOSITORY" \
               --title "Jimmy AI Web $TAG" \
-              --notes "Jimmy AI Web $TAG. Adds GitHub model download mirrors alongside the upstream Hugging Face downloads, plus live crystal-colored gradients and accents for Quartz, Amethyst, Topaz, Sapphire, Emerald, and Ruby. The selected response tier now controls the active crystal theme. Model weights remain separate downloads; inference and conversations stay in the browser." \
+              --notes "Jimmy AI Web $TAG. Adds GitHub model download mirrors alongside the upstream Hugging Face downloads, plus live crystal-colored gradients and accents for Quartz, Amethyst, Topaz, Sapphire, Emerald, and Ruby. The selected response tier controls the active crystal theme. Model weights remain separate downloads; inference and conversations stay in the browser." \
               --target "$GITHUB_SHA"
           fi
