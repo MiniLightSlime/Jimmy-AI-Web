@@ -1,4 +1,4 @@
-JIMMY AI WEB v0.4.1 — GITHUB PAGES DEPLOYMENT
+JIMMY AI WEB v0.4.2 — GITHUB PAGES DEPLOYMENT
 
 Publish the contents of this folder at the root of Jimmy-AI-Web main.
 In the destination repository, open Settings > Pages and select
