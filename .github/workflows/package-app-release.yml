@@ -27,7 +27,7 @@ permissions:
 jobs:
   package-release:
     name: Verify, package, and publish the static app
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Check out the public site
