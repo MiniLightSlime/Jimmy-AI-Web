@@ -1,0 +1,101 @@
+name: Mirror Jimmy model downloads
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/mirror-models.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jimmy-model-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror-models:
+    name: Download and publish pinned GGUF models
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Download pinned model files and license
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p mirror
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf \
+            "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf?download=true"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/LFM2.5-350M-QAD-Q4_0.gguf \
+            "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/LFM-Open-License-v1.0.txt \
+            "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LICENSE?download=true"
+
+          for model in mirror/*.gguf; do
+            magic="$(head -c 4 "$model")"
+            if [[ "$magic" != "GGUF" ]]; then
+              echo "::error file=$model::Downloaded file does not have a GGUF header."
+              exit 1
+            fi
+          done
+
+          size_1_2b="$(stat -c '%s' mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf)"
+          size_350m="$(stat -c '%s' mirror/LFM2.5-350M-QAD-Q4_0.gguf)"
+          if [[ "$size_1_2b" -lt 650000000 || "$size_350m" -lt 180000000 ]]; then
+            echo "::error::A model download is unexpectedly small; refusing to publish incomplete files."
+            exit 1
+          fi
+
+          sha256sum mirror/*.gguf mirror/LFM-Open-License-v1.0.txt > mirror/SHA256SUMS.txt
+
+          cat > mirror/README.txt <<'EOF'
+          JIMMY AI — MODEL DOWNLOAD MIRRORS
+
+          These are unmodified GGUF model files mirrored from the official Liquid AI
+          Hugging Face repositories. Hugging Face remains the upstream source; these
+          GitHub Release assets are an additional download option.
+
+          Models:
+          - LFM2.5-1.2B-Instruct-Q4_K_M.gguf
+            Source: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF
+          - LFM2.5-350M-QAD-Q4_0.gguf
+            Source: https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF
+
+          Both models are distributed under the LFM Open License v1.0.
+          A copy of the license and SHA-256 checksums are included in this release.
+          Review the license before using or redistributing the model files.
+          EOF
+
+      - name: Create or update the model mirror release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="jimmy-models-v1"
+          assets=(
+            mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf
+            mirror/LFM2.5-350M-QAD-Q4_0.gguf
+            mirror/LFM-Open-License-v1.0.txt
+            mirror/SHA256SUMS.txt
+            mirror/README.txt
+          )
+
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Jimmy AI model mirrors" \
+              --notes-file mirror/README.txt \
+              --prerelease
+          fi
