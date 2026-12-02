@@ -1,0 +1,62 @@
+name: Package Jimmy AI Web release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to package"
+        required: true
+        default: "v0.4.1"
+  push:
+    branches:
+      - main
+    paths:
+      - index.html
+      - assets/**
+      - sw.js
+      - manifest.webmanifest
+      - jimmy-icon*
+      - licenses/**
+      - README-FIRST.txt
+      - README.md
+      - .github/workflows/package-app-release.yml
+
+permissions:
+  contents: write
+
+jobs:
+  package-release:
+    name: Package and publish the static app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the public site
+        uses: actions/checkout@v4
+
+      - name: Create the static site archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="Jimmy-AI-Web-v0.4.1.zip"
+          zip -qr "/tmp/$archive" . \
+            -x ".git/*" ".github/*" ".gitignore" "$archive"
+          unzip -t "/tmp/$archive"
+          test -s "/tmp/$archive"
+
+      - name: Publish the application release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || 'v0.4.1' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="/tmp/Jimmy-AI-Web-v0.4.1.zip"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$archive" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$archive" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Jimmy AI Web $TAG" \
+              --notes "Jimmy AI Web $TAG. Adds GitHub model download mirrors alongside the upstream Hugging Face downloads, plus live crystal-colored gradients and accents for Quartz, Amethyst, Topaz, Sapphire, Emerald, and Ruby. The selected response tier now controls the active crystal theme. Model weights remain separate downloads; inference and conversations stay in the browser." \
+              --target "$GITHUB_SHA"
+          fi
