@@ -4,11 +4,6 @@ name: Mirror Jimmy model downloads
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/mirror-models.yml
 
 permissions:
   contents: write
@@ -57,7 +52,16 @@ jobs:
             exit 1
           fi
 
-          sha256sum mirror/*.gguf mirror/LFM-Open-License-v1.0.txt > mirror/SHA256SUMS.txt
+          cat > mirror/SHA256SUMS.txt <<'EOF'
+          b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5  LFM2.5-1.2B-Instruct-Q4_K_M.gguf
+          3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d  LFM2.5-350M-QAD-Q4_0.gguf
+          EOF
+
+          (
+            cd mirror
+            sha256sum --check --strict SHA256SUMS.txt
+            sha256sum LFM-Open-License-v1.0.txt >> SHA256SUMS.txt
+          )
 
           cat > mirror/README.txt <<'EOF'
           JIMMY AI — MODEL DOWNLOAD MIRRORS
