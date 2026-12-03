@@ -10,16 +10,16 @@
     window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
     window.JIMMY_WASM_COMPAT = new URL("./wllama-compat/wasm/wllama.wasm", document.baseURI).href;
   </script>
-  <title>Jimmy</title>
-  <script type="module" crossorigin src="./assets/index-BN5K7UPo.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DMRYToDA.css">
+  <title>Jimmy v0.4.5</title>
+  <script type="module" crossorigin src="./assets/index-DDG4H2nW.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-KFMwphnO.css">
 </head>
 <body>
   <main class="app" data-settings-open="false">
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy</h1><p>Private, on-device assistant</p></div>
+        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.4.5</span></h1><p>Private, on-device assistant</p></div>
       </div>
       <div class="header-actions">
         <span class="status" id="status" role="status">Runtime not loaded</span>
@@ -94,6 +94,26 @@
                   </section>
                 </div>
               </section>
+              <section class="app-info" id="app-info" aria-labelledby="app-info-title">
+                <h3 id="app-info-title">Information</h3>
+                <section class="info-block" aria-labelledby="model-download-info-title">
+                  <h4 id="model-download-info-title">Model downloads</h4>
+                  <p>Choose a model from either source below. Both menus are sorted from smallest to largest; selecting a model starts its download in a new tab. Hugging Face is the upstream source, and GitHub provides a secondary mirror.</p>
+                </section>
+                <section class="info-block" aria-labelledby="model-license-info-title">
+                  <h4 id="model-license-info-title">Licenses and checksums</h4>
+                  <ul class="info-link-list">
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM-Open-License-v1.0.txt" rel="noreferrer">LFM Open License v1.0</a></li>
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/OpenCoder-INF-License.txt" rel="noreferrer">OpenCoder INF License</a></li>
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen-Apache-2.0-LICENSE.txt" rel="noreferrer">Qwen Apache 2.0 License</a></li>
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/SHA256SUMS.txt" rel="noreferrer">SHA-256 checksums</a></li>
+                  </ul>
+                </section>
+                <section class="info-block" aria-labelledby="model-loading-info-title">
+                  <h4 id="model-loading-info-title">Loading a model</h4>
+                  <p>After downloading, choose the GGUF file to load it. Your browser requires you to select the file; Jimmy cannot automatically browse your Downloads folder.</p>
+                </section>
+              </section>
             </section>
       </div>
     </aside>
@@ -105,7 +125,7 @@
         <input id="model-picker" type="file" accept=".gguf,application/octet-stream" hidden>
         <button class="load-button" id="load-model" type="button">Choose local AI model</button>
         <button class="change-model-button" id="change-model" type="button" hidden>Choose a different model</button>
-        <p class="model-note" id="model-note">Choose a model from either source below. Both menus are sorted from smallest to largest; selecting a model starts its download in a new tab. Hugging Face is the upstream source, and GitHub provides a secondary mirror.</p>
+        <p class="model-note" id="model-note" aria-live="polite">No model loaded yet.</p>
         <div class="model-downloads" aria-label="Model download sources">
           <label class="model-download-group" for="huggingface-model-download">
             <span>Hugging Face</span>
@@ -128,8 +148,6 @@
             </select>
           </label>
         </div>
-        <p class="model-note">Each model has its own license: <a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM-Open-License-v1.0.txt" rel="noreferrer">LFM Open License v1.0</a> · <a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/OpenCoder-INF-License.txt" rel="noreferrer">OpenCoder INF License</a> · <a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen-Apache-2.0-LICENSE.txt" rel="noreferrer">Qwen Apache 2.0 License</a> · <a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/SHA256SUMS.txt" rel="noreferrer">SHA-256 checksums</a></p>
-        <p class="model-note">After downloading, choose the GGUF file to load it. Your browser requires you to select the file; Jimmy cannot automatically browse your Downloads folder.</p>
         <section class="load-progress" id="load-progress" aria-live="polite" hidden>
           <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
           <div class="progress-details"><span id="progress-text">Waiting to start…</span><span id="load-elapsed">Elapsed: 0:00</span></div>

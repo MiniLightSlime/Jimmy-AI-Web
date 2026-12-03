@@ -1,3 +1,18 @@
+## [0.4.5] - 2026-12-03
+
+### Added
+- Display the current app version beside Jimmy's name and in the browser tab title.
+- Move model-download guidance, model license and checksum links, and GGUF loading instructions into a dedicated Information section in the sidebar.
+
+### Improved
+- Attach the collapsed sidebar toggle to the left edge so it remains visually connected to the sidebar when closed.
+
+### Verification
+- The merged development changes include PWA, standalone, and browser regression checks for the version label, sidebar Information section, and attached drawer toggle.
+- The final development build and browser runtime checks passed on commit 7081ba9.
+
+### Notes
+- Model weights remain separate downloads; local inference and conversations remain in the browser.
 ## [0.4.4] - 2026-12-03
 
 ### Added
