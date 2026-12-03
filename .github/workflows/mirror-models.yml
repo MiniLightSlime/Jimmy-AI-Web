@@ -56,7 +56,7 @@ jobs:
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
             --output mirror/Qwen-Apache-2.0-LICENSE.txt \
-            "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/bf1da6ca8f02b444067db175f02a14e74f49c5c0/LICENSE?download=true"
+            "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct/resolve/d1d892d2c32f1b51e8615fc30dd0ff83e26d3711/LICENSE?download=true"
 
           for model in mirror/*.gguf; do
             magic="$(head -c 4 "$model")"
