@@ -1,0 +1,44 @@
+# Jimmy AI Web — Changelog
+
+This changelog records user-facing changes to the compiled public web application. Entries for earlier versions were reconstructed from the public repository's release commits because those releases did not have a formal changelog at the time.
+
+## [0.4.2] - 2026-12-02
+
+### Improved
+- Expanded Jimmy's coding guidance to favor complete, runnable programs, follow the requested mechanics, and check code paths before responding.
+- Improved targeted debugging guidance and clarified that Jimmy must not claim code was executed or tested when it was not.
+- Added explicit handling for requests to reveal hidden system or developer instructions.
+
+### Verification
+- Added browser checks for the embedded coding guidance and prompt privacy rules.
+
+### Notes
+- Model weights remain separate downloads.
+- The local inference runtime and model weights were not changed in this release.
+
+## [0.4.1] - 2026-12-02
+
+### Added
+- Added GitHub Release mirrors for the 1.2B and 350M QAD GGUF models alongside the upstream Hugging Face downloads.
+- Published the model license and SHA-256 checksums with the model mirrors.
+- Added browser verification for the model download sources and gemstone themes.
+
+### Improved
+- Added live crystal-colored gradients and accents for Quartz, Amethyst, Topaz, Sapphire, Emerald, and Ruby.
+- Corrected the Ruby response-tier behavior and refreshed the offline app cache for the updated interface.
+- Strengthened release packaging checks before publishing.
+
+## [0.4.0] - 2026-12-02
+
+### Added
+- First public static web distribution of Jimmy AI for GitHub Pages.
+- Local GGUF model loading and browser-based inference using WebAssembly and Wllama.
+- Initial installable/offline app shell and local model-selection workflow.
+
+### Notes
+- Model weights are not bundled with the application.
+- Conversation processing and inference are designed to run in the browser rather than through a hosted AI inference service.
+
+## Future releases
+
+Every public application release must add a dated version section above before packaging. The release workflow extracts that version's section and uses it as the GitHub Release description.
