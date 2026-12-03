@@ -31,7 +31,7 @@ jobs:
             [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || continue
             version="${BASH_REMATCH[1]}"
             notes="/tmp/jimmy-release-${version}.md"
-            awk -v heading="## ["version"]" '
+            awk -v heading="## [$version]" '
               $0 == heading || index($0, heading " - ") == 1 { printing=1; found=1 }
               printing && /^## \[/ && $0 != heading && index($0, heading " - ") != 1 { exit }
               printing { print }
