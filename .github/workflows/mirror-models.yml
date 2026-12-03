@@ -4,6 +4,11 @@ name: Mirror Jimmy model downloads
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/mirror-models.yml"
 
 permissions:
   contents: write
@@ -34,8 +39,24 @@ jobs:
             "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true"
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf \
+            "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/bf1da6ca8f02b444067db175f02a14e74f49c5c0/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf?download=true"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/OpenCoder-1.5B-Instruct.Q4_K_M.gguf \
+            "https://huggingface.co/mradermacher/OpenCoder-1.5B-Instruct-GGUF/resolve/2cf0715e00e81df32ee6c7ed57736e579f7c1f70/OpenCoder-1.5B-Instruct.Q4_K_M.gguf?download=true"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
             --output mirror/LFM-Open-License-v1.0.txt \
             "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LICENSE?download=true"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/OpenCoder-INF-License.txt \
+            "https://huggingface.co/infly/OpenCoder-1.5B-Instruct/resolve/d1d1fec467bb8cb9cb1b9bd8b5267fabac284df9/LICENSE?download=true"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/Qwen-Apache-2.0-LICENSE.txt \
+            "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/bf1da6ca8f02b444067db175f02a14e74f49c5c0/LICENSE?download=true"
 
           for model in mirror/*.gguf; do
             magic="$(head -c 4 "$model")"
@@ -47,38 +68,53 @@ jobs:
 
           size_1_2b="$(stat -c '%s' mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf)"
           size_350m="$(stat -c '%s' mirror/LFM2.5-350M-QAD-Q4_0.gguf)"
-          if [[ "$size_1_2b" -lt 650000000 || "$size_350m" -lt 180000000 ]]; then
+          size_qwen="$(stat -c '%s' mirror/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf)"
+          size_opencoder="$(stat -c '%s' mirror/OpenCoder-1.5B-Instruct.Q4_K_M.gguf)"
+          if [[ "$size_1_2b" -lt 650000000 || "$size_350m" -lt 180000000 || "$size_qwen" -lt 450000000 || "$size_opencoder" -lt 1300000000 ]]; then
             echo "::error::A model download is unexpectedly small; refusing to publish incomplete files."
             exit 1
           fi
 
+          grep -qi "license" mirror/OpenCoder-INF-License.txt
+          grep -q "Apache License" mirror/Qwen-Apache-2.0-LICENSE.txt
+
           cat > mirror/SHA256SUMS.txt <<'EOF'
-          b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5  LFM2.5-1.2B-Instruct-Q4_K_M.gguf
           3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d  LFM2.5-350M-QAD-Q4_0.gguf
+          1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+          b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5  LFM2.5-1.2B-Instruct-Q4_K_M.gguf
+          c098347b4fdea9ff319fc54eacd57c271951737b4452f6d1b39f9818505c22ef  OpenCoder-1.5B-Instruct.Q4_K_M.gguf
           EOF
 
           (
             cd mirror
             sha256sum --check --strict SHA256SUMS.txt
-            sha256sum LFM-Open-License-v1.0.txt >> SHA256SUMS.txt
+            sha256sum LFM-Open-License-v1.0.txt OpenCoder-INF-License.txt Qwen-Apache-2.0-LICENSE.txt >> SHA256SUMS.txt
           )
 
           cat > mirror/README.txt <<'EOF'
           JIMMY AI — MODEL DOWNLOAD MIRRORS
 
-          These are unmodified GGUF model files mirrored from the official Liquid AI
-          Hugging Face repositories. Hugging Face remains the upstream source; these
-          GitHub Release assets are an additional download option.
+          These are unmodified GGUF model files mirrored from their upstream Hugging
+          Face repositories. Hugging Face remains the upstream source; these GitHub
+          Release assets are an additional download option.
 
-          Models:
-          - LFM2.5-1.2B-Instruct-Q4_K_M.gguf
-            Source: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF
-          - LFM2.5-350M-QAD-Q4_0.gguf
+          Models (smallest to largest):
+          - LFM2.5-350M-QAD-Q4_0.gguf — about 219 MB
             Source: https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF
+          - qwen2.5-coder-0.5b-instruct-q4_k_m.gguf — about 491 MB
+            Source: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF
+          - LFM2.5-1.2B-Instruct-Q4_K_M.gguf — about 731 MB
+            Source: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF
+          - OpenCoder-1.5B-Instruct.Q4_K_M.gguf — about 1.42 GB
+            Source: https://huggingface.co/mradermacher/OpenCoder-1.5B-Instruct-GGUF
 
-          Both models are distributed under the LFM Open License v1.0.
-          A copy of the license and SHA-256 checksums are included in this release.
-          Review the license before using or redistributing the model files.
+          Model licenses:
+          - Liquid AI models: LFM Open License v1.0
+          - OpenCoder: custom Infly INF license (copy included; retain when redistributing)
+          - Qwen2.5-Coder: Apache License 2.0
+
+          License copies and SHA-256 checksums are included in this release.
+          Review the applicable license before using or redistributing a model.
           EOF
 
       - name: Create or update the model mirror release
@@ -99,9 +135,13 @@ jobs:
 
           release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.id')"
           assets=(
-            mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf
             mirror/LFM2.5-350M-QAD-Q4_0.gguf
+            mirror/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+            mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf
+            mirror/OpenCoder-1.5B-Instruct.Q4_K_M.gguf
             mirror/LFM-Open-License-v1.0.txt
+            mirror/OpenCoder-INF-License.txt
+            mirror/Qwen-Apache-2.0-LICENSE.txt
             mirror/SHA256SUMS.txt
             mirror/README.txt
           )
@@ -135,3 +175,6 @@ jobs:
               exit 1
             fi
           done
+
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
+            --title "Jimmy AI model mirrors" --notes-file mirror/README.txt
