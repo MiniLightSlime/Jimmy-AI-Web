@@ -92,7 +92,7 @@ jobs:
           node --input-type=module <<'EOF'
           import { readFile } from "node:fs/promises";
           const { readdir } = await import("node:fs/promises");
-          const bundles = (await readdir("assets")).filter(name => /^index-.*\\.js$/.test(name));
+          const bundles = (await readdir("assets")).filter(name => name.startsWith("index-") && name.endsWith(".js"));
           if (bundles.length !== 1) throw new Error("Expected exactly one compiled application JavaScript bundle.");
           const bundle = await readFile("assets/" + bundles[0], "utf8");
           const rules = [
