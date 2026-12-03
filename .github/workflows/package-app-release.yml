@@ -242,7 +242,6 @@ jobs:
           node /tmp/verify-public.mjs
 
       - name: Create the static site archive
-        env:
         shell: bash
         run: |
           set -euo pipefail
