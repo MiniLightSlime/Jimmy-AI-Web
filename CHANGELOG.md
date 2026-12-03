@@ -10,6 +10,7 @@
 - Expanded the selected-crystal chat gradient so it remains visible behind wider messages.
 
 ### Verification
+- Removed superseded hashed JavaScript and CSS bundles during publication to keep the public asset directory consistent.
 - Verified the updated app package and browser checks, including both model-source dropdowns and all four model choices.
 - Checked the public release packaging workflow against the updated dropdown and Markdown UI.
 
