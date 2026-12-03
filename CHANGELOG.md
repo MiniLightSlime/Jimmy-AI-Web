@@ -4,6 +4,7 @@
 ### Improved
 - Consolidated startup, model-loading, and generation diagnostics behind one optional local diagnostics setting.
 - Kept the application header full-width while the Settings drawer is open.
+- Published the updated installable static app, offline service worker, and matching runtime assets from the verified v0.4.3 build.
 - Kept CPU-only inference as the default and avoided initializing WebGPU when GPU acceleration is disabled.
 - Clarified WebGPU runtime reporting and CPU fallback behavior, including one overall ten-minute model-loading deadline.
 - Expanded Jimmy's response guidance for direct answers, clear explanations, useful structure, and evidence-based troubleshooting.
