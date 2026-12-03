@@ -15,7 +15,7 @@
 
 ### Notes
 - Model weights and the upstream inference runtime are unchanged.
-- Model inference and conversations remain in the browser.
+- Model inference and conversations remain in the browser; model files are never uploaded by the app.
 - The public site and release archive are generated from the verified v0.4.3 development build.
 
 This changelog records user-facing changes to the compiled public web application. Entries for earlier versions were reconstructed from the public repository's release commits because those releases did not have a formal changelog at the time.
