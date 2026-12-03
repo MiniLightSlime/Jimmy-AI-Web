@@ -65,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          awk -v heading="## ["version"]" '
+          awk -v heading="## [$version]" '
             $0 == heading || index($0, heading " - ") == 1 { printing=1; found=1 }
             printing && /^## \[/ && $0 != heading && index($0, heading " - ") != 1 { exit }
             printing { print }
