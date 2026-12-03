@@ -11,11 +11,21 @@
     window.JIMMY_WASM_COMPAT = new URL("./wllama-compat/wasm/wllama.wasm", document.baseURI).href;
   </script>
   <title>Jimmy</title>
-  <script type="module" crossorigin src="./assets/index-CkkblL7T.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BM0hKUk7.css">
+  <script type="module" crossorigin src="./assets/index-ueM0CIJA.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BEc1aNpl.css">
 </head>
 <body>
-  <main class="app">
+  <main class="app" data-settings-open="false">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">J</span>
+        <div><h1>Jimmy</h1><p>Private, on-device assistant</p></div>
+      </div>
+      <div class="header-actions">
+        <span class="status" id="status" role="status">Runtime not loaded</span>
+        <button class="clear-button" id="clear-chat" type="button">New chat</button>
+      </div>
+    </header>
     <aside class="settings-drawer" id="settings-drawer" data-open="false" aria-label="Jimmy settings">
       <div class="settings-drawer-panel">
         <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false" aria-controls="performance-panel" aria-label="Open settings">›</button>
@@ -36,7 +46,7 @@
                   <input id="gpu-acceleration" type="checkbox">
                   Use GPU acceleration (WebGPU)
                 </label>
-                <p class="performance-note">Turn this off to force CPU-only inference. Changing this option requires restarting Jimmy.</p>
+                <p class="performance-note">WebGPU is optional and disabled by default. Some integrated GPUs can be slower than CPU inference for local AI; leave this off if loading or replies lag. Changing this option requires restarting Jimmy.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply runtime settings (restart Jimmy)</button>
                 <div class="generation-settings">
@@ -51,34 +61,43 @@
                   <p class="performance-summary" id="generation-summary"></p>
                 </div>
               </section>
-              <section class="runtime-diagnostics">
+              <section class="runtime-diagnostics" aria-label="Diagnostics">
+                <h3>Local diagnostics</h3>
+                <div class="diagnostics-consent">
+                  <p class="performance-note">Diagnostics are optional. When enabled, Jimmy records the following information locally:</p>
+                  <ul class="diagnostics-data-list">
+                    <li>Page-relative elapsed times and startup and model-loading stage names/status.</li>
+                    <li>Browser capability flags: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD support, and Worker/Blob Worker availability.</li>
+                    <li>Whether the selected file has a valid GGUF header—not its filename, contents, or size.</li>
+                    <li>Runtime profile, configured CPU thread count, context/batch/microbatch sizes, parallel-worker count, GPU policy, and sanitized error details.</li>
+                    <li>Generation timing: stream setup, time to first token, generation and total duration; response word/character/chunk counts; and words per second.</li>
+                  </ul>
+                  <p class="performance-note">No conversation text, prompts, model contents, browser identity, or device identifiers are recorded. Entries stay in this page and are not sent automatically. Your opt-in choice is saved in this browser and can be switched off here.</p>
+                </div>
                 <label class="diagnostics-toggle" for="runtime-diagnostics-toggle">
                   <input id="runtime-diagnostics-toggle" type="checkbox" role="switch" aria-controls="runtime-diagnostics-panel">
                   <span class="diagnostics-switch" aria-hidden="true"></span>
-                  <span>Show diagnostics</span>
+                  <span>Enable local diagnostics</span>
                 </label>
                 <div class="runtime-diagnostics-panel" id="runtime-diagnostics-panel" hidden>
-                  <h3>Generation diagnostics</h3>
-                  <p class="performance-note">Diagnostics stay in this page and are not sent automatically. Before enabling them, Jimmy will list every category collected. Review the output before sharing it.</p>
-                  <p class="performance-summary" id="runtime-diagnostics-summary">No response has been measured yet.</p>
-                  <pre id="runtime-diagnostics-log" tabindex="0" aria-label="Generation timing diagnostics"></pre>
+                  <section class="generation-diagnostics">
+                    <h3>Generation diagnostics</h3>
+                    <p class="performance-note">Response timing and output-size measurements. No conversation text is recorded.</p>
+                    <p class="performance-summary" id="runtime-diagnostics-summary">No response has been measured yet.</p>
+                    <pre id="runtime-diagnostics-log" tabindex="0" aria-label="Generation timing diagnostics"></pre>
+                  </section>
+                  <section class="loading-diagnostics">
+                    <h3>Startup and model-loading diagnostics</h3>
+                    <p class="performance-note">Startup environment details, model-loading stages, browser/runtime checks, and sanitized error details appear here while diagnostics are enabled.</p>
+                    <pre id="diagnostic-log" tabindex="0" aria-label="Jimmy startup and loading diagnostics">No startup or model-loading diagnostics have been collected yet.</pre>
+                    <button class="copy-diagnostics" id="copy-diagnostics" type="button">Copy diagnostics</button>
+                  </section>
                 </div>
               </section>
             </section>
       </div>
     </aside>
     <div class="app-screen">
-    <header class="header">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy</h1><p>Private, on-device assistant</p></div>
-      </div>
-      <div class="header-actions">
-        <span class="status" id="status" role="status">Runtime not loaded</span>
-        <button class="clear-button" id="clear-chat" type="button">New chat</button>
-      </div>
-    </header>
-
     <section class="conversation" aria-label="Conversation">
       <div class="welcome" id="welcome">
         <h2>Hello. I'm Jimmy.</h2>
@@ -100,12 +119,6 @@
           <div class="progress-details"><span id="progress-text">Waiting to start…</span><span id="load-elapsed">Elapsed: 0:00</span></div>
           <p class="load-warning" id="load-warning" hidden>Local-file loading does not provide byte-by-byte progress. If loading exceeds 10 minutes, Jimmy will stop waiting and report a timeout; low available memory may be the cause.</p>
         </section>
-        <details class="diagnostics" id="diagnostics" hidden>
-          <summary>Loading diagnostics</summary>
-          <p class="diagnostics-help">If loading fails, these checks help identify whether the issue is the local file, browser worker, embedded WebAssembly, or model runtime.</p>
-          <pre id="diagnostic-log" tabindex="0" aria-label="Jimmy loading diagnostics"></pre>
-          <button class="copy-diagnostics" id="copy-diagnostics" type="button">Copy diagnostics</button>
-        </details>
       </div>
       <div class="messages" id="messages" aria-live="polite"></div>
     </section>

@@ -1,4 +1,19 @@
 # Jimmy AI Web — Changelog
+## [0.4.3] - 2026-12-03
+
+### Improved
+- Consolidated startup, model-loading, and generation diagnostics behind one optional local diagnostics setting.
+- Kept the application header full-width while the Settings drawer is open.
+- Kept CPU-only inference as the default and avoided initializing WebGPU when GPU acceleration is disabled.
+- Clarified WebGPU runtime reporting and CPU fallback behavior, including one overall ten-minute model-loading deadline.
+- Expanded Jimmy's response guidance for direct answers, clear explanations, useful structure, and evidence-based troubleshooting.
+
+### Verification
+- Added browser regression checks for diagnostics, drawer layout, CPU-first behavior, GPU preference migration, GPU fallback, model-loading timeout, and backend reporting.
+
+### Notes
+- Model weights and the upstream inference runtime are unchanged.
+- Model inference and conversations remain in the browser.
 
 This changelog records user-facing changes to the compiled public web application. Entries for earlier versions were reconstructed from the public repository's release commits because those releases did not have a formal changelog at the time.
 
