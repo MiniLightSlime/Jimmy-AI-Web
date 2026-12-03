@@ -10,6 +10,7 @@
 ### Verification
 - The merged development changes include PWA, standalone, and browser regression checks for the version label, sidebar Information section, and attached drawer toggle.
 - The final development build and browser runtime checks passed on commit 7081ba9.
+- Imported the verified static site build from development commit `7081ba9` and removed superseded hashed assets before packaging.
 
 ### Notes
 - Model weights remain separate downloads; local inference and conversations remain in the browser.
