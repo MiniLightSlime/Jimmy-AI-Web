@@ -7,6 +7,16 @@ on:
         description: "Release tag to package"
         required: true
         type: string
+  push:
+    branches:
+      - main
+    paths:
+      - CHANGELOG.md
+      - assets/**
+      - index.html
+      - sw.js
+      - manifest.webmanifest
+      - _headers
 
 permissions:
   contents: write
@@ -20,17 +30,27 @@ jobs:
       - name: Check out the public site
         uses: actions/checkout@v4
 
-      - name: Validate the requested release tag
+      - name: Resolve and validate the release tag
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
+          REQUESTED_TAG: ${{ inputs.tag || '' }}
         shell: bash
         run: |
           set -euo pipefail
+          TAG="$REQUESTED_TAG"
+          if [[ -z "$TAG" ]]; then
+            VERSION="$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/p' CHANGELOG.md | head -n 1)"
+            if [[ -z "$VERSION" ]]; then
+              echo "::error::No versioned changelog entry was found."
+              exit 1
+            fi
+            TAG="v$VERSION"
+          fi
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Enter a new semantic version tag such as v0.4.2."
+            echo "::error::Enter a semantic version tag such as v0.4.3."
             exit 1
           fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
             echo "::error::Tag $TAG already exists. Choose an unused version; existing tags and releases are never overwritten."
             exit 1
@@ -41,8 +61,6 @@ jobs:
           fi
 
       - name: Prepare release notes from the changelog
-        env:
-          TAG: ${{ inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
@@ -73,7 +91,10 @@ jobs:
         run: |
           node --input-type=module <<'EOF'
           import { readFile } from "node:fs/promises";
-          const bundle = await readFile("assets/index-CkkblL7T.js", "utf8");
+          const { readdir } = await import("node:fs/promises");
+          const bundles = (await readdir("assets")).filter(name => /^index-.*\\.js$/.test(name));
+          if (bundles.length !== 1) throw new Error("Expected exactly one compiled application JavaScript bundle.");
+          const bundle = await readFile("assets/" + bundles[0], "utf8");
           const rules = [
             "complete, runnable implementation",
             "passive income, a visible currency or score, and at least one purchasable upgrade that changes income",
