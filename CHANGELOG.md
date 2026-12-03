@@ -11,6 +11,7 @@
 
 ### Verification
 - Added browser regression checks for diagnostics, drawer layout, CPU-first behavior, GPU preference migration, GPU fallback, model-loading timeout, and backend reporting.
+- Verified the public release archive and application behavior in Chromium before publication.
 
 ### Notes
 - Model weights and the upstream inference runtime are unchanged.
