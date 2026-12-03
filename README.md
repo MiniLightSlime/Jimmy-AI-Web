@@ -21,4 +21,3 @@ then choose **main** and **/(root)**.
 ## Project documentation
 
 - [Release changelog](CHANGELOG.md)
-- [Privacy audit](PRIVACY-AUDIT.md)
