@@ -1,8 +1,8 @@
 const CACHE_NAME = "jimmy-pwa-v0.4.3";
 const PRECACHE_URLS = [
   "./",
-  "./assets/index-BEc1aNpl.css",
-  "./assets/index-ueM0CIJA.js",
+  "./assets/index-BN5K7UPo.js",
+  "./assets/index-DMRYToDA.css",
   "./index.html",
   "./jimmy-icon-192.png",
   "./jimmy-icon-512.png",
@@ -10,6 +10,8 @@ const PRECACHE_URLS = [
   "./licenses/JIMMY-GPL-3.0.txt",
   "./licenses/LFM-OPEN-LICENSE.txt",
   "./licenses/LLAMA-CPP-MIT-LICENSE.txt",
+  "./licenses/OpenCoder-INF-License.txt",
+  "./licenses/Qwen-Apache-2.0-LICENSE.txt",
   "./licenses/THIRD-PARTY-NOTICES.txt",
   "./licenses/WLLAMA-MIT-LICENSE.txt",
   "./manifest.webmanifest",

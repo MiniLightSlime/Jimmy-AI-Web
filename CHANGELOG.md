@@ -1,3 +1,20 @@
+## [0.4.4] - 2026-12-03
+
+### Added
+- Added Qwen2.5-Coder-0.5B-Instruct and OpenCoder-1.5B-Instruct model downloads.
+- Added separate Hugging Face and GitHub mirror dropdowns, sorted from smallest to largest, with model licenses and SHA-256 checksums.
+
+### Improved
+- Rendered Jimmy's Markdown replies, including fenced code blocks, inline code, headings, lists, and quotes, with copy buttons for code blocks.
+- Kept generated code safely displayed as text instead of executing it.
+- Expanded the selected-crystal chat gradient so it remains visible behind wider messages.
+
+### Verification
+- Verified the updated app package and browser checks, including both model-source dropdowns and all four model choices.
+- Checked the public release packaging workflow against the updated dropdown and Markdown UI.
+
+### Notes
+- Model weights remain separate downloads; local inference and conversations remain in the browser.
 # Jimmy AI Web — Changelog
 ## [0.4.3] - 2026-12-03
 
