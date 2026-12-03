@@ -109,7 +109,10 @@ jobs:
           for (const rule of rules) {
             if (!bundle.includes(rule)) throw new Error("Missing bundled prompt rule: " + rule);
           }
-          console.log("Embedded coding guidance and prompt privacy checks passed.");
+          if (!bundle.includes("code-block-toolbar") || !bundle.includes("document.createTextNode")) {
+            throw new Error("Safe assistant Markdown and code-block rendering are missing.");
+          }
+          console.log("Embedded coding guidance, prompt privacy, and safe Markdown checks passed.");
           EOF
 
       - name: Verify both model sources and all crystal themes in Chromium
@@ -167,23 +170,51 @@ jobs:
             await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
 
             const downloads = await page.evaluate(() => {
-              const links = [...document.querySelectorAll(".model-download")];
-              const hostsFor = filename => links
-                .filter(link => link.href.includes(filename))
-                .map(link => new URL(link.href).hostname);
+              const menus = [...document.querySelectorAll("[data-model-download-source]")];
               return {
-                model1_2b: hostsFor("LFM2.5-1.2B-Instruct-Q4_K_M.gguf"),
-                model350m: hostsFor("LFM2.5-350M-QAD-Q4_0.gguf"),
-                license: document.querySelector('a[href*="LFM-Open-License-v1.0.txt"]')?.href || "",
-                checksums: document.querySelector('a[href*="SHA256SUMS.txt"]')?.href || ""
+                menus: menus.map(menu => ({
+                  id: menu.id,
+                  options: [...menu.options].filter(option => option.value).map(option => ({
+                    url: option.value,
+                    label: option.textContent.trim()
+                  }))
+                })),
+                licenses: [...document.querySelectorAll("a.model-license")].map(link => link.href)
               };
             });
-            const hasBothSources = hosts => hosts.length === 2 &&
-              hosts.includes("huggingface.co") && hosts.includes("github.com");
-            if (!hasBothSources(downloads.model1_2b) ||
-                !hasBothSources(downloads.model350m) ||
-                !downloads.license || !downloads.checksums) {
-              throw new Error("The two models must each offer Hugging Face and GitHub, with license and checksum links.");
+            const expectedMenus = [
+              { id: "huggingface-model-download", host: "huggingface.co" },
+              { id: "github-model-download", host: "github.com" }
+            ];
+            const expectedModels = [
+              "LFM2.5-350M-QAD-Q4_0.gguf",
+              "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+              "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+              "OpenCoder-1.5B-Instruct.Q4_K_M.gguf"
+            ];
+            if (downloads.menus.length !== expectedMenus.length) {
+              throw new Error("Expected separate Hugging Face and GitHub model dropdowns.");
+            }
+            for (let index = 0; index < expectedMenus.length; index++) {
+              const menu = downloads.menus[index];
+              const expected = expectedMenus[index];
+              if (menu.id !== expected.id || menu.options.length !== expectedModels.length) {
+                throw new Error("The " + expected.id + " dropdown is missing or has the wrong number of models.");
+              }
+              for (let modelIndex = 0; modelIndex < expectedModels.length; modelIndex++) {
+                const option = menu.options[modelIndex];
+                if (!option.url.includes(expectedModels[modelIndex]) ||
+                    new URL(option.url).hostname !== expected.host) {
+                  throw new Error("Model downloads must be sorted smallest-to-largest in both source dropdowns.");
+                }
+              }
+            }
+            if (downloads.licenses.length !== 4 ||
+                !downloads.licenses.some(url => url.includes("LFM-Open-License")) ||
+                !downloads.licenses.some(url => url.includes("OpenCoder-INF-License")) ||
+                !downloads.licenses.some(url => url.includes("Qwen-Apache-2.0-LICENSE")) ||
+                !downloads.licenses.some(url => url.includes("SHA256SUMS.txt"))) {
+              throw new Error("Model license and SHA-256 checksum links are missing.");
             }
 
             const expectedTiers = [
