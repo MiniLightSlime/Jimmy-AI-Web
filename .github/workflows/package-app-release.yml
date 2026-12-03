@@ -40,6 +40,24 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare release notes from the changelog
+        env:
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          awk -v heading="## ["version"]" '
+            $0 == heading || index($0, heading " - ") == 1 { printing=1; found=1 }
+            printing && /^## [/ && $0 != heading && index($0, heading " - ") != 1 { exit }
+            printing { print }
+            END { if (!found) exit 1 }
+          ' CHANGELOG.md > /tmp/jimmy-release-notes.md
+          if [[ ! -s /tmp/jimmy-release-notes.md ]]; then
+            echo "::error::No changelog entry found for $TAG. Add a dated ## [$version] section before releasing."
+            exit 1
+          fi
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -210,7 +228,7 @@ jobs:
           set -euo pipefail
           archive="Jimmy-AI-Web-${TAG}.zip"
           zip -qr "/tmp/$archive" . \
-            -x ".git/*" ".github/*" ".gitignore" "$archive"
+            -x ".git/*" ".github/*" ".gitignore" "PRIVACY-AUDIT.md" "$archive"
           unzip -t "/tmp/$archive"
           test -s "/tmp/$archive"
 
@@ -229,5 +247,5 @@ jobs:
           gh release create "$TAG" "$archive" \
             --repo "$GITHUB_REPOSITORY" \
             --title "Jimmy AI Web $TAG" \
-            --notes "Jimmy AI Web $TAG. Improves coding guidance for complete programs, requested mechanics, and targeted debugging, and adds explicit privacy handling for hidden instructions. GGUF model weights and the inference runtime are unchanged. Model weights remain separate downloads; inference and conversations stay in the browser." \
+            --notes-file /tmp/jimmy-release-notes.md \
             --target "$GITHUB_SHA"
