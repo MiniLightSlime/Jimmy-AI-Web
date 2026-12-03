@@ -17,3 +17,8 @@ assets only. It does not contain Jimmy's development source files.
 
 For GitHub Pages, select **Settings → Pages → Deploy from a branch**,
 then choose **main** and **/(root)**.
+
+## Project documentation
+
+- [Release changelog](CHANGELOG.md)
+- [Privacy audit](PRIVACY-AUDIT.md)
