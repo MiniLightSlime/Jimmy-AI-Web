@@ -243,7 +243,6 @@ jobs:
 
       - name: Create the static site archive
         env:
-          TAG: ${{ inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
@@ -256,7 +255,6 @@ jobs:
       - name: Publish the application release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
