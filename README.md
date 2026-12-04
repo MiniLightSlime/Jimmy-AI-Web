@@ -12,6 +12,8 @@ Available models, smallest to largest:
 
 - LFM2.5-350M QAD Q4_0 — about 219 MB
 - Qwen2.5-Coder-0.5B-Instruct Q4_K_M — about 491 MB
+- K2-Horizon-0.9B Q4_K_M — about 666 MB
+- MiniCPM5-1B Q4_K_M — about 688 MB
 - LFM2.5-1.2B-Instruct Q4_K_M — about 731 MB
 - OpenCoder-1.5B-Instruct Q4_K_M — about 1.42 GB
 
