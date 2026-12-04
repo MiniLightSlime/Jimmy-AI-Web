@@ -6,8 +6,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "Liquid AI model card and inference example",
     contextLength: 32768,
     contextSource: "Liquid AI model card",
-    maxOutputTokens: 512,
-    outputTokensSource: "Liquid AI inference example",
+    maxOutputTokens: 2048,
+    outputTokensSource: "Jimmy code-generation default; the model-card example is not a hard maximum",
     settings: Object.freeze({ temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 })
   },
   {
@@ -54,8 +54,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "Liquid AI model card and inference example",
     contextLength: 32768,
     contextSource: "Liquid AI model card",
-    maxOutputTokens: 512,
-    outputTokensSource: "Liquid AI inference example",
+    maxOutputTokens: 2048,
+    outputTokensSource: "Jimmy code-generation default; the model-card example is not a hard maximum",
     settings: Object.freeze({ temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 })
   },
   {
@@ -65,8 +65,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "OpenCoder model-card inference example (greedy decoding)",
     contextLength: 4096,
     contextSource: "OpenCoder GGUF metadata / model guidance",
-    maxOutputTokens: 512,
-    outputTokensSource: "OpenCoder model-card inference example",
+    maxOutputTokens: 2048,
+    outputTokensSource: "Jimmy code-generation default within the 4K sequence window; the model-card example is not a hard maximum",
     // llama.cpp/Wllama equivalent of do_sample=false.
     settings: Object.freeze({ temperature: 0, topK: 1, topP: 1, repeatPenalty: 1 })
   }
