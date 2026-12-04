@@ -22,8 +22,10 @@ assert.equal(getModelGenerationPreset("LFM2.5-350M-QAD-Q4_0.gguf").contextLength
 assert.equal(getModelGenerationPreset("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf").contextLength,32768);
 assert.equal(getModelGenerationPreset("K2-Horizon-1B-Q4_K_M.gguf").contextLength,131072);
 assert.deepEqual(getModelGenerationPreset("K2-Horizon-1B-Q4_K_M.gguf").chatTemplateKwargs, { reasoning_effort: "high" });
+assert.equal(getModelGenerationPreset("K2-Horizon-1B-Q4_K_M.gguf").reasoning, true);
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").contextLength,131072);
 assert.deepEqual(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").chatTemplateKwargs, { enable_thinking: true });
+assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoning, true);
 assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Instruct-Q4_K_M.gguf").contextLength,32768);
 assert.equal(getModelGenerationPreset("OpenCoder-1.5B-Instruct.Q4_K_M.gguf").contextLength,4096);
 assert.deepEqual(
