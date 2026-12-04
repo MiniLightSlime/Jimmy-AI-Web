@@ -1,24 +1,26 @@
 # Jimmy model context and generation guidance
 
-This document separates each model's published context ceiling from the smaller runtime settings Jimmy may choose for a Chromebook or another memory-constrained browser.
+Jimmy now applies each supported model's own generation preset **before** configuring its runtime. A preset includes the model's published native context, recommended sampling values, any required reasoning/chat-template flags, and an output-token target. The output target is a generation ceiling, not a promise that the browser can allocate the full amount.
 
 ## Model recommendations
 
-| Model | Published/native context | Recommended generation settings | Intended strengths and cautions |
-|---|---:|---|---|
-| LFM2.5-350M QAD | 32,768 tokens | Temperature 0.1, top-k 50, repetition penalty 1.05 | Liquid AI recommends structured extraction, data extraction, and tool use; it is not recommended for programming or knowledge-intensive tasks. |
-| Qwen2.5-Coder-0.5B-Instruct | 32,768 tokens | Temperature 0.7, top-k 20, top-p 0.8, repetition penalty 1.05 | Code-specialized small model; settings follow its published generation_config.json. |
-| K2-Horizon-0.9B | 131,072 tokens | Temperature 0.6, top-p 0.95, reasoning_effort=high | Distilled coding, mathematics, science, and instruction-following model. Its best-practice evaluation uses at least 32,768 output tokens; Jimmy's browser response limit is lower. |
-| MiniCPM5-1B | 131,072 tokens | Think mode: temperature 0.9, top-p 0.95, enable_thinking=true | Designed for local assistants, coding agents, tool use, and reasoning. Jimmy automatically selects Think mode. |
-| LFM2.5-1.2B-Instruct | 32,768 tokens | Temperature 0.1, top-k 50, repetition penalty 1.05 | Liquid AI recommends agentic tasks, extraction, and RAG; it is not recommended for programming or knowledge-intensive tasks. |
-| OpenCoder-1.5B-Instruct | 4,096 tokens (4K sequence length) | Greedy decoding: do_sample=false; Jimmy uses temperature 0 and top-k 1 | Code-focused model. Its model card uses max_new_tokens=512 in its Transformers example; Jimmy's response tier is additionally constrained by prompt space. |
+| Model | Published/native context | Jimmy output target | Generation settings |
+|---|---:|---:|---|
+| LFM2.5-350M QAD | 32,768 tokens | 512 tokens | Temperature 0.1, top-k 50, top-p 1.0, repetition penalty 1.05 |
+| Qwen2.5-Coder-0.5B-Instruct | 32,768 tokens | 8,192 tokens | Temperature 0.7, top-k 20, top-p 0.8, repetition penalty 1.05 |
+| K2-Horizon-0.9B | 131,072 tokens | 32,768 tokens | Temperature 0.6, top-p 0.95, reasoning_effort=high |
+| MiniCPM5-1B | 131,072 tokens | 4,096 tokens* | Think mode: temperature 0.9, top-p 0.95, enable_thinking=true |
+| LFM2.5-1.2B-Instruct | 32,768 tokens | 512 tokens | Temperature 0.1, top-k 50, top-p 1.0, repetition penalty 1.05 |
+| OpenCoder-1.5B-Instruct | 4,096 tokens | 512 tokens | Greedy decoding: temperature 0, top-k 1, top-p 1.0, repetition penalty 1.0 |
+
+*MiniCPM5's model card does not prescribe a fixed maximum output length; 4,096 is Jimmy's default output budget for this model, not an upstream hard limit. Likewise, example generation lengths for LFM and OpenCoder are useful starting points rather than model-imposed maximums. Qwen's 8K output target follows the Qwen2.5 model-family generation-length guidance. K2-Horizon's 32K target follows its explicit best-practice recommendation.
 
 Sources:
 - [Liquid AI LFM2.5-350M model card](https://huggingface.co/LiquidAI/LFM2.5-350M)
 - [Liquid AI LFM2.5-1.2B-Instruct model card](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct)
 - [Qwen2.5-Coder-0.5B-Instruct model config](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct/blob/main/config.json) and [generation config](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct/blob/main/generation_config.json)
+- [Qwen2.5 model-family generation length](https://qwenlm.github.io/blog/qwen2.5-llm/)
 - [K2-Horizon-0.9B model card and best practices](https://huggingface.co/IFM/K2-Horizon-0.9B)
-- [K2-Horizon-0.9B GGUF](https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF)
 - [MiniCPM5-1B model card and Think-mode settings](https://huggingface.co/openbmb/MiniCPM5-1B-GGUF)
 - [OpenCoder-1.5B-Instruct model card](https://huggingface.co/infly/OpenCoder-1.5B-Instruct)
 
@@ -34,9 +36,9 @@ These checks establish expected architecture and API compatibility, not a succes
 
 ## Runtime context and prompt budgeting
 
-The published context is a model capability ceiling, not a safe browser allocation. Jimmy separately limits context, batch size, microbatch size, and CPU threads using the browser's approximate total-device-memory estimate. Unknown memory is treated conservatively. A model file of at least 1 GB receives stricter limits on devices reporting 4 GB or less.
+A model's published context is its capability ceiling, not a safe browser allocation. Jimmy starts from that model's native context and then applies the selected resource profile and device-memory ceilings to context, batch size, microbatch size, and CPU threads. The runtime context is no longer selected by the gemstone theme or by an output-tier slider.
 
-New installations start at Quartz (256 response tokens). Before each generation, Jimmy reserves at least 1,280 tokens for the system prompt and conversation input, plus 384 tokens for chat-template overhead. The response is reduced to fit the active context; the exact model tokenizer then checks the actual prompt and refuses a request that still does not fit.
+The browser's `navigator.deviceMemory` value is a coarse, rounded estimate of total device memory, not free RAM. Unknown memory is treated conservatively. A model file of at least 1 GB receives stricter limits on devices reporting 4 GB or less.
 
 Representative context ceilings from the current memory policy:
 
@@ -46,12 +48,14 @@ Representative context ceilings from the current memory policy:
 | 4 GB | 3,072 | 1,408 tokens |
 | Above 4 GB | 8,192 | 6,528 tokens |
 
-These are conservative software limits, not guarantees that a browser has that much free RAM. Other tabs, ChromeOS, WebAssembly buffers, model weights, and the KV cache also consume memory.
+These are conservative software limits, not guarantees that a browser has that much free RAM. Other tabs, ChromeOS, WebAssembly buffers, model weights, and the KV cache also consume memory. The composer displays the model's output target and the smaller device-safe reply cap currently available.
 
-K2-Horizon's published best-practice recommendation is at least 32,768 output tokens, but Jimmy's response tier tops out at 8,192 and device-memory limits can reduce it further. A Chromebook may therefore truncate K2's reasoning before its final answer. This is a limitation of the current browser budget, not a model-load incompatibility.
+Jimmy reserves at least 1,280 tokens for the system prompt and conversation input, plus 384 tokens for chat-template overhead. Before each generation, the effective output limit is reduced to fit the active runtime context; the exact model tokenizer then checks the actual prompt and refuses a request that still does not fit.
 
-## What the response tiers mean
+K2-Horizon's published best-practice recommendation is at least 32,768 output tokens. On the current browser memory policy, even the largest context allocation yields less output headroom than that recommendation. A Chromebook may therefore truncate K2's reasoning before its final answer. This is a device/runtime budget limitation, not a model-load incompatibility.
 
-The gemstone tier is a requested maximum output length. Jimmy may lower the effective output limit to preserve prompt space or obey the GGUF/native context and memory caps. The Settings panel shows the selected runtime context and reports when a live response cap applies. OpenCoder is limited to Sapphire (2,048 output tokens) because its native sequence length is 4,096 tokens and Jimmy reserves prompt space.
+## Gemstone themes
 
-Model-card generation settings are starting recommendations, not a guarantee of best output on every quantization or runtime. Users can still adjust the sampling controls.
+Quartz, Amethyst, Sapphire, Topaz, Emerald, and Ruby are now appearance themes only. They change Jimmy's accent colors and gradients; they do not alter model context, sampling, or output length. New installations default to Amethyst, and the selected theme is saved locally in the browser.
+
+Model-card generation settings are starting recommendations, not a guarantee of best output on every quantization or runtime. The sampling controls remain adjustable in Settings; changing them does not alter the model's automatic output target or native context.
