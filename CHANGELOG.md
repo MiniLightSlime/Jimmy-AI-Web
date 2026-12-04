@@ -127,3 +127,4 @@ This changelog records user-facing changes to the compiled public web applicatio
 ## Future releases
 
 Every public application release must add a dated version section above before packaging. The release workflow extracts that version's section and uses it as the GitHub Release description.
+
