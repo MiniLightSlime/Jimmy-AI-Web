@@ -6,14 +6,14 @@ Jimmy now applies each supported model's own generation preset **before** config
 
 | Model | Published/native context | Jimmy output target | Generation settings |
 |---|---:|---:|---|
-| LFM2.5-350M QAD | 32,768 tokens | 512 tokens | Temperature 0.1, top-k 50, top-p 1.0, repetition penalty 1.05 |
+| LFM2.5-350M QAD | 32,768 tokens | 2,048 tokens | Temperature 0.1, top-k 50, top-p 1.0, repetition penalty 1.05 |
 | Qwen2.5-Coder-0.5B-Instruct | 32,768 tokens | 8,192 tokens | Temperature 0.7, top-k 20, top-p 0.8, repetition penalty 1.05 |
 | K2-Horizon-0.9B | 131,072 tokens | 32,768 tokens | Temperature 0.6, top-p 0.95, reasoning_effort=high |
 | MiniCPM5-1B | 131,072 tokens | 4,096 tokens* | Think mode: temperature 0.9, top-p 0.95, enable_thinking=true |
-| LFM2.5-1.2B-Instruct | 32,768 tokens | 512 tokens | Temperature 0.1, top-k 50, top-p 1.0, repetition penalty 1.05 |
-| OpenCoder-1.5B-Instruct | 4,096 tokens | 512 tokens | Greedy decoding: temperature 0, top-k 1, top-p 1.0, repetition penalty 1.0 |
+| LFM2.5-1.2B-Instruct | 32,768 tokens | 2,048 tokens | Temperature 0.1, top-k 50, top-p 1.0, repetition penalty 1.05 |
+| OpenCoder-1.5B-Instruct | 4,096 tokens | 2,048 tokens | Greedy decoding: temperature 0, top-k 1, top-p 1.0, repetition penalty 1.0 |
 
-*MiniCPM5's model card does not prescribe a fixed maximum output length; 4,096 is Jimmy's default output budget for this model, not an upstream hard limit. Likewise, example generation lengths for LFM and OpenCoder are useful starting points rather than model-imposed maximums. Qwen's 8K output target follows the Qwen2.5 model-family generation-length guidance. K2-Horizon's 32K target follows its explicit best-practice recommendation.
+*MiniCPM5's model card does not prescribe a fixed maximum output length; 4,096 is Jimmy's default output budget for this model, not an upstream hard limit. The LFM and OpenCoder model-card examples use 512 new tokens, but those are examples rather than maximums; Jimmy uses a 2,048-token application budget to allow longer code responses. Qwen's 8K output target follows the Qwen2.5 model-family generation-length guidance. K2-Horizon's 32K target follows its explicit best-practice recommendation.
 
 Sources:
 - [Liquid AI LFM2.5-350M model card](https://huggingface.co/LiquidAI/LFM2.5-350M)
