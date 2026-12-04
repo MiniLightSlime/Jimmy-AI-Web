@@ -37,7 +37,7 @@ for (const profile of profiles) {
 
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-assert.match(main, /maxTokens:s*1024/, "Unknown models must use a bounded fallback output budget");
+assert.ok(main.includes("maxTokens: 1024"), "Unknown models must use a bounded fallback output budget");
 assert.ok(main.includes("getPromptSafeResponseLimit"), "The app must apply prompt-safe response caps");
 assert.ok(main.includes('return "amethyst";'), "Amethyst must be the default gemstone theme");
 assert.ok(!main.includes("responseLevel"), "Gemstone themes must not set output-token limits");
