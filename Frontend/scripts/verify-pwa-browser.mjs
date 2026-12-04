@@ -430,8 +430,13 @@ try {
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
 
+  await page.locator("#model-picker").setInputFiles({
+    name: "K2-Horizon-1B-Q4_K_M.gguf",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("GGUF")
+  });
   const contextBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
-  await page.locator("#crystal-theme").selectOption("ruby");
+  await page.locator("#crystal-theme").selectOption("quartz");
   const contextAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   assert(contextBeforeThemeChange === contextAfterThemeChange,
     "Changing gemstone colors must not change runtime context.");
