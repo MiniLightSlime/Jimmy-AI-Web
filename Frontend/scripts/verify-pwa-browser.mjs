@@ -332,6 +332,7 @@ try {
     "LFM-Open-License-v1.0.txt",
     "OpenCoder-INF-License.txt",
     "Qwen-Apache-2.0-LICENSE.txt",
+    "K2-Horizon-Apache-2.0-LICENSE.txt",
     "SHA256SUMS.txt"
   ];
   assert(sources.menuCount === 2 && sources.modelHosts.every(bothSources) &&
@@ -365,6 +366,9 @@ try {
   }));
   assert(isolation.isolated && isolation.sharedArrayBuffer,
     "Service worker did not establish COOP/COEP isolation without server headers.");
+  assert(await page.locator("#crystal-theme").inputValue() === "ruby" &&
+    await page.locator("html").getAttribute("data-crystal") === "ruby",
+    "The selected gemstone theme was not restored after reload.");
 
   await page.locator("#settings-toggle").click();
   await page.waitForFunction(() => {
