@@ -118,12 +118,13 @@ assert(styles.includes(".code-block") && styles.includes("radial-gradient") && s
   "Code-block styling and the expanded crystal gradient are missing.");
 assert(runtime.includes("Native context:") &&
   runtime.includes("Device-memory limits may select a smaller runtime context") &&
-  runtime.includes("OpenCoder model card (4K sequence length)"),
+  runtime.includes("OpenCoder GGUF metadata / model guidance"),
   "Model-native context and the separate device-memory runtime limit must be explained in the browser app.");
-assert(html.includes("Response tier") &&
-  ["Quartz", "Amethyst", "Topaz", "Sapphire", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
-  !/<option\s+value="128"/.test(html) && html.includes('value="8192"'),
-  "Six gemstone response tiers (256–8,192 tokens) must be present, with no 128-token tier.");
+assert(html.includes("Gemstone theme") &&
+  ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
+  html.includes('value="amethyst" selected') &&
+  !html.includes("Response tier") && !html.includes('id="response-level"'),
+  "Six gemstone color themes must be present, defaulting to Amethyst, with no response-tier selector.");
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
 assert(projectLicense.includes("GNU GENERAL PUBLIC LICENSE") && projectLicense.includes("Version 3"),
   "Jimmy's GPLv3 project license is missing from the PWA package.");
