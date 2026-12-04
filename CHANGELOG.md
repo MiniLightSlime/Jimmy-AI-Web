@@ -1,3 +1,19 @@
+## [0.4.6] - 2026-12-03
+
+### Added
+- Apply model-specific recommended generation settings when a supported GGUF model loads, including Top-p sampling and greedy decoding for OpenCoder.
+
+### Improved
+- Make the sidebar tab slimmer and taller, centered vertically along the left edge.
+- Resize the chat area before the sidebar finishes opening so the message box stays fully visible.
+- Condense sidebar explanations and spacing while preserving the full diagnostics and privacy disclosure.
+
+### Verification
+- Added regression checks for all four model presets, Top-p sampling, sidebar tab dimensions, drawer animation, and composer visibility.
+- Verified the updated PWA and standalone builds in Chromium and passed the GitHub Pages build workflow.
+
+### Notes
+- Model weights remain separate downloads; local inference and conversations remain in the browser.
 ## [0.4.5] - 2026-12-03
 
 ### Added

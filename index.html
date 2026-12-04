@@ -10,16 +10,16 @@
     window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
     window.JIMMY_WASM_COMPAT = new URL("./wllama-compat/wasm/wllama.wasm", document.baseURI).href;
   </script>
-  <title>Jimmy v0.4.5</title>
-  <script type="module" crossorigin src="./assets/index-DDG4H2nW.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-KFMwphnO.css">
+  <title>Jimmy v0.4.6</title>
+  <script type="module" crossorigin src="./assets/index-B5QQoE6l.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BcV4MehX.css">
 </head>
 <body>
   <main class="app" data-settings-open="false">
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.4.5</span></h1><p>Private, on-device assistant</p></div>
+        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.4.6</span></h1><p>Private, on-device assistant</p></div>
       </div>
       <div class="header-actions">
         <span class="status" id="status" role="status">Runtime not loaded</span>
@@ -46,7 +46,7 @@
                   <input id="gpu-acceleration" type="checkbox">
                   Use GPU acceleration (WebGPU)
                 </label>
-                <p class="performance-note">WebGPU is optional and disabled by default. Some integrated GPUs can be slower than CPU inference for local AI; leave this off if loading or replies lag. Changing this option requires restarting Jimmy.</p>
+                <p class="performance-note">WebGPU is optional and disabled by default. Some integrated GPUs can be slower than CPU inference; restart Jimmy after changing this setting.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply runtime settings (restart Jimmy)</button>
                 <div class="generation-settings">
@@ -56,9 +56,11 @@
                       <input id="generation-temperature" type="range" min="0" max="2" step="0.1">
                     </label>
                     <label>Top-k <input id="generation-top-k" type="number" min="1" max="100" step="1"></label>
+                    <label>Top-p <input id="generation-top-p" type="number" min="0.05" max="1" step="0.05"></label>
                     <label>Repeat penalty <input id="generation-repeat" type="number" min="1" max="2" step="0.05"></label>
                   </div>
                   <p class="performance-summary" id="generation-summary"></p>
+                  <p class="performance-note" id="generation-preset-note">Recommended settings apply when a supported model loads. Manual adjustments remain available.</p>
                 </div>
               </section>
               <section class="runtime-diagnostics" aria-label="Diagnostics">
@@ -66,13 +68,13 @@
                 <div class="diagnostics-consent">
                   <p class="performance-note">Diagnostics are optional. When enabled, Jimmy records the following information locally:</p>
                   <ul class="diagnostics-data-list">
-                    <li>Page-relative elapsed times and startup and model-loading stage names/status.</li>
-                    <li>Browser capability flags: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD support, and Worker/Blob Worker availability.</li>
+                    <li>Startup and model-loading stage names/status and page-relative elapsed times.</li>
+                    <li>Browser flags: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker/Blob Worker support.</li>
                     <li>Whether the selected file has a valid GGUF header—not its filename, contents, or size.</li>
                     <li>Runtime profile, configured CPU thread count, context/batch/microbatch sizes, parallel-worker count, GPU policy, and sanitized error details.</li>
-                    <li>Generation timing: stream setup, time to first token, generation and total duration; response word/character/chunk counts; and words per second.</li>
+                    <li>Generation timing (stream setup, first token, generation/total time), response word/character/chunk counts, and words per second.</li>
                   </ul>
-                  <p class="performance-note">No conversation text, prompts, model contents, browser identity, or device identifiers are recorded. Entries stay in this page and are not sent automatically. Your opt-in choice is saved in this browser and can be switched off here.</p>
+                  <p class="performance-note">No conversation text, prompts, model contents, browser identity, or device identifiers are recorded. Entries stay in this page, are not sent automatically. Your opt-in choice is saved in this browser.</p>
                 </div>
                 <label class="diagnostics-toggle" for="runtime-diagnostics-toggle">
                   <input id="runtime-diagnostics-toggle" type="checkbox" role="switch" aria-controls="runtime-diagnostics-panel">
@@ -95,13 +97,13 @@
                 </div>
               </section>
               <section class="app-info" id="app-info" aria-labelledby="app-info-title">
-                <h3 id="app-info-title">Information</h3>
+                <h3 id="app-info-title">Quick reference</h3>
                 <section class="info-block" aria-labelledby="model-download-info-title">
                   <h4 id="model-download-info-title">Model downloads</h4>
-                  <p>Choose a model from either source below. Both menus are sorted from smallest to largest; selecting a model starts its download in a new tab. Hugging Face is the upstream source, and GitHub provides a secondary mirror.</p>
+                  <p>Choose a model from either source below. Both menus are sorted by size and open downloads in a new tab. Hugging Face is upstream; GitHub is a mirror.</p>
                 </section>
                 <section class="info-block" aria-labelledby="model-license-info-title">
-                  <h4 id="model-license-info-title">Licenses and checksums</h4>
+                  <h4 id="model-license-info-title">Licenses & checksums</h4>
                   <ul class="info-link-list">
                     <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM-Open-License-v1.0.txt" rel="noreferrer">LFM Open License v1.0</a></li>
                     <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/OpenCoder-INF-License.txt" rel="noreferrer">OpenCoder INF License</a></li>
@@ -111,7 +113,7 @@
                 </section>
                 <section class="info-block" aria-labelledby="model-loading-info-title">
                   <h4 id="model-loading-info-title">Loading a model</h4>
-                  <p>After downloading, choose the GGUF file to load it. Your browser requires you to select the file; Jimmy cannot automatically browse your Downloads folder.</p>
+                  <p>After downloading, choose the GGUF file to load it. Your browser requires your selection; Jimmy cannot browse Downloads automatically.</p>
                 </section>
               </section>
             </section>
