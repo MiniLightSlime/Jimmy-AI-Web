@@ -8,7 +8,7 @@ const cases = [
   ["K2-Horizon-1B-Q4_K_M.gguf", { temperature: 0.6, topK: 40, topP: 0.95, repeatPenalty: 1 }, 32768],
   ["MiniCPM5-1B-Q4_K_M.gguf", { temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }, 4096],
   ["LFM2.5-1.2B-Instruct-Q4_K_M.gguf", { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 }, 512],
-  ["OpenCoder-1.5B-Instruct.Q4_K_M.gguf", { temperature: 0, topK: 1, topP: 1, repeatPenalty: 1 }, 2048]
+  ["OpenCoder-1.5B-Instruct.Q4_K_M.gguf", { temperature: 0, topK: 1, topP: 1, repeatPenalty: 1 }, 512]
 ];
 
 for (const [filename, expectedSettings, expectedOutputTokens] of cases) {
