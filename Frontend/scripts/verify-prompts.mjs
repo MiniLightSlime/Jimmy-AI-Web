@@ -34,7 +34,7 @@ const requiredRules = [
   ["untested code disclosure", /When code has not been executed, describe it as untested/i],
   ["local model context", /language model runs locally in the user's browser/i],
   ["selected model file distinction", /The app loads the model file the user selects/i],
-  ["no arbitrary file access claims", /cannot browse the user's device, inspect arbitrary files or folders/i],
+  ["no arbitrary file access claims", /does not mean you can browse the user's device, inspect arbitrary files or folders/i],
   ["no internet or computer control claims", /cannot browse the internet, access online services, run terminal commands, execute programs, control the computer/i],
   ["capabilities limited to current session", /Only claim a capability if it is actually available to you in the current session/i],
   ["honest action claims", /Never say or imply that you created, saved, edited, installed, executed, tested, uploaded, downloaded, searched for, or verified something unless that action actually happened/i],
