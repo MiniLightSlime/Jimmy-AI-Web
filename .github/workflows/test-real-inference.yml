@@ -1,0 +1,89 @@
+name: Jimmy real-model inference smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Which real GGUF model(s) should be loaded and tested?"
+        required: true
+        type: choice
+        default: "350m"
+        options:
+          - "350m"
+          - "qwen-0.5b"
+          - "1.2b"
+          - "opencoder-1.5b"
+          - "all"
+
+permissions:
+  contents: read
+
+jobs:
+  real-inference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out Jimmy
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: Frontend
+        run: npm ci --no-audit --no-fund
+      - name: Prepare Wllama runtime
+        working-directory: Frontend
+        run: |
+          npm run patch:wllama-worker
+          npm run prepare:runtime
+      - name: Download selected models and verify SHA-256
+        env:
+          MODEL_SET: ${{ inputs.models }}
+        working-directory: Frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p models
+          if [[ "$MODEL_SET" == "350m" || "$MODEL_SET" == "all" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/LFM2.5-350M-QAD-Q4_0.gguf "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true"
+            echo "3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d  models/LFM2.5-350M-QAD-Q4_0.gguf" >> models/SHA256SUMS.txt
+          fi
+          if [[ "$MODEL_SET" == "qwen-0.5b" || "$MODEL_SET" == "all" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/bf1da6ca8f02b444067db175f02a14e74f49c5c0/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf?download=true"
+            echo "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf" >> models/SHA256SUMS.txt
+          fi
+          if [[ "$MODEL_SET" == "1.2b" || "$MODEL_SET" == "all" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf?download=true"
+            echo "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5  models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf" >> models/SHA256SUMS.txt
+          fi
+          if [[ "$MODEL_SET" == "opencoder-1.5b" || "$MODEL_SET" == "all" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf "https://huggingface.co/mradermacher/OpenCoder-1.5B-Instruct-GGUF/resolve/2cf0715e00e81df32ee6c7ed57736e579f7c1f70/OpenCoder-1.5B-Instruct.Q4_K_M.gguf?download=true"
+            echo "c098347b4fdea9ff319fc54eacd57c271951737b4452f6d1b39f9818505c22ef  models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" >> models/SHA256SUMS.txt
+          fi
+          sha256sum --check --strict models/SHA256SUMS.txt
+      - name: Build Jimmy
+        working-directory: Frontend
+        run: npm run build
+      - name: Install Playwright browser
+        working-directory: Frontend
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install chromium
+      - name: Run real inference
+        env:
+          MODEL_SET: ${{ inputs.models }}
+        working-directory: Frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$MODEL_SET" in
+            350m) JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf" node scripts/verify-real-model-browser.mjs ;;
+            qwen-0.5b) JIMMY_MODEL_PATHS="models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf" node scripts/verify-real-model-browser.mjs ;;
+            1.2b) JIMMY_MODEL_PATHS="models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
+            opencoder-1.5b) JIMMY_MODEL_PATHS="models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
+            all) JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf:models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf:models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf:models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
+            *) echo "::error::Unsupported model selection: $MODEL_SET"; exit 1 ;;
+          esac

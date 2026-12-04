@@ -1,0 +1,107 @@
+name: Package Jimmy PWA for GitHub Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag; defaults to pwa-v plus the frontend version"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out public Jimmy source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: Frontend
+        run: npm ci --no-audit --no-fund
+      - name: Patch Wllama worker
+        working-directory: Frontend
+        run: npm run patch:wllama-worker
+      - name: Prepare runtime and licenses
+        working-directory: Frontend
+        run: npm run prepare:runtime
+      - name: Generate app icons
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          cd Frontend
+          npm run generate:icons
+      - name: Build and verify PWA
+        working-directory: Frontend
+        run: |
+          set -euo pipefail
+          npm run verify:model-presets
+          npm run verify:runtime-safety
+          npm run build
+          node scripts/create-pwa-site.mjs
+          node scripts/verify-pwa-site.mjs
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          npm run verify:pwa-browser
+      - name: Assemble GitHub Pages package
+        run: |
+          set -euo pipefail
+          cat > Frontend/dist/README-FIRST.txt <<'EOF'
+          JIMMY — GITHUB PAGES PWA PACKAGE
+
+          Extract this ZIP into the root of MiniLightSlime/Jimmy-AI-Web, or use
+          the Build and publish Jimmy GitHub Pages site workflow to rebuild
+          the static site from source. GitHub Pages should deploy main / (root).
+
+          Jimmy's service worker adds COOP/COEP headers to controlled navigation
+          responses for SharedArrayBuffer and threaded WebAssembly where
+          supported. On first visit, allow the service worker to install and
+          reload once. If crossOriginIsolated remains false, Jimmy uses one thread.
+
+          Model weights are separate GGUF downloads. Users select a model with
+          the browser's file picker; Jimmy does not upload it. Inference and
+          conversation processing remain in the browser. Static hosts may log
+          ordinary website request metadata.
+          EOF
+          cd Frontend/dist
+          zip -qr ../../Jimmy-PWA-Site.zip .
+          cd ../..
+          unzip -t Jimmy-PWA-Site.zip
+          test -s Jimmy-PWA-Site.zip
+      - name: Upload PWA package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jimmy-PWA-Site
+          path: Jimmy-PWA-Site.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./Frontend/package.json').version")"
+          TAG="$REQUESTED_TAG"
+          if [[ -z "$TAG" ]]; then TAG="pwa-v$VERSION"; fi
+          if [[ ! "$TAG" =~ ^pwa-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Enter a tag such as pwa-v$VERSION."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists; choose a new version."
+            exit 1
+          fi
+          gh release create "$TAG" Jimmy-PWA-Site.zip --repo "$GITHUB_REPOSITORY" \
+            --title "Jimmy PWA $TAG" \
+            --notes "Jimmy $VERSION GitHub Pages-compatible installable PWA. Model weights remain separate downloads. Memory ceilings apply across all resource profiles." \
+            --target "$(git rev-parse HEAD)"

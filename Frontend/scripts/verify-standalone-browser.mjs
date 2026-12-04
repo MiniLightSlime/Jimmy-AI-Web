@@ -1,0 +1,112 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+
+const htmlPath = path.resolve("dist/index.html");
+function assert(condition, message) { if (!condition) throw new Error(message); }
+let browser;
+try {
+  browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    window.__jimmyGpuAdapterRequests = 0;
+    Object.defineProperty(navigator, "gpu", {
+      configurable: true,
+      value: {
+        requestAdapter: async () => {
+          window.__jimmyGpuAdapterRequests += 1;
+          return null;
+        }
+      }
+    });
+  });
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
+  const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, width: rect.width, height: rect.height };
+  });
+  assert(Math.abs(closedToggle.left) < 1 && closedToggle.width === 30 && closedToggle.height === 112,
+    "Standalone collapsed sidebar tab must be slim, tall, and flush against the left edge.");
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => {
+    const button = document.querySelector("#settings-toggle")?.getBoundingClientRect();
+    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
+    return document.querySelector("#settings-drawer")?.dataset.open === "true" &&
+      button && panel && Math.abs(panel.left) < 1 && Math.abs(button.right - panel.right) < 1;
+  });
+  const headerGeometry = await page.locator(".header").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, width: rect.width, viewport: document.documentElement.clientWidth };
+  });
+  assert(Math.abs(headerGeometry.left) < 1 && Math.abs(headerGeometry.width - headerGeometry.viewport) < 1,
+    "Standalone header did not remain full-width while the settings drawer was open.");
+  const composerGeometry = await page.locator("#message-input").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width, viewport: document.documentElement.clientWidth };
+  });
+  const panelRight = await page.locator(".settings-drawer-panel").evaluate(element => element.getBoundingClientRect().right);
+  assert(composerGeometry.width > 200 && composerGeometry.right <= composerGeometry.viewport &&
+    composerGeometry.left >= panelRight - 1,
+    "Standalone chat composer was clipped by the open sidebar.");
+  await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
+  const consent = await page.locator(".diagnostics-consent").textContent();
+  const consentText = (consent || "").toLowerCase();
+  assert(consentText.includes("startup and model-loading stage names/status") &&
+    consentText.includes("webgpu api/adapter availability") &&
+    consentText.includes("configured cpu thread count") &&
+    consentText.includes("generation timing") &&
+    consentText.includes("not sent automatically"),
+    "Standalone inline diagnostics disclosure does not cover the information collected.");
+
+  let diagnosticsPromptShown = false;
+  const diagnosticsPromptHandler = async dialog => {
+    diagnosticsPromptShown = true;
+    await dialog.dismiss();
+  };
+  page.on("dialog", diagnosticsPromptHandler);
+  await page.locator(".diagnostics-toggle").click();
+  page.off("dialog", diagnosticsPromptHandler);
+  assert(!diagnosticsPromptShown, "Standalone diagnostics unexpectedly opened a confirmation prompt.");
+  const startupDiagnostics = await page.locator("#diagnostic-log").textContent();
+  assert(startupDiagnostics?.includes("Jimmy startup") &&
+    startupDiagnostics.includes("Startup environment") &&
+    startupDiagnostics.includes("Startup runtime configuration"),
+    "Standalone startup diagnostics were not added to the shared diagnostics log.");
+
+  await page.locator("#model-picker").setInputFiles({
+    name: "standalone-worker-smoke-test.gguf",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("GGUF")
+  });
+  let unexpectedDialog = "";
+  page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
+  await page.locator("#load-model").click();
+  await page.waitForFunction(() => {
+    const log = document.querySelector("#diagnostic-log")?.textContent || "";
+    return log.includes("Runtime handoff") || log.includes("Load failed");
+  }, null, { timeout: 30000 });
+  await page.waitForFunction(() => {
+    const log = document.querySelector("#diagnostic-log")?.textContent || "";
+    return log.includes("Wllama worker error: gguf_init_from_reader: failed to read header") || log.includes("Load failed");
+  }, null, { timeout: 30000 });
+
+  const diagnostics = await page.locator("#diagnostic-log").textContent();
+  const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
+  assert(gpuAdapterRequests === 0 &&
+    diagnostics?.includes("WebGPU adapter: Skipped; GPU acceleration is disabled"),
+    "Standalone CPU-only default unexpectedly requested a WebGPU adapter.");
+  assert(!unexpectedDialog, "Standalone loading asked for separate diagnostics consent.");
+  assert(diagnostics?.includes("Wllama constructor") && diagnostics.includes("Runtime handoff") &&
+    diagnostics.includes("Wllama worker error: gguf_init_from_reader: failed to read header"),
+    "Standalone file:// launch did not start the actual Wllama Blob worker.");
+  assert(diagnostics.includes("crossOriginIsolated") && diagnostics.includes('"n_threads":1'),
+    "Standalone file:// mode did not report its expected single-thread configuration.");
+  assert(pageErrors.length === 0, "Standalone browser page errors: " + pageErrors.join(" | "));
+  console.log("Standalone file:// browser smoke test passed.");
+  console.log("Verified embedded WebAssembly, full-width drawer header, inline unified diagnostics, classic Blob Worker startup, and single-thread fallback.");
+  console.log("The smoke test uses a truncated GGUF intentionally; model parsing is expected to fail.");
+} finally {
+  if (browser) await browser.close();
+}

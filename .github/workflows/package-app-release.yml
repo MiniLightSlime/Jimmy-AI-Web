@@ -5,18 +5,22 @@ on:
     inputs:
       tag:
         description: "Release tag to package"
-        required: true
+        required: false
         type: string
   push:
     branches:
       - main
     paths:
-      - CHANGELOG.md
       - assets/**
       - index.html
       - sw.js
       - manifest.webmanifest
       - _headers
+      - licenses/**
+      - wllama/**
+      - wllama-compat/**
+      - jimmy-icon*
+      - README-FIRST.txt
 
 permissions:
   contents: write
@@ -75,6 +79,9 @@ jobs:
             echo "::error::No changelog entry found for $TAG. Add a dated ## [$version] section before releasing."
             exit 1
           fi
+
+      - name: Verify public source and runtime-safety regressions
+        run: node Frontend/scripts/verify-runtime-safety.mjs
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

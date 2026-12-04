@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Jimmy">
+  <rect width="512" height="512" rx="112" fill="#101a13"/>
+  <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="#83c98d" stroke-width="14"/>
+  <path d="M316 112v218c0 73-39 112-111 112-41 0-77-15-104-43l58-63c13 14 26 21 42 21 22 0 34-12 34-37V112z" fill="#c4edc8"/>
+</svg>

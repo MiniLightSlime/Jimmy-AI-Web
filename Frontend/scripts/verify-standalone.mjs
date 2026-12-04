@@ -1,0 +1,149 @@
+import { readFile, stat, readdir } from "node:fs/promises";
+import path from "node:path";
+
+const dist = path.resolve("dist");
+const htmlPath = path.join(dist, "index.html");
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
+const appVersion = `v${packageInfo.version}`;
+const html = await readFile(htmlPath, "utf8");
+assert(html.length > 100_000, "Standalone HTML is unexpectedly small.");
+assert(html.includes('class="brand-mark"') && html.includes(">J</span>"), "Jimmy monogram is missing from the standalone HTML.");
+assert(html.includes('id="app-version"') && html.includes(`Jimmy ${appVersion}`),
+  "The standalone app must show its version beside Jimmy's name and in the browser title.");
+const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
+const welcomeIndex = html.indexOf('<div class="welcome"');
+assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
+  html.includes("Choose a model from either source below") &&
+  html.includes("SHA-256 checksums") &&
+  html.includes("After downloading, choose the GGUF file to load it."),
+  "The standalone app must keep model setup information in the sidebar.");
+assert(html.includes("border-left:0") && html.includes("border-radius:0 12px 12px 0"),
+  "The standalone app must render the collapsed drawer toggle as an attached tab.");
+assert(!/<script\b[^>]*\bsrc\s*=|<link\b[^>]*\bhref\s*=/i.test(html),
+  "Standalone HTML still contains an external script or stylesheet reference.");
+assert(/window\.JIMMY_WASM_DEFAULT\s*=\s*["']data:application\/wasm;base64,/i.test(html),
+  "Default WebAssembly data URL was not embedded.");
+assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.test(html),
+  "Compatibility WebAssembly data URL was not embedded.");
+assert(html.includes("Startup and model-loading diagnostics") &&
+  html.includes("Enable local diagnostics") &&
+  html.includes("Your opt-in choice is saved in this browser") &&
+  html.includes("not sent automatically") &&
+  html.includes('id="runtime-diagnostics-panel"') &&
+  html.includes('id="diagnostic-log"') &&
+  html.includes('id="runtime-diagnostics-toggle"') &&
+  html.includes("Jimmy startup") &&
+  html.includes("Startup environment") &&
+  html.includes("Startup runtime configuration") &&
+  html.includes("jimmyRuntimeDiagnosticsEnabled"),
+  "Startup, model-loading, and generation diagnostics must share one disclosed and persistent Settings control.");
+assert(!/<details[^>]*id="diagnostics"/.test(html),
+  "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
+assert(html.includes("penalty_repeat"), "Repeat penalty must use Wllama's penalty_repeat sampling option.");
+assert(html.includes("prompt tokens") && html.includes("shorten your message"),
+  "Prompt token budgeting and history trimming are missing.");
+assert(html.includes("GPU model loading failed and CPU fallback also failed") &&
+  html.includes("CPU fallback"),
+  "GPU-to-CPU model loading fallback is missing.");
+assert(html.includes("Conservative caps context at 4,096 tokens"),
+  "Conservative mode must reduce context memory while preserving higher tiers.");
+assert(html.includes('id="change-model"'),
+  "The replacement model picker control is missing from the standalone HTML.");
+// The in-memory transcript limit is covered by source-level runtime tests; comments are removed from the minified standalone bundle.
+assert(html.includes("Checking WebAssembly builds") && html.includes("Reusing cached validation from this page session"),
+  "Cached compatibility-aware preflight is missing.");
+// The standalone browser smoke test verifies the actual Blob Worker; minified local variable names are not asserted.
+assert(html.includes("classic-worker-ok"), "Classic Blob Worker test payload is missing.");
+assert(html.includes("Selected context") && html.includes("response tokens"), "Response sizing is missing from the standalone build.");
+assert(html.includes('id="gpu-acceleration"'), "GPU acceleration toggle is missing from the standalone build.");
+assert(html.includes("WebGPU is optional and disabled by default") &&
+  html.includes("integrated GPUs can be slower than CPU inference") &&
+  html.includes("Runtime mode:") &&
+  html.includes("jimmyGpuDefaultMigrationV043") &&
+  html.includes("WebGPU requested; actual GPU layer use is unreported") &&
+  html.includes("Skipped; GPU acceleration is disabled"),
+  "Standalone build must explain CPU-first GPU policy and report the selected inference backend.");
+assert(html.includes("requestAdapter()"), "WebGPU adapter detection is missing from the standalone build.");
+assert(html.includes("WebGPU requested; Wllama may offload supported layers automatically"), "GPU-enabled mode does not preserve Wllama automatic layer offload.");
+assert(html.includes("n_gpu_layers = 0") || html.includes("n_gpu_layers=0"), "CPU-only mode does not explicitly disable GPU layers.");
+assert(html.includes("restart required to apply"), "Runtime restart handling for GPU/context/batch changes is missing.");
+assert(html.includes("25%, 50%, or 100%"), "Distinct CPU resource profiles are missing.");
+assert(html.includes("approximate device-memory caps"), "Memory-aware CPU resource limits are missing.");
+assert(html.includes("internal microbatch at 64, 128") || html.includes("microbatch"), "Profile-specific microbatch limits are missing.");
+assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
+assert(html.includes("crossOriginIsolated") && html.includes("This launch does not expose cross-origin isolation and SharedArrayBuffer"),
+  "Browser threading capability detection is missing.");
+assert(html.includes("Response tier") &&
+  ["Quartz", "Amethyst", "Topaz", "Sapphire", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
+  !/<option\s+value="128"/.test(html) && html.includes('value="8192"'),
+  "Six gemstone response tiers (256–8,192 tokens) must be present, with no 128-token tier.");
+const expectedModelOptions = [
+  "LFM2.5-350M QAD · 219 MB",
+  "Qwen2.5-Coder-0.5B · 491 MB",
+  "LFM2.5-1.2B · 731 MB",
+  "OpenCoder-1.5B · 1.42 GB"
+];
+for (const id of ["huggingface-model-download", "github-model-download"]) {
+  const start = html.indexOf(`<select class="model-download-select" id="${id}"`);
+  const end = html.indexOf("</select>", start);
+  const menu = html.slice(start, end);
+  const positions = expectedModelOptions.map(option => menu.indexOf(option));
+  assert(start >= 0 && end > start && positions.every((position, index) =>
+    position >= 0 && (index === 0 || position > positions[index - 1])),
+  id + " must list all four models from smallest to largest.");
+}
+assert(html.includes("data-model-download-source") &&
+  html.includes("OpenCoder-1.5B-Instruct.Q4_K_M.gguf") &&
+  html.includes("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"),
+  "Hugging Face and GitHub model download menus are incomplete.");
+assert(html.includes("document.createTextNode") &&
+  html.includes("code-block-toolbar") &&
+  html.includes(".code-block") &&
+  html.includes("115% 105%"),
+  "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
+assert(html.includes("OpenCoder has a native 4,096-token context") &&
+  html.includes("Sapphire response tier"),
+  "OpenCoder's native context limit must be explained in the standalone app.");
+assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
+
+const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
+assert(projectLicense.includes("GNU GENERAL PUBLIC LICENSE") && projectLicense.includes("Version 3"),
+  "The packaged Jimmy GPLv3 project license is invalid.");
+
+const lfmLicensePath = path.join(dist, "licenses/LFM-OPEN-LICENSE.txt");
+const lfmLicense = await readFile(lfmLicensePath, "utf8");
+const lfmLicenseInfo = await stat(lfmLicensePath);
+assert(lfmLicenseInfo.size > 5_000, "The full LFM Open License was not packaged.");
+assert(lfmLicense.includes("LFM Open License v1.0"), "The packaged LFM license text is invalid.");
+const openCoderLicensePath = path.join(dist, "licenses/OpenCoder-INF-License.txt");
+const openCoderLicense = await readFile(openCoderLicensePath, "utf8");
+assert((await stat(openCoderLicensePath)).size > 1000 && /license/i.test(openCoderLicense),
+  "The packaged OpenCoder INF license text is invalid.");
+const qwenLicense = await readFile(path.join(dist, "licenses/Qwen-Apache-2.0-LICENSE.txt"), "utf8");
+assert(qwenLicense.includes("Apache License") && qwenLicense.includes("Version 2.0"),
+  "The packaged Qwen Apache 2.0 license text is invalid.");
+
+for (const required of [
+  "licenses/JIMMY-GPL-3.0.txt",
+  "licenses/WLLAMA-MIT-LICENSE.txt",
+  "licenses/LLAMA-CPP-MIT-LICENSE.txt",
+  "licenses/OpenCoder-INF-License.txt",
+  "licenses/Qwen-Apache-2.0-LICENSE.txt",
+  "licenses/THIRD-PARTY-NOTICES.txt",
+]) {
+  const info = await stat(path.join(dist, required));
+  assert(info.size > 0, "Required license file is missing or empty: " + required);
+}
+
+const rootFiles = await readdir(dist);
+assert(rootFiles.includes("index.html") && rootFiles.includes("licenses"),
+  "Standalone package is missing required top-level entries.");
+assert(!rootFiles.includes("models"), "Model weights must remain separate downloads.");
+console.log("Standalone package verification passed.");
+console.log("HTML size: " + (Buffer.byteLength(html) / 1024 / 1024).toFixed(1) + " MiB");
+console.log("Model weights are separate downloads.");

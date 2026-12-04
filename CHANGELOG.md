@@ -1,3 +1,25 @@
+## [0.4.8] - 2026-12-04
+
+### Added
+- Publish the complete frontend source, build scripts, automated tests, model documentation, and GPLv3 license in the public repository.
+- Read GGUF metadata to identify model families and native context lengths, preventing a renamed OpenCoder file from bypassing its 4,096-token context limit.
+- Add adaptive memory ceilings for context, batch, microbatch, and worker counts across every resource profile.
+- Warn before loading very large model files on devices with a low or unavailable memory estimate.
+
+### Improved
+- Preserve the local-model-ready status after a generation error when the model runtime is still loaded.
+- Extract stream reading and batching into testable helpers, with regression checks for cancellation and partial-response retention.
+- Make GitHub Pages rebuild the deployed static app from the public source tree.
+- Replace stale PWA and standalone release-tag defaults with version-derived tags.
+
+### Verification
+- Add runtime tests for low-memory and unknown-memory configurations, large-model safeguards, GGUF metadata detection, stream cancellation, and batching.
+- Update browser regression checks for the new memory ceilings and keep PWA/standalone packaging checks in CI.
+
+### Notes
+- Model weights remain separate downloads; inference and conversation processing stay in the browser.
+- The public repository now contains the corresponding Jimmy source and build scripts. Internal privacy-audit notes and private repository history are not included.
+
 ## [0.4.7] - 2026-12-04
 
 ### Added

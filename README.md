@@ -1,32 +1,57 @@
-# Jimmy AI Web
+# Jimmy AI
 
-This repository hosts the compiled static web distribution of Jimmy AI.
+Jimmy is a local-first AI assistant that runs GGUF language models in the browser using Wllama and WebAssembly.
 
-The browser application runs GGUF models locally using WebAssembly. Model
-weights are separate downloads. The model mirror release contains four
-models, sorted from smallest to largest:
+**This is now the public source repository and the GitHub Pages distribution repository.** It contains the frontend source, build scripts, tests, documentation, license, and the compiled app served from the repository root. The internal privacy-audit document and private development history are not included.
+
+## Browser app
+
+Jimmy runs locally in a supported browser. Model weights are separate downloads; users choose a downloaded GGUF file through the browser's file picker. The file is read locally and is not uploaded by Jimmy.
+
+Available models, smallest to largest:
 
 - LFM2.5-350M QAD Q4_0 — about 219 MB
 - Qwen2.5-Coder-0.5B-Instruct Q4_K_M — about 491 MB
 - LFM2.5-1.2B-Instruct Q4_K_M — about 731 MB
 - OpenCoder-1.5B-Instruct Q4_K_M — about 1.42 GB
 
-Each is available from its upstream Hugging Face repository and as a secondary
-GitHub Release mirror:
+Hugging Face is the upstream source; GitHub Release assets are secondary mirrors. See Model/README.md for model revisions, checksums, and license information.
 
-- [Jimmy model mirrors](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/tag/jimmy-models-v1)
+Response tiers are Quartz (256), Amethyst (512), Topaz (1,024), Sapphire (2,048), Emerald (4,096), and Ruby (8,192) tokens. A model's native context and the browser's estimated memory place an upper bound on the effective response size.
 
-The mirror release includes the applicable model license texts and SHA-256
-checksums. The Liquid AI models use the LFM Open License v1.0, OpenCoder uses
-Infly's custom INF license, and Qwen2.5-Coder uses Apache License 2.0.
-Chat inference and conversation content remain in the browser.
+## Memory and performance
 
-This repository contains the deployable application and model mirror release
-assets only. It does not contain Jimmy's development source files.
+Jimmy applies context, batch, microbatch, and worker limits in all resource profiles. The browser's navigator.deviceMemory value is a coarse estimate of total device memory, not a measurement of free RAM. When the estimate is unavailable, Jimmy uses conservative defaults. Large model files on lower-memory devices receive stricter runtime limits and a warning before loading.
 
-For GitHub Pages, select **Settings → Pages → Deploy from a branch**,
-then choose **main** and **/(root)**.
+OpenCoder's native 4,096-token context is read from GGUF metadata when available, so renaming the file does not bypass its Sapphire response cap. The filename is only a fallback if the GGUF metadata is unavailable.
 
-## Project documentation
+WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimmy shuts down that attempt and retries in CPU-only mode. Multi-threaded WebAssembly requires cross-origin isolation and SharedArrayBuffer; the service worker supplies isolation headers for controlled navigation responses on GitHub Pages.
 
-- [Release changelog](CHANGELOG.md)
+## Privacy
+
+- Model inference and conversation processing happen in the browser; there is no hosted inference API.
+- Jimmy can read only the GGUF file explicitly selected by the user. It does not scan the filesystem or execute shell commands.
+- Conversation content is kept in page memory and clears when the page is reloaded or closed.
+- Diagnostics are opt-in, remain local to the page, and are not sent automatically. Copying diagnostics requires a confirmation prompt; the disclosed data excludes conversation text, prompts, model contents, browser identity, and device identifiers.
+- GitHub Pages and other static hosts may log ordinary website request metadata.
+
+## Development
+
+Requirements: Node.js 22 and npm. From Frontend, run npm ci, npm run patch:wllama-worker, and npm run dev.
+
+Run npm run verify:prompts, npm run verify:model-presets, and npm run verify:runtime-safety before building. npm run build also runs prompt and runtime-safety checks automatically.
+
+The runtime-safety tests cover memory ceilings, large-model warnings, GGUF metadata detection, stream cancellation, partial-response retention, and stream batching. Browser workflows verify the PWA and standalone packages. Real-model inference checks are available as a manual GitHub Actions workflow; those checks confirm loading and non-empty output, not response quality.
+
+## Build and publishing
+
+- Build and publish Jimmy GitHub Pages site rebuilds the app from Frontend, runs verification, and synchronizes the generated static site into the repository root. GitHub Pages continues to deploy from main / (root).
+- Package Jimmy PWA for GitHub Pages creates a versioned installable PWA archive.
+- Package Jimmy Standalone creates a single-file HTML package.
+- Package Jimmy AI Web release packages the current static app together with the public source tree and publishes the version from CHANGELOG.md.
+
+The root static files are generated output. Make application changes in Frontend; do not edit the compiled root bundle directly.
+
+## License
+
+Jimmy's project source is licensed under GNU GPL v3.0; see LICENSE. Wllama, llama.cpp, downloaded model weights, and other third-party components have separate licenses. Their notices are retained with the distribution.

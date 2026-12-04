@@ -1,0 +1,154 @@
+import { readFile, readdir, stat } from "node:fs/promises";
+import path from "node:path";
+
+const dist = path.resolve("dist");
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
+const appVersion = `v${packageInfo.version}`;
+const html = await readFile(path.join(dist, "index.html"), "utf8");
+const manifest = JSON.parse(await readFile(path.join(dist, "manifest.webmanifest"), "utf8"));
+const worker = await readFile(path.join(dist, "sw.js"), "utf8");
+const assetFiles = await readdir(path.join(dist, "assets"));
+const scripts = await Promise.all(assetFiles.filter(file => file.endsWith(".js"))
+  .map(file => readFile(path.join(dist, "assets", file), "utf8")));
+const stylesheets = await Promise.all(assetFiles.filter(file => file.endsWith(".css"))
+  .map(file => readFile(path.join(dist, "assets", file), "utf8")));
+const runtime = scripts.join("\n");
+const styles = stylesheets.join("\n");
+
+assert(manifest.display === "standalone", "PWA manifest does not request standalone display.");
+assert(manifest.start_url === "./" && manifest.scope === "./", "PWA manifest scope/start URL is incorrect.");
+assert(html.includes('rel="manifest"'), "PWA manifest is not linked from index.html.");
+assert(html.includes("jimmy-icon.svg") && html.includes("brand-mark"), "Jimmy brand mark is missing.");
+assert(html.includes('id="app-version"') && html.includes(`Jimmy ${appVersion}`),
+  "The app version must appear beside Jimmy's name and in the browser title.");
+const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
+const welcomeIndex = html.indexOf('<div class="welcome"');
+assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
+  html.includes("Choose a model from either source below") &&
+  html.includes("SHA-256 checksums") &&
+  html.includes("After downloading, choose the GGUF file to load it."),
+  "Model source guidance, licenses/checksums, and file-loading instructions must live in the sidebar information section.");
+assert(html.includes("JIMMY_WASM_DEFAULT") && html.includes("JIMMY_WASM_COMPAT"),
+  "WebAssembly runtime URLs are not configured.");
+
+const icon = manifest.icons?.find(item => item.src === "./jimmy-icon.svg" && item.type === "image/svg+xml");
+const icon192 = manifest.icons?.find(item => item.src === "./jimmy-icon-192.png" && item.sizes === "192x192" && item.type === "image/png");
+const icon512 = manifest.icons?.find(item => item.src === "./jimmy-icon-512.png" && item.sizes === "512x512" && item.type === "image/png");
+assert(icon && icon.sizes === "any" && icon192 && icon512, "Manifest must provide SVG plus 192x192 and 512x512 PNG icons.");
+const iconSvg = await readFile(path.join(dist, "jimmy-icon.svg"), "utf8");
+assert(iconSvg.includes("<svg") && iconSvg.includes("<path"), "Jimmy SVG icon is missing its monogram.");
+for (const [filename, expected] of [["jimmy-icon-192.png", 192], ["jimmy-icon-512.png", 512]]) {
+  const bytes = await readFile(path.join(dist, filename));
+  assert(bytes.toString("hex", 0, 8) === "89504e470d0a1a0a", filename + " is not a PNG.");
+  assert(bytes.readUInt32BE(16) === expected && bytes.readUInt32BE(20) === expected,
+    filename + " has incorrect pixel dimensions.");
+}
+
+assert(worker.includes("Cross-Origin-Opener-Policy") && worker.includes("Cross-Origin-Embedder-Policy"),
+  "Offline navigation responses do not restore cross-origin isolation headers.");
+assert(worker.includes("cache.addAll") && worker.includes('request.mode === "navigate"'),
+  "Service worker does not precache and serve the offline app shell.");
+assert(worker.includes("wllama/wasm/wllama.wasm") && worker.includes("wllama-compat/wasm/wllama.wasm"),
+  "Service worker does not precache both WebAssembly runtimes.");
+assert(html.includes("model-picker"), "Local GGUF file selection is missing.");
+assert(html.includes('id="runtime-diagnostics-panel"') &&
+  html.includes('id="diagnostic-log"') &&
+  html.includes('id="runtime-diagnostics-toggle"') &&
+  html.includes("Enable local diagnostics") &&
+  html.includes("Startup and model-loading diagnostics") &&
+  html.includes("Your opt-in choice is saved in this browser") &&
+  html.includes("not sent automatically"),
+  "Startup, loading, and generation diagnostics must share one clearly disclosed Settings control.");
+assert(!/<details[^>]*id="diagnostics"/.test(html),
+  "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
+assert(html.indexOf('<header class="header">') < html.indexOf('<aside class="settings-drawer"') &&
+  html.indexOf('<header class="header">') < html.indexOf('<div class="app-screen">'),
+  "The top header must sit outside the drawer and main content so it can span the viewport.");
+assert(runtime.includes("penalty_repeat"),
+  "Repeat penalty must use Wllama's penalty_repeat sampling option.");
+assert(runtime.includes("top_p"),
+  "Model-specific Top-p sampling must be included in Wllama generation options.");
+assert(runtime.includes("WebGPU requested; Wllama may offload supported layers automatically") &&
+  runtime.includes("CPU fallback") &&
+  runtime.includes("Skipped; GPU acceleration is disabled") &&
+  runtime.includes("Runtime mode:"),
+  "GPU policy must avoid unused adapter requests, retain CPU fallback, and identify the backend in generation diagnostics.");
+assert(html.includes("WebGPU is optional and disabled by default") &&
+  html.includes("integrated GPUs can be slower than CPU inference"),
+  "The GPU setting must explain that WebGPU may underperform CPU and is disabled by default.");
+const expectedModelOptions = [
+  "LFM2.5-350M QAD · 219 MB",
+  "Qwen2.5-Coder-0.5B · 491 MB",
+  "LFM2.5-1.2B · 731 MB",
+  "OpenCoder-1.5B · 1.42 GB"
+];
+for (const id of ["huggingface-model-download", "github-model-download"]) {
+  const start = html.indexOf(`<select class="model-download-select" id="${id}"`);
+  const end = html.indexOf("</select>", start);
+  const menu = html.slice(start, end);
+  const positions = expectedModelOptions.map(option => menu.indexOf(option));
+  assert(start >= 0 && end > start && positions.every((position, index) =>
+    position >= 0 && (index === 0 || position > positions[index - 1])),
+  id + " must list all four models from smallest to largest.");
+}
+assert(html.includes("data-model-download-source") &&
+  html.includes("OpenCoder-1.5B-Instruct.Q4_K_M.gguf") &&
+  html.includes("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"),
+  "Hugging Face and GitHub model download menus are incomplete.");
+assert(runtime.includes("document.createTextNode") &&
+  runtime.includes("code-block-toolbar"),
+  "Assistant Markdown and safe code-block rendering are missing.");
+assert(styles.includes("border-left:0") && styles.includes("border-radius:0 12px 12px 0"),
+  "The collapsed sidebar toggle must be attached to the viewport edge.");
+assert(styles.includes("width:30px") && styles.includes("height:112px"),
+  "The collapsed sidebar tab must use the slimmer 30px by 112px dimensions.");
+assert(styles.includes(".app-info") && styles.includes(".info-link-list"),
+  "The sidebar information section styling is missing.");
+assert(styles.includes(".code-block") && styles.includes("radial-gradient") && styles.includes("115% 105%"),
+  "Code-block styling and the expanded crystal gradient are missing.");
+assert(runtime.includes("OpenCoder has a native 4,096-token context") &&
+  runtime.includes("Sapphire response tier"),
+  "OpenCoder's native context limit must be explained in the browser app.");
+assert(html.includes("Response tier") &&
+  ["Quartz", "Amethyst", "Topaz", "Sapphire", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
+  !/<option\s+value="128"/.test(html) && html.includes('value="8192"'),
+  "Six gemstone response tiers (256–8,192 tokens) must be present, with no 128-token tier.");
+const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
+assert(projectLicense.includes("GNU GENERAL PUBLIC LICENSE") && projectLicense.includes("Version 3"),
+  "Jimmy's GPLv3 project license is missing from the PWA package.");
+const modelLicense = await readFile(path.join(dist, "licenses/LFM-OPEN-LICENSE.txt"), "utf8");
+assert(modelLicense.includes("LFM Open License v1.0"), "The LFM model license is missing.");
+const openCoderLicense = await readFile(path.join(dist, "licenses/OpenCoder-INF-License.txt"), "utf8");
+assert(openCoderLicense.length > 1000 && /license/i.test(openCoderLicense),
+  "The separate OpenCoder INF license is missing.");
+const qwenLicense = await readFile(path.join(dist, "licenses/Qwen-Apache-2.0-LICENSE.txt"), "utf8");
+assert(qwenLicense.includes("Apache License") && qwenLicense.includes("Version 2.0"),
+  "The separate Qwen Apache 2.0 license is missing.");
+
+
+const root = await readdir(dist);
+assert(root.includes("index.html") && root.includes("sw.js"),
+  "PWA deployment root is incomplete.");
+assert(!root.includes("models"), "PWA site must not bundle the 731 MB model file.");
+
+const assets = [];
+async function walk(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) await walk(full);
+    else assets.push(full);
+  }
+}
+await walk(dist);
+for (const file of assets) {
+  const info = await stat(file);
+  assert(info.size <= 25 * 1024 * 1024, "Unexpectedly large GitHub Pages deployment file: " + path.relative(dist, file));
+}
+console.log("PWA site verification passed.");
+console.log("Files: " + assets.length);
+console.log("Original Jimmy SVG app icon is validated.");
+console.log("Every file is within Cloudflare Pages' 25 MiB direct-upload limit.");
