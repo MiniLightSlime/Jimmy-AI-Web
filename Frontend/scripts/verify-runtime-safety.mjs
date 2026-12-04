@@ -11,8 +11,8 @@ function makeGguf(entries){const parts=[new TextEncoder().encode("GGUF"),u32(3),
 function asFile(bytes){return{size:bytes.length,slice(a,b){return new Blob([bytes.slice(a,b)]);}};}
 const fourB=buildPerformanceConfig({responseTokens:8192,profile:"balanced",cores:8,memory:4,multithreadingAvailable:true});
 const fourP=buildPerformanceConfig({responseTokens:8192,profile:"performance",cores:8,memory:4,multithreadingAvailable:true});
-assert.deepEqual([fourB.config.n_ctx,fourB.config.n_batch,fourB.config.n_ubatch,fourB.config.n_threads],[4096,128,64,2]);
-assert.deepEqual([fourP.config.n_ctx,fourP.config.n_batch,fourP.config.n_ubatch,fourP.config.n_threads],[4096,128,64,2]);
+assert.deepEqual([fourB.config.n_ctx,fourB.config.n_batch,fourB.config.n_ubatch,fourB.config.n_threads],[4096,128,64,4]);
+assert.deepEqual([fourP.config.n_ctx,fourP.config.n_batch,fourP.config.n_ubatch,fourP.config.n_threads],[4096,128,64,4]);
 const eight=buildPerformanceConfig({responseTokens:8192,profile:"performance",cores:8,memory:8,multithreadingAvailable:true});
 assert.deepEqual([eight.config.n_ctx,eight.config.n_batch,eight.config.n_ubatch,eight.config.n_threads],[8192,256,128,4]);
 const unknown=buildPerformanceConfig({responseTokens:8192,profile:"performance",cores:8,memory:null,multithreadingAvailable:true});

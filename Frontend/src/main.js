@@ -260,15 +260,6 @@ let activeRuntimeBackend = null;
 let webGPUAdapterAvailable = false;
 let wasmPreflightPromise = null;
 
-function getResponseRuntimeConfig() {
-  const responseTokens = generationSettings.maxTokens;
-  // Reserve context for the system prompt and recent conversation. Context and
-  // batch are initialization-time Wllama settings, so changing either reloads.
-  const n_ctx = responseTokens >= 8192 ? 16384 : responseTokens >= 4096 ? 8192 : responseTokens >= 2048 ? 4096 : 2048;
-  const n_batch = responseTokens >= 2048 ? 512 : responseTokens >= 1024 ? 256 : 128;
-  return { n_ctx, n_batch };
-}
-
 function getEffectiveResponseLimit() {
   const activeContext = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
   const responseSpace = Math.max(128, activeContext - 1024);

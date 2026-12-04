@@ -96,3 +96,18 @@ jobs:
             git commit -m "Build Jimmy v$VERSION for GitHub Pages"
             git push
           fi
+
+      - name: Dispatch application release if this version is not published
+        if: github.ref == "refs/heads/main"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./Frontend/package.json').version")"
+          TAG="v$VERSION"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; no new release is needed."
+          else
+            gh workflow run package-app-release.yml --repo "$GITHUB_REPOSITORY" --ref main --field "tag=$TAG"
+          fi

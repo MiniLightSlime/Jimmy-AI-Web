@@ -3,7 +3,7 @@ export function getResponseRuntimeConfig(tokens,native=null){const t=Number(toke
 export function getMemorySafetyLimits(memoryGB,modelSizeBytes=0){const m=Number(memoryGB),known=Number.isFinite(m)&&m>0;let l;
 if(!known)l={memoryClass:"unknown",maxContext:4096,maxBatch:128,maxMicrobatch:64,maxThreads:2};
 else if(m<=2)l={memoryClass:"low",maxContext:2048,maxBatch:64,maxMicrobatch:32,maxThreads:1};
-else if(m<=4)l={memoryClass:"moderate",maxContext:4096,maxBatch:128,maxMicrobatch:64,maxThreads:2};
+else if(m<=4)l={memoryClass:"moderate",maxContext:4096,maxBatch:128,maxMicrobatch:64,maxThreads:4};
 else l={memoryClass:"higher",maxContext:8192,maxBatch:256,maxMicrobatch:128,maxThreads:4};
 const large=Number(modelSizeBytes)>=1e9;if((l.memoryClass==="unknown"||m<=4)&&large)l={...l,maxContext:Math.min(l.maxContext,2048),maxBatch:Math.min(l.maxBatch,64),maxMicrobatch:Math.min(l.maxMicrobatch,32),maxThreads:Math.min(l.maxThreads,1),largeModelAdjusted:true};else l={...l,largeModelAdjusted:false};
 return{...l,reportedMemory:known?m:null};}
