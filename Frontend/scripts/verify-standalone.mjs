@@ -106,9 +106,10 @@ assert(html.includes("document.createTextNode") &&
   html.includes(".code-block") &&
   html.includes("115% 105%"),
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
-assert(html.includes("OpenCoder has a native 4,096-token context") &&
-  html.includes("Sapphire response tier"),
-  "OpenCoder's native context limit must be explained in the standalone app.");
+assert(html.includes("Native context:") &&
+  html.includes("Device-memory limits may select a smaller runtime context") &&
+  html.includes("OpenCoder model card (4K sequence length)"),
+  "Model-native context and the separate device-memory runtime limit must be explained in the standalone app.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
