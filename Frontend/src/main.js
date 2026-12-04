@@ -332,32 +332,52 @@ function saveGenerationSettings() {
 }
 
 function applyModelGenerationPreset(modelFile) {
-  const preset = getModelGenerationPreset(modelFile?.name);
+  const preset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
+    getModelGenerationPreset(modelFile?.name);
   if (!preset) {
-    generationPresetNote.textContent = "No recommended preset is registered for this model. Existing generation settings were kept.";
-    addDiagnostic("Generation preset", "No matching model preset; existing settings retained");
+    generationSettings = {
+      ...generationSettings,
+      temperature: 0.7,
+      topK: 40,
+      topP: 0.9,
+      repeatPenalty: 1.05,
+      maxTokens: 1024
+    };
+    saveGenerationSettings();
+    updateGenerationControls();
+    generationPresetNote.textContent = "No verified preset is registered for this GGUF. Jimmy is using conservative general-purpose defaults; model-specific recommendations are unavailable.";
+    addDiagnostic("Generation preset", "No matching model preset; conservative fallback applied");
     return false;
   }
 
-  generationSettings = { ...generationSettings, ...preset.settings };
+  generationSettings = {
+    ...generationSettings,
+    ...preset.settings,
+    maxTokens: preset.maxOutputTokens
+  };
   saveGenerationSettings();
   updateGenerationControls();
-  const templateNote = preset.chatTemplateKwargs ? " The model's reasoning mode is also configured automatically." : "";
-  generationPresetNote.textContent = "Automatically applied " + preset.label + " settings from " + preset.source + ". You can adjust them manually; selecting another model applies its preset." + templateNote;
-  addDiagnostic("Generation preset applied", preset.label, preset.settings);
+  const templateNote = preset.chatTemplateKwargs ? " Its reasoning mode is also configured automatically." : "";
+  const outputNote = preset.outputTokensSource
+    ? " Model output target: " + preset.maxOutputTokens.toLocaleString() + " tokens (" + preset.outputTokensSource + ")."
+    : "";
+  generationPresetNote.textContent = "Automatically applied " + preset.label + " settings from " + preset.source + "." +
+    outputNote + " Device-memory limits may reduce the effective context and reply length." +
+    " Sampling controls remain adjustable." + templateNote;
+  addDiagnostic("Generation preset applied", preset.label, {
+    ...preset.settings,
+    maxOutputTokens: preset.maxOutputTokens,
+    contextLength: preset.contextLength
+  });
   return true;
 }
-
 function updateGenerationSetting(key, value) {
-  if (key === "maxTokens" && isOpenCoderModelSelected()) value = Math.min(Number(value), 2048);
   if (key === "topP") value = clampNumber(value, 0.05, 1, 1);
   generationSettings[key] = value;
-  updateCrystalTheme();
   saveGenerationSettings();
   updateGenerationControls();
   updatePerformanceUI();
 }
-
 function setStatus(message, state = "loading") {
   statusElement.textContent = message;
   statusElement.dataset.state = state;
@@ -584,7 +604,7 @@ function addMessage(text, role) {
 function getLoadErrorMessage(error) {
   const message = error?.message || String(error || "The model could not be loaded.");
   if (error?.name === "RangeError" || /out of memory|memory access out of bounds|allocation failed|failed to allocate|cannot allocate/i.test(message)) {
-    return "The browser appears to have run out of memory while loading or running this model. Choose a smaller GGUF model, close other tabs and applications, use Conservative mode, lower the response tier, and reload Jimmy before trying again.";
+    return "The browser appears to have run out of memory while loading or running this model. Choose a smaller GGUF model, close other tabs and applications, switch to Conservative mode, and reload Jimmy before trying again.";
   }
   return message;
 }
@@ -624,6 +644,8 @@ async function loadModel() {
     await runPreflightChecks();
     if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
 
+    // Apply this model's preset before runtime sizing, not after load.
+    applyModelGenerationPreset(selectedModel);
     const performance = getPerformanceConfig();
     const modelPreset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
       getModelGenerationPreset(selectedModel?.name);
@@ -678,10 +700,7 @@ async function loadModel() {
     engine = loadResult.engine;
     activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU };
     activeRuntimeBackend = loadResult.backend;
-    if (selectedModel !== loadedModelFile) {
-      applyModelGenerationPreset(selectedModel);
-      loadedModelFile = selectedModel;
-    }
+
     attemptEngine = null;
     updatePerformanceUI();
     addDiagnostic("Model load", "Promise resolved");
@@ -1067,13 +1086,18 @@ generationTemperature.addEventListener("change", () => updateGenerationSetting("
 generationTopK.addEventListener("change", () => updateGenerationSetting("topK", clampInteger(generationTopK.value, 1, 100, 50)));
 generationTopP.addEventListener("change", () => updateGenerationSetting("topP", clampNumber(generationTopP.value, 0.05, 1, 1)));
 generationRepeat.addEventListener("change", () => updateGenerationSetting("repeatPenalty", clampNumber(generationRepeat.value, 1, 2, 1.05)));
-updateGenerationSetting("maxTokens", generationSettings.maxTokens);
+crystalThemeSelect.value = selectedCrystalTheme;
+crystalThemeSelect.addEventListener("change", () => {
+  selectedCrystalTheme = Object.hasOwn(CRYSTAL_THEMES, crystalThemeSelect.value)
+    ? crystalThemeSelect.value
+    : "amethyst";
+  try { localStorage.setItem(CRYSTAL_THEME_STORAGE_KEY, selectedCrystalTheme); } catch {}
+  updateCrystalTheme();
+});
+updateCrystalTheme();
+updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
 updatePerformanceUI();
-
-responseLevel.addEventListener("change", () => {
-  updateGenerationSetting("maxTokens", clampInteger(responseLevel.value, 256, 8192, 1024));
-});
 
 clearButton.addEventListener("click", () => {
   if (isGenerating) return;
