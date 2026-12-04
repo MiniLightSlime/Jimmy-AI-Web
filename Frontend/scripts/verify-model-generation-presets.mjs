@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { getModelGenerationPreset } from "../src/model-generation-presets.js";
+import { createSamplingOptions } from "../src/sampling-options.js";
+
+const cases = [
+  ["LFM2.5-350M-QAD-Q4_0.gguf", { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 }],
+  ["qwen2.5-coder-0.5b-instruct-q4_k_m.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 }],
+  ["LFM2.5-1.2B-Instruct-Q4_K_M.gguf", { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 }],
+  ["OpenCoder-1.5B-Instruct.Q4_K_M.gguf", { temperature: 0, topK: 1, topP: 1, repeatPenalty: 1 }]
+];
+
+for (const [filename, expectedSettings] of cases) {
+  const preset = getModelGenerationPreset(filename);
+  assert.ok(preset, "Missing generation preset for " + filename);
+  assert.deepEqual(preset.settings, expectedSettings, "Incorrect settings for " + filename);
+}
+
+assert.equal(getModelGenerationPreset("unrecognized-model.gguf"), null);
+assert.deepEqual(
+  createSamplingOptions({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 }),
+  { temperature: 0.7, top_k: 20, top_p: 0.8, penalty_repeat: 1.05 }
+);
+
+console.log("Model generation preset verification passed (4 model presets and top-p sampling).");
