@@ -118,7 +118,7 @@ After a supported model finishes loading, Jimmy automatically applies the upstre
 
 Liquid AI publishes temperature 0.1, top-k 50, and repetition penalty 1.05 for both LFM2.5 models; top-p is left at 1.0 because the model card does not specify a top-p filter. Qwen's generation configuration specifies temperature 0.7, top-k 20, top-p 0.8, and repetition penalty 1.05. OpenCoder's official inference example uses greedy decoding (do_sample=false); Jimmy represents that in llama.cpp/Wllama with temperature 0, top-k 1, and no top-p filtering or repetition penalty. K2-Horizon and MiniCPM5 sampling values follow their published Think/reasoning recommendations; top-k 40 and repeat penalty 1.0 are neutral runtime values where the model cards do not specify alternatives.
 
-Wllama supports `chat_template_kwargs`; Jimmy passes K2-Horizon's high reasoning effort and MiniCPM5's Think-mode flag on each generation request. The models' full published context lengths are not the same as Jimmy's runtime allocation.
+Wllama supports per-request `chat_template_kwargs`, and Jimmy enables Wllama's reasoning parser at model load so reasoning tokens are separated from final-answer output. Jimmy passes K2-Horizon's high reasoning effort and MiniCPM5's Think-mode flag on each generation request. The models' full published context lengths are not the same as Jimmy's runtime allocation.
 
 ## Distribution and licenses
 
