@@ -6,7 +6,7 @@ import { systemPrompt } from "../src/prompts.js";
 
 const tokenizeWords = async text => text.trim().split(/\s+/).filter(Boolean);
 const profiles = [
-  { name: "2 GB LFM target is constrained by memory", memory: 2, requested: 512, native: 32768, expectedContext: 2048, expectedResponse: 384 },
+  { name: "2 GB LFM target is constrained by memory", memory: 2, requested: 2048, native: 32768, expectedContext: 2048, expectedResponse: 384 },
   { name: "2 GB K2 target is constrained by memory", memory: 2, requested: 32768, native: 131072, expectedContext: 2048, expectedResponse: 384 },
   { name: "4 GB LFM target uses remaining context budget", memory: 4, requested: 2048, native: 32768, expectedContext: 3072, expectedResponse: 1408 },
   { name: "8 GB Qwen target is constrained by runtime context", memory: 8, requested: 8192, native: 32768, expectedContext: 8192, expectedResponse: 6528 },
