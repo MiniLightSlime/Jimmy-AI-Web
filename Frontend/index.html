@@ -58,7 +58,7 @@
                     <label>Repeat penalty <input id="generation-repeat" type="number" min="1" max="2" step="0.05"></label>
                   </div>
                   <p class="performance-summary" id="generation-summary"></p>
-                  <p class="performance-note" id="generation-preset-note">Recommended settings apply when a supported model loads. Manual adjustments remain available.</p>
+                  <p class="performance-note" id="generation-preset-note">Each supported model automatically receives its own generation and context preset when loaded. Sampling controls remain adjustable; device-memory limits may reduce the effective context and reply length.</p>
                 </div>
               </section>
               <section class="runtime-diagnostics" aria-label="Diagnostics">
@@ -170,14 +170,14 @@
         <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
       </div>
       <div class="composer-options">
-        <label class="response-label" for="response-level">Response tier</label>
-        <select id="response-level" class="response-level" aria-label="Maximum response tier">
-          <option value="256">Quartz</option>
-          <option value="512">Amethyst</option>
-          <option value="1024">Topaz</option>
-          <option value="2048">Sapphire</option>
-          <option value="4096">Emerald</option>
-          <option value="8192">Ruby</option>
+        <label class="response-label" for="crystal-theme">Gemstone theme</label>
+        <select id="crystal-theme" class="response-level" aria-label="Jimmy color theme">
+          <option value="quartz">Quartz</option>
+          <option value="amethyst">Amethyst</option>
+          <option value="sapphire">Sapphire</option>
+          <option value="topaz">Topaz</option>
+          <option value="emerald">Emerald</option>
+          <option value="ruby">Ruby</option>
         </select>
         <span id="response-note" class="response-note" hidden></span>
       </div>
