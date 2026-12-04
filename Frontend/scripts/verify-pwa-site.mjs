@@ -83,6 +83,8 @@ assert(html.includes("WebGPU is optional and disabled by default") &&
 const expectedModelOptions = [
   "LFM2.5-350M QAD · 219 MB",
   "Qwen2.5-Coder-0.5B · 491 MB",
+  "K2-Horizon-0.9B · 666 MB",
+  "MiniCPM5-1B · 688 MB",
   "LFM2.5-1.2B · 731 MB",
   "OpenCoder-1.5B · 1.42 GB"
 ];
@@ -93,14 +95,16 @@ for (const id of ["huggingface-model-download", "github-model-download"]) {
   const positions = expectedModelOptions.map(option => menu.indexOf(option));
   assert(start >= 0 && end > start && positions.every((position, index) =>
     position >= 0 && (index === 0 || position > positions[index - 1])),
-  id + " must list all four models from smallest to largest.");
+  id + " must list all six models from smallest to largest.");
 }
 assert(html.includes("data-model-download-source") &&
   html.includes("OpenCoder-1.5B-Instruct.Q4_K_M.gguf") &&
   html.includes("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"),
   "Hugging Face and GitHub model download menus are incomplete.");
-assert(runtime.includes("The active context is too small") && runtime.includes("maxTokens:256"),
-  "The published bundle must include prompt-safe response limits and the conservative Quartz default.");
+assert(runtime.includes("The active context is too small") &&
+  runtime.includes("model output target") &&
+  runtime.includes("device-safe reply cap"),
+  "The published bundle must include model-specific output targets and prompt-safe reply limits.");
 assert(runtime.includes("document.createTextNode") &&
   runtime.includes("code-block-toolbar"),
   "Assistant Markdown and safe code-block rendering are missing.");
