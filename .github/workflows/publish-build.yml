@@ -31,7 +31,7 @@ jobs:
             echo "::error::Unexpected release version."
             exit 1
           fi
-          if [[ ! "$URL" =~ ^https://sdmntpreastus3\.oaiusercontent\.com/files/ ]]; then
+          if [[ ! "$URL" =~ ^https://sdmntprsouthcentralus\.oaiusercontent\.com/files/ ]]; then
             echo "::error::The build artifact URL is not an approved file host."
             exit 1
           fi
