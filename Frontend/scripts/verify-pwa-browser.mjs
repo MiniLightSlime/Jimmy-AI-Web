@@ -295,21 +295,25 @@ try {
     closedToggle.borderRadius === "0px 12px 12px 0px",
     "The collapsed sidebar toggle must be a slim, tall tab flush against the left edge.");
 
-  const tiers = await page.locator("#response-level option").evaluateAll(options =>
+  const themeOptions = await page.locator("#crystal-theme option").evaluateAll(options =>
     options.map(option => ({ value: option.value, label: option.textContent.trim() }))
   );
-  const expectedTiers = [
-    { value: "256", label: "Quartz" }, { value: "512", label: "Amethyst" },
-    { value: "1024", label: "Topaz" }, { value: "2048", label: "Sapphire" },
-    { value: "4096", label: "Emerald" }, { value: "8192", label: "Ruby" }
+  const expectedThemes = [
+    { value: "quartz", label: "Quartz" }, { value: "amethyst", label: "Amethyst" },
+    { value: "sapphire", label: "Sapphire" }, { value: "topaz", label: "Topaz" },
+    { value: "emerald", label: "Emerald" }, { value: "ruby", label: "Ruby" }
   ];
-  assert(JSON.stringify(tiers) === JSON.stringify(expectedTiers), "All six response tiers must remain available.");
+  assert(JSON.stringify(themeOptions) === JSON.stringify(expectedThemes), "All six gemstone color themes must remain available.");
+  assert(await page.locator("#crystal-theme").inputValue() === "amethyst",
+    "New installations must default to the Amethyst theme.");
 
   const sources = await page.evaluate(() => {
     const menus = [...document.querySelectorAll("[data-model-download-source]")];
     const modelFiles = [
       "LFM2.5-350M-QAD-Q4_0.gguf",
       "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+      "K2-Horizon-1B-Q4_K_M.gguf",
+      "MiniCPM5-1B-Q4_K_M.gguf",
       "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
       "OpenCoder-1.5B-Instruct.Q4_K_M.gguf"
     ];
@@ -328,22 +332,23 @@ try {
     "LFM-Open-License-v1.0.txt",
     "OpenCoder-INF-License.txt",
     "Qwen-Apache-2.0-LICENSE.txt",
+    "K2-Horizon-Apache-2.0-LICENSE.txt",
     "SHA256SUMS.txt"
   ];
   assert(sources.menuCount === 2 && sources.modelHosts.every(bothSources) &&
     licenseNames.every(name => sources.licenseLinks.some(url => url.includes(name))),
-    "Both source dropdowns must contain all four model mirrors and all model license/checksum links.");
+    "Both source dropdowns must contain all six model mirrors and all model license/checksum links.");
 
   const themes = [
-    { value: "256", name: "quartz", accent: "#aebbd0" },
-    { value: "512", name: "amethyst", accent: "#a987e8" },
-    { value: "1024", name: "topaz", accent: "#e4ae55" },
-    { value: "2048", name: "sapphire", accent: "#5f9af0" },
-    { value: "4096", name: "emerald", accent: "#56c58b" },
-    { value: "8192", name: "ruby", accent: "#e96a7e" }
+    { value: "quartz", name: "quartz", accent: "#aebbd0" },
+    { value: "amethyst", name: "amethyst", accent: "#a987e8" },
+    { value: "sapphire", name: "sapphire", accent: "#5f9af0" },
+    { value: "topaz", name: "topaz", accent: "#e4ae55" },
+    { value: "emerald", name: "emerald", accent: "#56c58b" },
+    { value: "ruby", name: "ruby", accent: "#e96a7e" }
   ];
   for (const theme of themes) {
-    await page.locator("#response-level").selectOption(theme.value);
+    await page.locator("#crystal-theme").selectOption(theme.value);
     const active = await page.evaluate(() => ({
       name: document.documentElement.dataset.crystal,
       accent: document.documentElement.style.getPropertyValue("--crystal").trim()
@@ -361,6 +366,9 @@ try {
   }));
   assert(isolation.isolated && isolation.sharedArrayBuffer,
     "Service worker did not establish COOP/COEP isolation without server headers.");
+  assert(await page.locator("#crystal-theme").inputValue() === "ruby" &&
+    await page.locator("html").getAttribute("data-crystal") === "ruby",
+    "The selected gemstone theme was not restored after reload.");
 
   await page.locator("#settings-toggle").click();
   await page.waitForFunction(() => {
@@ -422,7 +430,16 @@ try {
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
 
-  await page.locator("#response-level").selectOption("8192");
+  await page.locator("#model-picker").setInputFiles({
+    name: "K2-Horizon-1B-Q4_K_M.gguf",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("GGUF")
+  });
+  const contextBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
+  await page.locator("#crystal-theme").selectOption("quartz");
+  const contextAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
+  assert(contextBeforeThemeChange === contextAfterThemeChange,
+    "Changing gemstone colors must not change runtime context.");
   await page.locator("#performance-mode").selectOption("conservative");
   const conservative = await page.locator("#performance-summary").textContent();
   assert((conservative || "").includes("context 4,096"), "Conservative mode did not reduce context memory.");
@@ -490,7 +507,7 @@ try {
     "A saved diagnostics opt-in did not automatically collect startup diagnostics after reload.");
   assert(pageErrors.length === 0, "Browser page errors: " + pageErrors.join(" | "));
   console.log("PWA browser smoke test passed.");
-  console.log("Verified first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, response tiers, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
+  console.log("Verified first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, gemstone themes, model-specific budgets, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
   console.log("The worker smoke test uses a truncated GGUF intentionally; model parsing is expected to fail.");
 } finally {
   if (browser) await browser.close();

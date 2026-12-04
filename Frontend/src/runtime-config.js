@@ -1,34 +1,13 @@
-const CONTEXT_BY_RESPONSE = {
-  256: 2048,
-  512: 2048,
-  1024: 3072,
-  2048: 4096,
-  4096: 8192,
-  8192: 16384
-};
-
-const BATCH_BY_RESPONSE = {
-  256: 128,
-  512: 128,
-  1024: 256,
-  2048: 512,
-  4096: 512,
-  8192: 512
-};
-
-export function getResponseRuntimeConfig(tokens, nativeContext = null) {
-  const requestedTokens = Number(tokens);
+export function getModelRuntimeConfig(nativeContext = null, requestedBatch = 256) {
   const reportedNativeContext = Number(nativeContext);
-  const requestedContext = CONTEXT_BY_RESPONSE[requestedTokens] || CONTEXT_BY_RESPONSE[1024];
-
+  const batch = Number(requestedBatch);
   return {
-    n_ctx: Math.min(
-      requestedContext,
-      Number.isFinite(reportedNativeContext) && reportedNativeContext > 0
-        ? reportedNativeContext
-        : Infinity
-    ),
-    n_batch: BATCH_BY_RESPONSE[requestedTokens] || BATCH_BY_RESPONSE[1024]
+    n_ctx: Number.isFinite(reportedNativeContext) && reportedNativeContext > 0
+      ? Math.floor(reportedNativeContext)
+      : 4096,
+    n_batch: Number.isFinite(batch) && batch >= 32
+      ? Math.floor(batch)
+      : 256
   };
 }
 
@@ -88,24 +67,24 @@ export function getMemorySafetyLimits(memoryGB, modelSizeBytes = 0) {
 }
 
 export function buildPerformanceConfig({
-  responseTokens,
   profile = "balanced",
   cores = 2,
   memory = null,
   multithreadingAvailable = false,
   modelContextLength = null,
-  modelSizeBytes = 0
+  modelSizeBytes = 0,
+  recommendedBatch = 256
 } = {}) {
   const mode = ["conservative", "balanced", "performance"].includes(profile)
     ? profile
     : "balanced";
   const cpuCores = Math.max(1, Number(cores) || 2);
   const memoryLimits = getMemorySafetyLimits(memory, modelSizeBytes);
-  const requested = getResponseRuntimeConfig(responseTokens, modelContextLength);
+  const requested = getModelRuntimeConfig(modelContextLength, recommendedBatch);
 
   const profileLimits = {
     conservative: { context: 4096, batch: 128, microbatch: 64, cpuShare: 0.25 },
-    balanced: { context: Infinity, batch: 256, microbatch: 128, cpuShare: 0.5 },
+    balanced: { context: Infinity, batch: requested.n_batch, microbatch: 128, cpuShare: 0.5 },
     performance: { context: Infinity, batch: requested.n_batch, microbatch: memoryLimits.maxMicrobatch, cpuShare: 1 }
   }[mode];
 

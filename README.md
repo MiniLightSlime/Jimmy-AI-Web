@@ -19,13 +19,13 @@ Available models, smallest to largest:
 
 Hugging Face is the upstream source; GitHub Release assets are secondary mirrors. See Model/README.md for model revisions, checksums, and license information.
 
-Response tiers are Quartz (256), Amethyst (512), Topaz (1,024), Sapphire (2,048), Emerald (4,096), and Ruby (8,192) tokens. A model's native context and the browser's estimated memory place an upper bound on the effective response size.
+Gemstone themes are Quartz, Amethyst, Sapphire, Topaz, Emerald, and Ruby; they control appearance only and default to Amethyst. Each supported model automatically receives its own sampling settings, native context, and output-token target when loaded. Device-memory limits can reduce the effective context and reply length.
 
 ## Memory and performance
 
 Jimmy applies context, batch, microbatch, and worker limits in all resource profiles. The browser's navigator.deviceMemory value is a coarse, rounded estimate of total device memory, not free RAM. When unavailable, Jimmy uses the low-memory limits. Devices reporting 4 GB or less receive reduced context, batch, microbatch, and worker limits across all resource profiles; large model files receive an additional reduction and a warning before loading. These limits reduce risk but cannot guarantee that a browser will have enough memory, because other tabs and operating-system processes also consume RAM.
 
-OpenCoder's native 4,096-token context is read from GGUF metadata when available, so renaming the file does not bypass its Sapphire response cap. The filename is only a fallback if the GGUF metadata is unavailable.
+OpenCoder's native 4,096-token context is read from GGUF metadata when available. Its model-specific output target is 512 tokens; the filename is only a fallback if GGUF metadata is unavailable.
 
 WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimmy shuts down that attempt and retries in CPU-only mode. Multi-threaded WebAssembly requires cross-origin isolation and SharedArrayBuffer; the service worker supplies isolation headers for controlled navigation responses on GitHub Pages.
 

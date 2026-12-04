@@ -228,7 +228,7 @@ h1 { font-size: 19px; letter-spacing: .01em; }
 .composer-main { display: flex; min-width: 0; gap: 10px; max-width: 980px; width: 100%; margin: 0 auto; }
 .composer-options { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; max-width: 980px; width: 100%; margin: 0 auto; color: #d2ddd4; font-size: 12px; }
 .response-label { color: #c0ccc2; font-weight: 650; }
-.response-level {
+.crystal-theme-select {
   padding: 6px 10px;
   border: 1px solid var(--crystal);
   border-radius: 8px;

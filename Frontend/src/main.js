@@ -71,7 +71,7 @@ const generationRepeat = document.querySelector("#generation-repeat");
 const generationSummary = document.querySelector("#generation-summary");
 const generationPresetNote = document.querySelector("#generation-preset-note");
 const applyPerformanceButton = document.querySelector("#apply-performance-settings");
-const responseLevel = document.querySelector("#response-level");
+const crystalThemeSelect = document.querySelector("#crystal-theme");
 const responseNote = document.querySelector("#response-note");
 const appElement = document.querySelector(".app");
 const settingsDrawer = document.querySelector("#settings-drawer");
@@ -101,7 +101,6 @@ let isGenerating = false;
 let activeGenerationController = null;
 let selectedModel = null;
 let selectedModelMetadata = null;
-let loadedModelFile = null;
 let isLoadingModel = false;
 let loadAttemptId = 0;
 let runtimeCleanupFailed = false;
@@ -111,58 +110,27 @@ let runtimeDiagnosticsEnabled = loadingDiagnosticsEnabled;
 const PERFORMANCE_STORAGE_KEY = "jimmyPerformanceSettings";
 
 const CRYSTAL_THEMES = {
-  256: {
-    name: "quartz",
-    accent: "#aebbd0",
-    bright: "#e8eef8",
-    deep: "#3c4b62",
-    rgb: "174, 187, 208",
-    gradientStart: "#71829c"
-  },
-  512: {
-    name: "amethyst",
-    accent: "#a987e8",
-    bright: "#e4d5ff",
-    deep: "#4b3675",
-    rgb: "169, 135, 232",
-    gradientStart: "#7655ad"
-  },
-  1024: {
-    name: "topaz",
-    accent: "#e4ae55",
-    bright: "#ffe0a0",
-    deep: "#70501f",
-    rgb: "228, 174, 85",
-    gradientStart: "#996722"
-  },
-  2048: {
-    name: "sapphire",
-    accent: "#5f9af0",
-    bright: "#c5dcff",
-    deep: "#244c84",
-    rgb: "95, 154, 240",
-    gradientStart: "#3a6eae"
-  },
-  4096: {
-    name: "emerald",
-    accent: "#56c58b",
-    bright: "#b7f0cd",
-    deep: "#235b42",
-    rgb: "86, 197, 139",
-    gradientStart: "#347c59"
-  },
-  8192: {
-    name: "ruby",
-    accent: "#e96a7e",
-    bright: "#ffc1cb",
-    deep: "#733143",
-    rgb: "233, 106, 126",
-    gradientStart: "#a14156"
-  }
+  quartz: { name: "quartz", accent: "#aebbd0", bright: "#e8eef8", deep: "#3c4b62", rgb: "174, 187, 208", gradientStart: "#71829c" },
+  amethyst: { name: "amethyst", accent: "#a987e8", bright: "#e4d5ff", deep: "#4b3675", rgb: "169, 135, 232", gradientStart: "#7655ad" },
+  sapphire: { name: "sapphire", accent: "#5f9af0", bright: "#c5dcff", deep: "#244c84", rgb: "95, 154, 240", gradientStart: "#3a6eae" },
+  topaz: { name: "topaz", accent: "#e4ae55", bright: "#ffe0a0", deep: "#70501f", rgb: "228, 174, 85", gradientStart: "#996722" },
+  emerald: { name: "emerald", accent: "#56c58b", bright: "#b7f0cd", deep: "#235b42", rgb: "86, 197, 139", gradientStart: "#347c59" },
+  ruby: { name: "ruby", accent: "#e96a7e", bright: "#ffc1cb", deep: "#733143", rgb: "233, 106, 126", gradientStart: "#a14156" }
 };
 
+const CRYSTAL_THEME_STORAGE_KEY = "jimmyCrystalTheme";
+function readCrystalTheme() {
+  try {
+    const saved = localStorage.getItem(CRYSTAL_THEME_STORAGE_KEY);
+    return Object.hasOwn(CRYSTAL_THEMES, saved) ? saved : "amethyst";
+  } catch {
+    return "amethyst";
+  }
+}
+let selectedCrystalTheme = readCrystalTheme();
+
 function updateCrystalTheme() {
-  const theme = CRYSTAL_THEMES[generationSettings.maxTokens] || CRYSTAL_THEMES[1024];
+  const theme = CRYSTAL_THEMES[selectedCrystalTheme] || CRYSTAL_THEMES.amethyst;
   const root = document.documentElement;
   root.dataset.crystal = theme.name;
   root.style.setProperty("--crystal", theme.accent);
@@ -171,7 +139,6 @@ function updateCrystalTheme() {
   root.style.setProperty("--crystal-rgb", theme.rgb);
   root.style.setProperty("--crystal-gradient-start", theme.gradientStart);
 }
-
 
 function readPerformanceSettings() {
   const defaults = { mode: "balanced", useGPU: false };
@@ -213,7 +180,7 @@ function clampNumber(value, minimum, maximum, fallback) {
   return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
 }
 function readGenerationSettings() {
-  const defaults = { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05, maxTokens: 256 };
+  const defaults = { temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05, maxTokens: 1024 };
   try {
     const saved = JSON.parse(localStorage.getItem(GENERATION_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
@@ -222,36 +189,25 @@ function readGenerationSettings() {
       topK: clampInteger(saved.topK, 1, 100, defaults.topK),
       topP: clampNumber(saved.topP, 0.05, 1, defaults.topP),
       repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty),
-      maxTokens: Number(saved.maxTokens) === 128 ? 256 :
-        ([256, 512, 1024, 2048, 4096, 8192].includes(Number(saved.maxTokens)) ? Number(saved.maxTokens) : defaults.maxTokens)
+      maxTokens: clampInteger(saved.maxTokens, 128, 65536, defaults.maxTokens)
     };
   } catch { return defaults; }
 }
 let generationSettings = readGenerationSettings();
-function isOpenCoderModelSelected() {
-  const identity = selectedModelMetadata?.identity || "";
-  return /opencoder/i.test(identity) || /opencoder/i.test(selectedModel?.name || "");
+function getSelectedModelPreset() {
+  return getModelGenerationPreset(selectedModelMetadata?.identity) ||
+    getModelGenerationPreset(selectedModel?.name);
 }
 function getModelNativeContextLimit() {
-  const value = Number(selectedModelMetadata?.contextLength);
-  if (Number.isFinite(value) && value > 0) return value;
-  const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
-  return preset?.contextLength ?? null;
-}
-function getModelMaxResponseTokens() {
-  const context = getModelNativeContextLimit();
-  return context ? Math.max(256, Math.min(8192, context - MINIMUM_PROMPT_BUDGET_TOKENS - PROMPT_TEMPLATE_RESERVE_TOKENS)) : 8192;
-}
-function updateModelTierAvailability() {
-  const maximum = getModelMaxResponseTokens();
-  for (const option of responseLevel.options) option.disabled = Number(option.value) > maximum;
-  if (generationSettings.maxTokens > maximum) {
-    const available = [...responseLevel.options].filter(option => !option.disabled).map(option => Number(option.value));
-    generationSettings.maxTokens = Math.max(256, ...available);
-    try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettings)); } catch {}
-    updateCrystalTheme();
-    updateGenerationControls();
+  const metadataContext = Number(selectedModelMetadata?.contextLength);
+  const preset = getSelectedModelPreset();
+  const presetContext = Number(preset?.contextLength);
+  if (Number.isFinite(metadataContext) && metadataContext > 0 &&
+      Number.isFinite(presetContext) && presetContext > 0) {
+    return Math.min(metadataContext, presetContext);
   }
+  if (Number.isFinite(metadataContext) && metadataContext > 0) return metadataContext;
+  return Number.isFinite(presetContext) && presetContext > 0 ? presetContext : null;
 }
 function getSelectedModelContextNote() {
   const context = getModelNativeContextLimit();
@@ -281,20 +237,20 @@ function hasPendingRuntimeChanges() {
 
 function updateResponseUI() {
   const selected = getPerformanceConfig().config;
-  responseLevel.value = String(generationSettings.maxTokens);
-  const activeContext = activePerformanceConfig?.n_ctx;
-  const selectedLimit = generationSettings.maxTokens;
-  const contextLimited = Boolean(engine && activeContext && selectedLimit > Math.max(256, activeContext - MINIMUM_PROMPT_BUDGET_TOKENS - PROMPT_TEMPLATE_RESERVE_TOKENS));
+  const activeContext = activePerformanceConfig?.n_ctx ?? selected.n_ctx;
+  const effectiveLimit = getPromptSafeResponseLimit(
+    activeContext,
+    generationSettings.maxTokens,
+    { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumPromptTokens: MINIMUM_PROMPT_BUDGET_TOKENS }
+  );
   const state = engine
-    ? (hasPendingRuntimeChanges() ? " · restart required to apply" : contextLimited ? " · live limit " + getEffectiveResponseLimit().toLocaleString() : " · active")
+    ? (hasPendingRuntimeChanges() ? " · restart required to apply" : " · active")
     : " · used on next load";
   responseNote.hidden = false;
-  responseNote.textContent = "Selected context " + selected.n_ctx.toLocaleString() +
-    " · batch " + selected.n_batch.toLocaleString() +
-    " · microbatch " + selected.n_ubatch.toLocaleString() +
-    " · max " + generationSettings.maxTokens.toLocaleString() + " response tokens" + state + ".";
+  responseNote.textContent = "Context " + activeContext.toLocaleString() +
+    " · model output target " + generationSettings.maxTokens.toLocaleString() +
+    " · device-safe reply cap " + effectiveLimit.toLocaleString() + " tokens" + state + ".";
 }
-
 function savePerformanceSettings() {
   try {
     localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify(performanceSettings));
@@ -317,19 +273,18 @@ function detectHardwareProfile() {
 
 function getPerformanceConfig() {
   const detected = detectHardwareProfile();
+  const preset = getSelectedModelPreset();
   return buildPerformanceConfig({
-    responseTokens: generationSettings.maxTokens,
     profile: performanceSettings.mode,
     cores: detected.cores,
     memory: detected.memory,
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
-    modelSizeBytes: selectedModel?.size || 0
+    modelSizeBytes: selectedModel?.size || 0,
+    recommendedBatch: preset?.recommendedBatch || 256
   });
 }
-
 function updatePerformanceUI() {
-  updateModelTierAvailability();
   const selected = getPerformanceConfig();
   const names = {
     conservative: "Conservative",
@@ -341,7 +296,6 @@ function updatePerformanceUI() {
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.disabled = runtimeSettingsBusy;
   performanceMode.disabled = runtimeSettingsBusy;
-  responseLevel.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
   const memoryText = selected.hardware.memory
@@ -351,7 +305,7 @@ function updatePerformanceUI() {
     ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
     : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
   const limits = selected.memoryLimits;
-  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. The six gemstone tiers remain visible, while the effective output limit is shown below. GPU acceleration is configured separately.`;
+  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Gemstone choices now change appearance only. Each supported model supplies its own output target, context, and sampling preset; device-memory safety limits can reduce the effective context and reply length. GPU acceleration is configured separately.`;
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -370,40 +324,60 @@ function updateGenerationControls() {
   generationSummary.textContent = "Next reply: temperature " + generationSettings.temperature.toFixed(1) +
     ", top-k " + generationSettings.topK + ", top-p " + generationSettings.topP.toFixed(2) +
     ", repeat penalty " + generationSettings.repeatPenalty.toFixed(2) +
-    ", up to " + getEffectiveResponseLimit().toLocaleString() + " tokens.";
+    ", model output target " + generationSettings.maxTokens.toLocaleString() +
+    " tokens; current device-safe cap " + getEffectiveResponseLimit().toLocaleString() + ".";
 }
-
 function saveGenerationSettings() {
   try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettings)); } catch {}
 }
 
 function applyModelGenerationPreset(modelFile) {
-  const preset = getModelGenerationPreset(modelFile?.name);
+  const preset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
+    getModelGenerationPreset(modelFile?.name);
   if (!preset) {
-    generationPresetNote.textContent = "No recommended preset is registered for this model. Existing generation settings were kept.";
-    addDiagnostic("Generation preset", "No matching model preset; existing settings retained");
+    generationSettings = {
+      ...generationSettings,
+      temperature: 0.7,
+      topK: 40,
+      topP: 0.9,
+      repeatPenalty: 1.05,
+      maxTokens: 1024
+    };
+    saveGenerationSettings();
+    updateGenerationControls();
+    generationPresetNote.textContent = "No verified preset is registered for this GGUF. Jimmy is using conservative general-purpose defaults; model-specific recommendations are unavailable.";
+    addDiagnostic("Generation preset", "No matching model preset; conservative fallback applied");
     return false;
   }
 
-  generationSettings = { ...generationSettings, ...preset.settings };
+  generationSettings = {
+    ...generationSettings,
+    ...preset.settings,
+    maxTokens: preset.maxOutputTokens
+  };
   saveGenerationSettings();
   updateGenerationControls();
-  const templateNote = preset.chatTemplateKwargs ? " The model's reasoning mode is also configured automatically." : "";
-  generationPresetNote.textContent = "Automatically applied " + preset.label + " settings from " + preset.source + ". You can adjust them manually; selecting another model applies its preset." + templateNote;
-  addDiagnostic("Generation preset applied", preset.label, preset.settings);
+  const templateNote = preset.chatTemplateKwargs ? " Its reasoning mode is also configured automatically." : "";
+  const outputNote = preset.outputTokensSource
+    ? " Model output target: " + preset.maxOutputTokens.toLocaleString() + " tokens (" + preset.outputTokensSource + ")."
+    : "";
+  generationPresetNote.textContent = "Automatically applied " + preset.label + " settings from " + preset.source + "." +
+    outputNote + " Device-memory limits may reduce the effective context and reply length." +
+    " Sampling controls remain adjustable." + templateNote;
+  addDiagnostic("Generation preset applied", preset.label, {
+    ...preset.settings,
+    maxOutputTokens: preset.maxOutputTokens,
+    contextLength: preset.contextLength
+  });
   return true;
 }
-
 function updateGenerationSetting(key, value) {
-  if (key === "maxTokens" && isOpenCoderModelSelected()) value = Math.min(Number(value), 2048);
   if (key === "topP") value = clampNumber(value, 0.05, 1, 1);
   generationSettings[key] = value;
-  updateCrystalTheme();
   saveGenerationSettings();
   updateGenerationControls();
   updatePerformanceUI();
 }
-
 function setStatus(message, state = "loading") {
   statusElement.textContent = message;
   statusElement.dataset.state = state;
@@ -630,7 +604,7 @@ function addMessage(text, role) {
 function getLoadErrorMessage(error) {
   const message = error?.message || String(error || "The model could not be loaded.");
   if (error?.name === "RangeError" || /out of memory|memory access out of bounds|allocation failed|failed to allocate|cannot allocate/i.test(message)) {
-    return "The browser appears to have run out of memory while loading or running this model. Choose a smaller GGUF model, close other tabs and applications, use Conservative mode, lower the response tier, and reload Jimmy before trying again.";
+    return "The browser appears to have run out of memory while loading or running this model. Choose a smaller GGUF model, close other tabs and applications, switch to Conservative mode, and reload Jimmy before trying again.";
   }
   return message;
 }
@@ -670,6 +644,8 @@ async function loadModel() {
     await runPreflightChecks();
     if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
 
+    // Apply this model's preset before runtime sizing, not after load.
+    applyModelGenerationPreset(selectedModel);
     const performance = getPerformanceConfig();
     const modelPreset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
       getModelGenerationPreset(selectedModel?.name);
@@ -724,10 +700,7 @@ async function loadModel() {
     engine = loadResult.engine;
     activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU };
     activeRuntimeBackend = loadResult.backend;
-    if (selectedModel !== loadedModelFile) {
-      applyModelGenerationPreset(selectedModel);
-      loadedModelFile = selectedModel;
-    }
+
     attemptEngine = null;
     updatePerformanceUI();
     addDiagnostic("Model load", "Promise resolved");
@@ -1113,13 +1086,18 @@ generationTemperature.addEventListener("change", () => updateGenerationSetting("
 generationTopK.addEventListener("change", () => updateGenerationSetting("topK", clampInteger(generationTopK.value, 1, 100, 50)));
 generationTopP.addEventListener("change", () => updateGenerationSetting("topP", clampNumber(generationTopP.value, 0.05, 1, 1)));
 generationRepeat.addEventListener("change", () => updateGenerationSetting("repeatPenalty", clampNumber(generationRepeat.value, 1, 2, 1.05)));
-updateGenerationSetting("maxTokens", generationSettings.maxTokens);
+crystalThemeSelect.value = selectedCrystalTheme;
+crystalThemeSelect.addEventListener("change", () => {
+  selectedCrystalTheme = Object.hasOwn(CRYSTAL_THEMES, crystalThemeSelect.value)
+    ? crystalThemeSelect.value
+    : "amethyst";
+  try { localStorage.setItem(CRYSTAL_THEME_STORAGE_KEY, selectedCrystalTheme); } catch {}
+  updateCrystalTheme();
+});
+updateCrystalTheme();
+updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
 updatePerformanceUI();
-
-responseLevel.addEventListener("change", () => {
-  updateGenerationSetting("maxTokens", clampInteger(responseLevel.value, 256, 8192, 1024));
-});
 
 clearButton.addEventListener("click", () => {
   if (isGenerating) return;

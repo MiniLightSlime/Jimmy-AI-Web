@@ -51,7 +51,7 @@ assert(html.includes("GPU model loading failed and CPU fallback also failed") &&
   html.includes("CPU fallback"),
   "GPU-to-CPU model loading fallback is missing.");
 assert(html.includes("Conservative caps context at 4,096 tokens"),
-  "Conservative mode must reduce context memory while preserving higher tiers.");
+  "Conservative mode must cap context independently of the gemstone theme.");
 assert(html.includes('id="change-model"'),
   "The replacement model picker control is missing from the standalone HTML.");
 // The in-memory transcript limit is covered by source-level runtime tests; comments are removed from the minified standalone bundle.
@@ -59,7 +59,7 @@ assert(html.includes("Checking WebAssembly builds") && html.includes("Reusing ca
   "Cached compatibility-aware preflight is missing.");
 // The standalone browser smoke test verifies the actual Blob Worker; minified local variable names are not asserted.
 assert(html.includes("classic-worker-ok"), "Classic Blob Worker test payload is missing.");
-assert(html.includes("Selected context") && html.includes("response tokens"), "Response sizing is missing from the standalone build.");
+assert(html.includes("model output target") && html.includes("device-safe reply cap"), "Model-specific output sizing is missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration"'), "GPU acceleration toggle is missing from the standalone build.");
 assert(html.includes("WebGPU is optional and disabled by default") &&
   html.includes("integrated GPUs can be slower than CPU inference") &&
@@ -78,13 +78,16 @@ assert(html.includes("internal microbatch at 64, 128") || html.includes("microba
 assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
 assert(html.includes("crossOriginIsolated") && html.includes("This launch does not expose cross-origin isolation and SharedArrayBuffer"),
   "Browser threading capability detection is missing.");
-assert(html.includes("Response tier") &&
-  ["Quartz", "Amethyst", "Topaz", "Sapphire", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
-  !/<option\s+value="128"/.test(html) && html.includes('value="8192"'),
-  "Six gemstone response tiers (256–8,192 tokens) must be present, with no 128-token tier.");
+assert(html.includes("Gemstone theme") &&
+  ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(theme => html.includes(">" + theme + "</option>")) &&
+  html.includes('value="amethyst" selected') &&
+  !html.includes("Response tier") && !html.includes('id="response-level"'),
+  "Six gemstone color themes must be present, defaulting to Amethyst, with no response-tier selector.");
 const expectedModelOptions = [
   "LFM2.5-350M QAD · 219 MB",
   "Qwen2.5-Coder-0.5B · 491 MB",
+  "K2-Horizon-0.9B · 666 MB",
+  "MiniCPM5-1B · 688 MB",
   "LFM2.5-1.2B · 731 MB",
   "OpenCoder-1.5B · 1.42 GB"
 ];
@@ -95,7 +98,7 @@ for (const id of ["huggingface-model-download", "github-model-download"]) {
   const positions = expectedModelOptions.map(option => menu.indexOf(option));
   assert(start >= 0 && end > start && positions.every((position, index) =>
     position >= 0 && (index === 0 || position > positions[index - 1])),
-  id + " must list all four models from smallest to largest.");
+  id + " must list all six models from smallest to largest.");
 }
 assert(html.includes("data-model-download-source") &&
   html.includes("OpenCoder-1.5B-Instruct.Q4_K_M.gguf") &&
@@ -108,7 +111,7 @@ assert(html.includes("document.createTextNode") &&
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
 assert(html.includes("Native context:") &&
   html.includes("Device-memory limits may select a smaller runtime context") &&
-  html.includes("OpenCoder model card (4K sequence length)"),
+  html.includes("OpenCoder GGUF metadata / model guidance"),
   "Model-native context and the separate device-memory runtime limit must be explained in the standalone app.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
