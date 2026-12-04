@@ -180,7 +180,7 @@ function clampNumber(value, minimum, maximum, fallback) {
   return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
 }
 function readGenerationSettings() {
-  const defaults = { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05, maxTokens: 256 };
+  const defaults = { temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05, maxTokens: 1024 };
   try {
     const saved = JSON.parse(localStorage.getItem(GENERATION_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
@@ -189,36 +189,25 @@ function readGenerationSettings() {
       topK: clampInteger(saved.topK, 1, 100, defaults.topK),
       topP: clampNumber(saved.topP, 0.05, 1, defaults.topP),
       repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty),
-      maxTokens: Number(saved.maxTokens) === 128 ? 256 :
-        ([256, 512, 1024, 2048, 4096, 8192].includes(Number(saved.maxTokens)) ? Number(saved.maxTokens) : defaults.maxTokens)
+      maxTokens: clampInteger(saved.maxTokens, 128, 65536, defaults.maxTokens)
     };
   } catch { return defaults; }
 }
 let generationSettings = readGenerationSettings();
-function isOpenCoderModelSelected() {
-  const identity = selectedModelMetadata?.identity || "";
-  return /opencoder/i.test(identity) || /opencoder/i.test(selectedModel?.name || "");
+function getSelectedModelPreset() {
+  return getModelGenerationPreset(selectedModelMetadata?.identity) ||
+    getModelGenerationPreset(selectedModel?.name);
 }
 function getModelNativeContextLimit() {
-  const value = Number(selectedModelMetadata?.contextLength);
-  if (Number.isFinite(value) && value > 0) return value;
-  const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
-  return preset?.contextLength ?? null;
-}
-function getModelMaxResponseTokens() {
-  const context = getModelNativeContextLimit();
-  return context ? Math.max(256, Math.min(8192, context - MINIMUM_PROMPT_BUDGET_TOKENS - PROMPT_TEMPLATE_RESERVE_TOKENS)) : 8192;
-}
-function updateModelTierAvailability() {
-  const maximum = getModelMaxResponseTokens();
-  for (const option of responseLevel.options) option.disabled = Number(option.value) > maximum;
-  if (generationSettings.maxTokens > maximum) {
-    const available = [...responseLevel.options].filter(option => !option.disabled).map(option => Number(option.value));
-    generationSettings.maxTokens = Math.max(256, ...available);
-    try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettings)); } catch {}
-    updateCrystalTheme();
-    updateGenerationControls();
+  const metadataContext = Number(selectedModelMetadata?.contextLength);
+  const preset = getSelectedModelPreset();
+  const presetContext = Number(preset?.contextLength);
+  if (Number.isFinite(metadataContext) && metadataContext > 0 &&
+      Number.isFinite(presetContext) && presetContext > 0) {
+    return Math.min(metadataContext, presetContext);
   }
+  if (Number.isFinite(metadataContext) && metadataContext > 0) return metadataContext;
+  return Number.isFinite(presetContext) && presetContext > 0 ? presetContext : null;
 }
 function getSelectedModelContextNote() {
   const context = getModelNativeContextLimit();
@@ -248,20 +237,20 @@ function hasPendingRuntimeChanges() {
 
 function updateResponseUI() {
   const selected = getPerformanceConfig().config;
-  responseLevel.value = String(generationSettings.maxTokens);
-  const activeContext = activePerformanceConfig?.n_ctx;
-  const selectedLimit = generationSettings.maxTokens;
-  const contextLimited = Boolean(engine && activeContext && selectedLimit > Math.max(256, activeContext - MINIMUM_PROMPT_BUDGET_TOKENS - PROMPT_TEMPLATE_RESERVE_TOKENS));
+  const activeContext = activePerformanceConfig?.n_ctx ?? selected.n_ctx;
+  const effectiveLimit = getPromptSafeResponseLimit(
+    activeContext,
+    generationSettings.maxTokens,
+    { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumPromptTokens: MINIMUM_PROMPT_BUDGET_TOKENS }
+  );
   const state = engine
-    ? (hasPendingRuntimeChanges() ? " · restart required to apply" : contextLimited ? " · live limit " + getEffectiveResponseLimit().toLocaleString() : " · active")
+    ? (hasPendingRuntimeChanges() ? " · restart required to apply" : " · active")
     : " · used on next load";
   responseNote.hidden = false;
-  responseNote.textContent = "Selected context " + selected.n_ctx.toLocaleString() +
-    " · batch " + selected.n_batch.toLocaleString() +
-    " · microbatch " + selected.n_ubatch.toLocaleString() +
-    " · max " + generationSettings.maxTokens.toLocaleString() + " response tokens" + state + ".";
+  responseNote.textContent = "Context " + activeContext.toLocaleString() +
+    " · model output target " + generationSettings.maxTokens.toLocaleString() +
+    " · device-safe reply cap " + effectiveLimit.toLocaleString() + " tokens" + state + ".";
 }
-
 function savePerformanceSettings() {
   try {
     localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify(performanceSettings));
@@ -284,19 +273,18 @@ function detectHardwareProfile() {
 
 function getPerformanceConfig() {
   const detected = detectHardwareProfile();
+  const preset = getSelectedModelPreset();
   return buildPerformanceConfig({
-    responseTokens: generationSettings.maxTokens,
     profile: performanceSettings.mode,
     cores: detected.cores,
     memory: detected.memory,
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
-    modelSizeBytes: selectedModel?.size || 0
+    modelSizeBytes: selectedModel?.size || 0,
+    recommendedBatch: preset?.recommendedBatch || 256
   });
 }
-
 function updatePerformanceUI() {
-  updateModelTierAvailability();
   const selected = getPerformanceConfig();
   const names = {
     conservative: "Conservative",
@@ -308,7 +296,6 @@ function updatePerformanceUI() {
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.disabled = runtimeSettingsBusy;
   performanceMode.disabled = runtimeSettingsBusy;
-  responseLevel.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
   const memoryText = selected.hardware.memory
@@ -318,7 +305,7 @@ function updatePerformanceUI() {
     ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
     : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
   const limits = selected.memoryLimits;
-  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. The six gemstone tiers remain visible, while the effective output limit is shown below. GPU acceleration is configured separately.`;
+  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Gemstone choices now change appearance only. Each supported model supplies its own output target, context, and sampling preset; device-memory safety limits can reduce the effective context and reply length. GPU acceleration is configured separately.`;
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -337,9 +324,9 @@ function updateGenerationControls() {
   generationSummary.textContent = "Next reply: temperature " + generationSettings.temperature.toFixed(1) +
     ", top-k " + generationSettings.topK + ", top-p " + generationSettings.topP.toFixed(2) +
     ", repeat penalty " + generationSettings.repeatPenalty.toFixed(2) +
-    ", up to " + getEffectiveResponseLimit().toLocaleString() + " tokens.";
+    ", model output target " + generationSettings.maxTokens.toLocaleString() +
+    " tokens; current device-safe cap " + getEffectiveResponseLimit().toLocaleString() + ".";
 }
-
 function saveGenerationSettings() {
   try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettings)); } catch {}
 }
