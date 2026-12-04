@@ -23,6 +23,7 @@ const MODEL_GENERATION_PRESETS = [
     label: "K2-Horizon-0.9B",
     source: "K2-Horizon model card (high reasoning effort)",
     contextLength: 131072,
+    reasoning: true,
     contextSource: "K2-Horizon model card (128K context)",
     settings: Object.freeze({ temperature: 0.6, topK: 40, topP: 0.95, repeatPenalty: 1 }),
     chatTemplateKwargs: Object.freeze({ reasoning_effort: "high" })
@@ -33,6 +34,7 @@ const MODEL_GENERATION_PRESETS = [
     label: "MiniCPM5-1B",
     source: "MiniCPM5-1B model card (Think mode)",
     contextLength: 131072,
+    reasoning: true,
     contextSource: "MiniCPM5-1B model card (128K context)",
     settings: Object.freeze({ temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }),
     chatTemplateKwargs: Object.freeze({ enable_thinking: true })
