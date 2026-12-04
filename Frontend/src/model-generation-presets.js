@@ -65,8 +65,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "OpenCoder model-card inference example (greedy decoding)",
     contextLength: 4096,
     contextSource: "OpenCoder GGUF metadata / model guidance",
-    maxOutputTokens: 2048,
-    outputTokensSource: "Jimmy safe default within the 4K sequence window",
+    maxOutputTokens: 512,
+    outputTokensSource: "OpenCoder model-card inference example",
     // llama.cpp/Wllama equivalent of do_sample=false.
     settings: Object.freeze({ temperature: 0, topK: 1, topP: 1, repeatPenalty: 1 })
   }
