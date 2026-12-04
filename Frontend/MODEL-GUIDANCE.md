@@ -28,7 +28,7 @@ Jimmy uses Wllama 4.0.0, which bundles llama.cpp b54752d.
 
 - MiniCPM5-1B uses the standard Llama architecture and its GGUF is intended for llama.cpp.
 - K2-Horizon uses the `k2-horizon` architecture. Support was merged into mainline llama.cpp in b11454, which predates the llama.cpp revision bundled by Wllama 4.0.0.
-- Wllama supports per-request `chat_template_kwargs`. Jimmy passes `reasoning_effort: "high"` to K2-Horizon and `enable_thinking: true` to MiniCPM5.
+- Wllama supports per-request `chat_template_kwargs`, and Jimmy enables Wllama's reasoning parser at model load so reasoning tokens are separated from final-answer output. Jimmy passes `reasoning_effort: "high"` to K2-Horizon and `enable_thinking: true` to MiniCPM5.
 
 These checks establish expected architecture and API compatibility, not a successful load or inference test on every browser. Real-device testing is still required.
 
