@@ -21,7 +21,7 @@ Response tiers are Quartz (256), Amethyst (512), Topaz (1,024), Sapphire (2,048)
 
 ## Memory and performance
 
-Jimmy applies context, batch, microbatch, and worker limits in all resource profiles. The browser's navigator.deviceMemory value is a coarse estimate of total device memory, not a measurement of free RAM. When the estimate is unavailable, Jimmy uses conservative defaults. Large model files on lower-memory devices receive stricter runtime limits and a warning before loading.
+Jimmy applies context, batch, microbatch, and worker limits in all resource profiles. The browser's navigator.deviceMemory value is a coarse, rounded estimate of total device memory, not free RAM. When unavailable, Jimmy uses the low-memory limits. Devices reporting 4 GB or less receive reduced context, batch, microbatch, and worker limits across all resource profiles; large model files receive an additional reduction and a warning before loading. These limits reduce risk but cannot guarantee that a browser will have enough memory, because other tabs and operating-system processes also consume RAM.
 
 OpenCoder's native 4,096-token context is read from GGUF metadata when available, so renaming the file does not bypass its Sapphire response cap. The filename is only a fallback if the GGUF metadata is unavailable.
 
