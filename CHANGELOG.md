@@ -1,3 +1,19 @@
+## [0.4.7] - 2026-12-04
+
+### Added
+- Add a Stop control that cancels in-progress generation while preserving any partial response already received.
+- Smooth streamed replies by displaying short text batches with a subtle fade-in.
+
+### Improved
+- Strengthen coding guidance so Jimmy builds ordinary, actionable programming requests directly, uses sensible defaults, and avoids generic coding refusals.
+- Reduce unnecessary clarification questions and keep explanations concise while preserving privacy and honesty safeguards.
+
+### Verification
+- Add automated checks for required system-prompt behavior and run them before frontend builds.
+- Pass the GitHub Pages PWA and standalone browser regression workflows for the updated prompt and generation interface.
+
+### Notes
+- Model weights remain separate downloads; local inference and conversations remain in the browser.
 ## [0.4.6] - 2026-12-03
 
 ### Added

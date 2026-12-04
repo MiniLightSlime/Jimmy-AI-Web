@@ -10,16 +10,16 @@
     window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
     window.JIMMY_WASM_COMPAT = new URL("./wllama-compat/wasm/wllama.wasm", document.baseURI).href;
   </script>
-  <title>Jimmy v0.4.6</title>
-  <script type="module" crossorigin src="./assets/index-B5QQoE6l.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BcV4MehX.css">
+  <title>Jimmy v0.4.7</title>
+  <script type="module" crossorigin src="./assets/index-CZG0W1Lb.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CmTDFw-T.css">
 </head>
 <body>
   <main class="app" data-settings-open="false">
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.4.6</span></h1><p>Private, on-device assistant</p></div>
+        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.4.7</span></h1><p>Private, on-device assistant</p></div>
       </div>
       <div class="header-actions">
         <span class="status" id="status" role="status">Runtime not loaded</span>
@@ -164,6 +164,7 @@
       <div class="composer-main">
         <input id="message-input" type="text" maxlength="2500" placeholder="Load the model to start chatting…" required disabled autocomplete="off">
         <button id="send-button" type="submit" disabled>Send</button>
+        <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
       </div>
       <div class="composer-options">
         <label class="response-label" for="response-level">Response tier</label>
