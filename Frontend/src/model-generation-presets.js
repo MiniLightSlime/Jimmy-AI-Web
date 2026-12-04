@@ -18,6 +18,26 @@ const MODEL_GENERATION_PRESETS = [
     settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 })
   },
   {
+    id: "k2-horizon-0.9b",
+    pattern: /k2-horizon-(?:0\\.9b|1b)/i,
+    label: "K2-Horizon-0.9B",
+    source: "K2-Horizon model card (high reasoning effort)",
+    contextLength: 131072,
+    contextSource: "K2-Horizon model card (128K context)",
+    settings: Object.freeze({ temperature: 0.6, topK: 40, topP: 0.95, repeatPenalty: 1 }),
+    chatTemplateKwargs: Object.freeze({ reasoning_effort: "high" })
+  },
+  {
+    id: "minicpm5-1b",
+    pattern: /minicpm5-1b/i,
+    label: "MiniCPM5-1B",
+    source: "MiniCPM5-1B model card (Think mode)",
+    contextLength: 131072,
+    contextSource: "MiniCPM5-1B model card (128K context)",
+    settings: Object.freeze({ temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }),
+    chatTemplateKwargs: Object.freeze({ enable_thinking: true })
+  },
+  {
     id: "lfm2.5-1.2b",
     pattern: /lfm2\.5-1\.2b-instruct/i,
     label: "LFM2.5-1.2B",
