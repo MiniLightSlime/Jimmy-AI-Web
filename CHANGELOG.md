@@ -1,3 +1,14 @@
+## [Unreleased]
+
+### Improved
+- Tighten memory limits for devices reporting 4 GB or less, including lower context, batch, microbatch, and worker ceilings across all resource profiles.
+- Treat unavailable device-memory estimates as low-memory devices instead of assuming a moderate memory budget.
+- Apply stricter runtime limits to large model files on low- and moderate-memory devices.
+- Clarify that browser device-memory estimates represent approximate total RAM, not available memory, and cannot guarantee that a model will fit.
+
+### Verification
+- Update runtime-safety regression expectations for 4 GB, unknown-memory, and large-model configurations.
+
 ## [0.4.8] - 2026-12-04
 
 ### Added
