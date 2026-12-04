@@ -51,6 +51,16 @@ await download(
   }
 );
 await download(
+  "https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/resolve/8055ef2dc1d1577663e03b64f0aaa06ac036d8ef/LICENSE",
+  path.join(licensesDir, "K2-Horizon-Apache-2.0-LICENSE.txt"),
+  bytes => {
+    const text = bytes.toString("utf8");
+    if (!text.includes("Apache License") || !text.includes("Version 2.0")) {
+      throw new Error("The pinned K2-Horizon Apache 2.0 license could not be verified.");
+    }
+  }
+);
+await download(
   "https://raw.githubusercontent.com/ngxson/wllama/master/LICENCE",
   path.join(licensesDir, "WLLAMA-MIT-LICENSE.txt"),
   bytes => { if (!bytes.length) throw new Error("The Wllama license is empty."); }
@@ -91,6 +101,7 @@ The model weights are not bundled with Jimmy. License copies are included for:
 - Liquid AI LFM2.5 models: LFM Open License v1.0
 - OpenCoder-1.5B-Instruct: custom Infly INF license
 - Qwen2.5-Coder-0.5B-Instruct: Apache License 2.0
+- K2-Horizon-0.9B and MiniCPM5-1B: Apache License 2.0
 `);
 
 console.log("Wllama WebAssembly builds and third-party licenses prepared.");
