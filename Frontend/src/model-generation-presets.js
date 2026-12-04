@@ -19,7 +19,7 @@ const MODEL_GENERATION_PRESETS = [
   },
   {
     id: "k2-horizon-0.9b",
-    pattern: /k2-horizon-(?:0\\.9b|1b)/i,
+    pattern: /k2-horizon-(?:0[.]9b|1b)/i,
     label: "K2-Horizon-0.9B",
     source: "K2-Horizon model card (high reasoning effort)",
     contextLength: 131072,
