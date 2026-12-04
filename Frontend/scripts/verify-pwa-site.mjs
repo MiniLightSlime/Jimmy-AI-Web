@@ -112,9 +112,10 @@ assert(styles.includes(".app-info") && styles.includes(".info-link-list"),
   "The sidebar information section styling is missing.");
 assert(styles.includes(".code-block") && styles.includes("radial-gradient") && styles.includes("115% 105%"),
   "Code-block styling and the expanded crystal gradient are missing.");
-assert(runtime.includes("OpenCoder has a native 4,096-token context") &&
-  runtime.includes("Sapphire response tier"),
-  "OpenCoder's native context limit must be explained in the browser app.");
+assert(runtime.includes("Native context:") &&
+  runtime.includes("Device-memory limits may select a smaller runtime context") &&
+  runtime.includes("OpenCoder model card (4K sequence length)"),
+  "Model-native context and the separate device-memory runtime limit must be explained in the browser app.");
 assert(html.includes("Response tier") &&
   ["Quartz", "Amethyst", "Topaz", "Sapphire", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
   !/<option\s+value="128"/.test(html) && html.includes('value="8192"'),
