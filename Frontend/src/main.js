@@ -388,7 +388,8 @@ function applyModelGenerationPreset(modelFile) {
   generationSettings = { ...generationSettings, ...preset.settings };
   saveGenerationSettings();
   updateGenerationControls();
-  generationPresetNote.textContent = "Automatically applied " + preset.label + " settings from " + preset.source + ". You can adjust them manually; selecting another model applies its preset.";
+  const templateNote = preset.chatTemplateKwargs ? " The model's reasoning mode is also configured automatically." : "";
+  generationPresetNote.textContent = "Automatically applied " + preset.label + " settings from " + preset.source + ". You can adjust them manually; selecting another model applies its preset." + templateNote;
   addDiagnostic("Generation preset applied", preset.label, preset.settings);
   return true;
 }
@@ -933,10 +934,15 @@ form.addEventListener("submit", async (event) => {
       throw new DOMException("The generation was stopped.", "AbortError");
     }
 
+    const modelPreset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
+      getModelGenerationPreset(selectedModel?.name);
     const stream = await engine.createChatCompletion({
       messages: fittedPrompt.messages,
       max_tokens: responseTokenLimit,
       ...createSamplingOptions(generationSettings),
+      ...(modelPreset?.chatTemplateKwargs
+        ? { chat_template_kwargs: modelPreset.chatTemplateKwargs }
+        : {}),
       abortSignal: generationController.signal,
       stream: true
     });
