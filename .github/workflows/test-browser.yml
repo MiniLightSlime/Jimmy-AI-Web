@@ -33,6 +33,10 @@ jobs:
         working-directory: Frontend
         run: npm run verify:runtime-safety
 
+      - name: Verify model generation presets and reasoning modes
+        working-directory: Frontend
+        run: npm run verify:model-presets
+
       - name: Verify prompt-budget safety
         working-directory: Frontend
         run: npm run verify:prompt-budget
