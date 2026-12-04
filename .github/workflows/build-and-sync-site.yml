@@ -84,35 +84,46 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf assets licenses wllama wllama-compat
-          rm -f index.html sw.js manifest.webmanifest _headers jimmy-icon.svg \
-            jimmy-icon-192.png jimmy-icon-512.png README-FIRST.txt
-          cp -a Frontend/dist/. .
+          # Preserve the generated site while resetting the checkout to the
+          # latest main. Rebasing generated hashed assets can cause rename
+          # conflicts when another Pages build has already updated the root.
+          dist_dir="$RUNNER_TEMP/jimmy-pages-dist"
+          mkdir -p "$dist_dir"
+          cp -a Frontend/dist/. "$dist_dir/"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- assets licenses wllama wllama-compat index.html sw.js \
-            manifest.webmanifest _headers jimmy-icon.svg jimmy-icon-192.png \
-            jimmy-icon-512.png README-FIRST.txt
-          if git diff --cached --quiet; then
-            echo "Generated site is already current."
-          else
+
+          pushed=0
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            rm -rf assets licenses wllama wllama-compat
+            rm -f index.html sw.js manifest.webmanifest _headers jimmy-icon.svg \
+              jimmy-icon-192.png jimmy-icon-512.png README-FIRST.txt
+            cp -a "$dist_dir"/. .
+            git add -A -- assets licenses wllama wllama-compat index.html sw.js \
+              manifest.webmanifest _headers jimmy-icon.svg jimmy-icon-192.png \
+              jimmy-icon-512.png README-FIRST.txt
+
+            if git diff --cached --quiet; then
+              echo "Generated site is already current."
+              pushed=1
+              break
+            fi
+
             VERSION="$(node -p "require('./Frontend/package.json').version")"
             git commit -m "Build Jimmy v$VERSION for GitHub Pages"
-            pushed=0
-            for attempt in 1 2 3 4 5; do
-              git fetch origin main
-              git rebase origin/main
-              if git push origin HEAD:main; then
-                pushed=1
-                break
-              fi
-              echo "Pages sync push raced with another main update (attempt $attempt/5); retrying."
-              sleep 2
-            done
-            if [[ "$pushed" != "1" ]]; then
-              echo "::error::Could not synchronize the generated site after five attempts."
-              exit 1
+            if git push origin HEAD:main; then
+              pushed=1
+              break
             fi
+            echo "Pages sync push raced with another main update (attempt $attempt/5); retrying from the latest main."
+            sleep 2
+          done
+
+          if [[ "$pushed" != "1" ]]; then
+            echo "::error::Could not synchronize the generated site after five attempts."
+            exit 1
           fi
 
       - name: Dispatch application release if this version is not published
