@@ -24,7 +24,7 @@ Sources:
 
 ## Runtime compatibility
 
-Jimmy uses Wllama 4.0.0, which bundles llama.cpp b54752.
+Jimmy uses Wllama 4.0.0, which bundles llama.cpp b54752d.
 
 - MiniCPM5-1B uses the standard Llama architecture and its GGUF is intended for llama.cpp.
 - K2-Horizon uses the `k2-horizon` architecture. Support was merged into mainline llama.cpp in b11454, which predates the llama.cpp revision bundled by Wllama 4.0.0.
