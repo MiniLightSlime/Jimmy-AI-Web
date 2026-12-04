@@ -7,7 +7,7 @@ const cases = [
   ["qwen2.5-coder-0.5b-instruct-q4_k_m.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 }, 8192],
   ["K2-Horizon-1B-Q4_K_M.gguf", { temperature: 0.6, topK: 40, topP: 0.95, repeatPenalty: 1 }, 32768],
   ["MiniCPM5-1B-Q4_K_M.gguf", { temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }, 4096],
-  ["LFM2.5-1.2B-Instruct-Q4_K_M.gguf", { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 }, 512],
+  ["LFM2.5-1.2B-Instruct-Q4_K_M.gguf", { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 }, 2048],
   ["OpenCoder-1.5B-Instruct.Q4_K_M.gguf", { temperature: 0, topK: 1, topP: 1, repeatPenalty: 1 }, 2048]
 ];
 
