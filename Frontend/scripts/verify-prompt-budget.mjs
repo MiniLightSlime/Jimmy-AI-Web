@@ -10,7 +10,9 @@ const profiles = [
   { name: "2 GB K2 target is constrained by memory", memory: 2, requested: 32768, native: 131072, expectedContext: 2048, expectedResponse: 384 },
   { name: "4 GB LFM target fits", memory: 4, requested: 512, native: 32768, expectedContext: 3072, expectedResponse: 512 },
   { name: "8 GB Qwen target is constrained by runtime context", memory: 8, requested: 8192, native: 32768, expectedContext: 8192, expectedResponse: 6528 },
-  { name: "OpenCoder stays within its 4K native context", memory: 8, requested: 2048, native: 4096, expectedContext: 4096, expectedResponse: 2048 }
+  { name: "8 GB K2 target is constrained by runtime context", memory: 8, requested: 32768, native: 131072, expectedContext: 8192, expectedResponse: 6528 },
+  { name: "8 GB MiniCPM5 application default fits", memory: 8, requested: 4096, native: 131072, expectedContext: 8192, expectedResponse: 4096 },
+  { name: "OpenCoder model-card target fits its 4K native context", memory: 8, requested: 512, native: 4096, expectedContext: 4096, expectedResponse: 512 }
 ];
 
 for (const profile of profiles) {
