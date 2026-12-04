@@ -1,0 +1,23 @@
+# Frontend dependencies and generated output
+Frontend/node_modules/
+Frontend/dist/
+Frontend/.build-assets/
+Frontend/public/models/
+Frontend/public/wllama/
+Frontend/public/wllama-compat/
+Frontend/public/licenses/
+
+# Local models, environment files, and secrets
+*.gguf
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local build and operating-system artifacts
+Engine/
+.DS_Store
+Thumbs.db
+*.log
+Frontend/public/jimmy-icon-*.png

@@ -1,0 +1,475 @@
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright";
+import { fitPromptMessages } from "../src/prompt-budget.js";
+import { createConversationScrollController, isAtBottom, scrollToBottomIfNeeded } from "../src/conversation-scroll.js";
+import { loadModelWithFallback } from "../src/model-loader.js";
+import { createSamplingOptions } from "../src/sampling-options.js";
+import { createRuntimeDiagnostics } from "../src/runtime-diagnostics.js";
+
+const root = path.resolve("dist");
+const mime = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".webmanifest": "application/manifest+json",
+  ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm",
+  ".txt": "text/plain; charset=utf-8"
+};
+function assert(condition, message) { if (!condition) throw new Error(message); }
+const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
+const appVersion = `v${packageInfo.version}`;
+
+async function verifyRuntimeHelpers() {
+  const sampling = createSamplingOptions({ temperature: 0.7, topK: 42, repeatPenalty: 1.17 });
+  assert(sampling.penalty_repeat === 1.17 && !("repeat_penalty" in sampling),
+    "Repeat penalty is not mapped to Wllama's penalty_repeat option.");
+  const words = async text => text.trim().split(/\s+/).filter(Boolean);
+  const fitted = await fitPromptMessages([
+    { role: "system", content: "system ".repeat(8) },
+    { role: "user", content: "old question ".repeat(20) },
+    { role: "assistant", content: "old answer ".repeat(20) },
+    { role: "user", content: "current question" }
+  ], { tokenize: words, contextSize: 40, responseTokens: 10, reserveTokens: 5 });
+  assert(fitted.trimmedMessages === 2 && fitted.messages.length === 2 &&
+    fitted.messages[1].content === "current question", "Prompt budgeting did not trim old turns correctly.");
+
+  let oversizedPromptRejected = false;
+  try {
+    await fitPromptMessages([
+      { role: "system", content: "system instructions" },
+      { role: "user", content: "a message that is too long for the remaining prompt budget" }
+    ], { tokenize: words, contextSize: 12, responseTokens: 5, reserveTokens: 2 });
+  } catch (error) { oversizedPromptRejected = error.message.includes("shorten your message"); }
+  assert(oversizedPromptRejected, "An oversized current message was not rejected.");
+
+  let scrollCalls = 0;
+  const atBottom = {
+    scrollHeight: 1000, scrollTop: 900, clientHeight: 100,
+    scrollTo(options) { scrollCalls += 1; this.scrollTop = options.top; }
+  };
+  const shouldFollow = isAtBottom(atBottom);
+  atBottom.scrollHeight = 1200;
+  scrollToBottomIfNeeded(atBottom, shouldFollow, "auto");
+  assert(scrollCalls === 1 && atBottom.scrollTop === 1200, "Bottom-follow behavior failed.");
+  const readingHistory = {
+    scrollHeight: 1000, scrollTop: 200, clientHeight: 100,
+    scrollTo() { scrollCalls += 1; }
+  };
+  const shouldStay = isAtBottom(readingHistory);
+  readingHistory.scrollHeight = 1400;
+  scrollToBottomIfNeeded(readingHistory, shouldStay, "auto");
+  assert(scrollCalls === 1, "Scroll-up reading position was not preserved.");
+
+  const scrollingChat = {
+    scrollHeight: 1000,
+    scrollTop: 900,
+    clientHeight: 100,
+    scrollTo({ top }) {
+      scrollCalls += 1;
+      this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight);
+    },
+    addEventListener(_type, listener) { this.onScroll = listener; },
+    removeEventListener() {}
+  };
+  const follower = createConversationScrollController(scrollingChat);
+  scrollingChat.scrollTop = 600;
+  scrollingChat.onScroll();
+  scrollingChat.scrollHeight = 1400;
+  assert(!follower.isFollowing() && !follower.scrollToBottom(),
+    "Streaming pulled the conversation away from a user reading older messages.");
+  scrollingChat.scrollTop = 1300;
+  scrollingChat.onScroll();
+  assert(follower.isFollowing(), "Returning to the bottom did not re-enable automatic following.");
+  scrollingChat.scrollHeight = 1500;
+  assert(follower.scrollToBottom() && scrollingChat.scrollTop === 1400,
+    "Automatic following did not resume after the user returned to the bottom.");
+  follower.destroy();
+
+  const diagnosticsSummary = { textContent: "" };
+  const diagnosticsLog = { textContent: "" };
+  createRuntimeDiagnostics(diagnosticsSummary, diagnosticsLog)({
+    backend: "webgpu-requested",
+    streamSetupMs: 10,
+    firstTokenMs: 20,
+    generationMs: 30,
+    totalMs: 40,
+    words: 5,
+    characters: 30,
+    chunks: 4,
+    wordsPerSecond: 100
+  });
+  assert(diagnosticsSummary.textContent.includes("WebGPU requested") &&
+    diagnosticsLog.textContent.includes("Runtime mode: WebGPU requested") &&
+    diagnosticsLog.textContent.includes("actual GPU layer use is unreported"),
+    "Generation diagnostics overstated whether Wllama actually offloaded layers to WebGPU.");
+
+  let attempts = 0;
+  const loadConfigs = [];
+  const exited = [];
+  let fakeNow = 1000;
+  const loadTimeouts = [];
+  const fallback = await loadModelWithFallback({
+    createEngine: () => {
+      const id = ++attempts;
+      return {
+        async loadModel(_models, config) {
+          loadConfigs.push({ ...config });
+          if (id === 1) throw new Error("WebGPU allocation failed");
+        },
+        async exit() { exited.push(id); }
+      };
+    },
+    model: {}, runtimeConfig: { n_ctx: 4096, n_batch: 256 },
+    useGPU: true, adapterAvailable: true,
+    withTimeout: async (promise, timeout) => {
+      loadTimeouts.push(timeout);
+      if (loadTimeouts.length === 1) fakeNow += 70;
+      return promise;
+    },
+    timeoutMs: 100, now: () => fakeNow, onDiagnostic() {}
+  });
+  assert(fallback.backend === "cpu-fallback" && attempts === 2 &&
+    loadConfigs[0].n_gpu_layers === undefined && loadConfigs[1].n_gpu_layers === 0 &&
+    exited.length === 1 && loadTimeouts[0] === 100 && loadTimeouts[2] === 30,
+    "GPU-to-CPU fallback did not share the original overall model-load deadline.");
+
+  let gpuSuccessConfig;
+  const gpuSuccess = await loadModelWithFallback({
+    createEngine: () => ({
+      async loadModel(_models, config) { gpuSuccessConfig = { ...config }; },
+      async exit() {}
+    }),
+    model: {}, runtimeConfig: { n_ctx: 4096, n_batch: 256 },
+    useGPU: true, adapterAvailable: true,
+    withTimeout: promise => promise, timeoutMs: 100, onDiagnostic() {}
+  });
+  assert(gpuSuccess.backend === "webgpu-requested" &&
+    !Object.prototype.hasOwnProperty.call(gpuSuccessConfig, "n_gpu_layers"),
+    "Successful WebGPU-requested initialization did not preserve Wllama-managed layer selection.");
+
+  let expiredNow = 0;
+  let expiredLoadCalls = 0;
+  let expiredEngineCreations = 0;
+  let expiredError = null;
+  try {
+    await loadModelWithFallback({
+      createEngine: () => {
+        expiredEngineCreations += 1;
+        return {
+          async loadModel() { expiredLoadCalls += 1; },
+          async exit() {}
+        };
+      },
+      model: {}, runtimeConfig: { n_ctx: 4096, n_batch: 256 },
+      useGPU: true, adapterAvailable: true,
+      withTimeout: async (promise, _timeout, message) => {
+        if (message === "Overall model-load deadline reached") {
+          expiredNow = 100;
+          throw new Error(message);
+        }
+        return promise;
+      },
+      timeoutMs: 100, now: () => expiredNow,
+      timeoutMessage: "Overall model-load deadline reached", onDiagnostic() {}
+    });
+  } catch (error) { expiredError = error; }
+  assert(expiredError?.code === "MODEL_LOAD_TIMEOUT" && expiredLoadCalls === 1 && expiredEngineCreations === 1,
+    "CPU fallback started a new full-duration load after the overall deadline expired.");
+}
+await verifyRuntimeHelpers();
+
+const server = http.createServer(async (request, response) => {
+  try {
+    const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+    const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+    const file = path.resolve(root, relative);
+    if (!file.startsWith(root + path.sep) && file !== path.join(root, "index.html")) {
+      response.writeHead(403).end(); return;
+    }
+    const bytes = await readFile(file);
+    response.writeHead(200, {
+      "Content-Type": mime[path.extname(file)] || "application/octet-stream",
+      "Cache-Control": "no-cache"
+    });
+    response.end(bytes);
+  } catch { response.writeHead(404).end("Not found"); }
+});
+await new Promise(resolve => server.listen(4178, "127.0.0.1", resolve));
+let browser;
+try {
+  browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, get: () => 4 });
+    Object.defineProperty(navigator, "deviceMemory", { configurable: true, get: () => 8 });
+    if (location.origin === "http://127.0.0.1:4178" &&
+      localStorage.getItem("jimmyGpuDefaultMigrationV043") !== "complete" &&
+      localStorage.getItem("jimmyPerformanceSettings") === null) {
+      localStorage.setItem("jimmyPerformanceSettings", JSON.stringify({ mode: "balanced", useGPU: true }));
+    }
+    window.__jimmyGpuAdapterRequests = 0;
+    Object.defineProperty(navigator, "gpu", {
+      configurable: true,
+      value: {
+        requestAdapter: async () => {
+          window.__jimmyGpuAdapterRequests += 1;
+          return null;
+        }
+      }
+    });
+  });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
+  assert(!(await page.evaluate(() => window.crossOriginIsolated)),
+    "The test server supplied isolation headers; first-visit isolation must come from the service worker.");
+  const migratedGpuPreference = await page.evaluate(() => ({
+    settings: JSON.parse(localStorage.getItem("jimmyPerformanceSettings") || "{}"),
+    migration: localStorage.getItem("jimmyGpuDefaultMigrationV043")
+  }));
+  assert(migratedGpuPreference.settings.mode === "balanced" &&
+    migratedGpuPreference.settings.useGPU === false &&
+    migratedGpuPreference.migration === "complete",
+    "An existing GPU-enabled preference was not migrated to the CPU-first default exactly once.");
+  await page.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem("jimmyPerformanceSettings") || "{}");
+    settings.useGPU = true;
+    localStorage.setItem("jimmyPerformanceSettings", JSON.stringify(settings));
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  assert(await page.evaluate(() => JSON.parse(localStorage.getItem("jimmyPerformanceSettings") || "{}").useGPU === true),
+    "The one-time GPU migration overwrote a user's later explicit GPU opt-in.");
+  await page.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem("jimmyPerformanceSettings") || "{}");
+    settings.useGPU = false;
+    localStorage.setItem("jimmyPerformanceSettings", JSON.stringify(settings));
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  assert(!(await page.locator("#gpu-acceleration").isChecked()),
+    "The browser test did not return to CPU-only mode after checking that GPU opt-in persists.");
+
+  const versionLabel = (await page.locator("#app-version").textContent())?.trim();
+  assert(versionLabel === appVersion && (await page.title()) === `Jimmy ${appVersion}`,
+    "The visible Jimmy version and browser tab title must match the built app version.");
+  const infoSection = await page.locator("#app-info").evaluate(element => ({
+    inSidebar: Boolean(element.closest(".advanced-settings")),
+    text: element.textContent || ""
+  }));
+  assert(infoSection.inSidebar &&
+    infoSection.text.includes("Choose a model from either source below") &&
+    infoSection.text.includes("SHA-256 checksums") &&
+    infoSection.text.includes("After downloading, choose the GGUF file to load it."),
+    "Model setup instructions and license links must be available in the sidebar information section.");
+  const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return { left: rect.left, width: rect.width, height: rect.height, borderLeft: style.borderLeftWidth, borderRadius: style.borderRadius };
+  });
+  assert(Math.abs(closedToggle.left) < 1 &&
+    closedToggle.width === 30 && closedToggle.height === 112 &&
+    closedToggle.borderLeft === "0px" &&
+    closedToggle.borderRadius === "0px 12px 12px 0px",
+    "The collapsed sidebar toggle must be a slim, tall tab flush against the left edge.");
+
+  const tiers = await page.locator("#response-level option").evaluateAll(options =>
+    options.map(option => ({ value: option.value, label: option.textContent.trim() }))
+  );
+  const expectedTiers = [
+    { value: "256", label: "Quartz" }, { value: "512", label: "Amethyst" },
+    { value: "1024", label: "Topaz" }, { value: "2048", label: "Sapphire" },
+    { value: "4096", label: "Emerald" }, { value: "8192", label: "Ruby" }
+  ];
+  assert(JSON.stringify(tiers) === JSON.stringify(expectedTiers), "All six response tiers must remain available.");
+
+  const sources = await page.evaluate(() => {
+    const menus = [...document.querySelectorAll("[data-model-download-source]")];
+    const modelFiles = [
+      "LFM2.5-350M-QAD-Q4_0.gguf",
+      "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+      "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "OpenCoder-1.5B-Instruct.Q4_K_M.gguf"
+    ];
+    const hosts = name => menus
+      .map(menu => [...menu.options].find(option => option.value.includes(name))?.value || "")
+      .filter(Boolean)
+      .map(url => new URL(url).hostname);
+    return {
+      menuCount: menus.length,
+      modelHosts: modelFiles.map(hosts),
+      licenseLinks: [...document.querySelectorAll(".model-license")].map(link => link.href)
+    };
+  });
+  const bothSources = values => values.length === 2 && values.includes("huggingface.co") && values.includes("github.com");
+  const licenseNames = [
+    "LFM-Open-License-v1.0.txt",
+    "OpenCoder-INF-License.txt",
+    "Qwen-Apache-2.0-LICENSE.txt",
+    "SHA256SUMS.txt"
+  ];
+  assert(sources.menuCount === 2 && sources.modelHosts.every(bothSources) &&
+    licenseNames.every(name => sources.licenseLinks.some(url => url.includes(name))),
+    "Both source dropdowns must contain all four model mirrors and all model license/checksum links.");
+
+  const themes = [
+    { value: "256", name: "quartz", accent: "#aebbd0" },
+    { value: "512", name: "amethyst", accent: "#a987e8" },
+    { value: "1024", name: "topaz", accent: "#e4ae55" },
+    { value: "2048", name: "sapphire", accent: "#5f9af0" },
+    { value: "4096", name: "emerald", accent: "#56c58b" },
+    { value: "8192", name: "ruby", accent: "#e96a7e" }
+  ];
+  for (const theme of themes) {
+    await page.locator("#response-level").selectOption(theme.value);
+    const active = await page.evaluate(() => ({
+      name: document.documentElement.dataset.crystal,
+      accent: document.documentElement.style.getPropertyValue("--crystal").trim()
+    }));
+    assert(active.name === theme.name && active.accent === theme.accent,
+      "Selecting " + theme.name + " did not apply its crystal theme.");
+  }
+
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const isolation = await page.evaluate(() => ({
+    isolated: window.crossOriginIsolated,
+    sharedArrayBuffer: typeof SharedArrayBuffer === "function"
+  }));
+  assert(isolation.isolated && isolation.sharedArrayBuffer,
+    "Service worker did not establish COOP/COEP isolation without server headers.");
+
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => {
+    const button = document.querySelector("#settings-toggle")?.getBoundingClientRect();
+    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
+    return document.querySelector("#settings-drawer")?.dataset.open === "true" &&
+      button && panel && Math.abs(panel.left) < 1 && Math.abs(button.right - panel.right) < 1;
+  });
+  const openToggle = await page.locator("#settings-toggle").evaluate(element => {
+    const buttonRight = element.getBoundingClientRect().right;
+    const panel = element.closest(".settings-drawer-panel").getBoundingClientRect();
+    return { buttonRight, panelRight: panel.right, panelLeft: panel.left };
+  });
+  assert(Math.abs(openToggle.buttonRight - openToggle.panelRight) < 1 && Math.abs(openToggle.panelLeft) < 1,
+    "The expanded sidebar must finish sliding into place with its toggle attached to the drawer edge.");
+  const composerGeometry = await page.locator("#message-input").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width, viewport: document.documentElement.clientWidth };
+  });
+  assert(composerGeometry.width > 200 && composerGeometry.right <= composerGeometry.viewport &&
+    composerGeometry.left >= openToggle.panelRight - 1,
+    "The chat composer was clipped by the sidebar after it finished opening.");
+  const headerGeometry = await page.locator(".header").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, width: rect.width, viewport: document.documentElement.clientWidth };
+  });
+  assert(Math.abs(headerGeometry.left) < 1 && Math.abs(headerGeometry.width - headerGeometry.viewport) < 1,
+    "The top header did not remain full-width while the settings drawer was open.");
+
+  await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
+  const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
+  const disclosureText = (consentDisclosure || "").toLowerCase();
+  assert(disclosureText.includes("startup and model-loading stage names/status") &&
+    disclosureText.includes("webgpu api/adapter availability") &&
+    disclosureText.includes("configured cpu thread count") &&
+    disclosureText.includes("generation timing") &&
+    disclosureText.includes("not sent automatically"),
+    "The inline diagnostics disclosure does not describe the information collected.");
+
+  let diagnosticsPromptShown = false;
+  const diagnosticsPromptHandler = async dialog => {
+    diagnosticsPromptShown = true;
+    await dialog.dismiss();
+  };
+  page.on("dialog", diagnosticsPromptHandler);
+  await page.locator(".diagnostics-toggle").click();
+  page.off("dialog", diagnosticsPromptHandler);
+  assert(!diagnosticsPromptShown, "Enabling diagnostics unexpectedly opened a confirmation prompt.");
+  assert(await page.locator("#runtime-diagnostics-toggle").isChecked() &&
+    !(await page.locator("#runtime-diagnostics-panel").isHidden()),
+    "Unified diagnostics panel did not open after opting in.");
+
+  const startupDiagnostics = await page.locator("#diagnostic-log").textContent();
+  assert(startupDiagnostics?.includes("Jimmy startup") &&
+    startupDiagnostics.includes("Startup environment") &&
+    startupDiagnostics.includes("Startup runtime configuration"),
+    "Startup diagnostics were not added to the shared diagnostics log.");
+  assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
+    "The diagnostics opt-in preference was not saved in the browser.");
+
+  await page.locator("#response-level").selectOption("8192");
+  await page.locator("#performance-mode").selectOption("conservative");
+  const conservative = await page.locator("#performance-summary").textContent();
+  assert((conservative || "").includes("context 4,096"), "Conservative mode did not reduce context memory.");
+  await page.locator("#performance-mode").selectOption("performance");
+  const performance = await page.locator("#performance-summary").textContent();
+  assert((performance || "").includes("context 8,192") &&
+    /up to 4 CPU thread/.test(performance || ""),
+    "Performance mode did not obey the 8 GB memory ceiling and four-thread cap.");
+
+  await page.locator("#model-picker").setInputFiles({
+    name: "worker-smoke-test.gguf", mimeType: "application/octet-stream", buffer: Buffer.from("GGUF")
+  });
+  let unexpectedDialog = "";
+  page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
+  await page.locator("#load-model").click();
+  await page.waitForFunction(() => {
+    const log = document.querySelector("#diagnostic-log")?.textContent || "";
+    return log.includes("Runtime handoff") || log.includes("Load failed");
+  }, null, { timeout: 30000 });
+  await page.waitForFunction(() => {
+    const log = document.querySelector("#diagnostic-log")?.textContent || "";
+    return log.includes("Load failed") || document.querySelector("#status")?.textContent.includes("Model unavailable");
+  }, null, { timeout: 30000 });
+  assert(!unexpectedDialog, "Loading diagnostics requested separate consent instead of using the Settings toggle.");
+
+  const diagnostics = await page.locator("#diagnostic-log").textContent();
+  const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
+  assert(!(await page.locator("#gpu-acceleration").isChecked()) &&
+    gpuAdapterRequests === 0 &&
+    diagnostics?.includes("WebGPU adapter: Skipped; GPU acceleration is disabled"),
+    "CPU-only default unexpectedly requested a WebGPU adapter.");
+  assert(!(await page.locator("#runtime-diagnostics-panel").isHidden()), "Loading diagnostics are not in the Settings panel.");
+  assert(!diagnostics?.includes("worker-smoke-test.gguf") && !diagnostics?.includes("Mozilla/") &&
+    !diagnostics?.includes("hardwareConcurrency") && !diagnostics?.includes("deviceMemory") &&
+    !diagnostics?.includes("modelName") && !diagnostics?.includes("modelBytes"),
+    "Diagnostics exposed a model filename or raw device identifier.");
+  assert(diagnostics?.includes("WebGPU adapter") && diagnostics.includes("crossOriginIsolated") &&
+    diagnostics.includes("Performance profile and runtime configuration") &&
+    diagnostics.includes("Wllama constructor") && diagnostics.includes("Runtime handoff"),
+    "Loading diagnostics omitted useful runtime information.");
+  assert(diagnostics.includes("Wllama worker error: gguf_init_from_reader: failed to read header") &&
+    diagnostics.includes("Wllama worker error: llama_model_load: error loading model"),
+    "Wllama Blob worker did not reach the expected truncated-GGUF parser rejection.");
+
+  await page.locator("#change-model").waitFor({ state: "visible" });
+  const replacementPicker = page.waitForEvent("filechooser");
+  await page.locator("#change-model").click();
+  await replacementPicker;
+  await context.setOffline(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#welcome").waitFor({ state: "visible", timeout: 15000 });
+  const offline = await page.evaluate(async () => ({
+    controller: Boolean(navigator.serviceWorker.controller),
+    isolated: window.crossOriginIsolated,
+    iconLoaded: await fetch("./jimmy-icon-512.png").then(response => response.ok)
+  }));
+  assert(offline.controller && offline.isolated && offline.iconLoaded, "Offline PWA shell verification failed.");
+  const persistedDiagnostics = await page.evaluate(() => ({
+    enabled: document.querySelector("#runtime-diagnostics-toggle")?.checked,
+    panelVisible: !document.querySelector("#runtime-diagnostics-panel")?.hidden,
+    log: document.querySelector("#diagnostic-log")?.textContent || ""
+  }));
+  assert(persistedDiagnostics.enabled && persistedDiagnostics.panelVisible &&
+    persistedDiagnostics.log.includes("Jimmy startup"),
+    "A saved diagnostics opt-in did not automatically collect startup diagnostics after reload.");
+  assert(pageErrors.length === 0, "Browser page errors: " + pageErrors.join(" | "));
+  console.log("PWA browser smoke test passed.");
+  console.log("Verified first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, response tiers, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
+  console.log("The worker smoke test uses a truncated GGUF intentionally; model parsing is expected to fail.");
+} finally {
+  if (browser) await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}

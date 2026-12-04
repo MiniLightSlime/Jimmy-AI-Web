@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
+  <script>
+    window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
+    window.JIMMY_WASM_COMPAT = new URL("./wllama-compat/wasm/wllama.wasm", document.baseURI).href;
+  </script>
+  <title>Jimmy v%APP_VERSION%</title>
+</head>
+<body>
+  <main class="app" data-settings-open="false">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">J</span>
+        <div><h1>Jimmy <span class="brand-version" id="app-version">v%APP_VERSION%</span></h1><p>Private, on-device assistant</p></div>
+      </div>
+      <div class="header-actions">
+        <span class="status" id="status" role="status">Runtime not loaded</span>
+        <button class="clear-button" id="clear-chat" type="button">New chat</button>
+      </div>
+    </header>
+    <aside class="settings-drawer" id="settings-drawer" data-open="false" aria-label="Jimmy settings">
+      <div class="settings-drawer-panel">
+        <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false" aria-controls="performance-panel" aria-label="Open settings">›</button>
+                    <section class="advanced-settings" id="performance-panel" aria-label="Jimmy settings">
+              <h2 class="settings-title">Settings</h2>
+              <section class="performance-settings" aria-labelledby="performance-title">
+                <div class="performance-heading">
+                  <h3 id="performance-title">Computer limits</h3>
+                  <label for="performance-mode">Resource profile</label>
+                  <select id="performance-mode">
+                    <option value="conservative">Conservative</option>
+                    <option value="balanced">Balanced</option>
+                    <option value="performance">Performance</option>
+                  </select>
+                </div>
+                <p class="performance-summary" id="performance-summary"></p>
+                <label class="gpu-setting" for="gpu-acceleration">
+                  <input id="gpu-acceleration" type="checkbox">
+                  Use GPU acceleration (WebGPU)
+                </label>
+                <p class="performance-note">WebGPU is optional and disabled by default. Some integrated GPUs can be slower than CPU inference; restart Jimmy after changing this setting.</p>
+                <p class="performance-note" id="performance-note"></p>
+                <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply runtime settings (restart Jimmy)</button>
+                <div class="generation-settings">
+                  <h3>Generation tuning</h3>
+                  <div class="generation-controls">
+                    <label>Creativity <output id="temperature-value">0.1</output>
+                      <input id="generation-temperature" type="range" min="0" max="2" step="0.1">
+                    </label>
+                    <label>Top-k <input id="generation-top-k" type="number" min="1" max="100" step="1"></label>
+                    <label>Top-p <input id="generation-top-p" type="number" min="0.05" max="1" step="0.05"></label>
+                    <label>Repeat penalty <input id="generation-repeat" type="number" min="1" max="2" step="0.05"></label>
+                  </div>
+                  <p class="performance-summary" id="generation-summary"></p>
+                  <p class="performance-note" id="generation-preset-note">Recommended settings apply when a supported model loads. Manual adjustments remain available.</p>
+                </div>
+              </section>
+              <section class="runtime-diagnostics" aria-label="Diagnostics">
+                <h3>Local diagnostics</h3>
+                <div class="diagnostics-consent">
+                  <p class="performance-note">Diagnostics are optional. When enabled, Jimmy records the following information locally:</p>
+                  <ul class="diagnostics-data-list">
+                    <li>Startup and model-loading stage names/status and page-relative elapsed times.</li>
+                    <li>Browser flags: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker/Blob Worker support.</li>
+                    <li>Whether the selected file has a valid GGUF header—not its filename, contents, or size.</li>
+                    <li>Runtime profile, configured CPU thread count, context/batch/microbatch sizes, parallel-worker count, GPU policy, and sanitized error details.</li>
+                    <li>Generation timing (stream setup, first token, generation/total time), response word/character/chunk counts, and words per second.</li>
+                  </ul>
+                  <p class="performance-note">No conversation text, prompts, model contents, browser identity, or device identifiers are recorded. Entries stay in this page, are not sent automatically. Your opt-in choice is saved in this browser.</p>
+                </div>
+                <label class="diagnostics-toggle" for="runtime-diagnostics-toggle">
+                  <input id="runtime-diagnostics-toggle" type="checkbox" role="switch" aria-controls="runtime-diagnostics-panel">
+                  <span class="diagnostics-switch" aria-hidden="true"></span>
+                  <span>Enable local diagnostics</span>
+                </label>
+                <div class="runtime-diagnostics-panel" id="runtime-diagnostics-panel" hidden>
+                  <section class="generation-diagnostics">
+                    <h3>Generation diagnostics</h3>
+                    <p class="performance-note">Response timing and output-size measurements. No conversation text is recorded.</p>
+                    <p class="performance-summary" id="runtime-diagnostics-summary">No response has been measured yet.</p>
+                    <pre id="runtime-diagnostics-log" tabindex="0" aria-label="Generation timing diagnostics"></pre>
+                  </section>
+                  <section class="loading-diagnostics">
+                    <h3>Startup and model-loading diagnostics</h3>
+                    <p class="performance-note">Startup environment details, model-loading stages, browser/runtime checks, and sanitized error details appear here while diagnostics are enabled.</p>
+                    <pre id="diagnostic-log" tabindex="0" aria-label="Jimmy startup and loading diagnostics">No startup or model-loading diagnostics have been collected yet.</pre>
+                    <button class="copy-diagnostics" id="copy-diagnostics" type="button">Copy diagnostics</button>
+                  </section>
+                </div>
+              </section>
+              <section class="app-info" id="app-info" aria-labelledby="app-info-title">
+                <h3 id="app-info-title">Quick reference</h3>
+                <section class="info-block" aria-labelledby="model-download-info-title">
+                  <h4 id="model-download-info-title">Model downloads</h4>
+                  <p>Choose a model from either source below. Both menus are sorted by size and open downloads in a new tab. Hugging Face is upstream; GitHub is a mirror.</p>
+                </section>
+                <section class="info-block" aria-labelledby="model-license-info-title">
+                  <h4 id="model-license-info-title">Licenses & checksums</h4>
+                  <ul class="info-link-list">
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM-Open-License-v1.0.txt" rel="noreferrer">LFM Open License v1.0</a></li>
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/OpenCoder-INF-License.txt" rel="noreferrer">OpenCoder INF License</a></li>
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen-Apache-2.0-LICENSE.txt" rel="noreferrer">Qwen Apache 2.0 License</a></li>
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/SHA256SUMS.txt" rel="noreferrer">SHA-256 checksums</a></li>
+                  </ul>
+                </section>
+                <section class="info-block" aria-labelledby="model-loading-info-title">
+                  <h4 id="model-loading-info-title">Loading a model</h4>
+                  <p>After downloading, choose the GGUF file to load it. Your browser requires your selection; Jimmy cannot browse Downloads automatically.</p>
+                </section>
+              </section>
+            </section>
+      </div>
+    </aside>
+    <div class="app-screen">
+    <section class="conversation" aria-label="Conversation">
+      <div class="welcome" id="welcome">
+        <h2>Hello. I'm Jimmy.</h2>
+        <p>Your local assistant. The model runs on your device; messages are not sent to a remote AI service.</p>
+        <input id="model-picker" type="file" accept=".gguf,application/octet-stream" hidden>
+        <button class="load-button" id="load-model" type="button">Choose local AI model</button>
+        <button class="change-model-button" id="change-model" type="button" hidden>Choose a different model</button>
+        <p class="model-note" id="model-note" aria-live="polite">No model loaded yet.</p>
+        <div class="model-downloads" aria-label="Model download sources">
+          <label class="model-download-group" for="huggingface-model-download">
+            <span>Hugging Face</span>
+            <select class="model-download-select" id="huggingface-model-download" data-model-download-source aria-label="Download a model from Hugging Face">
+              <option value="">Choose a model…</option>
+              <option value="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true">LFM2.5-350M QAD · 219 MB</option>
+              <option value="https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/bf1da6ca8f02b444067db175f02a14e74f49c5c0/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf?download=true">Qwen2.5-Coder-0.5B · 491 MB</option>
+              <option value="https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf?download=true">LFM2.5-1.2B · 731 MB</option>
+              <option value="https://huggingface.co/mradermacher/OpenCoder-1.5B-Instruct-GGUF/resolve/2cf0715e00e81df32ee6c7ed57736e579f7c1f70/OpenCoder-1.5B-Instruct.Q4_K_M.gguf?download=true">OpenCoder-1.5B · 1.42 GB</option>
+            </select>
+          </label>
+          <label class="model-download-group" for="github-model-download">
+            <span>GitHub mirrors</span>
+            <select class="model-download-select" id="github-model-download" data-model-download-source aria-label="Download a model from the GitHub mirror">
+              <option value="">Choose a model…</option>
+              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-350M-QAD-Q4_0.gguf">LFM2.5-350M QAD · 219 MB</option>
+              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf">Qwen2.5-Coder-0.5B · 491 MB</option>
+              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-1.2B-Instruct-Q4_K_M.gguf">LFM2.5-1.2B · 731 MB</option>
+              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/OpenCoder-1.5B-Instruct.Q4_K_M.gguf">OpenCoder-1.5B · 1.42 GB</option>
+            </select>
+          </label>
+        </div>
+        <section class="load-progress" id="load-progress" aria-live="polite" hidden>
+          <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
+          <div class="progress-details"><span id="progress-text">Waiting to start…</span><span id="load-elapsed">Elapsed: 0:00</span></div>
+          <p class="load-warning" id="load-warning" hidden>Local-file loading does not provide byte-by-byte progress. If loading exceeds 10 minutes, Jimmy will stop waiting and report a timeout; low available memory may be the cause.</p>
+        </section>
+      </div>
+      <div class="messages" id="messages" aria-live="polite"></div>
+    </section>
+
+    <form class="composer" id="chat-form">
+      <label class="sr-only" for="message-input">Message Jimmy</label>
+      <div class="composer-main">
+        <input id="message-input" type="text" maxlength="2500" placeholder="Load the model to start chatting…" required disabled autocomplete="off">
+        <button id="send-button" type="submit" disabled>Send</button>
+        <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
+      </div>
+      <div class="composer-options">
+        <label class="response-label" for="response-level">Response tier</label>
+        <select id="response-level" class="response-level" aria-label="Maximum response tier">
+          <option value="256">Quartz</option>
+          <option value="512">Amethyst</option>
+          <option value="1024">Topaz</option>
+          <option value="2048">Sapphire</option>
+          <option value="4096">Emerald</option>
+          <option value="8192">Ruby</option>
+        </select>
+        <span id="response-note" class="response-note" hidden></span>
+      </div>
+    </form>
+    <p class="notice">Runs locally · No cloud inference · Chat is cleared when you close or reload this page</p>
+    </div>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

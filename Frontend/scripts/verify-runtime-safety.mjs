@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { buildPerformanceConfig, getModelMemoryWarning } from "../src/runtime-config.js";
+import { inspectGgufMetadata } from "../src/gguf-metadata.js";
+import { collectChatStream } from "../src/stream-reader.js";
+import { createStreamBatcher } from "../src/stream-batcher.js";
+function u32(n){const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n,true);return b;}
+function u64(n){const b=new Uint8Array(8);new DataView(b.buffer).setBigUint64(0,BigInt(n),true);return b;}
+function str(v){const b=new TextEncoder().encode(v);return[u64(b.length),b];}
+function makeGguf(entries){const parts=[new TextEncoder().encode("GGUF"),u32(3),u64(0),u64(entries.length)];for(const[k,t,v]of entries){parts.push(...str(k),u32(t));if(t===8)parts.push(...str(v));else if(t===4)parts.push(u32(v));}const out=new Uint8Array(parts.reduce((a,b)=>a+b.length,0));let p=0;for(const b of parts){out.set(b,p);p+=b.length;}return out;}
+function asFile(bytes){return{size:bytes.length,slice(a,b){return new Blob([bytes.slice(a,b)]);}};}
+const fourB=buildPerformanceConfig({responseTokens:8192,profile:"balanced",cores:8,memory:4,multithreadingAvailable:true});
+const fourP=buildPerformanceConfig({responseTokens:8192,profile:"performance",cores:8,memory:4,multithreadingAvailable:true});
+assert.deepEqual([fourB.config.n_ctx,fourB.config.n_batch,fourB.config.n_ubatch,fourB.config.n_threads],[4096,128,64,2]);
+assert.deepEqual([fourP.config.n_ctx,fourP.config.n_batch,fourP.config.n_ubatch,fourP.config.n_threads],[4096,128,64,2]);
+const eight=buildPerformanceConfig({responseTokens:8192,profile:"performance",cores:8,memory:8,multithreadingAvailable:true});
+assert.deepEqual([eight.config.n_ctx,eight.config.n_batch,eight.config.n_ubatch,eight.config.n_threads],[8192,256,128,4]);
+const unknown=buildPerformanceConfig({responseTokens:8192,profile:"performance",cores:8,memory:null,multithreadingAvailable:true});
+assert.deepEqual([unknown.config.n_ctx,unknown.config.n_batch],[4096,128]);
+const large=buildPerformanceConfig({responseTokens:8192,profile:"balanced",cores:8,memory:4,multithreadingAvailable:true,modelSizeBytes:1420000000});
+assert.deepEqual([large.config.n_ctx,large.config.n_batch,large.config.n_ubatch],[2048,64,32]);
+assert.equal(large.memoryLimits.largeModelAdjusted,true);
+assert.ok(getModelMemoryWarning(1420000000,4)?.includes("approximate 4 GB"));
+assert.equal(getModelMemoryWarning(350000000,4),null);
+assert.ok(getModelMemoryWarning(1420000000,null)?.includes("does not provide a RAM estimate"));
+const bytes=makeGguf([["general.name",8,"OpenCoder-1.5B-Instruct"],["general.architecture",8,"llama"],["llama.context_length",4,4096]]);
+const meta=await inspectGgufMetadata(asFile(bytes));
+assert.match(meta.identity,/OpenCoder/i);assert.equal(meta.architecture,"llama");assert.equal(meta.contextLength,4096);assert.equal(meta.truncated,false);
+assert.equal((await inspectGgufMetadata(asFile(bytes.slice(0,30)))).truncated,true);
+const pieces=[],stream=(async function*(){yield{choices:[{delta:{content:"Jimmy "}}]};yield{choices:[{delta:{content:"works."}}]};yield{choices:[{delta:{}}]};})();
+const full=await collectChatStream(stream,{onChunk:x=>pieces.push(x)});assert.equal(full.reply,"Jimmy works.");assert.deepEqual(pieces,["Jimmy ","works."]);
+const controller=new AbortController();let resolveChunk;const got=new Promise(resolve=>{resolveChunk=resolve;});
+const interrupted=(async function*(){const abort=new Promise((_,reject)=>controller.signal.addEventListener("abort",()=>reject(new DOMException("Stopped","AbortError")),{once:true}));yield{choices:[{delta:{content:"partial output"}}]};await abort;})();
+const pending=collectChatStream(interrupted,{signal:controller.signal,onChunk:resolveChunk});await got;controller.abort();const partial=await pending;
+assert.equal(partial.reply,"partial output");assert.equal(partial.stopped,true);
+const batches=[],batcher=createStreamBatcher({onBatch:x=>batches.push(x),characterLimit:3,schedule:()=>1,cancel:()=>{}});
+batcher.push("ab");assert.deepEqual(batches,[]);batcher.push("c");assert.deepEqual(batches,["abc"]);batcher.push("d");batcher.flush();assert.deepEqual(batches,["abc","d"]);batcher.push("x");batcher.clear();assert.deepEqual(batches,["abc","d"]);
+const source=await readFile(new URL("../src/main.js",import.meta.url),"utf8");
+assert.ok(source.includes('setStatus(engine ? "Local model ready · generation error" : "Model unavailable", engine ? "connected" : "offline")'));
+assert.ok(source.includes("collectChatStream")&&source.includes("createStreamBatcher"));
+console.log("Runtime safety tests passed.");
