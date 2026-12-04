@@ -46,7 +46,7 @@ The menu order is smallest to largest by approximate Q4 file size.
 - Architecture: `k2-horizon`
 - Native context length: 131,072 tokens
 - Quantization: Q4_K_M
-- Browser runtime: Wllama 4.0.0, which bundles llama.cpp b54752; K2-Horizon support was merged into mainline llama.cpp in b11454
+- Browser runtime: Wllama 4.0.0, which bundles llama.cpp b54752d; K2-Horizon support was merged into mainline llama.cpp in b11454
 - Model license: Apache License 2.0
 - Pinned GGUF repository revision: `8055ef2dc1d1577663e03b64f0aaa06ac036d8ef`
 - Recommended sampling: temperature 0.6, top-p 0.95
