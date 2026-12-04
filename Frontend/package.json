@@ -1,7 +1,7 @@
 {
   "name": "jimmy-ai-frontend",
   "private": true,
-  "version": "0.4.8",
+  "version": "0.4.9",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -16,8 +16,9 @@
     "prepare:runtime": "node scripts/prepare-runtime.mjs",
     "generate:icons": "node scripts/generate-app-icons.mjs",
     "verify:standalone-browser": "node scripts/verify-standalone-browser.mjs",
-    "prebuild": "node scripts/verify-prompts.mjs && node scripts/verify-runtime-safety.mjs",
-    "verify:prompts": "node scripts/verify-prompts.mjs"
+    "prebuild": "node scripts/verify-prompts.mjs && node scripts/verify-runtime-safety.mjs && node scripts/verify-prompt-budget.mjs",
+    "verify:prompts": "node scripts/verify-prompts.mjs",
+    "verify:prompt-budget": "node scripts/verify-prompt-budget.mjs"
   },
   "dependencies": {
     "@wllama/wllama": "4.0.0",

@@ -99,6 +99,8 @@ assert(html.includes("data-model-download-source") &&
   html.includes("OpenCoder-1.5B-Instruct.Q4_K_M.gguf") &&
   html.includes("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"),
   "Hugging Face and GitHub model download menus are incomplete.");
+assert(runtime.includes("The active context is too small") && runtime.includes("maxTokens:256"),
+  "The published bundle must include prompt-safe response limits and the conservative Quartz default.");
 assert(runtime.includes("document.createTextNode") &&
   runtime.includes("code-block-toolbar"),
   "Assistant Markdown and safe code-block rendering are missing.");

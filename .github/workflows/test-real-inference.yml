@@ -24,11 +24,11 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Check out Jimmy
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: Frontend/package-lock.json
       - name: Install dependencies
@@ -64,6 +64,9 @@ jobs:
             echo "c098347b4fdea9ff319fc54eacd57c271951737b4452f6d1b39f9818505c22ef  models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" >> models/SHA256SUMS.txt
           fi
           sha256sum --check --strict models/SHA256SUMS.txt
+      - name: Verify prompt-budget safety
+        working-directory: Frontend
+        run: npm run verify:prompt-budget
       - name: Build Jimmy
         working-directory: Frontend
         run: npm run build

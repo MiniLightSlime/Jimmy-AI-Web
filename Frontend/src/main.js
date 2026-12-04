@@ -1,7 +1,7 @@
 import { Wllama } from "@wllama/wllama";
 import { createRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import { loadModelWithFallback } from "./model-loader.js";
-import { fitPromptMessages } from "./prompt-budget.js";
+import { fitPromptMessages, getPromptSafeResponseLimit } from "./prompt-budget.js";
 import { createConversationScrollController } from "./conversation-scroll.js";
 import { createSamplingOptions } from "./sampling-options.js";
 import { getModelGenerationPreset } from "./model-generation-presets.js";
@@ -10,6 +10,7 @@ import { buildPerformanceConfig, getModelMemoryWarning } from "./runtime-config.
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream } from "./stream-reader.js";
 import { createStreamBatcher } from "./stream-batcher.js";
+import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import "./styles.css";
 
 // Register the offline app shell only on HTTPS. The standalone file:// package does not need a service worker.
@@ -23,6 +24,7 @@ const MODEL_LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 // Wllama applies the GGUF chat template during completion; leave a safety
 // cushion because this estimate tokenizes role/content text, not the template.
 const PROMPT_TEMPLATE_RESERVE_TOKENS = 384;
+const MINIMUM_PROMPT_BUDGET_TOKENS = 1280;
 const appStartedAt = performance.now();
 const DIAGNOSTICS_STORAGE_KEY = "jimmyRuntimeDiagnosticsEnabled";
 
@@ -211,7 +213,7 @@ function clampNumber(value, minimum, maximum, fallback) {
   return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
 }
 function readGenerationSettings() {
-  const defaults = { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05, maxTokens: 1024 };
+  const defaults = { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05, maxTokens: 256 };
   try {
     const saved = JSON.parse(localStorage.getItem(GENERATION_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
@@ -233,11 +235,12 @@ function isOpenCoderModelSelected() {
 function getModelNativeContextLimit() {
   const value = Number(selectedModelMetadata?.contextLength);
   if (Number.isFinite(value) && value > 0) return value;
-  return isOpenCoderModelSelected() ? 4096 : null;
+  const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
+  return preset?.contextLength ?? null;
 }
 function getModelMaxResponseTokens() {
   const context = getModelNativeContextLimit();
-  return context ? Math.max(256, Math.min(8192, context - 2048)) : 8192;
+  return context ? Math.max(256, Math.min(8192, context - MINIMUM_PROMPT_BUDGET_TOKENS - PROMPT_TEMPLATE_RESERVE_TOKENS)) : 8192;
 }
 function updateModelTierAvailability() {
   const maximum = getModelMaxResponseTokens();
@@ -251,9 +254,10 @@ function updateModelTierAvailability() {
   }
 }
 function getSelectedModelContextNote() {
-  if (isOpenCoderModelSelected()) return " OpenCoder has a native 4,096-token context; Jimmy checks GGUF metadata where available and limits this model to the Sapphire response tier (2,048 output tokens).";
   const context = getModelNativeContextLimit();
-  return context ? " GGUF metadata reports a native context of " + context.toLocaleString() + " tokens; Jimmy reserves at least 2,048 tokens for the prompt and limits output accordingly." : "";
+  const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
+  const source = selectedModelMetadata?.contextLength ? "GGUF metadata" : (preset?.contextSource || "model guidance");
+  return context ? " Native context: " + context.toLocaleString() + " tokens (" + source + "). Device-memory limits may select a smaller runtime context; Jimmy preserves at least " + MINIMUM_PROMPT_BUDGET_TOKENS.toLocaleString() + " prompt tokens plus chat-template overhead when possible." : "";
 }
 let activePerformanceConfig = null;
 let activeRuntimeBackend = null;
@@ -262,8 +266,7 @@ let wasmPreflightPromise = null;
 
 function getEffectiveResponseLimit() {
   const activeContext = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
-  const responseSpace = Math.max(128, activeContext - 1024);
-  return Math.min(generationSettings.maxTokens, responseSpace);
+  return getPromptSafeResponseLimit(activeContext, generationSettings.maxTokens, { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumPromptTokens: MINIMUM_PROMPT_BUDGET_TOKENS });
 }
 
 function hasPendingRuntimeChanges() {
@@ -281,7 +284,7 @@ function updateResponseUI() {
   responseLevel.value = String(generationSettings.maxTokens);
   const activeContext = activePerformanceConfig?.n_ctx;
   const selectedLimit = generationSettings.maxTokens;
-  const contextLimited = Boolean(engine && activeContext && selectedLimit > Math.max(128, activeContext - 1024));
+  const contextLimited = Boolean(engine && activeContext && selectedLimit > Math.max(256, activeContext - MINIMUM_PROMPT_BUDGET_TOKENS - PROMPT_TEMPLATE_RESERVE_TOKENS));
   const state = engine
     ? (hasPendingRuntimeChanges() ? " · restart required to apply" : contextLimited ? " · live limit " + getEffectiveResponseLimit().toLocaleString() : " · active")
     : " · used on next load";
@@ -612,176 +615,6 @@ async function runPreflightChecks() {
 function installRuntimeDiagnostics() {
   window.addEventListener("error", (event) => addDiagnostic("Browser error", event.message || "Unknown window error"));
   window.addEventListener("unhandledrejection", (event) => addDiagnostic("Unhandled promise rejection", event.reason));
-}
-
-function appendInlineMarkdown(target, text) {
-  const pattern = /(`+)(.+?)\1|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*(?!\s)(.+?)(?<!\s)\*/g;
-  let cursor = 0;
-  let match;
-  while ((match = pattern.exec(text)) !== null) {
-    if (match.index > cursor) target.append(document.createTextNode(text.slice(cursor, match.index)));
-    let node;
-    if (match[1]) {
-      node = document.createElement("code");
-      node.className = "inline-code";
-      node.textContent = match[2];
-    } else if (match[3] || match[4]) {
-      node = document.createElement("strong");
-      node.textContent = match[3] || match[4];
-    } else if (match[5]) {
-      node = document.createElement("del");
-      node.textContent = match[5];
-    } else {
-      node = document.createElement("em");
-      node.textContent = match[6];
-    }
-    target.append(node);
-    cursor = pattern.lastIndex;
-  }
-  if (cursor < text.length) target.append(document.createTextNode(text.slice(cursor)));
-}
-
-function renderAssistantMarkdown(message, markdown) {
-  const lines = String(markdown ?? "").replace(/\r\n?/g, "\n").split("\n");
-  message.replaceChildren();
-  let index = 0;
-
-  const isBlockStart = (line) =>
-    /^\s{0,3}(`{3,}|~{3,})/.test(line) ||
-    /^\s{0,3}#{1,6}\s+/.test(line) ||
-    /^\s{0,3}>/.test(line) ||
-    /^\s*(?:[-+*]|\d+[.)])\s+/.test(line) ||
-    /^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line);
-
-  while (index < lines.length) {
-    const line = lines[index];
-    if (!line.trim()) {
-      index += 1;
-      continue;
-    }
-
-    const fenceMatch = line.match(/^\s{0,3}(`{3,}|~{3,})(.*)$/);
-    if (fenceMatch) {
-      const fence = fenceMatch[1];
-      const language = (fenceMatch[2].trim().split(/\s+/, 1)[0] || "Code")
-        .replace(/[^a-zA-Z0-9_+#.-]/g, "").slice(0, 24) || "Code";
-      const codeLines = [];
-      index += 1;
-      while (index < lines.length) {
-        const candidate = lines[index].trim();
-        if (candidate.length >= fence.length &&
-            candidate[0] === fence[0] &&
-            [...candidate].every(character => character === fence[0])) {
-          index += 1;
-          break;
-        }
-        codeLines.push(lines[index]);
-        index += 1;
-      }
-
-      const block = document.createElement("div");
-      block.className = "code-block";
-      const toolbar = document.createElement("div");
-      toolbar.className = "code-block-toolbar";
-      const label = document.createElement("span");
-      label.className = "code-block-language";
-      label.textContent = language;
-      const copyButton = document.createElement("button");
-      copyButton.className = "code-copy-button";
-      copyButton.type = "button";
-      copyButton.textContent = "Copy";
-      copyButton.setAttribute("aria-label", "Copy " + language + " code");
-      const pre = document.createElement("pre");
-      const code = document.createElement("code");
-      code.textContent = codeLines.join("\n");
-      code.className = "language-" + language.toLowerCase();
-      pre.append(code);
-      toolbar.append(label, copyButton);
-      block.append(toolbar, pre);
-      copyButton.addEventListener("click", async () => {
-        const value = code.textContent || "";
-        try {
-          if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
-          await navigator.clipboard.writeText(value);
-          copyButton.textContent = "Copied";
-        } catch {
-          const fallback = document.createElement("textarea");
-          fallback.value = value;
-          fallback.setAttribute("readonly", "");
-          fallback.style.position = "fixed";
-          fallback.style.opacity = "0";
-          document.body.append(fallback);
-          fallback.select();
-          let copied = false;
-          try { copied = document.execCommand("copy"); } catch {}
-          fallback.remove();
-          copyButton.textContent = copied ? "Copied" : "Copy failed";
-        }
-      });
-      message.append(block);
-      continue;
-    }
-
-    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
-    if (heading) {
-      const level = heading[1].length;
-      const element = document.createElement(level === 1 ? "h3" : level === 2 ? "h4" : "h5");
-      appendInlineMarkdown(element, heading[2]);
-      message.append(element);
-      index += 1;
-      continue;
-    }
-
-    if (/^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line)) {
-      message.append(document.createElement("hr"));
-      index += 1;
-      continue;
-    }
-
-    if (/^\s{0,3}>/.test(line)) {
-      const quotedLines = [];
-      while (index < lines.length && /^\s{0,3}>/.test(lines[index])) {
-        quotedLines.push(lines[index].replace(/^\s{0,3}>\s?/, ""));
-        index += 1;
-      }
-      const quote = document.createElement("blockquote");
-      const paragraph = document.createElement("p");
-      appendInlineMarkdown(paragraph, quotedLines.join("\n"));
-      quote.append(paragraph);
-      message.append(quote);
-      continue;
-    }
-
-    const listMarker = line.match(/^\s*(?:([-+*])|(\d+)[.)])\s+(.*)$/);
-    if (listMarker) {
-      const ordered = Boolean(listMarker[2]);
-      const list = document.createElement(ordered ? "ol" : "ul");
-      if (ordered && Number(listMarker[2]) > 1) list.start = Number(listMarker[2]);
-      while (index < lines.length) {
-        const itemMatch = lines[index].match(/^\s*(?:([-+*])|(\d+)[.)])\s+(.*)$/);
-        if (!itemMatch || Boolean(itemMatch[2]) !== ordered) break;
-        const item = document.createElement("li");
-        appendInlineMarkdown(item, itemMatch[3]);
-        list.append(item);
-        index += 1;
-      }
-      message.append(list);
-      continue;
-    }
-
-    const paragraphLines = [];
-    while (index < lines.length && lines[index].trim() && !isBlockStart(lines[index])) {
-      paragraphLines.push(lines[index]);
-      index += 1;
-    }
-    if (!paragraphLines.length) {
-      paragraphLines.push(lines[index]);
-      index += 1;
-    }
-    const paragraph = document.createElement("p");
-    appendInlineMarkdown(paragraph, paragraphLines.join("\n"));
-    message.append(paragraph);
-  }
 }
 
 function addMessage(text, role) {

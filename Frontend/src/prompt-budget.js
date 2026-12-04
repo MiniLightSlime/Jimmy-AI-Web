@@ -1,3 +1,10 @@
+export function getPromptSafeResponseLimit(contextSize, requestedTokens, { reserveTokens = 384, minimumPromptTokens = 1280, minimumResponseTokens = 256 } = {}) {
+  const available = Math.floor(Number(contextSize) - Number(reserveTokens) - Number(minimumPromptTokens));
+  if (!Number.isFinite(available) || available < minimumResponseTokens) throw new Error("The active context is too small to preserve Jimmy's prompt and the minimum response size.");
+  const requested = Number(requestedTokens);
+  return Math.min(Number.isFinite(requested) && requested > 0 ? requested : minimumResponseTokens, available);
+}
+
 function serializePromptMessages(messages) {
   return messages.map(message => message.role + "\n" + message.content).join("\n\n");
 }

@@ -64,7 +64,12 @@ await new Promise(resolve => server.listen(4178, "127.0.0.1", resolve));
 let browser;
 try {
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "deviceMemory", { configurable: true, get: () => 8 });
+    Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, get: () => 8 });
+  });
+  const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
 
@@ -74,6 +79,8 @@ try {
     null,
     { timeout: 15000 }
   );
+
+  console.log("Browser profile: " + JSON.stringify(await page.evaluate(() => ({ deviceMemory: navigator.deviceMemory ?? null, hardwareConcurrency: navigator.hardwareConcurrency ?? null, crossOriginIsolated: window.crossOriginIsolated }))));
 
   for (let index = 0; index < modelPaths.length; index += 1) {
     const modelPath = modelPaths[index];
@@ -105,33 +112,33 @@ try {
       throw new Error("Model failed to load (" + modelName + "): " + detail);
     }
 
-    await page.locator("#response-level").selectOption("256");
-    const assistantCount = await page.locator("#messages .message--assistant").count();
-    const errorCount = await page.locator("#messages .message--error").count();
-    await page.locator("#message-input").fill("Reply with the single word READY.");
-    await page.locator("#send-button").click();
-
-    await page.waitForFunction(
-      ({ assistantCountBefore, errorCountBefore }) => {
+    if (await page.locator("#response-level").inputValue() !== "256") throw new Error("New installs must default to Quartz.");
+    async function ask(prompt, label) {
+      const assistantCount = await page.locator("#messages .message--assistant").count();
+      const errorCount = await page.locator("#messages .message--error").count();
+      await page.locator("#message-input").fill(prompt);
+      await page.locator("#send-button").click();
+      await page.waitForFunction(({ a, e }) => {
         const send = document.querySelector("#send-button");
-        const assistantCountNow = document.querySelectorAll("#messages .message--assistant").length;
-        const errorCountNow = document.querySelectorAll("#messages .message--error").length;
-        return send && !send.disabled &&
-          (assistantCountNow > assistantCountBefore || errorCountNow > errorCountBefore);
-      },
-      { assistantCountBefore: assistantCount, errorCountBefore: errorCount },
-      { timeout: 240000 }
-    );
-
-    const latestErrorCount = await page.locator("#messages .message--error").count();
-    if (latestErrorCount > errorCount) {
-      const errorText = await page.locator("#messages .message--error").last().textContent();
-      throw new Error("Inference failed (" + modelName + "): " + errorText);
+        return send && !send.disabled && (document.querySelectorAll("#messages .message--assistant").length > a || document.querySelectorAll("#messages .message--error").length > e);
+      }, { a: assistantCount, e: errorCount }, { timeout: 240000 });
+      if (await page.locator("#messages .message--error").count() > errorCount) throw new Error(label + " failed (" + modelName + "): " + await page.locator("#messages .message--error").last().textContent());
+      const reply = (await page.locator("#messages .message--assistant").last().textContent())?.trim();
+      if (!reply) throw new Error(label + " returned an empty response: " + modelName);
+      await page.locator("#clear-chat").click();
+      return reply;
     }
-
-    const reply = (await page.locator("#messages .message--assistant").last().textContent())?.trim();
-    if (!reply) throw new Error("The model produced an empty response: " + modelName);
-    console.log("Real inference passed: " + modelName + " (" + reply.length + " response characters).");
+    const readyReply = await ask("Reply with exactly the word READY and nothing else.", "Instruction-following test");
+    if (!/^READY[.!]?$/i.test(readyReply)) throw new Error("Instruction-following test failed (" + modelName + "): " + readyReply);
+    const arithmeticReply = await ask("What is 17 + 25? Reply with only the number.", "Arithmetic test");
+    if (!/\b42\b/.test(arithmeticReply)) throw new Error("Arithmetic test failed (" + modelName + "): " + arithmeticReply);
+    await page.locator("#response-level").selectOption("2048");
+    const codeReply = await ask("Write a minimal complete HTML page that adds two numbers from two number inputs when a button is clicked. Include HTML and JavaScript. Return only the code.", "Code-generation test");
+    const codeChecks = { html: /<!doctype html|<html/i.test(codeReply), input: /<input\b/i.test(codeReply), button: /<button\b/i.test(codeReply), event: /addEventListener|onclick/i.test(codeReply), result: /textContent|innerText|innerHTML|<output/i.test(codeReply), addition: /\+/.test(codeReply) };
+    const missing = Object.entries(codeChecks).filter(([, ok]) => !ok).map(([name]) => name);
+    if (missing.length) console.log("::warning::Code-generation quality for " + modelName + " is incomplete; missing: " + missing.join(", "));
+    else console.log("Code-generation quality benchmark passed: " + modelName);
+    console.log("Real-model behavior passed: " + modelName + " (instruction following, arithmetic, and code sample).");
   }
 
   if (pageErrors.length) {

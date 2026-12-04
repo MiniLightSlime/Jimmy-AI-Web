@@ -16,6 +16,10 @@ for (const [filename, expectedSettings] of cases) {
 }
 
 assert.equal(getModelGenerationPreset("unrecognized-model.gguf"), null);
+assert.equal(getModelGenerationPreset("LFM2.5-350M-QAD-Q4_0.gguf").contextLength,32768);
+assert.equal(getModelGenerationPreset("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf").contextLength,32768);
+assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Instruct-Q4_K_M.gguf").contextLength,32768);
+assert.equal(getModelGenerationPreset("OpenCoder-1.5B-Instruct.Q4_K_M.gguf").contextLength,4096);
 assert.deepEqual(
   createSamplingOptions({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 }),
   { temperature: 0.7, top_k: 20, top_p: 0.8, penalty_repeat: 1.05 }

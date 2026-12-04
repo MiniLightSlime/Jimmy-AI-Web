@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildPerformanceConfig, getModelMemoryWarning } from "../src/runtime-config.js";
+import { buildPerformanceConfig, getModelMemoryWarning, getResponseRuntimeConfig } from "../src/runtime-config.js";
 import { inspectGgufMetadata } from "../src/gguf-metadata.js";
 import { collectChatStream } from "../src/stream-reader.js";
 import { createStreamBatcher } from "../src/stream-batcher.js";
@@ -9,6 +9,8 @@ function u64(n){const b=new Uint8Array(8);new DataView(b.buffer).setBigUint64(0,
 function str(v){const b=new TextEncoder().encode(v);return[u64(b.length),b];}
 function makeGguf(entries){const parts=[new TextEncoder().encode("GGUF"),u32(3),u64(0),u64(entries.length)];for(const[k,t,v]of entries){parts.push(...str(k),u32(t));if(t===8)parts.push(...str(v));else if(t===4)parts.push(u32(v));}const out=new Uint8Array(parts.reduce((a,b)=>a+b.length,0));let p=0;for(const b of parts){out.set(b,p);p+=b.length;}return out;}
 function asFile(bytes){return{size:bytes.length,slice(a,b){return new Blob([bytes.slice(a,b)]);}};}
+assert.equal(getResponseRuntimeConfig(1024).n_ctx,3072);
+assert.equal(getResponseRuntimeConfig(2048).n_ctx,4096);
 const fourB=buildPerformanceConfig({responseTokens:8192,profile:"balanced",cores:8,memory:4,multithreadingAvailable:true});
 const fourP=buildPerformanceConfig({responseTokens:8192,profile:"performance",cores:8,memory:4,multithreadingAvailable:true});
 assert.deepEqual([fourB.config.n_ctx,fourB.config.n_batch,fourB.config.n_ubatch,fourB.config.n_threads],[3072,64,32,2]);

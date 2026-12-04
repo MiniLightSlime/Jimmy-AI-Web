@@ -55,3 +55,6 @@ The root static files are generated output. Make application changes in Frontend
 ## License
 
 Jimmy's project source is licensed under GNU GPL v3.0; see LICENSE. Wllama, llama.cpp, downloaded model weights, and other third-party components have separate licenses. Their notices are retained with the distribution.
+
+
+Model context windows, recommended generation settings, and Chromebook runtime limits are documented in [Frontend/MODEL-GUIDANCE.md](Frontend/MODEL-GUIDANCE.md).

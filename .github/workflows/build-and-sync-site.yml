@@ -23,11 +23,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out public Jimmy source
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/checkout@v7
         with:
-          node-version: 22
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
           cache: npm
           cache-dependency-path: Frontend/package-lock.json
       - name: Install dependencies
@@ -51,6 +53,7 @@ jobs:
           set -euo pipefail
           npm run verify:model-presets
           npm run verify:runtime-safety
+          npm run verify:prompt-budget
           npm run build
           node scripts/create-pwa-site.mjs
           node scripts/verify-pwa-site.mjs
@@ -95,7 +98,21 @@ jobs:
           else
             VERSION="$(node -p "require('./Frontend/package.json').version")"
             git commit -m "Build Jimmy v$VERSION for GitHub Pages"
-            git push
+            pushed=0
+            for attempt in 1 2 3 4 5; do
+              git fetch origin main
+              git rebase origin/main
+              if git push origin HEAD:main; then
+                pushed=1
+                break
+              fi
+              echo "Pages sync push raced with another main update (attempt $attempt/5); retrying."
+              sleep 2
+            done
+            if [[ "$pushed" != "1" ]]; then
+              echo "::error::Could not synchronize the generated site after five attempts."
+              exit 1
+            fi
           fi
 
       - name: Dispatch application release if this version is not published

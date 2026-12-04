@@ -2,7 +2,9 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
-import { fitPromptMessages } from "../src/prompt-budget.js";
+import { fitPromptMessages, getPromptSafeResponseLimit } from "../src/prompt-budget.js";
+import { buildPerformanceConfig } from "../src/runtime-config.js";
+import { systemPrompt } from "../src/prompts.js";
 import { createConversationScrollController, isAtBottom, scrollToBottomIfNeeded } from "../src/conversation-scroll.js";
 import { loadModelWithFallback } from "../src/model-loader.js";
 import { createSamplingOptions } from "../src/sampling-options.js";
@@ -24,6 +26,13 @@ async function verifyRuntimeHelpers() {
   assert(sampling.penalty_repeat === 1.17 && !("repeat_penalty" in sampling),
     "Repeat penalty is not mapped to Wllama's penalty_repeat option.");
   const words = async text => text.trim().split(/\s+/).filter(Boolean);
+  const lowMemory = buildPerformanceConfig({ responseTokens: 256, profile: "balanced", cores: 8, memory: 2, multithreadingAvailable: true });
+  const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, 1024, { reserveTokens: 384, minimumPromptTokens: 1280 });
+  assert(lowMemory.config.n_ctx === 2048 && lowMemoryResponse === 384, "Low-memory response caps must preserve room for the full system prompt.");
+  const fittedSystemPrompt = await fitPromptMessages([systemPrompt, { role: "user", content: "Hello Jimmy." }], {
+    tokenize: words, contextSize: lowMemory.config.n_ctx, responseTokens: lowMemoryResponse, reserveTokens: 384
+  });
+  assert(fittedSystemPrompt.promptTokens <= fittedSystemPrompt.promptBudget && fittedSystemPrompt.promptBudget >= 1280, "Jimmy system prompt must fit within the conservative 2 GB context.");
   const fitted = await fitPromptMessages([
     { role: "system", content: "system ".repeat(8) },
     { role: "user", content: "old question ".repeat(20) },
@@ -181,6 +190,12 @@ await verifyRuntimeHelpers();
 const server = http.createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+    if (pathname === "/__test__/markdown-renderer.js") {
+      const source = await readFile(path.resolve("src/markdown-renderer.js"));
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
+      response.end(source);
+      return;
+    }
     const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
     const file = path.resolve(root, relative);
     if (!file.startsWith(root + path.sep) && file !== path.join(root, "index.html")) {
@@ -222,6 +237,14 @@ try {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
+  const markdownSafety = await page.evaluate(async () => {
+    const { renderAssistantMarkdown } = await import("/__test__/markdown-renderer.js");
+    const target = document.createElement("div");
+    renderAssistantMarkdown(target, '<img src=x onerror="alert(1)">\n\n**safe text**\n\n```html\n<script>alert(1)</script>\n```');
+    return { images: target.querySelectorAll("img").length, scripts: target.querySelectorAll("script").length, text: target.textContent };
+  });
+  assert(markdownSafety.images === 0 && markdownSafety.scripts === 0 && markdownSafety.text.includes("<img") && markdownSafety.text.includes("<script>"),
+    "Assistant Markdown must display untrusted HTML as text rather than creating executable elements.");
   assert(!(await page.evaluate(() => window.crossOriginIsolated)),
     "The test server supplied isolation headers; first-visit isolation must come from the service worker.");
   const migratedGpuPreference = await page.evaluate(() => ({

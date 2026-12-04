@@ -1,14 +1,24 @@
-## [Unreleased]
+## [0.4.9] - 2026-12-04
+
+### Added
+- Document native context windows and recommended generation settings for all four supported models.
+- Add prompt-budget safeguards that reserve room for Jimmy's system prompt and chat-template overhead before generation.
+- Expand real-model inference checks to cover instruction following, arithmetic, and a simple code-generation benchmark.
 
 ### Improved
-- Tighten memory limits for devices reporting 4 GB or less, including lower context, batch, microbatch, and worker ceilings across all resource profiles.
-- Treat unavailable device-memory estimates as low-memory devices instead of assuming a moderate memory budget.
-- Apply stricter runtime limits to large model files on low- and moderate-memory devices.
-- Clarify that browser device-memory estimates represent approximate total RAM, not available memory, and cannot guarantee that a model will fit.
+- Default new installations to the Quartz response tier so the full system prompt fits conservative memory configurations.
+- Use model-card context ceilings for LFM2.5, Qwen2.5-Coder, and OpenCoder, while keeping device-memory limits as a separate runtime constraint.
+- Split safe assistant Markdown rendering into its own module.
+- Rebase generated Pages commits on the latest main branch before pushing, preventing non-fast-forward deployment failures.
+- Upgrade GitHub Actions to current Node.js 24-compatible major versions.
 
 ### Verification
-- Update runtime-safety regression expectations for 4 GB, unknown-memory, and large-model configurations.
+- Add prompt-budget regression tests using Jimmy's complete system prompt and representative 2 GB, 4 GB, and 8 GB runtime profiles.
+- Make real-model tests check instruction following and arithmetic; report code-generation quality separately so model capability differences remain visible.
 
+### Notes
+- Model-card context windows are theoretical ceilings, not recommended Chromebook runtime settings. Actual context and response sizes remain constrained by device memory.
+- OpenCoder-1.5B-Instruct has a 4K sequence length; Jimmy also reads GGUF metadata when available.
 ## [0.4.8] - 2026-12-04
 
 ### Added
