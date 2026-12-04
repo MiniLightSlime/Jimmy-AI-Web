@@ -1,0 +1,79 @@
+name: Jimmy public source browser checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Frontend/**"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "Frontend/**"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  browser-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out Jimmy
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Verify memory, metadata, streaming, and batching safeguards
+        working-directory: Frontend
+        run: npm run verify:runtime-safety
+
+      - name: Verify system prompt rules
+        working-directory: Frontend
+        run: node scripts/verify-prompts.mjs
+
+      - name: Install locked browser runtime
+        working-directory: Frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Patch Wllama for classic Blob Worker compatibility
+        working-directory: Frontend
+        run: npm run patch:wllama-worker
+
+      - name: Prepare runtime and licenses
+        working-directory: Frontend
+        run: npm run prepare:runtime
+      - name: Generate installable app icons
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          cd Frontend
+          npm run generate:icons
+
+      - name: Build and verify installable offline PWA
+        working-directory: Frontend
+        run: |
+          set -euo pipefail
+          npm run build
+          node scripts/create-pwa-site.mjs
+          node scripts/verify-pwa-site.mjs
+          node --check scripts/verify-real-model-browser.mjs
+          npm install --no-save --package-lock=false playwright@1.56.1
+          # GitHub's ubuntu-24.04 runner already includes the shared libraries needed by headless Chromium.
+          # Install only the pinned browser binary so this check does not depend on apt mirror availability.
+          npx playwright install chromium
+          npm run verify:pwa-browser
+
+      - name: Build and verify standalone file URL
+        working-directory: Frontend
+        run: |
+          set -euo pipefail
+          npm run build
+          node scripts/make-standalone.mjs
+          npm run verify:standalone
+          npm run verify:standalone-browser

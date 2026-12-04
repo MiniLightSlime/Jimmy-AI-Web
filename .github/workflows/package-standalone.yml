@@ -1,0 +1,93 @@
+name: Package Jimmy Standalone
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag; defaults to standalone-v plus the frontend version"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Check out public Jimmy source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: Frontend
+        run: npm ci --no-audit --no-fund
+      - name: Patch Wllama worker
+        working-directory: Frontend
+        run: npm run patch:wllama-worker
+      - name: Prepare runtime and licenses
+        working-directory: Frontend
+        run: npm run prepare:runtime
+      - name: Build and verify standalone HTML
+        working-directory: Frontend
+        run: |
+          set -euo pipefail
+          npm run verify:model-presets
+          npm run verify:runtime-safety
+          npm run build
+          node scripts/make-standalone.mjs
+          test -s dist/index.html
+          npm run verify:standalone
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install chromium
+          npm run verify:standalone-browser
+      - name: Assemble offline package
+        run: |
+          set -euo pipefail
+          cat > Frontend/dist/README-FIRST.txt <<'EOF'
+          JIMMY — STANDALONE HTML BUILD
+
+          Extract this ZIP and open index.html in a supported browser. Download
+          a GGUF model from the app and select it with the model picker. Jimmy
+          does not scan other files or upload the selected model.
+
+          The HTML embeds the browser runtime and both WebAssembly builds.
+          Model weights are separate downloads. Once the app and model are
+          local, inference can run offline.
+
+          All resource profiles obey memory-based context and batch ceilings.
+          OpenCoder's native context is read from GGUF metadata when available.
+          GPU acceleration is optional and can be disabled in Settings.
+          EOF
+          cd Frontend/dist
+          zip -qr ../../Jimmy-Standalone.zip .
+          cd ../..
+          unzip -t Jimmy-Standalone.zip
+          test -s Jimmy-Standalone.zip
+      - name: Publish versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./Frontend/package.json').version")"
+          TAG="$REQUESTED_TAG"
+          if [[ -z "$TAG" ]]; then TAG="standalone-v$VERSION"; fi
+          if [[ ! "$TAG" =~ ^standalone-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Enter a tag such as standalone-v$VERSION."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists; choose a new version."
+            exit 1
+          fi
+          gh release create "$TAG" Jimmy-Standalone.zip --repo "$GITHUB_REPOSITORY" \
+            --title "Jimmy Standalone $TAG" \
+            --notes "Standalone HTML package for Jimmy $VERSION. Model weights remain separate downloads. Memory ceilings apply across all profiles and model context is read from GGUF metadata when available." \
+            --target "$(git rev-parse HEAD)"
