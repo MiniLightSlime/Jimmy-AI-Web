@@ -1,8 +1,8 @@
 const CACHE_NAME = "jimmy-pwa-v0.4.9";
 const PRECACHE_URLS = [
   "./",
-  "./assets/index-BSO-H5tX.js",
-  "./assets/index-CmTDFw-T.css",
+  "./assets/index-C7ylzA_g.js",
+  "./assets/index-CXTT_w48.css",
   "./index.html",
   "./jimmy-icon-192.png",
   "./jimmy-icon-512.png",
