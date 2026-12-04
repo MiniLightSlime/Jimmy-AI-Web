@@ -671,9 +671,15 @@ async function loadModel() {
     if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
 
     const performance = getPerformanceConfig();
+    const modelPreset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
+      getModelGenerationPreset(selectedModel?.name);
+    const modelRuntimeConfig = {
+      ...performance.config,
+      ...(modelPreset?.reasoning ? { reasoning: true } : {})
+    };
     addDiagnostic("Performance profile and runtime configuration", {
       profile: performance.profile,
-      runtimeConfig: performance.config
+      runtimeConfig: modelRuntimeConfig
     });
     const runtimeLogger = {
       debug: (...args) => addDiagnostic("Wllama debug", ...args),
@@ -702,7 +708,7 @@ async function loadModel() {
     const loadResult = await loadModelWithFallback({
       createEngine: createAttemptEngine,
       model: selectedModel,
-      runtimeConfig: performance.config,
+      runtimeConfig: modelRuntimeConfig,
       useGPU: performanceSettings.useGPU,
       adapterAvailable: webGPUAdapterAvailable,
       withTimeout,
@@ -934,14 +940,14 @@ form.addEventListener("submit", async (event) => {
       throw new DOMException("The generation was stopped.", "AbortError");
     }
 
-    const modelPreset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
+    const streamPreset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
       getModelGenerationPreset(selectedModel?.name);
     const stream = await engine.createChatCompletion({
       messages: fittedPrompt.messages,
       max_tokens: responseTokenLimit,
       ...createSamplingOptions(generationSettings),
-      ...(modelPreset?.chatTemplateKwargs
-        ? { chat_template_kwargs: modelPreset.chatTemplateKwargs }
+      ...(streamPreset?.chatTemplateKwargs
+        ? { chat_template_kwargs: streamPreset.chatTemplateKwargs }
         : {}),
       abortSignal: generationController.signal,
       stream: true
