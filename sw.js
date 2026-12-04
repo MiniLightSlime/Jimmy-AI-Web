@@ -1,13 +1,14 @@
 const CACHE_NAME = "jimmy-pwa-v0.4.9";
 const PRECACHE_URLS = [
   "./",
+  "./assets/index-B0I-ubcf.js",
   "./assets/index-CmTDFw-T.css",
-  "./assets/index-DrKEz5jK.js",
   "./index.html",
   "./jimmy-icon-192.png",
   "./jimmy-icon-512.png",
   "./jimmy-icon.svg",
   "./licenses/JIMMY-GPL-3.0.txt",
+  "./licenses/K2-Horizon-Apache-2.0-LICENSE.txt",
   "./licenses/LFM-OPEN-LICENSE.txt",
   "./licenses/LLAMA-CPP-MIT-LICENSE.txt",
   "./licenses/OpenCoder-INF-License.txt",

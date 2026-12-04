@@ -10,3 +10,4 @@ The model weights are not bundled with Jimmy. License copies are included for:
 - Liquid AI LFM2.5 models: LFM Open License v1.0
 - OpenCoder-1.5B-Instruct: custom Infly INF license
 - Qwen2.5-Coder-0.5B-Instruct: Apache License 2.0
+- K2-Horizon-0.9B and MiniCPM5-1B: Apache License 2.0
