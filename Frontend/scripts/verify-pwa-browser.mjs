@@ -287,9 +287,10 @@ try {
   const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
-    return { left: rect.left, width: rect.width, height: rect.height, borderLeft: style.borderLeftWidth, borderRadius: style.borderRadius };
+    return { left: rect.left, top: rect.top, width: rect.width, height: rect.height, viewportHeight: innerHeight, borderLeft: style.borderLeftWidth, borderRadius: style.borderRadius };
   });
   assert(Math.abs(closedToggle.left) < 1 &&
+    Math.abs(closedToggle.top + closedToggle.height / 2 - closedToggle.viewportHeight / 2) < 1 &&
     closedToggle.width === 30 && closedToggle.height === 112 &&
     closedToggle.borderLeft === "0px" &&
     closedToggle.borderRadius === "0px 12px 12px 0px",
@@ -379,10 +380,12 @@ try {
   });
   const openToggle = await page.locator("#settings-toggle").evaluate(element => {
     const buttonRight = element.getBoundingClientRect().right;
-    const panel = element.closest(".settings-drawer-panel").getBoundingClientRect();
-    return { buttonRight, panelRight: panel.right, panelLeft: panel.left };
+    const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
+    const button = element.getBoundingClientRect();
+    return { buttonRight, panelRight: panel.right, panelLeft: panel.left, buttonCenterY: button.top + button.height / 2, viewportCenterY: innerHeight / 2 };
   });
-  assert(Math.abs(openToggle.buttonRight - openToggle.panelRight) < 1 && Math.abs(openToggle.panelLeft) < 1,
+  assert(Math.abs(openToggle.buttonRight - openToggle.panelRight) < 1 && Math.abs(openToggle.panelLeft) < 1 &&
+    Math.abs(openToggle.buttonCenterY - openToggle.viewportCenterY) < 1,
     "The expanded sidebar must finish sliding into place with its toggle attached to the drawer edge.");
   const composerGeometry = await page.locator("#message-input").evaluate(element => {
     const rect = element.getBoundingClientRect();
