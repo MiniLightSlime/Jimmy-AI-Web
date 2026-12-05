@@ -48,6 +48,9 @@ jobs:
       - name: Install locked browser runtime
         working-directory: Frontend
         run: npm ci --no-audit --no-fund
+      - name: Audit locked npm dependencies
+        working-directory: Frontend
+        run: npm audit --audit-level=high
 
       - name: Patch Wllama for classic Blob Worker compatibility
         working-directory: Frontend
