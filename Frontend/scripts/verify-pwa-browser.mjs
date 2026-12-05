@@ -434,6 +434,7 @@ try {
   assert(disclosureText.includes("startup and model-loading stage names/status") &&
     disclosureText.includes("webgpu api/adapter availability") &&
     disclosureText.includes("configured cpu thread count") &&
+    disclosureText.includes("embedded architecture and context-length metadata") &&
     disclosureText.includes("generation timing") &&
     disclosureText.includes("not sent automatically"),
     "The inline diagnostics disclosure does not describe the information collected.");
