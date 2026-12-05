@@ -482,7 +482,7 @@ try {
   assert(diagnostics?.includes("WebGPU adapter") && diagnostics.includes("crossOriginIsolated") &&
     diagnostics.includes("Performance profile and runtime configuration") &&
     diagnostics.includes("Wllama constructor") && diagnostics.includes("Runtime handoff"),
-    "Loading diagnostics omitted useful runtime information.");
+    "Loading diagnostics omitted useful runtime information. Captured log: " + diagnostics);
   assert(diagnostics.includes("Wllama worker error: gguf_init_from_reader: failed to read header") &&
     diagnostics.includes("Wllama worker error: llama_model_load: error loading model"),
     "Wllama Blob worker did not reach the expected truncated-GGUF parser rejection.");
