@@ -524,12 +524,12 @@ async function runPreflightChecks(deadlineAt) {
   }
 
   setLoadStage("Checking the selected GGUF file…");
-  const header = new Uint8Array(await selectedModel.slice(0, 4).arrayBuffer());
+  const header = new Uint8Array(await withinDeadline(selectedModel.slice(0, 4).arrayBuffer(), "GGUF header check"));
   if (String.fromCharCode(...header) !== "GGUF") {
     throw new Error("The selected file does not have a valid GGUF header. Re-select the included .gguf model.");
   }
   addDiagnostic("GGUF header", "Valid");
-  selectedModelMetadata = await inspectGgufMetadata(selectedModel);
+  selectedModelMetadata = await withinDeadline(inspectGgufMetadata(selectedModel), "GGUF metadata inspection");
   addDiagnostic("GGUF model metadata", { architecture: selectedModelMetadata.architecture, contextLength: selectedModelMetadata.contextLength, metadataTruncated: selectedModelMetadata.truncated });
   updatePerformanceUI();
 
@@ -544,14 +544,16 @@ async function runPreflightChecks(deadlineAt) {
         try {
           const controller = new AbortController();
           const timer = window.setTimeout(() => controller.abort(), remaining());
-          let response;
-          try { response = await fetch(url, { signal: controller.signal }); }
-          finally { window.clearTimeout(timer); }
-          if (!response.ok) throw new Error("Fetch failed with status " + response.status);
-          const bytes = await response.arrayBuffer();
-          const valid = WebAssembly.validate(bytes);
-          addDiagnostic(label, valid ? "Valid" : "Not supported by this browser", bytes.byteLength + " bytes");
-          return { valid };
+          try {
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) throw new Error("Fetch failed with status " + response.status);
+            const bytes = await response.arrayBuffer();
+            const valid = WebAssembly.validate(bytes);
+            addDiagnostic(label, valid ? "Valid" : "Not supported by this browser", bytes.byteLength + " bytes");
+            return { valid };
+          } finally {
+            window.clearTimeout(timer);
+          }
         } catch (error) {
           addDiagnostic(label, "Unavailable", error);
           return { valid: false };
@@ -585,6 +587,7 @@ async function runPreflightChecks(deadlineAt) {
       webGPUAdapterAvailable = Boolean(adapter);
       addDiagnostic("WebGPU adapter", webGPUAdapterAvailable ? "Available" : "No compatible adapter returned");
     } catch (error) {
+      if (performance.now() >= deadlineAt) throw new Error("Model loading exceeded the 10-minute overall limit during WebGPU adapter check.");
       addDiagnostic("WebGPU adapter check", "Failed", error);
     }
   } else {
