@@ -28,7 +28,7 @@ The standalone build embeds JavaScript, CSS, icon artwork, and both WebAssembly 
 
 From Frontend, run npm ci, npm run patch:wllama-worker, npm run verify:runtime-safety, and npm run build.
 
-The public GitHub Actions workflows build the GitHub Pages app from source, synchronize the generated static site to the repository root, and provide separate PWA and standalone packages. Browser smoke tests use a deliberately truncated GGUF file to verify worker startup and stream helpers; they do not validate full model quality. A separate manual workflow can load each of the six supported models and check instruction following, arithmetic, and code-generation structure. This remains a smoke test, not a full model-quality evaluation.
+The public GitHub Actions workflows build the GitHub Pages app from source, synchronize the generated static site to the repository root, and provide separate PWA and standalone packages. Browser smoke tests use a deliberately truncated GGUF file to verify worker startup and stream helpers; they do not validate full model quality. A separate manual workflow can load each of the six supported models and check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets basic requirements. This remains a smoke test, not a full model-quality evaluation.
 
 ## Artwork and licensing
 
