@@ -40,6 +40,11 @@ jobs:
             echo "::error::Enter a semantic version tag such as v0.4.3."
             exit 1
           fi
+          PACKAGE_VERSION="$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]+)".*/\1/p' Frontend/package.json | head -n 1)"
+          if [[ "$PACKAGE_VERSION" != "${TAG#v}" ]]; then
+            echo "::error::Release tag $TAG does not match Frontend/package.json version $PACKAGE_VERSION."
+            exit 1
+          fi
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
             echo "::error::Tag $TAG already exists. Choose an unused version; existing tags and releases are never overwritten."
