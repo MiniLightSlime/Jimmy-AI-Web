@@ -555,6 +555,7 @@ async function runPreflightChecks(deadlineAt) {
             window.clearTimeout(timer);
           }
         } catch (error) {
+          if (remaining() <= 0) throw new Error("Model loading exceeded the 10-minute overall limit during WebAssembly checks.");
           addDiagnostic(label, "Unavailable", error);
           return { valid: false };
         }
