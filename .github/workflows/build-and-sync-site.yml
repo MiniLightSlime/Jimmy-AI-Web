@@ -35,6 +35,9 @@ jobs:
       - name: Install dependencies
         working-directory: Frontend
         run: npm ci --no-audit --no-fund
+      - name: Audit locked npm dependencies
+        working-directory: Frontend
+        run: npm audit --audit-level=high
       - name: Patch Wllama worker
         working-directory: Frontend
         run: npm run patch:wllama-worker
