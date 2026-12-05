@@ -1,3 +1,23 @@
+## [0.4.9.patch3] - 2026-12-04
+
+### Fixed
+- Correct release verification for all six supported models and six appearance themes.
+- Extend the overall model-loading deadline to include WebAssembly and GPU preflight checks.
+- Execute qualifying generated HTML in a sandboxed browser frame during real-model code-generation benchmarks.
+- Pin SHA-256 checksums for all six mirrored models.
+- Correct diagnostics consent wording and avoid logging embedded model identity.
+- Prevent release dispatches from targeting an already-existing base version or tag.
+
+### Improved
+- Add responsive browser checks across mobile, tablet, and desktop viewport sizes.
+- Add npm dependency vulnerability audits to browser and Pages build workflows.
+- Pin GitHub Actions dependencies to immutable commit SHAs.
+- Update documentation to reflect the six-model setup, current appearance themes, and benchmark behavior.
+
+### Verification
+- Pass browser regression checks, standalone/PWA verification, npm dependency audit, and GitHub Pages build.
+- Add a six-model real-inference workflow; full model-download inference runs remain manually triggered.
+
 ## [0.4.9] - 2026-12-04
 
 ### Added
