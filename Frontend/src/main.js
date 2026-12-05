@@ -698,7 +698,7 @@ async function loadModel() {
       useGPU: performanceSettings.useGPU,
       adapterAvailable: webGPUAdapterAvailable,
       withTimeout,
-      timeoutMs: Math.max(0, loadDeadlineAt - performance.now()),
+      timeoutMs: Math.max(0, loadDeadlineAt - window.performance.now()),
       timeoutMessage: () => "Model loading exceeded the 10-minute overall limit, including compatibility checks and GPU/CPU attempts. Last stage: " + currentLoadStage + ".",
       onEngine: (instance) => { attemptEngine = instance; },
       onDiagnostic: addDiagnostic
