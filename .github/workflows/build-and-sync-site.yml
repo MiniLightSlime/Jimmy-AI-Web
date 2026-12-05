@@ -87,9 +87,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Preserve the generated site while resetting the checkout to the
-          # latest main. Rebasing generated hashed assets can cause rename
-          # conflicts when another Pages build has already updated the root.
           dist_dir="$RUNNER_TEMP/jimmy-pages-dist"
           mkdir -p "$dist_dir"
           cp -a Frontend/dist/. "$dist_dir/"
@@ -129,8 +126,8 @@ jobs:
             exit 1
           fi
 
-      # If the base version is already published, dispatch its patch3 maintenance release instead.
-      # Keep the patch release on the same base app version; no package.json bump is needed.
+      # Once the base version is published, maintenance builds get the next
+      # unused patch tag automatically (patch1, patch2, patch3, ...).
       - name: Dispatch application release if this version is not published
         if: github.ref == 'refs/heads/main'
         env:
@@ -141,14 +138,28 @@ jobs:
           VERSION="$(node -p "require('./Frontend/package.json').version")"
           BASE_TAG="v$VERSION"
           TAG="$BASE_TAG"
+
           if git ls-remote --exit-code --tags origin "refs/tags/$BASE_TAG" >/dev/null 2>&1 || \
              gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            TAG="${BASE_TAG}.patch3"
-            echo "Base release $BASE_TAG already exists; checking patch release $TAG."
+            max_patch=0
+            while IFS= read -r existing_tag; do
+              if [[ "$existing_tag" =~ ^${BASE_TAG//./\\.}\.patch([1-9][0-9]*)$ ]]; then
+                number="${BASH_REMATCH[1]}"
+                if (( number > max_patch )); then
+                  max_patch="$number"
+                fi
+              fi
+            done < <(git ls-remote --tags --refs origin "${BASE_TAG}.patch*" | sed 's#.*refs/tags/##')
+
+            next_patch=$((max_patch + 1))
+            TAG="${BASE_TAG}.patch${next_patch}"
+            echo "Base release $BASE_TAG already exists; next maintenance release is $TAG."
           fi
+
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || \
              gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Tag or release $TAG already exists; no new release will be dispatched."
-          else
-            gh workflow run package-app-release.yml --repo "$GITHUB_REPOSITORY" --ref main --field "tag=$TAG"
+            echo "::error::Tag or release $TAG already exists; refusing to overwrite it."
+            exit 1
           fi
+
+          gh workflow run package-app-release.yml --repo "$GITHUB_REPOSITORY" --ref main --field "tag=$TAG"
