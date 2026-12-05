@@ -506,7 +506,7 @@ async function testBlobWorker() {
 }
 async function runPreflightChecks(deadlineAt) {
   const remaining = () => Math.max(0, deadlineAt - performance.now());
-  const withinDeadline = (promise, stage) => withTimeout(promise, remaining(), () => new Error("Model loading exceeded the 10-minute overall limit during " + stage + "."));
+  const withinDeadline = (promise, stage) => withTimeout(promise, remaining(), "Model loading exceeded the 10-minute overall limit during " + stage + ".");
   addDiagnostic("Environment", {
     secureContext: window.isSecureContext,
     crossOriginIsolated: window.crossOriginIsolated,
