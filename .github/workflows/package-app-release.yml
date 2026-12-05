@@ -7,20 +7,6 @@ on:
         description: "Release tag to package"
         required: false
         type: string
-  push:
-    branches:
-      - main
-    paths:
-      - assets/**
-      - index.html
-      - sw.js
-      - manifest.webmanifest
-      - _headers
-      - licenses/**
-      - wllama/**
-      - wllama-compat/**
-      - jimmy-icon*
-      - README-FIRST.txt
 
 permissions:
   contents: write
@@ -206,6 +192,8 @@ jobs:
             const expectedModels = [
               "LFM2.5-350M-QAD-Q4_0.gguf",
               "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+              "K2-Horizon-1B-Q4_K_M.gguf",
+              "MiniCPM5-1B-Q4_K_M.gguf",
               "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
               "OpenCoder-1.5B-Instruct.Q4_K_M.gguf"
             ];
@@ -226,7 +214,7 @@ jobs:
                 }
               }
             }
-            if (downloads.licenses.length !== 4 ||
+            if (downloads.licenses.length !== 5 ||
                 !downloads.licenses.some(url => url.includes("LFM-Open-License")) ||
                 !downloads.licenses.some(url => url.includes("OpenCoder-INF-License")) ||
                 !downloads.licenses.some(url => url.includes("Qwen-Apache-2.0-LICENSE")) ||
@@ -234,38 +222,14 @@ jobs:
               throw new Error("Model license and SHA-256 checksum links are missing.");
             }
 
-            const expectedTiers = [
-              { value: "256", label: "Quartz" },
-              { value: "512", label: "Amethyst" },
-              { value: "1024", label: "Topaz" },
-              { value: "2048", label: "Sapphire" },
-              { value: "4096", label: "Emerald" },
-              { value: "8192", label: "Ruby" }
-            ];
-            const tiers = await page.locator("#response-level option").evaluateAll(options =>
-              options.map(option => ({ value: option.value, label: option.textContent.trim() }))
-            );
-            if (JSON.stringify(tiers) !== JSON.stringify(expectedTiers)) {
-              throw new Error("All six gemstone response tiers must be available.");
-            }
-
-            const expectedThemes = [
-              { value: "256", name: "quartz", accent: "#aebbd0" },
-              { value: "512", name: "amethyst", accent: "#a987e8" },
-              { value: "1024", name: "topaz", accent: "#e4ae55" },
-              { value: "2048", name: "sapphire", accent: "#5f9af0" },
-              { value: "4096", name: "emerald", accent: "#56c58b" },
-              { value: "8192", name: "ruby", accent: "#e96a7e" }
-            ];
+            const expectedThemes = ["quartz", "amethyst", "sapphire", "topaz", "emerald", "ruby"];
+            const themes = await page.locator("#crystal-theme option").evaluateAll(options => options.map(option => option.value));
+            if (JSON.stringify(themes) !== JSON.stringify(expectedThemes)) throw new Error("All six appearance themes must be available in the expected order.");
+            if (await page.locator("#crystal-theme").inputValue() !== "amethyst") throw new Error("Amethyst must be the default appearance theme.");
             for (const theme of expectedThemes) {
-              await page.locator("#response-level").selectOption(theme.value);
-              const active = await page.evaluate(() => ({
-                name: document.documentElement.dataset.crystal,
-                accent: document.documentElement.style.getPropertyValue("--crystal").trim()
-              }));
-              if (active.name !== theme.name || active.accent !== theme.accent) {
-                throw new Error("The " + theme.name + " selection did not update the app theme.");
-              }
+              await page.locator("#crystal-theme").selectOption(theme);
+              const active = await page.evaluate(() => document.documentElement.dataset.crystal);
+              if (active !== theme) throw new Error("The " + theme + " theme selection did not update the app.");
             }
 
             await page.evaluate(async () => { await navigator.serviceWorker.ready; });
