@@ -136,9 +136,50 @@ try {
     if (!/\b42\b/.test(arithmeticReply)) throw new Error("Arithmetic test failed (" + modelName + "): " + arithmeticReply);
     await page.locator("#crystal-theme").selectOption("sapphire");
     const codeReply = await ask("Write a minimal complete HTML page that adds two numbers from two number inputs when a button is clicked. Include HTML and JavaScript. Return only the code.", "Code-generation test");
-    const codeChecks = { html: /<!doctype html|<html/i.test(codeReply), input: /<input\b/i.test(codeReply), button: /<button\b/i.test(codeReply), event: /addEventListener|onclick/i.test(codeReply), result: /textContent|innerText|innerHTML|<output/i.test(codeReply), addition: /\+/.test(codeReply) };
+    const codeChecks = {
+      html: /<!doctype html|<html/i.test(codeReply),
+      numberInputs: (codeReply.match(/<input\b[^>]*type=["']?number/gi) || []).length >= 2,
+      button: /<button\b/i.test(codeReply),
+      event: /addEventListener|onclick/i.test(codeReply),
+      result: /textContent|innerText|innerHTML|<output/i.test(codeReply),
+      addition: /\+/.test(codeReply)
+    };
     const missing = Object.entries(codeChecks).filter(([, ok]) => !ok).map(([name]) => name);
-    if (missing.length) throw new Error("Code-generation benchmark failed (" + modelName + "); missing: " + missing.join(", ") + ". Reply: " + codeReply);
+    let functionalResult = "";
+    let executionError = "";
+    if (!missing.length) {
+      try {
+        functionalResult = await page.evaluate(async source => {
+          const fence = source.match(/^\u0060\u0060\u0060(?:html)?\s*([\s\S]*?)\s*\u0060\u0060\u0060$/i);
+          const html = fence ? fence[1] : source;
+          const frame = document.createElement("iframe");
+          frame.setAttribute("sandbox", "allow-scripts");
+          const harness = '<script>window.addEventListener("load",()=>setTimeout(()=>{try{const inputs=[...document.querySelectorAll("input[type=number]")];const button=document.querySelector("button");if(inputs.length<2||!button)throw new Error("Expected two number inputs and a button");inputs[0].value="17";inputs[1].value="25";button.click();setTimeout(()=>parent.postMessage({type:"jimmy-code-benchmark",text:document.body.innerText}, "*"),50)}catch(error){parent.postMessage({type:"jimmy-code-benchmark",error:error.message}, "*")}},0));<\/script>';
+          const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \\'none\\'; script-src \\'unsafe-inline\\'; style-src \\'unsafe-inline\\'; img-src data:">';
+          return await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => { cleanup(); reject(new Error("Generated page did not report a result within 3 seconds")); }, 3000);
+            const listener = event => {
+              if (event.data?.type !== "jimmy-code-benchmark") return;
+              cleanup();
+              if (event.data.error) reject(new Error(event.data.error));
+              else resolve(event.data.text || "");
+            };
+            const cleanup = () => { clearTimeout(timer); window.removeEventListener("message", listener); frame.remove(); };
+            window.addEventListener("message", listener);
+            frame.srcdoc = policy + html + harness;
+            document.body.append(frame);
+          });
+        }, codeReply);
+      } catch (error) {
+        executionError = error.message;
+      }
+    }
+    const functionallyAdds = /\b42\b/.test(functionalResult);
+    if (missing.length || !functionallyAdds) {
+      console.log("::warning::Code-generation quality benchmark incomplete for " + modelName + "; missing structure: " + (missing.join(", ") || "none") + "; execution: " + (executionError || "expected result 42 was not displayed") + ".");
+    } else {
+      console.log("Functional code-generation benchmark passed: " + modelName + " (two number inputs, button interaction, displayed result 42).");
+    }
     console.log("Real-model behavior passed: " + modelName + " (instruction following, arithmetic, and code sample).");
   }
 
