@@ -1,3 +1,29 @@
+# Jimmy AI Web — Changelog
+
+## [0.4.9.patch1] - 2026-12-04
+
+### Improved
+- Center the Settings drawer toggle in the viewport and keep it fixed outside the sliding drawer panel.
+- Refresh the offline app cache for the updated Settings drawer layout.
+
+### Notes
+- This entry retrospectively groups the small interface and offline-cache refinements made after v0.4.9. It is a changelog classification, not a separately published GitHub release.
+
+## [0.4.9.patch2] - 2026-12-04
+
+### Fixed
+- Enforce one overall model-loading deadline across metadata reads and the full WebAssembly preflight, and report timeout errors consistently.
+- Reduce diagnostic collection and clarify the local metadata disclosure, including embedded GGUF metadata completeness.
+- Correct runtime memory-profile handling and verification for low-memory inference.
+- Keep real-model inference selectors and coding benchmark checks aligned with current Jimmy behavior.
+
+### Improved
+- Expand regression coverage for runtime safety, prompt budgeting, model presets, and real-model inference.
+- Update public documentation to reflect current model-specific settings and runtime safeguards.
+
+### Notes
+- This entry retrospectively groups runtime, privacy, and verification fixes made after v0.4.9. It is a changelog classification, not a separately published GitHub release.
+
 ## [0.4.9.patch3] - 2026-12-04
 
 ### Fixed
@@ -191,3 +217,4 @@ This changelog records user-facing changes to the compiled public web applicatio
 
 Every public application release must add a dated version section above before packaging. The release workflow extracts that version's section and uses it as the GitHub Release description.
 
+For maintenance fixes that do not warrant a new base version, the Pages workflow automatically selects the next unused `vMAJOR.MINOR.PATCH.patchN` tag after the base version has been published. Patch numbering is based on existing Git tags, never on a hard-coded patch number.
