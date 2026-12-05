@@ -155,7 +155,7 @@ try {
           const frame = document.createElement("iframe");
           frame.setAttribute("sandbox", "allow-scripts");
           const harness = '<script>window.addEventListener("load",()=>setTimeout(()=>{try{const inputs=[...document.querySelectorAll("input[type=number]")];const button=document.querySelector("button");if(inputs.length<2||!button)throw new Error("Expected two number inputs and a button");inputs[0].value="17";inputs[1].value="25";button.click();setTimeout(()=>parent.postMessage({type:"jimmy-code-benchmark",text:document.body.innerText}, "*"),50)}catch(error){parent.postMessage({type:"jimmy-code-benchmark",error:error.message}, "*")}},0));<\/script>';
-          const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \\'none\\'; script-src \\'unsafe-inline\\'; style-src \\'unsafe-inline\\'; img-src data:">';
+          const policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:\">";
           return await new Promise((resolve, reject) => {
             const timer = setTimeout(() => { cleanup(); reject(new Error("Generated page did not report a result within 3 seconds")); }, 3000);
             const listener = event => {
