@@ -361,10 +361,11 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 }
 
 .settings-toggle {
-  position: absolute;
-  z-index: 2;
-  top: 50%;
-  right: 0;
+  position: fixed;
+  z-index: 30;
+  top: 50dvh;
+  left: 0;
+  right: auto;
   width: 30px;
   height: 112px;
   padding: 0;
@@ -378,6 +379,11 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
   line-height: 1;
   cursor: pointer;
   transform: translateY(-50%);
+  transition: left .24s ease, background .16s ease, border-color .16s ease;
+}
+
+.app[data-settings-open="true"] .settings-toggle {
+  left: calc(var(--drawer-width) - 30px);
 }
 
 
