@@ -14,7 +14,7 @@
 
 ### Verification
 - Add prompt-budget regression tests using Jimmy's complete system prompt and representative 2 GB, 4 GB, and 8 GB runtime profiles.
-- Expand real-model tests to all six model choices; check instruction following, arithmetic, and code-generation structure without conflating appearance themes with output settings.
+- Expand real-model tests to all six model choices; check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets basic requirements, independently of appearance themes.
 
 ### Notes
 - Model-card context windows are theoretical ceilings, not recommended Chromebook runtime settings. Actual context and response sizes remain constrained by device memory.
