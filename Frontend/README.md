@@ -17,6 +17,6 @@ Run npm test for the prompt, model-preset, runtime-safety, prompt-budget, and st
 
 The GitHub Actions workflows prepare the WebAssembly runtime, license notices, and app artwork before building and verifying the PWA or standalone package. Build and publish Jimmy GitHub Pages site synchronizes the verified PWA build to the public repository root for branch-based Pages deployment.
 
-The browser smoke tests use deliberately truncated GGUF files to verify Wllama worker startup and runtime behavior; they do not measure full model quality or device-specific performance. A manual real-model workflow covers all six model choices, checks instruction following and arithmetic, and fails when the code-generation structure benchmark is incomplete. These smoke tests still do not replace a human quality review or execute generated code.
+The browser smoke tests use deliberately truncated GGUF files to verify Wllama worker startup and runtime behavior; they do not measure full model quality or device-specific performance. A manual real-model workflow covers all six model choices, checks instruction following and arithmetic, and structurally scores then sandbox-executes generated HTML when it meets basic requirements. Incomplete code-generation results are reported as warnings because capability differs by model; these smoke tests do not replace human quality review.
 
 Model weights are not included in the application site. See Model/README.md for upstream revisions, hashes, and model licenses.
