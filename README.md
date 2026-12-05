@@ -25,7 +25,7 @@ Gemstone themes are Quartz, Amethyst, Sapphire, Topaz, Emerald, and Ruby; they c
 
 Jimmy applies context, batch, microbatch, and worker limits in all resource profiles. The browser's navigator.deviceMemory value is a coarse, rounded estimate of total device memory, not free RAM. When unavailable, Jimmy uses the low-memory limits. Devices reporting 4 GB or less receive reduced context, batch, microbatch, and worker limits across all resource profiles; large model files receive an additional reduction and a warning before loading. These limits reduce risk but cannot guarantee that a browser will have enough memory, because other tabs and operating-system processes also consume RAM.
 
-OpenCoder's native 4,096-token context is read from GGUF metadata when available. Its model-specific output target is 512 tokens; the filename is only a fallback if GGUF metadata is unavailable.
+OpenCoder's native 4,096-token context is read from GGUF metadata when available. Its output target and generation settings are model-specific and independent of the selected gemstone appearance theme; the filename is only a fallback if GGUF metadata is unavailable.
 
 WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimmy shuts down that attempt and retries in CPU-only mode. Multi-threaded WebAssembly requires cross-origin isolation and SharedArrayBuffer; the service worker supplies isolation headers for controlled navigation responses on GitHub Pages.
 
@@ -43,7 +43,7 @@ Requirements: Node.js 22 and npm. From Frontend, run npm ci, npm run patch:wllam
 
 Run npm run verify:prompts, npm run verify:model-presets, and npm run verify:runtime-safety before building. npm run build also runs prompt and runtime-safety checks automatically.
 
-The runtime-safety tests cover memory ceilings, large-model warnings, GGUF metadata detection, stream cancellation, partial-response retention, and stream batching. Browser workflows verify the PWA and standalone packages. Real-model inference checks are available as a manual GitHub Actions workflow; those checks confirm loading and non-empty output, not response quality.
+The runtime-safety tests cover memory ceilings, large-model warnings, GGUF metadata detection, stream cancellation, partial-response retention, and stream batching. Run `npm test` from Frontend for the consolidated local checks. Browser workflows verify the PWA and standalone packages. Real-model inference checks are available as a manual GitHub Actions workflow for all six models; they check instruction following, arithmetic, and code-generation structure, but do not replace human review or execute generated code.
 
 ## Build and publishing
 
