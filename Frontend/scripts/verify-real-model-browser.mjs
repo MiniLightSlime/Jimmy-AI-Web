@@ -74,6 +74,7 @@ try {
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("dialog", dialog => dialog.accept());
 
   await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
   await page.waitForFunction(
