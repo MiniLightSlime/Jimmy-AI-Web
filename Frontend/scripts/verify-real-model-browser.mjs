@@ -65,10 +65,12 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const context = await browser.newContext();
-  await context.addInitScript(() => {
-    Object.defineProperty(navigator, "deviceMemory", { configurable: true, get: () => Number(new URLSearchParams(location.search).get("memory") || 8) });
-    Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, get: () => Number(new URLSearchParams(location.search).get("threads") || 8) });
-  });
+  const testMemory = Number(process.env.JIMMY_DEVICE_MEMORY || 8);
+  const testThreads = Number(process.env.JIMMY_HARDWARE_THREADS || 8);
+  await context.addInitScript(({ memory, threads }) => {
+    Object.defineProperty(navigator, "deviceMemory", { configurable: true, get: () => memory });
+    Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, get: () => threads });
+  }, { memory: testMemory, threads: testThreads });
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
