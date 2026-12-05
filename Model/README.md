@@ -49,6 +49,7 @@ The menu order is smallest to largest by approximate Q4 file size.
 - Browser runtime: Wllama 4.0.0, which bundles llama.cpp b54752d; K2-Horizon support was merged into mainline llama.cpp in b11454
 - Model license: Apache License 2.0
 - Pinned GGUF repository revision: `8055ef2dc1d1577663e03b64f0aaa06ac036d8ef`
+- SHA-256: `78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2`
 - Recommended sampling: temperature 0.6, top-p 0.95
 - Chat-template settings: `reasoning_effort: "high"`
 - [Hugging Face download](https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/resolve/8055ef2dc1d1577663e03b64f0aaa06ac036d8ef/K2-Horizon-1B-Q4_K_M.gguf?download=true)
@@ -66,6 +67,7 @@ The menu order is smallest to largest by approximate Q4 file size.
 - Browser runtime: Wllama 4.0.0 (llama.cpp compiled to WebAssembly)
 - Model license: Apache License 2.0
 - Pinned GGUF repository revision: `5385560dd3e232bcc3577fd9442c332cad2facbd`
+- SHA-256: `81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa`
 - Recommended Think-mode sampling: temperature 0.9, top-p 0.95
 - Chat-template settings: `enable_thinking: true`
 - [Hugging Face download](https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true)
