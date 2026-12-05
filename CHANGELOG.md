@@ -1,12 +1,12 @@
 ## [0.4.9] - 2026-12-04
 
 ### Added
-- Document native context windows and recommended generation settings for all four supported models.
+- Document native context windows and recommended generation settings for all six supported models.
 - Add prompt-budget safeguards that reserve room for Jimmy's system prompt and chat-template overhead before generation.
 - Expand real-model inference checks to cover instruction following, arithmetic, and a simple code-generation benchmark.
 
 ### Improved
-- Default new installations to the Quartz response tier so the full system prompt fits conservative memory configurations.
+- Keep Amethyst as the default appearance theme; gemstone themes no longer control response length. Model-specific presets and prompt-budget safeguards set output targets within device-memory limits.
 - Use model-card context ceilings for LFM2.5, Qwen2.5-Coder, and OpenCoder, while keeping device-memory limits as a separate runtime constraint.
 - Split safe assistant Markdown rendering into its own module.
 - Rebase generated Pages commits on the latest main branch before pushing, preventing non-fast-forward deployment failures.
@@ -14,7 +14,7 @@
 
 ### Verification
 - Add prompt-budget regression tests using Jimmy's complete system prompt and representative 2 GB, 4 GB, and 8 GB runtime profiles.
-- Make real-model tests check instruction following and arithmetic; report code-generation quality separately so model capability differences remain visible.
+- Expand real-model tests to all six model choices; check instruction following, arithmetic, and code-generation structure without conflating appearance themes with output settings.
 
 ### Notes
 - Model-card context windows are theoretical ceilings, not recommended Chromebook runtime settings. Actual context and response sizes remain constrained by device memory.
