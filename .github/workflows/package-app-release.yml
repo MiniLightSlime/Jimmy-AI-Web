@@ -223,6 +223,7 @@ jobs:
                 !downloads.licenses.some(url => url.includes("LFM-Open-License")) ||
                 !downloads.licenses.some(url => url.includes("OpenCoder-INF-License")) ||
                 !downloads.licenses.some(url => url.includes("Qwen-Apache-2.0-LICENSE")) ||
+                !downloads.licenses.some(url => url.includes("K2-Horizon-Apache-2.0-LICENSE")) ||
                 !downloads.licenses.some(url => url.includes("SHA256SUMS.txt"))) {
               throw new Error("Model license and SHA-256 checksum links are missing.");
             }
