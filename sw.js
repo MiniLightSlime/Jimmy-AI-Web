@@ -1,8 +1,8 @@
 const CACHE_NAME = "jimmy-pwa-v0.4.9-drawer-centered";
 const PRECACHE_URLS = [
   "./",
-  "./assets/index-Beq-jtzI.js",
   "./assets/index-DXAh2-hi.css",
+  "./assets/index-DhkK8-_b.js",
   "./index.html",
   "./jimmy-icon-192.png",
   "./jimmy-icon-512.png",
