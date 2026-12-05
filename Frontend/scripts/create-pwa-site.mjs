@@ -3,7 +3,7 @@ import path from "node:path";
 
 const dist = path.resolve("dist");
 const packageJson = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
-const cacheName = "jimmy-pwa-v" + packageJson.version;
+const cacheName = "jimmy-pwa-v" + packageJson.version + "-drawer-centered";
 
 async function walk(directory, prefix = "") {
   const entries = await readdir(directory, { withFileTypes: true });
