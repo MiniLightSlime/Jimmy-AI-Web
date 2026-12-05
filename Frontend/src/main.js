@@ -504,7 +504,9 @@ async function testBlobWorker() {
     URL.revokeObjectURL(workerUrl);
   }
 }
-async function runPreflightChecks() {
+async function runPreflightChecks(deadlineAt) {
+  const remaining = () => Math.max(0, deadlineAt - performance.now());
+  const withinDeadline = (promise, stage) => withTimeout(promise, remaining(), () => new Error("Model loading exceeded the 10-minute overall limit during " + stage + "."));
   addDiagnostic("Environment", {
     secureContext: window.isSecureContext,
     crossOriginIsolated: window.crossOriginIsolated,
@@ -514,7 +516,7 @@ async function runPreflightChecks() {
     workerAvailable: typeof Worker === "function",
     classicBlobWorkerExpected: true,
     jsPIAvailable: typeof WebAssembly.Suspending === "function",
-    relaxedSIMDAvailable: WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,0,253,15,65,0,253,15,253,128,2,11]))
+    relaxedSIMDAvailable: typeof WebAssembly === "object" && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,0,253,15,65,0,253,15,253,128,2,11]))
   });
   if (typeof WebAssembly !== "object") throw new Error("WebAssembly is unavailable in this browser.");
   if (!window.JIMMY_WASM_DEFAULT || !window.JIMMY_WASM_COMPAT) {
@@ -528,11 +530,11 @@ async function runPreflightChecks() {
   }
   addDiagnostic("GGUF header", "Valid");
   selectedModelMetadata = await inspectGgufMetadata(selectedModel);
-  addDiagnostic("GGUF model metadata", { identity: selectedModelMetadata.identity, architecture: selectedModelMetadata.architecture, contextLength: selectedModelMetadata.contextLength, metadataTruncated: selectedModelMetadata.truncated });
+  addDiagnostic("GGUF model metadata", { architecture: selectedModelMetadata.architecture, contextLength: selectedModelMetadata.contextLength, metadataTruncated: selectedModelMetadata.truncated });
   updatePerformanceUI();
 
   setLoadStage("Testing browser worker support…");
-  await testBlobWorker();
+  await withinDeadline(testBlobWorker(), "browser worker checks");
   addDiagnostic("Blob Classic Worker test", "Passed; generic browser capability only, not an end-to-end Wllama worker test");
 
   setLoadStage("Checking WebAssembly builds…");
@@ -540,7 +542,11 @@ async function runPreflightChecks() {
     wasmPreflightPromise = (async () => {
       async function inspectWasm(label, url) {
         try {
-          const response = await fetch(url);
+          const controller = new AbortController();
+          const timer = window.setTimeout(() => controller.abort(), remaining());
+          let response;
+          try { response = await fetch(url, { signal: controller.signal }); }
+          finally { window.clearTimeout(timer); }
           if (!response.ok) throw new Error("Fetch failed with status " + response.status);
           const bytes = await response.arrayBuffer();
           const valid = WebAssembly.validate(bytes);
@@ -567,7 +573,7 @@ async function runPreflightChecks() {
   } else {
     addDiagnostic("WebAssembly preflight", "Reusing cached validation from this page session");
   }
-  await wasmPreflightPromise;
+  await withinDeadline(wasmPreflightPromise, "WebAssembly checks");
 
   webGPUAdapterAvailable = false;
   if (!performanceSettings.useGPU) {
@@ -575,7 +581,7 @@ async function runPreflightChecks() {
     addDiagnostic("WebGPU adapter", "Skipped; GPU acceleration is disabled");
   } else if (navigator.gpu && typeof navigator.gpu.requestAdapter === "function") {
     try {
-      const adapter = await navigator.gpu.requestAdapter();
+      const adapter = await withinDeadline(navigator.gpu.requestAdapter(), "WebGPU adapter check");
       webGPUAdapterAvailable = Boolean(adapter);
       addDiagnostic("WebGPU adapter", webGPUAdapterAvailable ? "Available" : "No compatible adapter returned");
     } catch (error) {
@@ -630,6 +636,7 @@ async function loadModel() {
   loadProgress.hidden = false;
   loadWarning.hidden = true;
   loadStartedAt = Date.now();
+  const loadDeadlineAt = performance.now() + MODEL_LOAD_TIMEOUT_MS;
   currentLoadStage = "Starting";
   loadElapsed.textContent = "Elapsed: 0:00";
   updateProgress(null, "Starting diagnostics…");
@@ -641,7 +648,7 @@ async function loadModel() {
   }, 1000);
 
   try {
-    await runPreflightChecks();
+    await runPreflightChecks(loadDeadlineAt);
     if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
 
     // Apply this model's preset before runtime sizing, not after load.
@@ -688,7 +695,7 @@ async function loadModel() {
       useGPU: performanceSettings.useGPU,
       adapterAvailable: webGPUAdapterAvailable,
       withTimeout,
-      timeoutMs: Math.max(0, MODEL_LOAD_TIMEOUT_MS - (Date.now() - loadStartedAt)),
+      timeoutMs: Math.max(0, loadDeadlineAt - performance.now()),
       timeoutMessage: () => "Model loading exceeded the 10-minute overall limit, including compatibility checks and GPU/CPU attempts. Last stage: " + currentLoadStage + ".",
       onEngine: (instance) => { attemptEngine = instance; },
       onDiagnostic: addDiagnostic
