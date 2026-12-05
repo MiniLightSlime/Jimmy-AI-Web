@@ -25,9 +25,11 @@ try {
   await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
   const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
     const rect = element.getBoundingClientRect();
-    return { left: rect.left, width: rect.width, height: rect.height };
+    return { left: rect.left, top: rect.top, width: rect.width, height: rect.height, viewportHeight: innerHeight };
   });
-  assert(Math.abs(closedToggle.left) < 1 && closedToggle.width === 30 && closedToggle.height === 112,
+  assert(Math.abs(closedToggle.left) < 1 &&
+    Math.abs(closedToggle.top + closedToggle.height / 2 - closedToggle.viewportHeight / 2) < 1 &&
+    closedToggle.width === 30 && closedToggle.height === 112,
     "Standalone collapsed sidebar tab must be slim, tall, and flush against the left edge.");
   await page.locator("#settings-toggle").click();
   await page.waitForFunction(() => {
