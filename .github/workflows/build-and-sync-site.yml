@@ -135,8 +135,10 @@ jobs:
           set -euo pipefail
           VERSION="$(node -p "require('./Frontend/package.json').version")"
           TAG="v$VERSION"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; no new release is needed."
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists; no new release will be dispatched."
+          elif gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; no new release will be dispatched."
           else
             gh workflow run package-app-release.yml --repo "$GITHUB_REPOSITORY" --ref main --field "tag=$TAG"
           fi
