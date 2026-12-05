@@ -59,9 +59,11 @@ jobs:
           fi
           if [[ "$MODEL_SET" == "k2-horizon-0.9b" || "$MODEL_SET" == "all" ]]; then
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/K2-Horizon-1B-Q4_K_M.gguf "https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/resolve/8055ef2dc1d1577663e03b64f0aaa06ac036d8ef/K2-Horizon-1B-Q4_K_M.gguf?download=true"
+            echo "78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2  models/K2-Horizon-1B-Q4_K_M.gguf" >> models/SHA256SUMS.txt
           fi
           if [[ "$MODEL_SET" == "minicpm5-1b" || "$MODEL_SET" == "all" ]]; then
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/MiniCPM5-1B-Q4_K_M.gguf "https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true"
+            echo "81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa  models/MiniCPM5-1B-Q4_K_M.gguf" >> models/SHA256SUMS.txt
           fi
           if [[ "$MODEL_SET" == "1.2b" || "$MODEL_SET" == "all" ]]; then
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf?download=true"
@@ -71,9 +73,6 @@ jobs:
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf "https://huggingface.co/mradermacher/OpenCoder-1.5B-Instruct-GGUF/resolve/2cf0715e00e81df32ee6c7ed57736e579f7c1f70/OpenCoder-1.5B-Instruct.Q4_K_M.gguf?download=true"
             echo "c098347b4fdea9ff319fc54eacd57c271951737b4452f6d1b39f9818505c22ef  models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" >> models/SHA256SUMS.txt
           fi
-          for model in models/K2-Horizon-1B-Q4_K_M.gguf models/MiniCPM5-1B-Q4_K_M.gguf; do
-            if [[ -f "$model" ]]; then sha256sum "$model" >> models/SHA256SUMS.txt; fi
-          done
           sha256sum --check --strict models/SHA256SUMS.txt
       - name: Verify prompt-budget safety
         working-directory: Frontend
