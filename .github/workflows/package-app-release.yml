@@ -36,13 +36,14 @@ jobs:
             fi
             TAG="v$VERSION"
           fi
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Enter a semantic version tag such as v0.4.3."
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(\.patch[1-9][0-9]*)?$ ]]; then
+            echo "::error::Enter a release tag such as v0.4.10 or a patch tag such as v0.4.9.patch3."
             exit 1
           fi
+          TAG_BASE_VERSION="${BASH_REMATCH[1]}"
           PACKAGE_VERSION="$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]+)".*/\1/p' Frontend/package.json | head -n 1)"
-          if [[ "$PACKAGE_VERSION" != "${TAG#v}" ]]; then
-            echo "::error::Release tag $TAG does not match Frontend/package.json version $PACKAGE_VERSION."
+          if [[ "$PACKAGE_VERSION" != "$TAG_BASE_VERSION" ]]; then
+            echo "::error::Release tag $TAG does not match Frontend/package.json base version $PACKAGE_VERSION."
             exit 1
           fi
           echo "TAG=$TAG" >> "$GITHUB_ENV"
