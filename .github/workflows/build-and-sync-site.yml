@@ -137,11 +137,16 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(node -p "require('./Frontend/package.json').version")"
-          TAG="v$VERSION"
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists; no new release will be dispatched."
-          elif gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; no new release will be dispatched."
+          BASE_TAG="v$VERSION"
+          TAG="$BASE_TAG"
+          if git ls-remote --exit-code --tags origin "refs/tags/$BASE_TAG" >/dev/null 2>&1 || \
+             gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            TAG="${BASE_TAG}.patch3"
+            echo "Base release $BASE_TAG already exists; checking patch release $TAG."
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || \
+             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Tag or release $TAG already exists; no new release will be dispatched."
           else
             gh workflow run package-app-release.yml --repo "$GITHUB_REPOSITORY" --ref main --field "tag=$TAG"
           fi
