@@ -101,5 +101,9 @@ jobs:
             1.2b) JIMMY_MODEL_PATHS="models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
             opencoder-1.5b) JIMMY_MODEL_PATHS="models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
             all) JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf:models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf:models/K2-Horizon-1B-Q4_K_M.gguf:models/MiniCPM5-1B-Q4_K_M.gguf:models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf:models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
+            350m|all)
+              JIMMY_DEVICE_MEMORY=4 JIMMY_HARDWARE_THREADS=2 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
+              JIMMY_DEVICE_MEMORY=2 JIMMY_HARDWARE_THREADS=1 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
+              ;;
             *) echo "::error::Unsupported model selection: $MODEL_SET"; exit 1 ;;
           esac
