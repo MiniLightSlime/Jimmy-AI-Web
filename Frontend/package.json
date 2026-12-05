@@ -18,7 +18,8 @@
     "verify:standalone-browser": "node scripts/verify-standalone-browser.mjs",
     "prebuild": "node scripts/verify-prompts.mjs && node scripts/verify-runtime-safety.mjs && node scripts/verify-prompt-budget.mjs",
     "verify:prompts": "node scripts/verify-prompts.mjs",
-    "verify:prompt-budget": "node scripts/verify-prompt-budget.mjs"
+    "verify:prompt-budget": "node scripts/verify-prompt-budget.mjs",
+    "test": "npm run verify:prompts && npm run verify:model-presets && npm run verify:runtime-safety && npm run verify:prompt-budget && npm run verify:standalone"
   },
   "dependencies": {
     "@wllama/wllama": "4.0.0",
