@@ -43,7 +43,7 @@ Requirements: Node.js 22 and npm. From Frontend, run npm ci, npm run patch:wllam
 
 Run npm run verify:prompts, npm run verify:model-presets, and npm run verify:runtime-safety before building. npm run build also runs prompt and runtime-safety checks automatically.
 
-The runtime-safety tests cover memory ceilings, large-model warnings, GGUF metadata detection, stream cancellation, partial-response retention, and stream batching. Run `npm test` from Frontend for the consolidated local checks. Browser workflows verify the PWA and standalone packages. Real-model inference checks are available as a manual GitHub Actions workflow for all six models; they check instruction following, arithmetic, and code-generation structure, but do not replace human review or execute generated code.
+The runtime-safety tests cover memory ceilings, large-model warnings, GGUF metadata detection, stream cancellation, partial-response retention, and stream batching. Run `npm test` from Frontend for the consolidated local checks. Browser workflows verify the PWA and standalone packages. Real-model inference checks are available as a manual GitHub Actions workflow for all six models; they check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets the basic requirements. Code-quality shortfalls are reported as warnings because model capability varies; these smoke tests do not replace human review.
 
 ## Build and publishing
 
