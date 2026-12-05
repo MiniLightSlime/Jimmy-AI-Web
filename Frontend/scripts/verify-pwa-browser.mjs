@@ -237,6 +237,32 @@ try {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
+  for (const viewport of [
+    { width: 320, height: 640 },
+    { width: 375, height: 812 },
+    { width: 700, height: 900 },
+    { width: 1280, height: 600 },
+    { width: 1440, height: 900 }
+  ]) {
+    await page.setViewportSize(viewport);
+    const geometry = await page.evaluate(() => {
+      const composer = document.querySelector(".composer").getBoundingClientRect();
+      const header = document.querySelector(".header").getBoundingClientRect();
+      return {
+        width: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        composerLeft: composer.left,
+        composerRight: composer.right,
+        headerLeft: header.left,
+        headerRight: header.right
+      };
+    });
+    assert(geometry.scrollWidth <= geometry.width + 1 &&
+      geometry.composerLeft >= -1 && geometry.composerRight <= geometry.width + 1 &&
+      geometry.headerLeft >= -1 && geometry.headerRight <= geometry.width + 1,
+      "Responsive layout overflowed or clipped the composer/header at " + viewport.width + "x" + viewport.height + ".");
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   const markdownSafety = await page.evaluate(async () => {
     const { renderAssistantMarkdown } = await import("/__test__/markdown-renderer.js");
     const target = document.createElement("div");
