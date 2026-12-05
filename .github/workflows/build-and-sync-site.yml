@@ -129,6 +129,7 @@ jobs:
             exit 1
           fi
 
+      # If the base version is already published, dispatch its patch3 maintenance release instead.
       - name: Dispatch application release if this version is not published
         if: github.ref == 'refs/heads/main'
         env:
