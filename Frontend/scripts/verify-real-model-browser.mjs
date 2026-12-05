@@ -66,8 +66,8 @@ try {
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const context = await browser.newContext();
   await context.addInitScript(() => {
-    Object.defineProperty(navigator, "deviceMemory", { configurable: true, get: () => 8 });
-    Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, get: () => 8 });
+    Object.defineProperty(navigator, "deviceMemory", { configurable: true, get: () => Number(new URLSearchParams(location.search).get("memory") || 8) });
+    Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, get: () => Number(new URLSearchParams(location.search).get("threads") || 8) });
   });
   const page = await context.newPage();
   const pageErrors = [];
@@ -112,7 +112,7 @@ try {
       throw new Error("Model failed to load (" + modelName + "): " + detail);
     }
 
-    if (await page.locator("#response-level").inputValue() !== "256") throw new Error("New installs must default to Quartz.");
+    if (await page.locator("#crystal-theme").inputValue() !== "amethyst") throw new Error("New installs must default to the Amethyst appearance theme.");
     async function ask(prompt, label) {
       const assistantCount = await page.locator("#messages .message--assistant").count();
       const errorCount = await page.locator("#messages .message--error").count();
@@ -132,12 +132,11 @@ try {
     if (!/^READY[.!]?$/i.test(readyReply)) throw new Error("Instruction-following test failed (" + modelName + "): " + readyReply);
     const arithmeticReply = await ask("What is 17 + 25? Reply with only the number.", "Arithmetic test");
     if (!/\b42\b/.test(arithmeticReply)) throw new Error("Arithmetic test failed (" + modelName + "): " + arithmeticReply);
-    await page.locator("#response-level").selectOption("2048");
+    await page.locator("#crystal-theme").selectOption("sapphire");
     const codeReply = await ask("Write a minimal complete HTML page that adds two numbers from two number inputs when a button is clicked. Include HTML and JavaScript. Return only the code.", "Code-generation test");
     const codeChecks = { html: /<!doctype html|<html/i.test(codeReply), input: /<input\b/i.test(codeReply), button: /<button\b/i.test(codeReply), event: /addEventListener|onclick/i.test(codeReply), result: /textContent|innerText|innerHTML|<output/i.test(codeReply), addition: /\+/.test(codeReply) };
     const missing = Object.entries(codeChecks).filter(([, ok]) => !ok).map(([name]) => name);
-    if (missing.length) console.log("::warning::Code-generation quality for " + modelName + " is incomplete; missing: " + missing.join(", "));
-    else console.log("Code-generation quality benchmark passed: " + modelName);
+    if (missing.length) throw new Error("Code-generation benchmark failed (" + modelName + "); missing: " + missing.join(", ") + ". Reply: " + codeReply);
     console.log("Real-model behavior passed: " + modelName + " (instruction following, arithmetic, and code sample).");
   }
 
