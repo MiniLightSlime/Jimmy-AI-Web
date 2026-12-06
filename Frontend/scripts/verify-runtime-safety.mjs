@@ -97,6 +97,7 @@ assert.ok(source.includes("applyModelGenerationPreset(selectedModel);"));
 assert.ok(source.indexOf("applyModelGenerationPreset(selectedModel);") < source.indexOf("const performance = getPerformanceConfig();"));
 assert.ok(!source.includes("responseLevel"), "Gemstone selection must not control response limits");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_KEYS = new Set("), "Diagnostics must use an explicit field allowlist");
+assert.ok(source.includes("const SAFE_DIAGNOSTIC_TEXT = new Set("), "Diagnostic status text must use an explicit safe-string allowlist");
 assert.ok(source.includes('if (typeof value === "number" || typeof value === "boolean")'), "Diagnostic strings must not be copied verbatim");
 assert.ok(source.includes('return "Error (details withheld)"'), "Diagnostic errors must not expose arbitrary error messages");
 assert.ok(source.includes('debug: () => addDiagnostic("Wllama debug event")'), "Wllama logger arguments must not be forwarded");
