@@ -149,6 +149,7 @@ h1 { font-size: 19px; letter-spacing: .01em; }
 .welcome { max-width: 580px; margin: clamp(18px, 4vh, 42px) auto 0; padding-bottom: 24px; text-align: center; }
 .welcome h2 { margin-bottom: 10px; font-size: clamp(23px, 4vw, 30px); letter-spacing: -.025em; }
 .welcome p { color: #c3cec5; line-height: 1.65; }
+.model-download-disclosure { margin: 8px 0 0; font-size: 11px; line-height: 1.45 !important; color: #9eaea2 !important; }
 .load-button {
   margin: 22px 0 12px;
   padding: 12px 19px;
