@@ -432,7 +432,7 @@ const SAFE_DIAGNOSTIC_KEYS = new Set([
   "webGPUApiAvailable", "webAssemblyAvailable", "workerAvailable",
   "classicBlobWorkerAvailable", "jsPIAvailable", "relaxedSIMDAvailable",
   "architecture", "contextLength", "metadataTruncated", "profile",
-  "requestedCpuThreads", "n_ctx", "n_batch", "n_ubatch", "n_threads",
+  "requestedCpuThreads", "runtimeConfig", "n_ctx", "n_batch", "n_ubatch", "n_threads",
   "temperature", "topK", "topP", "repeatPenalty", "maxOutputTokens"
 ]);
 
@@ -1225,7 +1225,7 @@ copyDiagnosticsButton.addEventListener("click", async () => {
     runtimeDiagnosticsLog.textContent || ""
   ].join("\n");
   const approved = window.confirm(
-    "You are about to copy startup, model-loading, and generation diagnostics. They may contain browser capability flags, runtime configuration values, relative loading times, performance measurements, and sanitized error details. They do not contain conversation text, prompts, model contents, browser identity, or device identifiers. Review the text before sharing it. Continue?"
+    "You are about to copy startup, model-loading, and generation diagnostics. They may contain browser capability flags, runtime configuration values, relative loading times, performance measurements, and error categories. Arbitrary error messages and logger text are excluded. They do not contain conversation text, prompts, model contents, browser identity, or device identifiers. Review the text before sharing it. Continue?"
   );
   if (!approved) return;
   try {
