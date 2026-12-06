@@ -134,6 +134,14 @@ Model licenses are separate from Jimmy's GPLv3 project license:
 
 After downloading a GGUF file, the user selects it through the browser's file picker. The model file is not uploaded to Jimmy.
 
+## SHA-256 integrity verification
+
+Jimmy currently validates the GGUF header and reads its metadata, but it does **not** automatically hash the complete model file. The SHA-256 values above and the `SHA256SUMS.txt` release asset are provided for manual integrity checks.
+
+On Linux or ChromeOS Linux, run `sha256sum model-file.gguf` and compare the result with the matching value above. On Windows PowerShell, run `Get-FileHash .\\model-file.gguf -Algorithm SHA256` and compare its `Hash` value. A mismatch means the file should not be used.
+
+Automatic verification is intentionally deferred: the browser's built-in Web Crypto digest API is one-shot, and reading a 1.4 GB model into memory just to hash it could cause an out-of-memory failure on the low-memory devices Jimmy is designed to support. Any automatic verifier should use a tested incremental SHA-256 implementation with bounded memory.
+
 ## Runtime considerations
 
 - File size is not the same as runtime memory use. WebAssembly, context, prompt buffers, and the KV cache require additional memory.
