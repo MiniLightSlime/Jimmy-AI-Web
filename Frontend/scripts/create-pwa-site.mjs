@@ -110,7 +110,7 @@ const html = await readFile(path.join(dist, "index.html"), "utf8");
 if (!html.includes('rel="manifest"') || !html.includes('id="model-picker"')) {
   throw new Error("Built app is missing its PWA manifest or local model picker.");
 }
-const applicationBundles = files.filter(file => /^assets\\/index-.*\\.js$/.test(file));
+const applicationBundles = files.filter(file => /^assets\/index-.*\.js$/.test(file));
 if (applicationBundles.length !== 1) {
   throw new Error("Built app must contain exactly one application JavaScript bundle.");
 }
