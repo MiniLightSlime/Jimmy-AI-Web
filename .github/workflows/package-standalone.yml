@@ -64,8 +64,11 @@ jobs:
           does not scan other files or upload the selected model.
 
           The HTML embeds the browser runtime and both WebAssembly builds.
-          Model weights are separate downloads. Once the app and model are
-          local, inference can run offline.
+          Model weights are separate downloads. The selected download provider
+          receives ordinary request metadata such as IP address, request time,
+          and requested model; Jimmy does not send it conversations or the
+          selected local model. Once the app and model are local, inference
+          can run offline.
 
           All resource profiles obey memory-based context and batch ceilings.
           OpenCoder's native context is read from GGUF metadata when available.
