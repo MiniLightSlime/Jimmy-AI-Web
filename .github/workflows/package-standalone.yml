@@ -9,15 +9,19 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   package:
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
       - name: Check out public Jimmy source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -27,6 +31,9 @@ jobs:
       - name: Install dependencies
         working-directory: Frontend
         run: npm ci --no-audit --no-fund
+      - name: Audit locked npm dependencies
+        working-directory: Frontend
+        run: npm audit --audit-level=high
       - name: Patch Wllama worker
         working-directory: Frontend
         run: npm run patch:wllama-worker
