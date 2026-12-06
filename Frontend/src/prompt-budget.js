@@ -33,7 +33,7 @@ export async function fitPromptMessages(messages, {
       throw new Error(
         "Your message and Jimmy's instructions need approximately " + promptTokens +
         " prompt tokens, but only " + promptBudget +
-        " are available at this response size. Select a lower response tier or shorten your message."
+        " are available with the current model and device limits. Shorten your message to continue."
       );
     }
     let removeCount = 1;
