@@ -75,8 +75,11 @@ jobs:
 
           Model weights are separate GGUF downloads. Users select a model with
           the browser's file picker; Jimmy does not upload it. Inference and
-          conversation processing remain in the browser. Static hosts may log
-          ordinary website request metadata.
+          conversation processing remain in the browser. The selected download
+          provider receives ordinary request metadata such as IP address,
+          request time, and requested model; it does not receive conversations
+          or local model contents. Static hosts may log ordinary website request
+          metadata.
           EOF
           cd Frontend/dist
           zip -qr ../../Jimmy-PWA-Site.zip .
