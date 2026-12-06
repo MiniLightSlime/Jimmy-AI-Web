@@ -8,7 +8,7 @@
 - Preserve the Content Security Policy in the standalone HTML package with a per-build nonce for its embedded application module.
 
 ### Improved
-- Scope GitHub checkout credentials to the steps that need publishing access and prevent dependency installation scripts from inheriting persisted Git credentials.
+- Disable persisted checkout credentials across browser-test, build, and release workflows; publishing credentials are supplied only to the steps that need them.
 - Add locked-dependency vulnerability audits to PWA and standalone packaging workflows.
 - Disclose the ordinary request metadata visible to external model-download providers.
 - Add regression checks for diagnostic data minimization, CSP presence, download privacy disclosures, and short-height layouts.
