@@ -13,6 +13,10 @@ import { createStreamBatcher } from "./stream-batcher.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import "./styles.css";
 
+// Resolve bundled WebAssembly builds without inline script, keeping the app compatible with its Content Security Policy.
+window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
+window.JIMMY_WASM_COMPAT = new URL("./wllama-compat/wasm/wllama.wasm", document.baseURI).href;
+
 // Register the offline app shell only on HTTPS. The standalone file:// package does not need a service worker.
 if (window.isSecureContext && "serviceWorker" in navigator) {
   navigator.serviceWorker.register(new URL("./sw.js", document.baseURI).href)
@@ -423,30 +427,36 @@ function sanitizeDiagnosticText(value) {
     .replace(/\b(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b/gi, "[hardware address removed]");
 }
 
+const SAFE_DIAGNOSTIC_KEYS = new Set([
+  "secureContext", "crossOriginIsolated", "sharedArrayBufferAvailable",
+  "webGPUApiAvailable", "webAssemblyAvailable", "workerAvailable",
+  "classicBlobWorkerAvailable", "jsPIAvailable", "relaxedSIMDAvailable",
+  "architecture", "contextLength", "metadataTruncated", "profile",
+  "requestedCpuThreads", "n_ctx", "n_batch", "n_ubatch", "n_threads",
+  "temperature", "topK", "topP", "repeatPenalty", "maxOutputTokens"
+]);
+
 function formatDiagnosticValue(value) {
-  if (value instanceof Error) {
-    return (value.name || "Error") + ": " + sanitizeDiagnosticText(value.message || "No error message supplied");
+  // Error messages, arbitrary strings, logger arguments, and unknown fields
+  // are deliberately excluded: redaction cannot reliably identify prompts.
+  if (value instanceof Error) return "Error (details withheld)";
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+  const safe = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (!SAFE_DIAGNOSTIC_KEYS.has(key)) continue;
+    if (typeof item === "number" && Number.isFinite(item)) safe[key] = item;
+    else if (typeof item === "boolean") safe[key] = item;
+    else if (key === "architecture" && typeof item === "string" && /^[a-z0-9_-]{1,32}$/i.test(item)) safe[key] = item;
+    else if (key === "profile" && ["conservative", "balanced", "performance"].includes(item)) safe[key] = item;
+    else if (key === "runtimeConfig" && item && typeof item === "object") {
+      safe.runtimeConfig = Object.fromEntries(Object.entries(item).filter(([nestedKey, nestedValue]) =>
+        ["n_ctx", "n_batch", "n_ubatch", "n_threads"].includes(nestedKey) &&
+        typeof nestedValue === "number" && Number.isFinite(nestedValue)
+      ));
+    }
   }
-  if (typeof value === "string") return sanitizeDiagnosticText(value);
-  if (value && typeof value === "object" && "isTrusted" in value) {
-    const error = value.error;
-    return JSON.stringify({
-      type: value.type || "worker-error",
-      message: sanitizeDiagnosticText(value.message || "No message supplied by browser"),
-      line: value.lineno || null,
-      column: value.colno || null,
-      errorName: error?.name || null,
-      errorMessage: error?.message ? sanitizeDiagnosticText(error.message) : null
-    });
-  }
-  try {
-    return JSON.stringify(value, (key, item) => {
-      if (/^(?:filename|filepath|path|url|stack|userAgent|platform|modelName|modelBytes)$/i.test(key)) return "[redacted]";
-      return typeof item === "string" ? sanitizeDiagnosticText(item) : item;
-    });
-  } catch {
-    return sanitizeDiagnosticText(value);
-  }
+  return Object.keys(safe).length ? JSON.stringify(safe) : "";
 }
 
 function addDiagnostic(label, ...values) {
@@ -598,8 +608,8 @@ async function runPreflightChecks(deadlineAt) {
 }
 
 function installRuntimeDiagnostics() {
-  window.addEventListener("error", (event) => addDiagnostic("Browser error", event.message || "Unknown window error"));
-  window.addEventListener("unhandledrejection", (event) => addDiagnostic("Unhandled promise rejection", event.reason));
+  window.addEventListener("error", () => addDiagnostic("Browser error", "Details withheld"));
+  window.addEventListener("unhandledrejection", () => addDiagnostic("Unhandled promise rejection", "Details withheld"));
 }
 
 function addMessage(text, role) {
@@ -669,10 +679,10 @@ async function loadModel() {
       runtimeConfig: modelRuntimeConfig
     });
     const runtimeLogger = {
-      debug: (...args) => addDiagnostic("Wllama debug", ...args),
-      log: (...args) => addDiagnostic("Wllama", ...args),
-      warn: (...args) => addDiagnostic("Wllama warning", ...args),
-      error: (...args) => addDiagnostic("Wllama worker error", ...args)
+      debug: () => addDiagnostic("Wllama debug event"),
+      log: () => addDiagnostic("Wllama log event"),
+      warn: () => addDiagnostic("Wllama warning event"),
+      error: () => addDiagnostic("Wllama worker error event")
     };
     const createAttemptEngine = () => {
       setLoadStage("Creating Wllama instance…");
