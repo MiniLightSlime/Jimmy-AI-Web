@@ -11,7 +11,7 @@
 - Scope GitHub checkout credentials to the steps that need publishing access and prevent dependency installation scripts from inheriting persisted Git credentials.
 - Add locked-dependency vulnerability audits to PWA and standalone packaging workflows.
 - Disclose the ordinary request metadata visible to external model-download providers.
-- Add regression checks for diagnostic data minimization, CSP presence, and download privacy disclosures.
+- Add regression checks for diagnostic data minimization, CSP presence, download privacy disclosures, and short-height layouts.
 
 ### Notes
 - Conversation content and selected model files remain local to the browser; diagnostics are not transmitted automatically.
