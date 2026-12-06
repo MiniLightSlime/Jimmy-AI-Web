@@ -51,7 +51,7 @@ assert(html.includes("Startup and model-loading diagnostics") &&
 assert(!/<details[^>]*id="diagnostics"/.test(html),
   "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
 assert(html.includes("penalty_repeat"), "Repeat penalty must use Wllama's penalty_repeat sampling option.");
-assert(html.includes("prompt tokens") && html.includes("shorten your message"),
+assert(html.includes("prompt tokens") && html.toLowerCase().includes("shorten your message"),
   "Prompt token budgeting and history trimming are missing.");
 assert(html.includes("GPU model loading failed and CPU fallback also failed") &&
   html.includes("CPU fallback"),
