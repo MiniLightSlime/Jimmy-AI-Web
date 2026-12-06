@@ -436,10 +436,38 @@ const SAFE_DIAGNOSTIC_KEYS = new Set([
   "temperature", "topK", "topP", "repeatPenalty", "maxOutputTokens"
 ]);
 
+const SAFE_DIAGNOSTIC_TEXT = new Set([
+  "No matching model preset; conservative fallback applied",
+  "Passed; generic browser capability only, not an end-to-end Wllama worker test",
+  "Valid", "Not supported by this browser", "Unavailable",
+  "Passed; validation will be reused for this page session",
+  "Reusing cached validation from this page session",
+  "Skipped; GPU acceleration is disabled", "Available",
+  "No compatible adapter returned", "Failed",
+  "WebGPU API unavailable in this browser or launch context",
+  "Enabled; Wllama may offload supported layers if an adapter is available",
+  "Disabled; CPU-only inference requested", "Completed",
+  "Configured; Wllama selects the supported build",
+  "Calling Wllama loadModel() with the selected runtime policy",
+  "Wllama loadModel() completed", "Promise resolved",
+  "Model loaded successfully", "Requesting shutdown of this load attempt",
+  "Wllama shutdown completed",
+  "Previous model stopped cleanly; loading the replacement",
+  "Stopped by user",
+  "Previous model stopped cleanly; loading with updated settings",
+  "The GPU runtime could not be stopped safely; reload this page before retrying",
+  "Details withheld",
+  "Checking the selected GGUF file…", "Testing browser worker support…",
+  "Checking WebAssembly builds…", "Creating Wllama instance…",
+  "Configuring compatibility runtime…", "Starting local WebAssembly runtime…"
+]);
+
 function formatDiagnosticValue(value) {
-  // Error messages, arbitrary strings, logger arguments, and unknown fields
-  // are deliberately excluded: redaction cannot reliably identify prompts.
+  // Only known, application-authored status strings and explicitly approved
+  // numeric/boolean fields are retained. Error text and arbitrary strings
+  // are never copied into diagnostics.
   if (value instanceof Error) return "Error (details withheld)";
+  if (typeof value === "string") return SAFE_DIAGNOSTIC_TEXT.has(value) ? value : "";
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (!value || typeof value !== "object" || Array.isArray(value)) return "";
   const safe = {};
