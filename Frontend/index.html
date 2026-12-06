@@ -66,7 +66,7 @@
                     <li>Startup and model-loading stage names/status and page-relative elapsed times.</li>
                     <li>Browser flags: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker/Blob Worker support.</li>
                     <li>Whether the selected file has a valid GGUF header, plus its embedded architecture and context-length metadata and whether that metadata was truncated—not its filename, contents, or size.</li>
-                    <li>Runtime profile, configured CPU thread count, context/batch/microbatch sizes, parallel-worker count, GPU policy, and sanitized error details.</li>
+                    <li>Runtime profile, configured CPU thread count, context/batch/microbatch sizes, parallel-worker count, and GPU policy. Error events are recorded by category only; arbitrary error messages and logger text are excluded.</li>
                     <li>Generation timing (stream setup, first token, generation/total time), response word/character/chunk counts, and words per second.</li>
                   </ul>
                   <p class="performance-note">No conversation text, prompts, model contents, browser identity, or device identifiers are recorded. Entries stay in this page, are not sent automatically. Your opt-in choice is saved in this browser.</p>
@@ -85,7 +85,7 @@
                   </section>
                   <section class="loading-diagnostics">
                     <h3>Startup and model-loading diagnostics</h3>
-                    <p class="performance-note">Startup environment details, model-loading stages, browser/runtime checks, and sanitized error details appear here while diagnostics are enabled.</p>
+                    <p class="performance-note">Startup environment details, model-loading stages, browser/runtime checks, and error categories appear here while diagnostics are enabled. Arbitrary error messages and runtime logger text are deliberately withheld.</p>
                     <pre id="diagnostic-log" tabindex="0" aria-label="Jimmy startup and loading diagnostics">No startup or model-loading diagnostics have been collected yet.</pre>
                     <button class="copy-diagnostics" id="copy-diagnostics" type="button">Copy diagnostics</button>
                   </section>
