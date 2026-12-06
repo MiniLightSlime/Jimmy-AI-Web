@@ -48,7 +48,7 @@ async function verifyRuntimeHelpers() {
       { role: "system", content: "system instructions" },
       { role: "user", content: "a message that is too long for the remaining prompt budget" }
     ], { tokenize: words, contextSize: 12, responseTokens: 5, reserveTokens: 2 });
-  } catch (error) { oversizedPromptRejected = error.message.includes("shorten your message"); }
+  } catch (error) { oversizedPromptRejected = error.message.toLowerCase().includes("shorten your message"); }
   assert(oversizedPromptRejected, "An oversized current message was not rejected.");
 
   let scrollCalls = 0;
