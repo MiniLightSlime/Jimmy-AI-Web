@@ -4,12 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000000">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
-  <script>
-    window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
-    window.JIMMY_WASM_COMPAT = new URL("./wllama-compat/wasm/wllama.wasm", document.baseURI).href;
-  </script>
   <title>Jimmy v%APP_VERSION%</title>
 </head>
 <body>
@@ -98,7 +95,7 @@
                 <h3 id="app-info-title">Quick reference</h3>
                 <section class="info-block" aria-labelledby="model-download-info-title">
                   <h4 id="model-download-info-title">Model downloads</h4>
-                  <p>Choose a model from either source below. Both menus are sorted by size and open downloads in a new tab. Hugging Face is upstream; GitHub is a mirror.</p>
+                  <p>Choose a model from either source below. Both menus are sorted by size and open downloads in a new tab. Hugging Face is upstream; GitHub is a mirror. Download providers receive the normal request metadata needed to deliver the file, such as your IP address, request time, and requested model. Jimmy does not send them your conversations or selected local model.</p>
                 </section>
                 <section class="info-block" aria-labelledby="model-license-info-title">
                   <h4 id="model-license-info-title">Licenses & checksums</h4>
