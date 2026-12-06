@@ -110,7 +110,14 @@ const html = await readFile(path.join(dist, "index.html"), "utf8");
 if (!html.includes('rel="manifest"') || !html.includes('id="model-picker"')) {
   throw new Error("Built app is missing its PWA manifest or local model picker.");
 }
-if (!html.includes("JIMMY_WASM_DEFAULT") || !html.includes("jimmy-icon.svg")) {
+const applicationBundles = files.filter(file => /^assets\\/index-.*\\.js$/.test(file));
+if (applicationBundles.length !== 1) {
+  throw new Error("Built app must contain exactly one application JavaScript bundle.");
+}
+const applicationCode = await readFile(path.join(dist, applicationBundles[0]), "utf8");
+if (!applicationCode.includes("JIMMY_WASM_DEFAULT") ||
+    !applicationCode.includes("JIMMY_WASM_COMPAT") ||
+    !html.includes("jimmy-icon.svg")) {
   throw new Error("Built app is missing its local WebAssembly configuration or Jimmy brand icon.");
 }
 
