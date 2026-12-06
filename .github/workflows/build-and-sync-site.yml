@@ -10,8 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 concurrency:
   group: jimmy-pages-build
@@ -19,6 +18,9 @@ concurrency:
 
 jobs:
   build-and-publish:
+    permissions:
+      contents: write
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -26,6 +28,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -84,9 +87,12 @@ jobs:
           website request metadata.
           EOF
       - name: Synchronize generated site into the Pages root
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          gh auth setup-git
           dist_dir="$RUNNER_TEMP/jimmy-pages-dist"
           mkdir -p "$dist_dir"
           cp -a Frontend/dist/. "$dist_dir/"
