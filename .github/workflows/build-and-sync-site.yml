@@ -83,8 +83,10 @@ jobs:
 
           Model weights are separate GGUF downloads. Users select the model
           through the browser's file picker; Jimmy does not upload it. Inference
-          and conversations stay in the browser. Static hosts may log ordinary
-          website request metadata.
+          and conversations stay in the browser. The selected download provider
+          receives ordinary request metadata such as IP address, request time,
+          and requested model; it does not receive conversations or local model
+          contents. Static hosts may log ordinary website request metadata.
           EOF
       - name: Synchronize generated site into the Pages root
         env:
