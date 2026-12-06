@@ -239,6 +239,8 @@ try {
   await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
   for (const viewport of [
     { width: 320, height: 640 },
+    { width: 360, height: 400 },
+    { width: 667, height: 375 },
     { width: 375, height: 812 },
     { width: 700, height: 900 },
     { width: 1280, height: 600 },
@@ -254,12 +256,16 @@ try {
         composerLeft: composer.left,
         composerRight: composer.right,
         headerLeft: header.left,
-        headerRight: header.right
+        headerRight: header.right,
+        composerTop: composer.top,
+        composerBottom: composer.bottom,
+        viewportHeight: window.innerHeight
       };
     });
     assert(geometry.scrollWidth <= geometry.width + 1 &&
       geometry.composerLeft >= -1 && geometry.composerRight <= geometry.width + 1 &&
-      geometry.headerLeft >= -1 && geometry.headerRight <= geometry.width + 1,
+      geometry.headerLeft >= -1 && geometry.headerRight <= geometry.width + 1 &&
+      geometry.composerTop >= -1 && geometry.composerBottom <= geometry.viewportHeight + 1,
       "Responsive layout overflowed or clipped the composer/header at " + viewport.width + "x" + viewport.height + ".");
   }
   await page.setViewportSize({ width: 1280, height: 720 });
