@@ -25,7 +25,8 @@ assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   html.includes("Choose a model from either source below") &&
   html.includes("SHA-256 checksums") &&
   html.includes("After downloading, choose the GGUF file to load it.") &&
-  html.includes("Download providers receive the normal request metadata"),
+  html.includes("Download providers receive the normal request metadata") &&
+  html.includes('class="model-download-disclosure"'),
   "The standalone app must keep model setup information in the sidebar.");
 assert(html.includes("border-left:0") && html.includes("border-radius:0 12px 12px 0"),
   "The standalone app must render the collapsed drawer toggle as an attached tab.");
