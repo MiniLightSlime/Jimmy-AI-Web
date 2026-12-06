@@ -4,15 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000000">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
-  <script>
-    window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
-    window.JIMMY_WASM_COMPAT = new URL("./wllama-compat/wasm/wllama.wasm", document.baseURI).href;
-  </script>
   <title>Jimmy v0.4.9</title>
-  <script type="module" crossorigin src="./assets/index-CrQFpcXW.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DXAh2-hi.css">
+  <script type="module" crossorigin src="./assets/index-DDk1rt_-.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Ce9TDZ5o.css">
 </head>
 <body>
   <main class="app" data-settings-open="false">
@@ -71,7 +68,7 @@
                     <li>Startup and model-loading stage names/status and page-relative elapsed times.</li>
                     <li>Browser flags: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker/Blob Worker support.</li>
                     <li>Whether the selected file has a valid GGUF header, plus its embedded architecture and context-length metadata and whether that metadata was truncated—not its filename, contents, or size.</li>
-                    <li>Runtime profile, configured CPU thread count, context/batch/microbatch sizes, parallel-worker count, GPU policy, and sanitized error details.</li>
+                    <li>Runtime profile, configured CPU thread count, context/batch/microbatch sizes, parallel-worker count, and GPU policy. Error events are recorded by category only; arbitrary error messages and logger text are excluded.</li>
                     <li>Generation timing (stream setup, first token, generation/total time), response word/character/chunk counts, and words per second.</li>
                   </ul>
                   <p class="performance-note">No conversation text, prompts, model contents, browser identity, or device identifiers are recorded. Entries stay in this page, are not sent automatically. Your opt-in choice is saved in this browser.</p>
@@ -90,7 +87,7 @@
                   </section>
                   <section class="loading-diagnostics">
                     <h3>Startup and model-loading diagnostics</h3>
-                    <p class="performance-note">Startup environment details, model-loading stages, browser/runtime checks, and sanitized error details appear here while diagnostics are enabled.</p>
+                    <p class="performance-note">Startup environment details, model-loading stages, browser/runtime checks, and error categories appear here while diagnostics are enabled. Arbitrary error messages and runtime logger text are deliberately withheld.</p>
                     <pre id="diagnostic-log" tabindex="0" aria-label="Jimmy startup and loading diagnostics">No startup or model-loading diagnostics have been collected yet.</pre>
                     <button class="copy-diagnostics" id="copy-diagnostics" type="button">Copy diagnostics</button>
                   </section>
@@ -100,7 +97,7 @@
                 <h3 id="app-info-title">Quick reference</h3>
                 <section class="info-block" aria-labelledby="model-download-info-title">
                   <h4 id="model-download-info-title">Model downloads</h4>
-                  <p>Choose a model from either source below. Both menus are sorted by size and open downloads in a new tab. Hugging Face is upstream; GitHub is a mirror.</p>
+                  <p>Choose a model from either source below. Both menus are sorted by size and open downloads in a new tab. Hugging Face is upstream; GitHub is a mirror. Download providers receive the normal request metadata needed to deliver the file, such as your IP address, request time, and requested model. Jimmy does not send them your conversations or selected local model.</p>
                 </section>
                 <section class="info-block" aria-labelledby="model-license-info-title">
                   <h4 id="model-license-info-title">Licenses & checksums</h4>
@@ -155,6 +152,7 @@
             </select>
           </label>
         </div>
+        <p class="model-download-disclosure">Model downloads open an external provider. It receives ordinary request metadata such as your IP address, request time, and selected model. Jimmy does not send it your conversations or local model files.</p>
         <section class="load-progress" id="load-progress" aria-live="polite" hidden>
           <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
           <div class="progress-details"><span id="progress-text">Waiting to start…</span><span id="load-elapsed">Elapsed: 0:00</span></div>
