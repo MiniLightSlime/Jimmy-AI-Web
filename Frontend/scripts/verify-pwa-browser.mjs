@@ -517,9 +517,10 @@ try {
     diagnostics.includes("Performance profile and runtime configuration") &&
     diagnostics.includes("Wllama constructor") && diagnostics.includes("Runtime handoff"),
     "Loading diagnostics omitted useful runtime information. Captured log: " + diagnostics);
-  assert(diagnostics.includes("Wllama worker error: gguf_init_from_reader: failed to read header") &&
-    diagnostics.includes("Wllama worker error: llama_model_load: error loading model"),
-    "Wllama Blob worker did not reach the expected truncated-GGUF parser rejection.");
+  assert(diagnostics.includes("Wllama worker error event") &&
+    !diagnostics.includes("gguf_init_from_reader") &&
+    !diagnostics.includes("llama_model_load"),
+    "Wllama worker diagnostics must retain only the error category, not arbitrary logger text.");
 
   await page.locator("#change-model").waitFor({ state: "visible" });
   const replacementPicker = page.waitForEvent("filechooser");
