@@ -21,8 +21,18 @@ try {
     });
   });
   const pageErrors = [];
+  const browserConsoleErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") browserConsoleErrors.push(message.text());
+  });
   await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
+  const startupState = await page.evaluate(() => ({
+    wasmConfig: typeof window.JIMMY_WASM_DEFAULT,
+    drawerPresent: Boolean(document.querySelector("#settings-drawer")),
+    scripts: [...document.scripts].map(script => ({ type: script.type, noncePresent: Boolean(script.nonce), src: script.getAttribute("src") }))
+  }));
+  console.log("Standalone startup state: " + JSON.stringify(startupState));
   const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, top: rect.top, width: rect.width, height: rect.height, viewportHeight: innerHeight };
@@ -32,12 +42,19 @@ try {
     closedToggle.width === 30 && closedToggle.height === 112,
     "Standalone collapsed sidebar tab must be slim, tall, and flush against the left edge.");
   await page.locator("#settings-toggle").click();
-  await page.waitForFunction(() => {
-    const button = document.querySelector("#settings-toggle")?.getBoundingClientRect();
-    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
-    return document.querySelector("#settings-drawer")?.dataset.open === "true" &&
-      button && panel && Math.abs(panel.left) < 1 && Math.abs(button.right - panel.right) < 1;
-  });
+  try {
+    await page.waitForFunction(() => {
+      const button = document.querySelector("#settings-toggle")?.getBoundingClientRect();
+      const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
+      return document.querySelector("#settings-drawer")?.dataset.open === "true" &&
+        button && panel && Math.abs(panel.left) < 1 && Math.abs(button.right - panel.right) < 1;
+    });
+  } catch (error) {
+    console.error("Standalone initialization diagnostics:", JSON.stringify({
+      startupState, browserConsoleErrors, pageErrors
+    }));
+    throw error;
+  }
   const headerGeometry = await page.locator(".header").evaluate(element => {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, width: rect.width, viewport: document.documentElement.clientWidth };
