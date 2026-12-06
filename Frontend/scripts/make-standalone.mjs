@@ -30,10 +30,12 @@ javascript = javascript.replace(mainConfig, `$1${JSON.stringify(mainWasm)};`);
 javascript = javascript.replace(compatConfig, `$1${JSON.stringify(compatWasm)};`);
 
 const nonce = randomBytes(18).toString("base64");
+const scriptText = `\n${javascript}\n`;
+const scriptHash = createHash("sha256").update(scriptText).digest("base64");
 const cspPattern = /(<meta http-equiv="Content-Security-Policy" content="[^"]*script-src )/;
 if (!cspPattern.test(html)) throw new Error("The standalone package is missing its Content Security Policy.");
-html = html.replace(cspPattern, `$1'nonce-${nonce}' `);
-html = html.replace(scriptMatch[0], `<script type="module" nonce="${nonce}">\n${javascript}\n</script>`);
+html = html.replace(cspPattern, `$1'nonce-${nonce}' 'sha256-${scriptHash}' `);
+html = html.replace(scriptMatch[0], `<script type="module" nonce="${nonce}">${scriptText}</script>`);
 
 const cssMatches = [...html.matchAll(/<link([^>]*?)href="([^"]+\.css)"([^>]*)>/g)];
 for (const match of cssMatches) {
