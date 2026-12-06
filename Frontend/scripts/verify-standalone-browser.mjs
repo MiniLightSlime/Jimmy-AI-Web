@@ -101,8 +101,9 @@ try {
     "Standalone CPU-only default unexpectedly requested a WebGPU adapter.");
   assert(!unexpectedDialog, "Standalone loading asked for separate diagnostics consent.");
   assert(diagnostics?.includes("Wllama constructor") && diagnostics.includes("Runtime handoff") &&
-    diagnostics.includes("Wllama worker error: gguf_init_from_reader: failed to read header"),
-    "Standalone file:// launch did not start the actual Wllama Blob worker.");
+    diagnostics.includes("Wllama worker error event") &&
+    !diagnostics.includes("gguf_init_from_reader"),
+    "Standalone file:// launch must report the Wllama worker error category without leaking logger text.");
   assert(diagnostics.includes("crossOriginIsolated") && diagnostics.includes('"n_threads":1'),
     "Standalone file:// mode did not report its expected single-thread configuration.");
   assert(pageErrors.length === 0, "Standalone browser page errors: " + pageErrors.join(" | "));
