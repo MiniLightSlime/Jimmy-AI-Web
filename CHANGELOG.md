@@ -1,5 +1,14 @@
 # Jimmy AI Web — Changelog
 
+## [0.4.9.patch4] - 2026-12-05
+
+### Improved
+- Automatically select the next unused patch number for future maintenance releases instead of hard-coding a patch tag.
+- Document the retrospective patch classifications for the v0.4.9 maintenance changes.
+
+### Notes
+- This release preserves the base application version; it contains maintenance and release-process improvements only.
+
 ## [0.4.9.patch1] - 2026-12-04
 
 ### Improved
@@ -212,15 +221,6 @@ This changelog records user-facing changes to the compiled public web applicatio
 ### Notes
 - Model weights are not bundled with the application.
 - Conversation processing and inference are designed to run in the browser rather than through a hosted AI inference service.
-
-## [0.4.9.patch4] - 2026-12-05
-
-### Improved
-- Automatically select the next unused patch number for future maintenance releases instead of hard-coding a patch tag.
-- Document the retrospective patch classifications for the v0.4.9 maintenance changes.
-
-### Notes
-- This release preserves the base application version; it contains maintenance and release-process improvements only.
 
 ## Future releases
 
