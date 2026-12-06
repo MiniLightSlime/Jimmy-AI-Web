@@ -313,6 +313,10 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
   .message { max-width: 92%; }
   .model-downloads { grid-template-columns: 1fr; max-width: 460px; }
 }
+@media (max-height: 480px) {
+  .app { min-height: 0; }
+}
+
 @media (max-height: 700px) {
   .advanced-settings { max-height: 38vh; }
   .header { padding-top: 8px; padding-bottom: 8px; }
