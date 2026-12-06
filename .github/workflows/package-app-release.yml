@@ -9,16 +9,20 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   package-release:
     name: Verify, package, and publish the static app
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Check out the public site
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Resolve and validate the release tag
         env:
