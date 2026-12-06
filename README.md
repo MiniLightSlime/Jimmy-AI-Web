@@ -34,7 +34,8 @@ WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimm
 - Model inference and conversation processing happen in the browser; there is no hosted inference API.
 - Jimmy can read only the GGUF file explicitly selected by the user. It does not scan the filesystem or execute shell commands.
 - Conversation content is kept in page memory and clears when the page is reloaded or closed.
-- Diagnostics are opt-in, remain local to the page, and are not sent automatically. Copying diagnostics requires a confirmation prompt; the disclosed data excludes conversation text, prompts, model contents, browser identity, and device identifiers.
+- Diagnostics are opt-in, remain local to the page, and are not sent automatically. Copying diagnostics requires a confirmation prompt. An explicit allowlist limits diagnostic fields; arbitrary error messages, runtime logger text, conversation text, prompts, model contents, browser identity, and device identifiers are excluded.
+- Downloading a model contacts the selected provider, which receives ordinary request metadata needed to deliver the file (such as IP address, request time, and requested model). Jimmy does not send the provider conversations or the selected local model.
 - GitHub Pages and other static hosts may log ordinary website request metadata.
 
 ## Development
