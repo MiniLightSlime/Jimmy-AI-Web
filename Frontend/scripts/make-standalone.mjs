@@ -21,13 +21,13 @@ if (!scriptMatch) throw new Error("Could not find the built JavaScript entry in 
 let javascript = await readFile(assetPath(scriptMatch[2]), "utf8");
 const mainWasm = await toDataUrl(path.join(publicDir, "wllama/wasm/wllama.wasm"));
 const compatWasm = await toDataUrl(path.join(publicDir, "wllama-compat/wasm/wllama.wasm"));
-const mainConfig = /window\.JIMMY_WASM_DEFAULT\s*=\s*new URL\(["']\.\/wllama\/wasm\/wllama\.wasm["'],document\.baseURI\)\.href;/;
-const compatConfig = /window\.JIMMY_WASM_COMPAT\s*=\s*new URL\(["']\.\/wllama-compat\/wasm\/wllama\.wasm["'],document\.baseURI\)\.href;/;
+const mainConfig = /(window\.JIMMY_WASM_DEFAULT\s*=\s*)new URL\([^)]*wllama\/wasm\/wllama\.wasm[^)]*\)\.href;?/;
+const compatConfig = /(window\.JIMMY_WASM_COMPAT\s*=\s*)new URL\([^)]*wllama-compat\/wasm\/wllama\.wasm[^)]*\)\.href;?/;
 if (!mainConfig.test(javascript) || !compatConfig.test(javascript)) {
   throw new Error("Could not locate both WebAssembly URL declarations in the built application entry.");
 }
-javascript = javascript.replace(mainConfig, `window.JIMMY_WASM_DEFAULT=${JSON.stringify(mainWasm)};`);
-javascript = javascript.replace(compatConfig, `window.JIMMY_WASM_COMPAT=${JSON.stringify(compatWasm)};`);
+javascript = javascript.replace(mainConfig, `$1${JSON.stringify(mainWasm)};`);
+javascript = javascript.replace(compatConfig, `$1${JSON.stringify(compatWasm)};`);
 
 const nonce = randomBytes(18).toString("base64");
 const cspPattern = /(<meta http-equiv="Content-Security-Policy" content="[^"]*script-src )/;
