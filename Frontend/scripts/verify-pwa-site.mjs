@@ -35,8 +35,8 @@ assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   html.includes("SHA-256 checksums") &&
   html.includes("After downloading, choose the GGUF file to load it."),
   "Model source guidance, licenses/checksums, and file-loading instructions must live in the sidebar information section.");
-assert(html.includes("JIMMY_WASM_DEFAULT") && html.includes("JIMMY_WASM_COMPAT"),
-  "WebAssembly runtime URLs are not configured.");
+assert(runtime.includes("JIMMY_WASM_DEFAULT") && runtime.includes("JIMMY_WASM_COMPAT"),
+  "WebAssembly runtime URLs are not configured in the application bundle.");
 
 const icon = manifest.icons?.find(item => item.src === "./jimmy-icon.svg" && item.type === "image/svg+xml");
 const icon192 = manifest.icons?.find(item => item.src === "./jimmy-icon-192.png" && item.sizes === "192x192" && item.type === "image/png");
