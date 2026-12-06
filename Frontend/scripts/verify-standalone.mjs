@@ -11,6 +11,10 @@ function assert(condition, message) {
 const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
 const appVersion = `v${packageInfo.version}`;
 const html = await readFile(htmlPath, "utf8");
+assert(html.includes('http-equiv="Content-Security-Policy"'), "Standalone HTML must retain its Content Security Policy.");
+const standaloneNonce = html.match(/<script type="module" nonce="([^"]+)">/)?.[1];
+assert(standaloneNonce && html.includes("'nonce-" + standaloneNonce + "'"),
+  "The embedded standalone module must be authorized by a matching per-build CSP nonce.");
 assert(html.length > 100_000, "Standalone HTML is unexpectedly small.");
 assert(html.includes('class="brand-mark"') && html.includes(">J</span>"), "Jimmy monogram is missing from the standalone HTML.");
 assert(html.includes('id="app-version"') && html.includes(`Jimmy ${appVersion}`),
@@ -20,7 +24,8 @@ const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   html.includes("Choose a model from either source below") &&
   html.includes("SHA-256 checksums") &&
-  html.includes("After downloading, choose the GGUF file to load it."),
+  html.includes("After downloading, choose the GGUF file to load it.") &&
+  html.includes("Download providers receive the normal request metadata"),
   "The standalone app must keep model setup information in the sidebar.");
 assert(html.includes("border-left:0") && html.includes("border-radius:0 12px 12px 0"),
   "The standalone app must render the collapsed drawer toggle as an attached tab.");
