@@ -13,7 +13,7 @@ const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf
 const appVersion = `v${packageInfo.version}`;
 const html = await readFile(htmlPath, "utf8");
 assert(html.includes('http-equiv="Content-Security-Policy"'), "Standalone HTML must retain its Content Security Policy.");
-const standaloneModule = html.match(/<script type="module" nonce="([^"]+)">([\\s\\S]*?)<\\/script>/);
+const standaloneModule = html.match(/<script type="module" nonce="([^"]+)">([\s\S]*?)<\/script>/);
 const standaloneNonce = standaloneModule?.[1];
 const standaloneHash = standaloneModule
   ? createHash("sha256").update(standaloneModule[2]).digest("base64")
