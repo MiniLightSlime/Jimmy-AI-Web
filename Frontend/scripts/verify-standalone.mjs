@@ -1,4 +1,5 @@
 import { readFile, stat, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 const dist = path.resolve("dist");
@@ -12,9 +13,14 @@ const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf
 const appVersion = `v${packageInfo.version}`;
 const html = await readFile(htmlPath, "utf8");
 assert(html.includes('http-equiv="Content-Security-Policy"'), "Standalone HTML must retain its Content Security Policy.");
-const standaloneNonce = html.match(/<script type="module" nonce="([^"]+)">/)?.[1];
-assert(standaloneNonce && html.includes("'nonce-" + standaloneNonce + "'"),
-  "The embedded standalone module must be authorized by a matching per-build CSP nonce.");
+const standaloneModule = html.match(/<script type="module" nonce="([^"]+)">([\\s\\S]*?)<\\/script>/);
+const standaloneNonce = standaloneModule?.[1];
+const standaloneHash = standaloneModule
+  ? createHash("sha256").update(standaloneModule[2]).digest("base64")
+  : "";
+assert(standaloneNonce && html.includes("'nonce-" + standaloneNonce + "'") &&
+  standaloneHash && html.includes("'sha256-" + standaloneHash + "'"),
+  "The embedded standalone module must be authorized by matching per-build CSP nonce and content hash.");
 assert(html.length > 100_000, "Standalone HTML is unexpectedly small.");
 assert(html.includes('class="brand-mark"') && html.includes(">J</span>"), "Jimmy monogram is missing from the standalone HTML.");
 assert(html.includes('id="app-version"') && html.includes(`Jimmy ${appVersion}`),
