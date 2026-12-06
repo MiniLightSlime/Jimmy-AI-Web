@@ -1,5 +1,22 @@
 # Jimmy AI Web — Changelog
 
+## [0.4.9.patch5] - 2026-12-05
+
+### Fixed
+- Stop forwarding arbitrary Wllama logger arguments and browser error messages into local diagnostics; retain only allowlisted technical fields and error categories.
+- Correct prompt-budget recovery guidance so it no longer refers to the removed response-tier selector.
+- Preserve the Content Security Policy in the standalone HTML package with a per-build nonce for its embedded application module.
+
+### Improved
+- Scope GitHub checkout credentials to the steps that need publishing access and prevent dependency installation scripts from inheriting persisted Git credentials.
+- Add locked-dependency vulnerability audits to PWA and standalone packaging workflows.
+- Disclose the ordinary request metadata visible to external model-download providers.
+- Add regression checks for diagnostic data minimization, CSP presence, and download privacy disclosures.
+
+### Notes
+- Conversation content and selected model files remain local to the browser; diagnostics are not transmitted automatically.
+- SHA-256 checksums remain available for manual verification. Automatic full-file verification is deferred until an incremental implementation can be tested without allocating another model-sized buffer on memory-constrained devices.
+
 ## [0.4.9.patch4] - 2026-12-05
 
 ### Improved
