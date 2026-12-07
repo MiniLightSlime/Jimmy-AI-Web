@@ -1,5 +1,18 @@
 # Jimmy AI Web — Changelog
 
+## [0.5.0] - 2026-12-07
+
+### Beta milestone
+- Promote the separate Chat and Coding workspaces to the v0.5.0 beta milestone.
+- Add a dedicated Coding workspace with its own system prompt, conversation history, code creativity setting, and independent new-session control.
+- Add optional automatic continuation when the runtime reports an output-length stop or token counts indicate the output allowance was exhausted.
+- Add an optional model-based code review and repair pass; it does not execute generated code.
+- Add opt-in local token diagnostics for prompt size, output allowance, generated tokens, stop reason, continuation count, and reasoning tokens when reported.
+- Add per-model reasoning controls and persistent per-model sampling overrides.
+- Add opt-in experimental extended-context controls for eligible devices, with conservative memory safeguards.
+- Clarify model-native context, active runtime context, and dynamically calculated per-prompt output allowance.
+- Preserve local-first processing and keep diagnostics numeric/runtime-only; prompts, conversations, generated code, model contents, and device identifiers are not collected.
+
 ## [0.4.9.patch11] - 2026-12-07
 
 ### Added
