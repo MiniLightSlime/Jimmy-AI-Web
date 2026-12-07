@@ -405,11 +405,15 @@ function updateModelProfileUI() {
     return;
   }
   const native = getModelNativeContextLimit();
-  const runtime = getPerformanceConfig().config.n_ctx;
+  const selectedRuntime = getPerformanceConfig().config.n_ctx;
+  const activeRuntime = activePerformanceConfig?.n_ctx;
+  const runtimeText = activeRuntime
+    ? "Active runtime context " + activeRuntime.toLocaleString() +
+      (selectedRuntime !== activeRuntime ? " · next-load context " + selectedRuntime.toLocaleString() : "")
+    : "Runtime context on next load " + selectedRuntime.toLocaleString();
   const reasoning = preset.reasoningConfig ? "model-specific reasoning controls available" : "model-default reasoning";
   modelProfileSummary.textContent = preset.label + " · Native context " +
-    (native ? native.toLocaleString() : "unknown") + " · Active runtime context " +
-    runtime.toLocaleString() + " · " + reasoning +
+    (native ? native.toLocaleString() : "unknown") + " · " + runtimeText + " · " + reasoning +
     " · Output allowance uses the safe context remaining after prompt tokenization; no fixed output cap.";
 }
 function updateGenerationControls() {
