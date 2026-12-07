@@ -42,7 +42,7 @@ WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimm
 
 ## Development
 
-Requirements: Node.js 22 or newer and npm. Run these commands from the repository root:
+Requirements: Node.js 22.12 or newer and npm. Run these commands from the repository root:
 
 ```bash
 cd Frontend
@@ -52,7 +52,7 @@ npm run prepare:runtime
 npm run dev
 ```
 
-`npm run prepare:runtime` copies the Wllama WebAssembly files into `Frontend/public` and downloads the pinned third-party license notices. It requires an internet connection. Run it again after reinstalling dependencies or when updating Wllama.
+`npm run prepare:runtime` copies the Wllama WebAssembly files into `Frontend/public` and downloads the third-party license notices. It requires an internet connection. Run it again after reinstalling dependencies or when updating Wllama.
 
 Run `npm test` from `Frontend` for the local prompt, model-preset, runtime-safety, prompt-budget, and real-inference-script syntax checks. This does not load real model weights or run the manual inference benchmark. `npm run build` also runs the prompt, runtime-safety, and prompt-budget checks automatically.
 

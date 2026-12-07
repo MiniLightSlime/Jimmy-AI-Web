@@ -11,7 +11,7 @@ This directory contains the complete public source for Jimmy's browser applicati
 
 ## Development
 
-Requirements: Node.js 22 or newer and npm. Run these commands from this directory:
+Requirements: Node.js 22.12 or newer and npm. Run these commands from this directory:
 
 ```bash
 npm ci
@@ -20,7 +20,7 @@ npm run prepare:runtime
 npm run dev
 ```
 
-`npm run prepare:runtime` copies the Wllama WebAssembly files into `public` and downloads the pinned third-party license notices. It requires an internet connection and should be rerun after reinstalling dependencies or updating Wllama.
+`npm run prepare:runtime` copies the Wllama WebAssembly files into `public` and downloads the third-party license notices. It requires an internet connection and should be rerun after reinstalling dependencies or updating Wllama.
 
 Run `npm test` for the prompt, model-preset, runtime-safety, and prompt-budget checks plus a syntax check of the manual real-model inference script. It does not run real model inference or verify a generated standalone package. `npm run build` runs prompt, runtime-safety, and prompt-budget checks automatically.
 

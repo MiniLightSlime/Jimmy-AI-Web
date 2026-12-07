@@ -37,7 +37,7 @@ npm run verify:runtime-safety
 npm run build
 ```
 
-`npm run prepare:runtime` copies the installed Wllama WebAssembly runtime into `public` and downloads the pinned third-party license notices. It requires network access. Run it after installing dependencies and whenever Wllama is updated.
+`npm run prepare:runtime` copies the installed Wllama WebAssembly runtime into `public` and downloads the third-party license notices. It requires network access. Run it after installing dependencies and whenever Wllama is updated.
 
 For a standalone package, run `node scripts/make-standalone.mjs` after the build, then `npm run verify:standalone`. For a PWA package, install ImageMagick and run `npm run generate:icons`, `node scripts/create-pwa-site.mjs`, and `node scripts/verify-pwa-site.mjs`. Start from a fresh `npm run build` when switching package targets.
 
