@@ -1,5 +1,19 @@
 # Jimmy AI Web — Changelog
 
+## [0.4.9.patch8] - 2026-12-07
+
+### Fixed
+- Update PWA and standalone browser regression checks for prompt-aware output allocation, including the low-memory case and minimum-reply behavior.
+
+### Improved
+- Clarify the distinction between each model's published context, upstream output recommendations or examples, Jimmy's model-load output target, and the smaller per-request allowance imposed by the actual prompt and browser memory.
+
+### Notes
+- Gemstone themes remain appearance-only.
+- The previous patch introduced dynamic prompt-aware output allocation; this patch aligns the full browser verification and model guidance with that behavior.
+
+
+
 ## [0.4.9.patch7] - 2026-12-07
 
 ### Fixed
