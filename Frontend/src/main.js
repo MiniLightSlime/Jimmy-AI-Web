@@ -220,7 +220,7 @@ let generationSettingsByModel = readGenerationSettingsByModel();
 let generationSettings = { ...DEFAULT_GENERATION_SETTINGS };
 const CODING_SETTINGS_STORAGE_KEY = "jimmyCodingSettings";
 function readCodingSettings() {
-  const defaults = { temperature: 0.3, autoContinue: true, autoReview: false };
+  const defaults = { temperature: 0.3, autoContinue: true, autoReview: true };
   try {
     const saved = JSON.parse(localStorage.getItem(CODING_SETTINGS_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
@@ -1249,6 +1249,7 @@ async function submitWorkspaceMessage(event, mode) {
 
   addMessage(text, "user", ui.messages, ui.scroll);
   ui.input.value = "";
+  if (mode === "coding") resizeCodingInput();
   isGenerating = true;
   activeGenerationUI = ui;
   updatePerformanceUI();
@@ -1441,6 +1442,11 @@ async function submitWorkspaceMessage(event, mode) {
 }
 form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
+function resizeCodingInput() {
+  codingInput.style.height = "auto";
+  codingInput.style.height = codingInput.scrollHeight + "px";
+}
+codingInput.addEventListener("input", resizeCodingInput);
 codingInput.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
@@ -1635,6 +1641,7 @@ settingsPanel.setAttribute("aria-hidden", "true");
 runtimeDiagnosticsToggle.checked = runtimeDiagnosticsEnabled;
 runtimeDiagnosticsPanel.hidden = !runtimeDiagnosticsEnabled;
 setActiveWorkspace("chat");
+resizeCodingInput();
 updateCodingSettingsUI();
 updateReasoningControl();
 
