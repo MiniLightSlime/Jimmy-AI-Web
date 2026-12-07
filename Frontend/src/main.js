@@ -337,6 +337,15 @@ function updatePerformanceUI() {
   gpuAcceleration.checked = performanceSettings.useGPU;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.disabled = runtimeSettingsBusy;
+  const canUseExtendedContext = Boolean(selected.hardware.memory && selected.hardware.memory > 2 && !(selectedModel?.size >= 1_000_000_000));
+  extendedContextToggle.checked = performanceSettings.extendedContext;
+  extendedContextToggle.disabled = runtimeSettingsBusy || !canUseExtendedContext;
+  extendedContextNote.textContent = !canUseExtendedContext
+    ? "Unavailable for unknown/low-memory devices and large model files. Their conservative context limits remain in place."
+    : selected.memoryLimits.extendedContextApplied
+      ? "Experimental extended context is active. The current memory class allows up to " + selected.memoryLimits.maxContext.toLocaleString() + " tokens; watch for browser memory pressure."
+      : "Off. When enabled, the context ceiling can rise to 4,096 tokens on 4 GB devices or 12,288 tokens above 4 GB.";
+  updateReasoningControl();
   performanceMode.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
@@ -347,7 +356,7 @@ function updatePerformanceUI() {
     ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
     : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
   const limits = selected.memoryLimits;
-  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Jimmy uses an 8-bit Q8_0 key/value cache with Flash Attention enabled, which uses roughly half the KV-cache memory of F16 with a small precision trade-off. This reduces KV-cache memory only; model weights, WebAssembly, and other runtime buffers still occupy RAM. The existing context and batch safety ceilings are unchanged. Gemstone choices now change appearance only. Each supported model supplies its sampling preset and native context. Reply length is automatically calculated from the tokenized prompt and remaining runtime context; device-memory safety limits can reduce that allowance. GPU acceleration is configured separately.`;
+  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Jimmy uses an 8-bit Q8_0 key/value cache with Flash Attention enabled, which uses roughly half the KV-cache memory of F16 with a small precision trade-off. This reduces KV-cache memory only; model weights, WebAssembly, and other runtime buffers still occupy RAM. Extended context is opt-in and remains unavailable to low-memory devices and large model files. Gemstone choices now change appearance only. Each supported model supplies its sampling preset and native context. Reply length is automatically calculated from the tokenized prompt and remaining runtime context; device-memory safety limits can reduce that allowance. GPU acceleration is configured separately.`;
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -484,8 +493,9 @@ function setStatus(message, state = "loading") {
 function stopGeneration() {
   if (!isGenerating || !activeGenerationController || activeGenerationController.signal.aborted) return;
   activeGenerationController.abort();
-  stopButton.disabled = true;
-  stopButton.textContent = "Stopping…";
+  const activeStopButton = activeGenerationUI?.stopButton || stopButton;
+  activeStopButton.disabled = true;
+  activeStopButton.textContent = "Stopping…";
   setStatus("Stopping generation…", "loading");
 }
 
@@ -528,6 +538,7 @@ const SAFE_DIAGNOSTIC_KEYS = new Set([
   "architecture", "contextLength", "metadataTruncated", "profile",
   "requestedCpuThreads", "runtimeConfig", "n_ctx", "n_batch", "n_ubatch", "n_threads",
   "temperature", "topK", "topP", "repeatPenalty",
+  "contextSize", "promptTokens", "outputAllowance", "generatedTokens", "reasoningTokens", "attempts", "continuations", "finishReason",
   "cache_type_k", "cache_type_v", "flash_attn"
 ]);
 
@@ -551,7 +562,7 @@ const SAFE_DIAGNOSTIC_TEXT = new Set([
   "Stopped by user",
   "Previous model stopped cleanly; loading with updated settings",
   "The GPU runtime could not be stopped safely; reload this page before retrying",
-  "Details withheld",
+  "Details withheld", "stop", "length", "max_tokens", "max_output_tokens", "not_reported",
   "Checking the selected GGUF file…", "Testing browser worker support…",
   "Checking WebAssembly builds…", "Creating Wllama instance…",
   "Configuring compatibility runtime…", "Starting local WebAssembly runtime…"
@@ -571,6 +582,7 @@ function formatDiagnosticValue(value) {
     if (typeof item === "number" && Number.isFinite(item)) safe[key] = item;
     else if (typeof item === "boolean") safe[key] = item;
     else if (key === "architecture" && typeof item === "string" && /^[a-z0-9_-]{1,32}$/i.test(item)) safe[key] = item;
+    else if (key === "finishReason" && ["stop", "length", "max_tokens", "max_output_tokens", "not_reported"].includes(item)) safe[key] = item;
     else if (key === "profile" && ["conservative", "balanced", "performance"].includes(item)) safe[key] = item;
     else if (key === "runtimeConfig" && item && typeof item === "object") {
       safe.runtimeConfig = Object.fromEntries(Object.entries(item).filter(([nestedKey, nestedValue]) =>
@@ -737,12 +749,12 @@ function installRuntimeDiagnostics() {
   window.addEventListener("unhandledrejection", () => addDiagnostic("Unhandled promise rejection", "Details withheld"));
 }
 
-function addMessage(text, role) {
+function addMessage(text, role, targetMessages = messagesElement, targetScroll = conversationScroll) {
   const message = document.createElement("div");
   message.className = `message message--${role}`;
   message.textContent = text;
-  messagesElement.append(message);
-  conversationScroll.scrollToBottom("auto");
+  targetMessages.append(message);
+  targetScroll.scrollToBottom("auto");
   return message;
 }
 
