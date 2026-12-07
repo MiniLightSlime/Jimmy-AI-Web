@@ -856,7 +856,7 @@ async function loadModel() {
 
     if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
     engine = loadResult.engine;
-    activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU };
+    activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU, extendedContext: performanceSettings.extendedContext };
     activeRuntimeBackend = loadResult.backend;
 
     attemptEngine = null;
@@ -870,6 +870,10 @@ async function loadModel() {
     modelNote.hidden = false;
     input.disabled = false;
     sendButton.disabled = false;
+    codingInput.disabled = false;
+    codingSendButton.disabled = false;
+    codingLoadModel.hidden = true;
+    codingModelNote.textContent = "Using the shared local model. Coding history and instructions remain separate from Chat.";
     input.placeholder = "Message Jimmy…";
     loadButton.hidden = true;
     modelNote.textContent = (activeRuntimeBackend === "webgpu-requested"
@@ -931,6 +935,12 @@ async function loadModel() {
         changeModelButton.disabled = true;
         modelNote.textContent = "Jimmy could not confirm that the old runtime stopped. Reload this page before trying again, to avoid overlapping WebAssembly workers.";
       }
+      input.disabled = true;
+      sendButton.disabled = true;
+      codingInput.disabled = true;
+      codingSendButton.disabled = true;
+      codingLoadModel.hidden = false;
+      codingModelNote.textContent = "No model is currently loaded. Choose one from the Chat tab or here.";
       setStatus("Model unavailable", "offline");
       addMessage("I couldn't load the local model: " + getLoadErrorMessage(error), "error");
     }
@@ -950,7 +960,10 @@ async function switchLoadedModel(file) {
   activeRuntimeBackend = null;
   input.disabled = true;
   sendButton.disabled = true;
+  codingInput.disabled = true;
+  codingSendButton.disabled = true;
   clearButton.disabled = true;
+  codingClearButton.disabled = true;
   changeModelButton.disabled = true;
   setStatus("Switching local model…", "loading");
   modelNote.textContent = "Stopping the current model before loading the replacement…";
@@ -987,6 +1000,7 @@ modelPicker.addEventListener("change", async () => {
       ? "Please choose a GGUF model file. The current model is still loaded."
       : "Please choose a GGUF model file.";
     modelPicker.value = "";
+    codingModelNote.textContent = "Please choose a valid GGUF model file.";
     if (!engine) {
       selectedModel = null;
       updatePerformanceUI();
@@ -999,6 +1013,9 @@ modelPicker.addEventListener("change", async () => {
 
   selectedModel = file;
   selectedModelMetadata = null;
+  applyModelGenerationPreset(file);
+  codingModelNote.textContent = file.name + " selected. Load it from the Chat tab or the Coding tab.";
+  codingLoadModel.hidden = false;
   updatePerformanceUI();
   if (engine) {
     await switchLoadedModel(file);
@@ -1197,7 +1214,10 @@ async function applyPerformanceSettings() {
   applyPerformanceButton.disabled = true;
   input.disabled = true;
   sendButton.disabled = true;
+  codingInput.disabled = true;
+  codingSendButton.disabled = true;
   clearButton.disabled = true;
+  codingClearButton.disabled = true;
   setStatus("Restarting Jimmy to apply runtime settings…", "loading");
   const previousEngine = engine;
   engine = null;
@@ -1215,6 +1235,8 @@ async function applyPerformanceSettings() {
     setStatus("Could not safely restart Jimmy", "offline");
     input.disabled = true;
     sendButton.disabled = true;
+    codingInput.disabled = true;
+    codingSendButton.disabled = true;
     loadButton.disabled = true;
     loadButton.hidden = false;
     loadButton.textContent = "Reload page to recover";
