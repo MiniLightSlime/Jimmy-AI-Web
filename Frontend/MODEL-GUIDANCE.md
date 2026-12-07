@@ -58,4 +58,4 @@ K2-Horizon's published best-practice recommendation is at least 32,768 output to
 
 Quartz, Amethyst, Sapphire, Topaz, Emerald, and Ruby are now appearance themes only. They change Jimmy's accent colors and gradients; they do not alter model context, sampling, or output length. New installations default to Amethyst, and the selected theme is saved locally in the browser.
 
-Model-card generation settings are starting recommendations, not a guarantee of best output on every quantization or runtime. The sampling controls remain adjustable in Settings; changing them does not alter the model's automatic output target or native context.
+Model-card generation settings are starting recommendations, not a guarantee of best output on every quantization or runtime. The sampling controls remain adjustable in Settings; changing them does not alter the model's automatic output target or native context. Regression tests cover all six presets, representative memory classes, and the 1,423-token prompt that previously exceeded the fixed prompt budget.
