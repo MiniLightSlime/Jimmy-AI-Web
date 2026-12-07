@@ -338,15 +338,18 @@ function updatePerformanceUI() {
   extendedContextToggle.checked = performanceSettings.extendedContext;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.disabled = runtimeSettingsBusy;
-  const canUseExtendedContext = Boolean(selected.hardware.memory && selected.hardware.memory > 2 && !(selectedModel?.size >= 1_000_000_000));
+  const canUseExtendedContext = Boolean(selected.hardware.memory && selected.hardware.memory > 2);
   extendedContextToggle.checked = performanceSettings.extendedContext;
   extendedContextToggle.disabled = runtimeSettingsBusy || !canUseExtendedContext;
   extendedContextNote.textContent = !canUseExtendedContext
-    ? "Unavailable for unknown/low-memory devices and large model files. Their conservative context limits remain in place."
-    : selected.memoryLimits.extendedContextApplied
+    ? "Unavailable for unknown/low-memory devices. Their conservative context limits remain in place."
+    : selectedModel?.size >= 1_000_000_000
+      ? "This large model keeps its stricter memory limit; extended context will not apply until a smaller model is selected."
+      : selected.memoryLimits.extendedContextApplied
       ? "Experimental extended context is active. The current memory class allows up to " + selected.memoryLimits.maxContext.toLocaleString() + " tokens; watch for browser memory pressure."
       : "Off. When enabled, the context ceiling can rise to 4,096 tokens on 4 GB devices or 12,288 tokens above 4 GB.";
   updateReasoningControl();
+  updateModelProfileUI();
   performanceMode.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
@@ -1156,7 +1159,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady)
   const streamResult = await collectChatStream(stream, { signal, onChunk: onChunk });
   const generatedTokens = Number.isFinite(streamResult.usage && streamResult.usage.completionTokens)
     ? streamResult.usage.completionTokens
-    : await countTextTokens(streamResult.reply);
+    : runtimeDiagnosticsEnabled ? await countTextTokens(streamResult.reply) : null;
   return { fittedPrompt, streamResult, generatedTokens, contextSize };
 }
 async function generateWithContinuations(options) {
