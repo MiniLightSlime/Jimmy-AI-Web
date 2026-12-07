@@ -34,7 +34,7 @@ jobs:
           gh auth setup-git
           TAG="$REQUESTED_TAG"
           if [[ -z "$TAG" ]]; then
-            VERSION="$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/p' CHANGELOG.md | head -n 1)"
+            VERSION="$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+(\.patch[1-9][0-9]*)?)\].*/\1/p' CHANGELOG.md | head -n 1)"
             if [[ -z "$VERSION" ]]; then
               echo "::error::No versioned changelog entry was found."
               exit 1
@@ -49,6 +49,12 @@ jobs:
           PACKAGE_VERSION="$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]+)".*/\1/p' Frontend/package.json | head -n 1)"
           if [[ "$PACKAGE_VERSION" != "$TAG_BASE_VERSION" ]]; then
             echo "::error::Release tag $TAG does not match Frontend/package.json base version $PACKAGE_VERSION."
+            exit 1
+          fi
+          DISPLAY_VERSION="v${TAG#v}"
+          if ! grep -Fq "<title>Jimmy $DISPLAY_VERSION</title>" index.html || \
+             ! grep -Fq "id=\"app-version\">$DISPLAY_VERSION</span>" index.html; then
+            echo "::error::The Pages app does not display $DISPLAY_VERSION. Rebuild and sync the site before packaging this release."
             exit 1
           fi
           echo "TAG=$TAG" >> "$GITHUB_ENV"

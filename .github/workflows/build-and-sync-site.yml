@@ -46,6 +46,41 @@ jobs:
       - name: Prepare runtime and licenses
         working-directory: Frontend
         run: npm run prepare:runtime
+      - name: Resolve display version and next release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          VERSION="$(node -p "require('./Frontend/package.json').version")"
+          BASE_TAG="v$VERSION"
+          TAG="$BASE_TAG"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/$BASE_TAG" >/dev/null 2>&1 || \
+             gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            max_patch=0
+            patch_prefix="${BASE_TAG}.patch"
+            while IFS= read -r existing_tag; do
+              [[ "$existing_tag" == "$patch_prefix"* ]] || continue
+              number="${existing_tag#"$patch_prefix"}"
+              if [[ "$number" =~ ^[1-9][0-9]*$ ]] && (( number > max_patch )); then
+                max_patch="$number"
+              fi
+            done < <(git ls-remote --tags --refs origin "${patch_prefix}*" | sed 's#.*refs/tags/##')
+            TAG="${BASE_TAG}.patch$((max_patch + 1))"
+          fi
+
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || \
+             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Tag or release $TAG already exists; refusing to overwrite it."
+            exit 1
+          fi
+
+          APP_VERSION="${TAG#v}"
+          echo "JIMMY_APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "JIMMY_RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "Jimmy will display v$APP_VERSION and publish $TAG."
       - name: Generate app icons
         run: |
           sudo apt-get update
@@ -135,8 +170,8 @@ jobs:
               break
             fi
 
-            VERSION="$(node -p "require('./Frontend/package.json').version")"
-            git commit -m "Build Jimmy v$VERSION for GitHub Pages"
+            DISPLAY_VERSION="${JIMMY_APP_VERSION:-$(node -p "require('./Frontend/package.json').version")}"
+            git commit -m "Build Jimmy v$DISPLAY_VERSION for GitHub Pages"
             if git push origin HEAD:main; then
               pushed=1
               break
@@ -168,31 +203,5 @@ jobs:
             exit 0
           fi
 
-          VERSION="$(node -p "require('./Frontend/package.json').version")"
-          BASE_TAG="v$VERSION"
-          TAG="$BASE_TAG"
-
-          if git ls-remote --exit-code --tags origin "refs/tags/$BASE_TAG" >/dev/null 2>&1 || \
-             gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            max_patch=0
-            while IFS= read -r existing_tag; do
-              if [[ "$existing_tag" =~ ^${BASE_TAG//./\\.}\\.patch([1-9][0-9]*)$ ]]; then
-                number="${BASH_REMATCH[1]}"
-                if (( number > max_patch )); then
-                  max_patch="$number"
-                fi
-              fi
-            done < <(git ls-remote --tags --refs origin "${BASE_TAG}.patch*" | sed 's#.*refs/tags/##')
-
-            next_patch=$((max_patch + 1))
-            TAG="${BASE_TAG}.patch${next_patch}"
-            echo "Base release $BASE_TAG already exists; next maintenance release is $TAG."
-          fi
-
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || \
-             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Tag or release $TAG already exists; refusing to overwrite it."
-            exit 1
-          fi
-
+          TAG="${JIMMY_RELEASE_TAG:?The build did not resolve a release tag.}"
           gh workflow run package-app-release.yml --repo "$GITHUB_REPOSITORY" --ref main --field "tag=$TAG"

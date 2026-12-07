@@ -10,7 +10,7 @@ function assert(condition, message) {
 }
 
 const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
-const appVersion = `v${packageInfo.version}`;
+const appVersion = "v" + (process.env.JIMMY_APP_VERSION || packageInfo.version);
 const html = await readFile(htmlPath, "utf8");
 assert(html.includes('http-equiv="Content-Security-Policy"'), "Standalone HTML must retain its Content Security Policy.");
 const standaloneModule = html.match(/<script type="module" nonce="([^"]+)">([\s\S]*?)<\/script>/);

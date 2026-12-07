@@ -19,7 +19,7 @@ const mime = {
 };
 function assert(condition, message) { if (!condition) throw new Error(message); }
 const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
-const appVersion = `v${packageInfo.version}`;
+const appVersion = "v" + (process.env.JIMMY_APP_VERSION || packageInfo.version);
 
 async function verifyRuntimeHelpers() {
   const sampling = createSamplingOptions({ temperature: 0.7, topK: 42, repeatPenalty: 1.17 });
