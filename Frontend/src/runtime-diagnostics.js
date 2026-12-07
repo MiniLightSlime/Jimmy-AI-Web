@@ -33,7 +33,8 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
       const finish = tokens.finishReason || "not reported";
       const stop = finish === "length" || finish === "max_tokens" || finish === "max_output_tokens"
         ? "output limit reached"
-        : finish === "stop" ? "natural stop" : finish;
+        : finish === "inferred_length" ? "output limit inferred from token count"
+          : finish === "stop" ? "natural stop" : finish;
       lines.push(
         "Token context: " + number(tokens.contextSize),
         "Prompt tokens (all attempts): " + number(tokens.promptTokens),
