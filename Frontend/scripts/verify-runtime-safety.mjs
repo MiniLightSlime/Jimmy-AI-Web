@@ -31,9 +31,15 @@ const fourB = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4,
 const fourP = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.deepEqual([fourB.config.n_ctx, fourB.config.n_batch, fourB.config.n_ubatch, fourB.config.n_threads], [3072, 64, 32, 2]);
 assert.deepEqual([fourP.config.n_ctx, fourP.config.n_batch, fourP.config.n_ubatch, fourP.config.n_threads], [3072, 64, 32, 2]);
+const fourExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768, extendedContext: true });
+assert.equal(fourExtended.config.n_ctx, 4096);
+assert.equal(fourExtended.memoryLimits.extendedContextApplied, true);
 
 const eight = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [8192, 256, 128, 4]);
+const eightExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072, extendedContext: true });
+assert.equal(eightExtended.config.n_ctx, 12288);
+assert.equal(eightExtended.memoryLimits.extendedContextApplied, true);
 assert.deepEqual(
   { cache_type_k: eight.config.cache_type_k, cache_type_v: eight.config.cache_type_v, flash_attn: eight.config.flash_attn },
   KV_CACHE_CONFIG
@@ -41,10 +47,16 @@ assert.deepEqual(
 
 const unknown = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch], [2048, 64]);
+const unknownExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072, extendedContext: true });
+assert.equal(unknownExtended.config.n_ctx, 2048);
+assert.equal(unknownExtended.memoryLimits.extendedContextApplied, false);
 
 const large = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, modelSizeBytes: 1420000000 });
 assert.deepEqual([large.config.n_ctx, large.config.n_batch, large.config.n_ubatch, large.config.n_threads], [2048, 32, 16, 1]);
 assert.equal(large.memoryLimits.largeModelAdjusted, true);
+const largeExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, modelSizeBytes: 1420000000, extendedContext: true });
+assert.equal(largeExtended.config.n_ctx, 2048);
+assert.equal(largeExtended.memoryLimits.extendedContextApplied, false);
 assert.ok(getModelMemoryWarning(1420000000, 4)?.includes("approximate 4 GB"));
 assert.equal(getModelMemoryWarning(350000000, 4), null);
 assert.ok(getModelMemoryWarning(1420000000, null)?.includes("does not provide a RAM estimate"));
@@ -61,11 +73,14 @@ const pieces = [];
 const stream = (async function* () {
   yield { choices: [{ delta: { content: "Jimmy " } }] };
   yield { choices: [{ delta: { content: "works." } }] };
-  yield { choices: [{ delta: {} }] };
+  yield { choices: [{ delta: {}, finish_reason: "length" }], usage: { completion_tokens: 12, completion_tokens_details: { reasoning_tokens: 3 } } };
 })();
 const full = await collectChatStream(stream, { onChunk: x => pieces.push(x) });
 assert.equal(full.reply, "Jimmy works.");
 assert.deepEqual(pieces, ["Jimmy ", "works."]);
+assert.equal(full.finishReason, "length");
+assert.equal(full.usage.completionTokens, 12);
+assert.equal(full.usage.reasoningTokens, 3);
 
 const controller = new AbortController();
 let resolveChunk;
@@ -115,3 +130,18 @@ assert.ok(appHtml.includes("Download providers receive the normal request metada
   appHtml.includes('class="model-download-disclosure"'), "External model-download privacy must be disclosed beside the download controls");
 
 console.log("Runtime safety tests passed.");
+
+
+const workspaceHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+const workspaceStyles = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id="coding-tab"') &&
+  workspaceHtml.includes('id="chat-workspace"') && workspaceHtml.includes('id="coding-workspace"'),
+  "Separate Chat and Coding workspaces are missing.");
+assert.ok(workspaceHtml.includes('id="coding-auto-continue"') && workspaceHtml.includes('id="coding-auto-review"') &&
+  workspaceHtml.includes('id="generation-reasoning"') && workspaceHtml.includes('id="extended-context-toggle"'),
+  "Coding automation, reasoning, or extended-context controls are missing.");
+assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
+  mainSource.includes("finishReason") && mainSource.includes("codingSettings.autoContinue"),
+  "Separate coding history, model reasoning, or token-aware continuation is missing.");
+assert.ok(workspaceStyles.includes(".workspace-tabs") && workspaceStyles.includes(".coding-workspace"));
