@@ -38,6 +38,10 @@ These checks establish expected architecture and API compatibility, not a succes
 
 A model's published context is its capability ceiling, not a safe browser allocation. Jimmy starts from that model's native context and then applies the selected resource profile and device-memory ceilings to context, batch size, microbatch size, and CPU threads. The runtime context is no longer selected by the gemstone theme or by an output-tier slider.
 
+## KV-cache memory
+
+Every model is loaded with Q8_0 quantization for both the key and value KV caches, with Flash Attention enabled. Q8_0 uses approximately half the memory of the default F16 KV cache, while generally introducing only a small precision difference. The cache remains in RAM; this does not move model weights or KV data onto disk. Model weights, WebAssembly memory, prompt buffers, and browser overhead still consume RAM. This optimization does not raise the existing context, batch, or microbatch ceilings.
+
 The browser's `navigator.deviceMemory` value is a coarse, rounded estimate of total device memory, not free RAM. Unknown memory is treated conservatively. A model file of at least 1 GB receives stricter limits on devices reporting 4 GB or less.
 
 Representative context ceilings from the current memory policy:
