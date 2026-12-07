@@ -1,5 +1,16 @@
 # Jimmy AI Web — Changelog
 
+## [0.4.9.patch10] - 2026-12-07
+
+### Fixed
+- Show the complete maintenance-release patch suffix in Jimmy's header and browser tab title.
+- Version the PWA cache with the full app version so each patch update replaces the previous offline app shell.
+
+### Improved
+- Resolve the next application release tag before building the Pages site and use that same version in the program and published release.
+- Verify that application, PWA, and standalone packages display their matching full release version.
+
+
 ## [0.4.9.patch9] - 2026-12-07
 
 ### Improved
