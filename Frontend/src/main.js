@@ -580,7 +580,7 @@ const SAFE_DIAGNOSTIC_TEXT = new Set([
   "Stopped by user",
   "Previous model stopped cleanly; loading with updated settings",
   "The GPU runtime could not be stopped safely; reload this page before retrying",
-  "Details withheld", "stop", "length", "max_tokens", "max_output_tokens", "not_reported",
+  "Details withheld", "stop", "length", "max_tokens", "max_output_tokens", "inferred_length", "not_reported",
   "Checking the selected GGUF file…", "Testing browser worker support…",
   "Checking WebAssembly builds…", "Creating Wllama instance…",
   "Configuring compatibility runtime…", "Starting local WebAssembly runtime…"
@@ -600,7 +600,7 @@ function formatDiagnosticValue(value) {
     if (typeof item === "number" && Number.isFinite(item)) safe[key] = item;
     else if (typeof item === "boolean") safe[key] = item;
     else if (key === "architecture" && typeof item === "string" && /^[a-z0-9_-]{1,32}$/i.test(item)) safe[key] = item;
-    else if (key === "finishReason" && ["stop", "length", "max_tokens", "max_output_tokens", "not_reported"].includes(item)) safe[key] = item;
+    else if (key === "finishReason" && ["stop", "length", "max_tokens", "max_output_tokens", "inferred_length", "not_reported"].includes(item)) safe[key] = item;
     else if (key === "profile" && ["conservative", "balanced", "performance"].includes(item)) safe[key] = item;
     else if (key === "runtimeConfig" && item && typeof item === "object") {
       safe.runtimeConfig = Object.fromEntries(Object.entries(item).filter(([nestedKey, nestedValue]) =>
