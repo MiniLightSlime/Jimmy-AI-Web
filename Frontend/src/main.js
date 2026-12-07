@@ -253,7 +253,7 @@ function updateResponseUI() {
   responseNote.hidden = false;
   responseNote.textContent = "Context " + activeContext.toLocaleString() +
     " · model output target " + generationSettings.maxTokens.toLocaleString() +
-    " · device-safe reply cap " + effectiveLimit.toLocaleString() + " tokens" + state + ".";
+    " · maximum reply headroom " + effectiveLimit.toLocaleString() + " tokens before prompt adjustment" + state + ".";
 }
 function savePerformanceSettings() {
   try {
@@ -329,7 +329,7 @@ function updateGenerationControls() {
     ", top-k " + generationSettings.topK + ", top-p " + generationSettings.topP.toFixed(2) +
     ", repeat penalty " + generationSettings.repeatPenalty.toFixed(2) +
     ", model output target " + generationSettings.maxTokens.toLocaleString() +
-    " tokens; current device-safe cap " + getEffectiveResponseLimit().toLocaleString() + ".";
+    " tokens; maximum reply headroom before prompt adjustment " + getEffectiveResponseLimit().toLocaleString() + ".";
 }
 function saveGenerationSettings() {
   try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettings)); } catch {}
