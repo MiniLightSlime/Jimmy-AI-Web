@@ -335,6 +335,7 @@ function updatePerformanceUI() {
   };
   performanceSummary.textContent = `${names[selected.profile]} · up to ${selected.config.n_threads} CPU thread(s) · context ${selected.config.n_ctx.toLocaleString()} · batch ${selected.config.n_batch} · microbatch ${selected.config.n_ubatch} · Q8_0 KV cache (~50% less cache memory than F16).`;
   gpuAcceleration.checked = performanceSettings.useGPU;
+  extendedContextToggle.checked = performanceSettings.extendedContext;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.disabled = runtimeSettingsBusy;
   const canUseExtendedContext = Boolean(selected.hardware.memory && selected.hardware.memory > 2 && !(selectedModel?.size >= 1_000_000_000));
@@ -981,6 +982,7 @@ async function switchLoadedModel(file) {
     loadButton.textContent = "Reload page to recover";
     changeModelButton.disabled = true;
     clearButton.disabled = false;
+    codingClearButton.disabled = false;
     updatePerformanceUI();
     return;
   }
@@ -989,6 +991,7 @@ async function switchLoadedModel(file) {
   loadButton.disabled = false;
   loadButton.textContent = "Load selected model";
   clearButton.disabled = false;
+  codingClearButton.disabled = false;
   await loadModel();
 }
 
@@ -1464,6 +1467,7 @@ async function applyPerformanceSettings() {
     modelNote.textContent = "Jimmy could not confirm a clean runtime restart. Reload the page before trying again.";
   } finally {
     clearButton.disabled = false;
+    codingClearButton.disabled = false;
     if (engine) updatePerformanceUI();
   }
 }
@@ -1475,6 +1479,43 @@ gpuAcceleration.addEventListener("change", () => {
   performanceSettings.useGPU = gpuAcceleration.checked;
   savePerformanceSettings();
   updatePerformanceUI();
+});
+extendedContextToggle.addEventListener("change", () => {
+  const next = extendedContextToggle.checked;
+  if (next && !window.confirm("Extended context increases memory use and may cause the browser to run out of memory. Low-memory devices and large models remain on their conservative limits. Enable it for the next model load?")) {
+    extendedContextToggle.checked = false;
+    return;
+  }
+  updatePerformanceSetting("extendedContext", next);
+});
+generationReasoning.addEventListener("change", () => updateGenerationSetting("reasoningMode", generationReasoning.value));
+codingTemperature.addEventListener("input", () => {
+  codingTemperatureValue.textContent = Number(codingTemperature.value).toFixed(2);
+});
+codingTemperature.addEventListener("change", () => {
+  codingSettings.temperature = clampNumber(codingTemperature.value, 0, 1, 0.3);
+  saveCodingSettings();
+  updateCodingSettingsUI();
+});
+codingAutoContinue.addEventListener("change", () => {
+  codingSettings.autoContinue = codingAutoContinue.checked;
+  saveCodingSettings();
+});
+codingAutoReview.addEventListener("change", () => {
+  codingSettings.autoReview = codingAutoReview.checked;
+  saveCodingSettings();
+});
+codingLoadModel.addEventListener("click", () => {
+  setActiveWorkspace("chat");
+  if (!selectedModel) modelPicker.click();
+  else if (!engine) loadModel();
+});
+codingClearButton.addEventListener("click", () => {
+  if (isGenerating) return;
+  codingConversation = [codingSystemPrompt];
+  codingMessagesElement.replaceChildren();
+  codingWelcome.hidden = false;
+  codingInput.focus();
 });
 generationTemperature.value = String(generationSettings.temperature);
 generationTopK.value = String(generationSettings.topK);
@@ -1568,6 +1609,9 @@ settingsPanel.inert = true;
 settingsPanel.setAttribute("aria-hidden", "true");
 runtimeDiagnosticsToggle.checked = runtimeDiagnosticsEnabled;
 runtimeDiagnosticsPanel.hidden = !runtimeDiagnosticsEnabled;
+setActiveWorkspace("chat");
+updateCodingSettingsUI();
+updateReasoningControl();
 
 runtimeDiagnosticsToggle.addEventListener("change", () => {
   const enabled = runtimeDiagnosticsToggle.checked;
@@ -1605,7 +1649,7 @@ copyDiagnosticsButton.addEventListener("click", async () => {
     runtimeDiagnosticsLog.textContent || ""
   ].join("\n");
   const approved = window.confirm(
-    "You are about to copy startup, model-loading, and generation diagnostics. They may contain browser capability flags, runtime configuration values, relative loading times, performance measurements, and error categories. Arbitrary error messages and logger text are excluded. They do not contain conversation text, prompts, model contents, browser identity, or device identifiers. Review the text before sharing it. Continue?"
+    "You are about to copy startup, model-loading, and generation diagnostics. They may contain browser capability flags, runtime configuration values, relative loading times, prompt/output token counts, response limits, stop reasons, reasoning-token counts when reported, performance measurements, and error categories. Arbitrary error messages and logger text are excluded. They do not contain conversation text, prompts, generated code, model contents, browser identity, or device identifiers. Review the text before sharing it. Continue?"
   );
   if (!approved) return;
   try {
