@@ -6,7 +6,6 @@ on:
     paths:
       - "Frontend/**"
       - "LICENSE"
-      - ".github/workflows/build-and-sync-site.yml"
   workflow_dispatch:
 
 permissions:
@@ -107,9 +106,17 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             latest_main_sha="$(git rev-parse origin/main)"
-            if [[ "$latest_main_sha" != "$SOURCE_SHA" ]]; then
+            if ! git merge-base --is-ancestor "$SOURCE_SHA" origin/main; then
               echo "stale=true" >> "$GITHUB_OUTPUT"
-              echo "::notice::Skipping stale Pages build from $SOURCE_SHA; main advanced to $latest_main_sha during the build."
+              echo "::notice::Skipping Pages build because its source commit is no longer an ancestor of main."
+              exit 0
+            fi
+
+            changed_build_inputs="$(git diff --name-only "$SOURCE_SHA" origin/main | grep -E '^(Frontend/|LICENSE$)' || true)"
+            if [[ -n "$changed_build_inputs" ]]; then
+              echo "stale=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::Skipping stale Pages build because build inputs changed after $SOURCE_SHA:"
+              printf '%s\n' "$changed_build_inputs"
               exit 0
             fi
 
