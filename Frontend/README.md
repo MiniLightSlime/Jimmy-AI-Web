@@ -11,9 +11,28 @@ This directory contains the complete public source for Jimmy's browser applicati
 
 ## Development
 
-Requirements: Node.js 22 and npm. Run npm ci, npm run patch:wllama-worker, and npm run dev from this directory.
+Requirements: Node.js 22 or newer and npm. Run these commands from this directory:
 
-Run npm test for the prompt, model-preset, runtime-safety, prompt-budget, and standalone checks. npm run verify:runtime-safety covers memory, GGUF metadata, streaming cancellation, partial-response, and batching tests. npm run build runs prompt and runtime-safety checks automatically.
+```bash
+npm ci
+npm run patch:wllama-worker
+npm run prepare:runtime
+npm run dev
+```
+
+`npm run prepare:runtime` copies the Wllama WebAssembly files into `public` and downloads the pinned third-party license notices. It requires an internet connection and should be rerun after reinstalling dependencies or updating Wllama.
+
+Run `npm test` for the prompt, model-preset, runtime-safety, and prompt-budget checks plus a syntax check of the manual real-model inference script. It does not run real model inference or verify a generated standalone package. `npm run build` runs prompt, runtime-safety, and prompt-budget checks automatically.
+
+To build and verify a standalone package after building the app, run:
+
+```bash
+npm run build
+node scripts/make-standalone.mjs
+npm run verify:standalone
+```
+
+To build a PWA site, install ImageMagick and run `npm run generate:icons`, `npm run build`, `node scripts/create-pwa-site.mjs`, and `node scripts/verify-pwa-site.mjs`. Start from a fresh build when switching between the standalone and PWA package targets.
 
 The GitHub Actions workflows prepare the WebAssembly runtime, license notices, and app artwork before building and verifying the PWA or standalone package. Build and publish Jimmy GitHub Pages site synchronizes the verified PWA build to the public repository root for branch-based Pages deployment.
 

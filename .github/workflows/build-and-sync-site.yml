@@ -89,8 +89,10 @@ jobs:
           contents. Static hosts may log ordinary website request metadata.
           EOF
       - name: Synchronize generated site into the Pages root
+        id: sync
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -104,6 +106,13 @@ jobs:
           pushed=0
           for attempt in 1 2 3 4 5; do
             git fetch origin main
+            latest_main_sha="$(git rev-parse origin/main)"
+            if [[ "$latest_main_sha" != "$SOURCE_SHA" ]]; then
+              echo "stale=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::Skipping stale Pages build from $SOURCE_SHA; main advanced to $latest_main_sha during the build."
+              exit 0
+            fi
+
             git reset --hard origin/main
             rm -rf assets licenses wllama wllama-compat
             rm -f index.html sw.js manifest.webmanifest _headers jimmy-icon.svg \
@@ -125,8 +134,7 @@ jobs:
               pushed=1
               break
             fi
-            echo "Pages sync push raced with another main update (attempt $attempt/5); retrying from the latest main."
-            sleep 2
+            echo "Pages sync push raced with another main update (attempt $attempt/5); checking whether this build is still current."
           done
 
           if [[ "$pushed" != "1" ]]; then
@@ -134,10 +142,10 @@ jobs:
             exit 1
           fi
 
-      # Once the base version is published, maintenance builds get the next
-      # unused patch tag automatically (patch1, patch2, patch3, ...).
+      # Do not publish a release from an obsolete source build if main advanced
+      # while this workflow was preparing or synchronizing the generated site.
       - name: Dispatch application release if this version is not published
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.sync.outputs.stale != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -151,7 +159,7 @@ jobs:
              gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             max_patch=0
             while IFS= read -r existing_tag; do
-              if [[ "$existing_tag" =~ ^${BASE_TAG//./\\.}\.patch([1-9][0-9]*)$ ]]; then
+              if [[ "$existing_tag" =~ ^${BASE_TAG//./\\.}\\.patch([1-9][0-9]*)$ ]]; then
                 number="${BASH_REMATCH[1]}"
                 if (( number > max_patch )); then
                   max_patch="$number"

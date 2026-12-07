@@ -42,11 +42,23 @@ WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimm
 
 ## Development
 
-Requirements: Node.js 22 and npm. From Frontend, run npm ci, npm run patch:wllama-worker, and npm run dev.
+Requirements: Node.js 22 or newer and npm. Run these commands from the repository root:
 
-Run npm run verify:prompts, npm run verify:model-presets, and npm run verify:runtime-safety before building. npm run build also runs prompt and runtime-safety checks automatically.
+```bash
+cd Frontend
+npm ci
+npm run patch:wllama-worker
+npm run prepare:runtime
+npm run dev
+```
 
-The runtime-safety tests cover memory ceilings, large-model warnings, GGUF metadata detection, stream cancellation, partial-response retention, and stream batching. Run `npm test` from Frontend for the consolidated local checks. Browser workflows verify the PWA and standalone packages. Real-model inference checks are available as a manual GitHub Actions workflow for all six models; they check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets the basic requirements. Code-quality shortfalls are reported as warnings because model capability varies; these smoke tests do not replace human review.
+`npm run prepare:runtime` copies the Wllama WebAssembly files into `Frontend/public` and downloads the pinned third-party license notices. It requires an internet connection. Run it again after reinstalling dependencies or when updating Wllama.
+
+Run `npm test` from `Frontend` for the local prompt, model-preset, runtime-safety, prompt-budget, and real-inference-script syntax checks. This does not load real model weights or run the manual inference benchmark. `npm run build` also runs the prompt, runtime-safety, and prompt-budget checks automatically.
+
+For a PWA build, install ImageMagick, then run `npm run generate:icons`, `npm run build`, `node scripts/create-pwa-site.mjs`, and `node scripts/verify-pwa-site.mjs` from `Frontend`. For the standalone package, run `npm run build`, `node scripts/make-standalone.mjs`, and `npm run verify:standalone`. Run the package workflows from a fresh build when producing each package.
+
+The runtime-safety tests cover memory ceilings, large-model warnings, GGUF metadata detection, stream cancellation, partial-response retention, and stream batching. Browser workflows verify the PWA and standalone packages. Real-model inference checks are available as a manual GitHub Actions workflow for all six models; they check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets the basic requirements. Code-quality shortfalls are reported as warnings because model capability varies; these smoke tests do not replace human review.
 
 ## Build and publishing
 
@@ -60,6 +72,5 @@ The root static files are generated output. Make application changes in Frontend
 ## License
 
 Jimmy's project source is licensed under GNU GPL v3.0; see LICENSE. Wllama, llama.cpp, downloaded model weights, and other third-party components have separate licenses. Their notices are retained with the distribution.
-
 
 Model context windows, recommended generation settings, and Chromebook runtime limits are documented in [Frontend/MODEL-GUIDANCE.md](Frontend/MODEL-GUIDANCE.md).
