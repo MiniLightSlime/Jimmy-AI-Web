@@ -142,6 +142,7 @@ assert.ok(workspaceHtml.includes('id="coding-auto-continue"') && workspaceHtml.i
   workspaceHtml.includes('id="generation-reasoning"') && workspaceHtml.includes('id="extended-context-toggle"'),
   "Coding automation, reasoning, or extended-context controls are missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
-  mainSource.includes("finishReason") && mainSource.includes("codingSettings.autoContinue"),
+  mainSource.includes("finishReason") && mainSource.includes("codingSettings.autoContinue") &&
+  mainSource.includes("inferred_length") && mainSource.includes("request.generatedTokens >="),
   "Separate coding history, model reasoning, or token-aware continuation is missing.");
 assert.ok(workspaceStyles.includes(".workspace-tabs") && workspaceStyles.includes(".coding-workspace"));
