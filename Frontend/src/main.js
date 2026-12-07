@@ -1229,6 +1229,8 @@ async function submitWorkspaceMessage(event, mode) {
   const ui = getWorkspaceUI(mode);
   const text = ui.input.value.trim();
   if (!text || !engine || isGenerating) return;
+  const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
+  workspaceWelcome.hidden = true;
 
   addMessage(text, "user", ui.messages, ui.scroll);
   ui.input.value = "";
