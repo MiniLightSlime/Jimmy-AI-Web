@@ -1236,6 +1236,7 @@ async function submitWorkspaceMessage(event, mode) {
   ui.input.value = "";
   isGenerating = true;
   activeGenerationUI = ui;
+  updatePerformanceUI();
   const generationController = new AbortController();
   activeGenerationController = generationController;
   ui.sendButton.hidden = true;
