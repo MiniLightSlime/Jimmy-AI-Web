@@ -163,3 +163,17 @@ assert(!rootFiles.includes("models"), "Model weights must remain separate downlo
 console.log("Standalone package verification passed.");
 console.log("HTML size: " + (Buffer.byteLength(html) / 1024 / 1024).toFixed(1) + " MiB");
 console.log("Model weights are separate downloads.");
+
+
+assert(html.includes('id="chat-tab"') && html.includes('id="coding-tab"') &&
+  html.includes('id="chat-workspace"') && html.includes('id="coding-workspace"'),
+  "The standalone app must contain separate Chat and Coding tabs.");
+assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"') &&
+  html.includes('id="coding-auto-continue"') && html.includes('id="coding-auto-review"'),
+  "The separate Coding workspace and its optional continuation/review controls are missing.");
+assert(html.includes('id="extended-context-toggle"') &&
+  html.includes('id="generation-reasoning"') &&
+  html.includes('id="model-profile-summary"'),
+  "Extended context and model-specific reasoning/profile controls are missing.");
+assert(html.includes("prompt/output token counts") && html.includes("reasoning-token counts when the runtime reports them"),
+  "Local token diagnostics and their privacy disclosure are missing.");
