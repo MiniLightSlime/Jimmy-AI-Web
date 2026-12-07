@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildPerformanceConfig, getModelMemoryWarning, getModelRuntimeConfig } from "../src/runtime-config.js";
+import { buildPerformanceConfig, getModelMemoryWarning, getModelRuntimeConfig, KV_CACHE_CONFIG } from "../src/runtime-config.js";
 import { inspectGgufMetadata } from "../src/gguf-metadata.js";
 import { collectChatStream } from "../src/stream-reader.js";
 import { createStreamBatcher } from "../src/stream-batcher.js";
@@ -25,6 +25,7 @@ function asFile(bytes) { return { size: bytes.length, slice(a, b) { return new B
 assert.deepEqual(getModelRuntimeConfig(32768), { n_ctx: 32768, n_batch: 256 });
 assert.deepEqual(getModelRuntimeConfig(131072, 128), { n_ctx: 131072, n_batch: 128 });
 assert.deepEqual(getModelRuntimeConfig(null), { n_ctx: 4096, n_batch: 256 });
+assert.deepEqual(KV_CACHE_CONFIG, { cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
 
 const fourB = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768 });
 const fourP = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 131072 });
@@ -33,6 +34,10 @@ assert.deepEqual([fourP.config.n_ctx, fourP.config.n_batch, fourP.config.n_ubatc
 
 const eight = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [8192, 256, 128, 4]);
+assert.deepEqual(
+  { cache_type_k: eight.config.cache_type_k, cache_type_v: eight.config.cache_type_v, flash_attn: eight.config.flash_attn },
+  KV_CACHE_CONFIG
+);
 
 const unknown = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch], [2048, 64]);
@@ -97,6 +102,7 @@ assert.ok(source.includes("applyModelGenerationPreset(selectedModel);"));
 assert.ok(source.indexOf("applyModelGenerationPreset(selectedModel);") < source.indexOf("const performance = getPerformanceConfig();"));
 assert.ok(!source.includes("responseLevel"), "Gemstone selection must not control response limits");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_KEYS = new Set("), "Diagnostics must use an explicit field allowlist");
+assert.ok(source.includes('"cache_type_k", "cache_type_v", "flash_attn"'), "Diagnostics may expose only the explicit KV-cache configuration fields");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_TEXT = new Set("), "Diagnostic status text must use an explicit safe-string allowlist");
 assert.ok(source.includes('if (typeof value === "number" || typeof value === "boolean")'), "Diagnostic strings must not be copied verbatim");
 assert.ok(source.includes('return "Error (details withheld)"'), "Diagnostic errors must not expose arbitrary error messages");
