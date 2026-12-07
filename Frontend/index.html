@@ -55,7 +55,7 @@
                     <label>Repeat penalty <input id="generation-repeat" type="number" min="1" max="2" step="0.05"></label>
                   </div>
                   <p class="performance-summary" id="generation-summary"></p>
-                  <p class="performance-note" id="generation-preset-note">Each supported model automatically receives its own generation and context preset when loaded. Sampling controls remain adjustable; device-memory limits may reduce the effective context and reply length.</p>
+                  <p class="performance-note" id="generation-preset-note">Each supported model automatically receives its sampling and context preset when loaded. Reply length is calculated separately for every prompt from the remaining context after the prompt is tokenized. Sampling controls remain adjustable.</p>
                 </div>
               </section>
               <section class="runtime-diagnostics" aria-label="Diagnostics">

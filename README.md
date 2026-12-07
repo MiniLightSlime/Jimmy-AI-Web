@@ -19,7 +19,7 @@ Available models, smallest to largest:
 
 Hugging Face is the upstream source; GitHub Release assets are secondary mirrors. See Model/README.md for model revisions, checksums, and license information.
 
-Gemstone themes are Quartz, Amethyst, Sapphire, Topaz, Emerald, and Ruby; they control appearance only and default to Amethyst. Each supported model automatically receives its own sampling settings, native context, and output-token target when loaded. Device-memory limits can reduce the effective context and reply length.
+Gemstone themes are Quartz, Amethyst, Sapphire, Topaz, Emerald, and Ruby; they control appearance only and default to Amethyst. Each supported model automatically receives its own sampling settings and native context when loaded. Reply length is calculated for every prompt from the remaining runtime context after prompt tokenization and a safety reserve. Device-memory limits can reduce the effective context and reply length.
 
 ## Memory and performance
 
@@ -27,7 +27,7 @@ Jimmy applies context, batch, microbatch, and worker limits in all resource prof
 
 All models use an 8-bit Q8_0 key/value (KV) cache with Flash Attention enabled. Compared with the default F16 cache, Q8_0 uses approximately half the KV-cache memory, with a small precision trade-off. This is an in-memory optimization, not disk-backed inference: model weights, the WebAssembly runtime, prompt buffers, and other allocations still occupy RAM. The existing context and batch ceilings are unchanged.
 
-OpenCoder's native 4,096-token context is read from GGUF metadata when available. Its output target and generation settings are model-specific and independent of the selected gemstone appearance theme; the filename is only a fallback if GGUF metadata is unavailable.
+OpenCoder's native 4,096-token context is read from GGUF metadata when available. Its sampling settings are model-specific and independent of the selected gemstone appearance theme; reply length is automatically calculated from the available context, and the filename is only a fallback if metadata is unavailable.
 
 WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimmy shuts down that attempt and retries in CPU-only mode. Multi-threaded WebAssembly requires cross-origin isolation and SharedArrayBuffer; the service worker supplies isolation headers for controlled navigation responses on GitHub Pages.
 

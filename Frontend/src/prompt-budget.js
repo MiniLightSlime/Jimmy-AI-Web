@@ -2,9 +2,9 @@ export function getPromptSafeResponseLimit(contextSize, requestedTokens, {
   reserveTokens = 384,
   minimumResponseTokens = 128
 } = {}) {
-  const available = Math.floor(Number(contextSize) - Number(reserveTokens) - Number(minimumResponseTokens));
+  const available = Math.floor(Number(contextSize) - Number(reserveTokens));
   if (!Number.isFinite(available) || available < minimumResponseTokens) {
-    throw new Error("The active context is too small to preserve Jimmy's prompt, chat-template overhead, and a minimum reply.");
+    throw new Error("The active context is too small to preserve chat-template overhead and a minimum reply.");
   }
   const requested = Number(requestedTokens);
   return Math.min(Number.isFinite(requested) && requested > 0 ? requested : minimumResponseTokens, available);

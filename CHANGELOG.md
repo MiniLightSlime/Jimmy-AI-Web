@@ -1,5 +1,16 @@
 # Jimmy AI Web — Changelog
 
+## [0.4.9.patch9] - 2026-12-07
+
+### Improved
+- Remove fixed per-model output-token targets; each request now uses all context remaining after the actual prompt is tokenized and 384 tokens are reserved for chat-template overhead.
+- Keep the minimum 128-token reply safeguard and trim older conversation turns only when needed, without raising device-memory context ceilings.
+
+### Notes
+- The automatic budget is a maximum allowance, not a command to generate a long answer; models can stop naturally at their end-of-turn token.
+- Existing model sampling presets, reasoning flags, KV-cache policy, and runtime memory limits remain independent of output budgeting.
+
+
 ## [0.4.9.patch8] - 2026-12-07
 
 ### Fixed
