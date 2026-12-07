@@ -51,6 +51,12 @@ jobs:
             echo "::error::Release tag $TAG does not match Frontend/package.json base version $PACKAGE_VERSION."
             exit 1
           fi
+          DISPLAY_VERSION="v${TAG#v}"
+          if ! grep -Fq "<title>Jimmy $DISPLAY_VERSION</title>" index.html || \
+             ! grep -Fq "id=\\"app-version\\">$DISPLAY_VERSION</span>" index.html; then
+            echo "::error::The Pages app does not display $DISPLAY_VERSION. Rebuild and sync the site before packaging this release."
+            exit 1
+          fi
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
             echo "::error::Tag $TAG already exists. Choose an unused version; existing tags and releases are never overwritten."
