@@ -28,7 +28,7 @@ const MODEL_LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 // Wllama applies the GGUF chat template during completion; leave a safety
 // cushion because this estimate tokenizes role/content text, not the template.
 const PROMPT_TEMPLATE_RESERVE_TOKENS = 384;
-const MINIMUM_PROMPT_BUDGET_TOKENS = 1280;
+const MINIMUM_RESPONSE_TOKENS = 128;
 const appStartedAt = performance.now();
 const DIAGNOSTICS_STORAGE_KEY = "jimmyRuntimeDiagnosticsEnabled";
 
@@ -217,7 +217,7 @@ function getSelectedModelContextNote() {
   const context = getModelNativeContextLimit();
   const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
   const source = selectedModelMetadata?.contextLength ? "GGUF metadata" : (preset?.contextSource || "model guidance");
-  return context ? " Native context: " + context.toLocaleString() + " tokens (" + source + "). Device-memory limits may select a smaller runtime context; Jimmy preserves at least " + MINIMUM_PROMPT_BUDGET_TOKENS.toLocaleString() + " prompt tokens plus chat-template overhead when possible." : "";
+  return context ? " Native context: " + context.toLocaleString() + " tokens (" + source + "). Device-memory limits may select a smaller runtime context; Jimmy adapts the reply allowance to the actual prompt size while reserving chat-template overhead and at least " + MINIMUM_RESPONSE_TOKENS.toLocaleString() + " reply tokens." : "";
 }
 let activePerformanceConfig = null;
 let activeRuntimeBackend = null;
@@ -226,7 +226,7 @@ let wasmPreflightPromise = null;
 
 function getEffectiveResponseLimit() {
   const activeContext = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
-  return getPromptSafeResponseLimit(activeContext, generationSettings.maxTokens, { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumPromptTokens: MINIMUM_PROMPT_BUDGET_TOKENS });
+  return getPromptSafeResponseLimit(activeContext, generationSettings.maxTokens, { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumResponseTokens: MINIMUM_RESPONSE_TOKENS });
 }
 
 function hasPendingRuntimeChanges() {
@@ -245,7 +245,7 @@ function updateResponseUI() {
   const effectiveLimit = getPromptSafeResponseLimit(
     activeContext,
     generationSettings.maxTokens,
-    { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumPromptTokens: MINIMUM_PROMPT_BUDGET_TOKENS }
+    { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumResponseTokens: MINIMUM_RESPONSE_TOKENS }
   );
   const state = engine
     ? (hasPendingRuntimeChanges() ? " · restart required to apply" : " · active")
@@ -954,7 +954,8 @@ form.addEventListener("submit", async (event) => {
         tokenize: (content, options) => engine.tokenize(content, options),
         contextSize,
         responseTokens: responseTokenLimit,
-        reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS
+        reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
+        minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
       }
     );
     conversation = fittedPrompt.messages;
@@ -966,7 +967,7 @@ form.addEventListener("submit", async (event) => {
       getModelGenerationPreset(selectedModel?.name);
     const stream = await engine.createChatCompletion({
       messages: fittedPrompt.messages,
-      max_tokens: responseTokenLimit,
+      max_tokens: fittedPrompt.responseTokens,
       ...createSamplingOptions(generationSettings),
       ...(streamPreset?.chatTemplateKwargs
         ? { chat_template_kwargs: streamPreset.chatTemplateKwargs }
