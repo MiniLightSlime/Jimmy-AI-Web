@@ -26,9 +26,9 @@ async function verifyRuntimeHelpers() {
   assert(sampling.penalty_repeat === 1.17 && !("repeat_penalty" in sampling),
     "Repeat penalty is not mapped to Wllama's penalty_repeat option.");
   const words = async text => text.trim().split(/\s+/).filter(Boolean);
-  const lowMemory = buildPerformanceConfig({ responseTokens: 256, profile: "balanced", cores: 8, memory: 2, multithreadingAvailable: true });
-  const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, 1024, { reserveTokens: 384, minimumResponseTokens: 128 });
-  assert(lowMemory.config.n_ctx === 2048 && lowMemoryResponse === 1024, "Low-memory output targets must use the model allowance when it fits the context.");
+  const lowMemory = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 2, multithreadingAvailable: true });
+  const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, lowMemory.config.n_ctx, { reserveTokens: 384, minimumResponseTokens: 128 });
+  assert(lowMemory.config.n_ctx === 2048 && lowMemoryResponse === 1664, "Low-memory automatic output budgets must use all context after the template reserve.");
   const fittedSystemPrompt = await fitPromptMessages([systemPrompt, { role: "user", content: "Hello Jimmy." }], {
     tokenize: words, contextSize: lowMemory.config.n_ctx, responseTokens: lowMemoryResponse, reserveTokens: 384, minimumResponseTokens: 128
   });

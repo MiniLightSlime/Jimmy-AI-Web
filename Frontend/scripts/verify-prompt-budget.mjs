@@ -6,13 +6,13 @@ import { systemPrompt } from "../src/prompts.js";
 
 const tokenizeWords = async text => text.trim().split(/\s+/).filter(Boolean);
 const profiles = [
-  { name: "2 GB LFM target is constrained by memory", memory: 2, requested: 2048, native: 32768, expectedContext: 2048, expectedResponse: 1536 },
-  { name: "2 GB K2 target is constrained by memory", memory: 2, requested: 32768, native: 131072, expectedContext: 2048, expectedResponse: 1536 },
-  { name: "4 GB LFM target uses remaining context budget", memory: 4, requested: 2048, native: 32768, expectedContext: 3072, expectedResponse: 2048 },
-  { name: "8 GB Qwen target is constrained by runtime context", memory: 8, requested: 8192, native: 32768, expectedContext: 8192, expectedResponse: 7680 },
-  { name: "8 GB K2 target is constrained by runtime context", memory: 8, requested: 32768, native: 131072, expectedContext: 8192, expectedResponse: 7680 },
-  { name: "8 GB MiniCPM5 application default fits", memory: 8, requested: 4096, native: 131072, expectedContext: 8192, expectedResponse: 4096 },
-  { name: "OpenCoder code-generation budget fits its 4K native context", memory: 8, requested: 2048, native: 4096, expectedContext: 4096, expectedResponse: 2048 }
+  { name: "2 GB LFM uses all context remaining after the template reserve", memory: 2, native: 32768, expectedContext: 2048, expectedHeadroom: 1664 },
+  { name: "2 GB K2 uses all context remaining after the template reserve", memory: 2, native: 131072, expectedContext: 2048, expectedHeadroom: 1664 },
+  { name: "4 GB LFM uses all context remaining after the template reserve", memory: 4, native: 32768, expectedContext: 3072, expectedHeadroom: 2688 },
+  { name: "8 GB Qwen uses all context remaining after the template reserve", memory: 8, native: 32768, expectedContext: 8192, expectedHeadroom: 7808 },
+  { name: "8 GB K2 uses all context remaining after the template reserve", memory: 8, native: 131072, expectedContext: 8192, expectedHeadroom: 7808 },
+  { name: "8 GB MiniCPM5 uses all context remaining after the template reserve", memory: 8, native: 131072, expectedContext: 8192, expectedHeadroom: 7808 },
+  { name: "OpenCoder uses all context remaining after the template reserve", memory: 8, native: 4096, expectedContext: 4096, expectedHeadroom: 3712 }
 ];
 
 for (const profile of profiles) {
@@ -24,11 +24,11 @@ for (const profile of profiles) {
     modelContextLength: profile.native
   });
   assert.equal(runtime.config.n_ctx, profile.expectedContext, profile.name + " context");
-  const safeResponse = getPromptSafeResponseLimit(runtime.config.n_ctx, profile.requested, {
+  const safeResponse = getPromptSafeResponseLimit(runtime.config.n_ctx, runtime.config.n_ctx, {
     reserveTokens: 384,
     minimumResponseTokens: 128
   });
-  assert.equal(safeResponse, profile.expectedResponse, profile.name + " maximum response headroom");
+  assert.equal(safeResponse, profile.expectedHeadroom, profile.name + " automatic response headroom");
   const fitted = await fitPromptMessages([systemPrompt, { role: "user", content: "Hello Jimmy." }], {
     tokenize: tokenizeWords,
     contextSize: runtime.config.n_ctx,
@@ -38,8 +38,9 @@ for (const profile of profiles) {
   });
   assert.ok(fitted.promptTokens <= fitted.promptBudget, profile.name + " must fit Jimmy system prompt");
   assert.ok(fitted.responseTokens >= 128, profile.name + " must preserve a minimum reply");
-  assert.ok(fitted.responseTokens <= safeResponse, profile.name + " must not exceed the model/device cap");
-  console.log(profile.name + ": context " + runtime.config.n_ctx + ", maximum reply " + safeResponse + ", actual reply " + fitted.responseTokens + ", prompt " + fitted.promptTokens + "/" + fitted.promptBudget);
+  assert.equal(fitted.responseTokens, runtime.config.n_ctx - fitted.promptTokens - 384, profile.name + " must use all context left after the actual prompt and template reserve");
+  assert.equal(fitted.requestedResponseTokens, safeResponse, profile.name + " must not apply a hidden per-model output cap");
+  console.log(profile.name + ": context " + runtime.config.n_ctx + ", automatic maximum before prompt " + safeResponse + ", actual reply " + fitted.responseTokens + ", prompt " + fitted.promptTokens + "/" + fitted.promptBudget);
 }
 
 // Regression for the reported failure: a 1,423-token prompt must not be rejected
@@ -51,7 +52,7 @@ const reportedPrompt = [
 const lowMemoryPrompt = await fitPromptMessages(reportedPrompt, {
   tokenize: tokenizeWords,
   contextSize: 2048,
-  responseTokens: 1536,
+  responseTokens: 1664,
   reserveTokens: 384,
   minimumResponseTokens: 128
 });
@@ -62,7 +63,7 @@ assert.equal(lowMemoryPrompt.promptBudget, 1423);
 const eightGbPrompt = await fitPromptMessages(reportedPrompt, {
   tokenize: tokenizeWords,
   contextSize: 8192,
-  responseTokens: 7680,
+  responseTokens: 7808,
   reserveTokens: 384,
   minimumResponseTokens: 128
 });
@@ -77,7 +78,7 @@ const trimmed = await fitPromptMessages([
 ], {
   tokenize: tokenizeWords,
   contextSize: 2048,
-  responseTokens: 1536,
+  responseTokens: 1664,
   reserveTokens: 384,
   minimumResponseTokens: 128
 });
@@ -86,8 +87,13 @@ assert.ok(trimmed.trimmedMessages > 0, "Old conversation history should be trimm
 
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-assert.ok(main.includes("maxTokens: 1024"), "Unknown models must use a bounded fallback output budget");
-assert.ok(main.includes("getPromptSafeResponseLimit"), "The app must apply prompt-safe response caps");
+assert.ok(!main.includes("maxTokens") && !main.includes("maxOutputTokens"), "The app must not apply a fixed output-token target");
+assert.ok(main.includes("getPromptSafeResponseLimit"), "The app must calculate the automatic context-based reply ceiling");
+assert.ok(main.includes("automatic reply budget"), "The UI must explain automatic per-prompt output budgeting");
+const presets = await readFile(new URL("../src/model-generation-presets.js", import.meta.url), "utf8");
+assert.ok(!presets.includes("maxOutputTokens") && !presets.includes("outputTokensSource"), "Model presets must not impose output caps");
+assert.equal(getPromptSafeResponseLimit(2048, 2048, { reserveTokens: 384, minimumResponseTokens: 128 }), 1664);
+assert.throws(() => getPromptSafeResponseLimit(500, 500, { reserveTokens: 384, minimumResponseTokens: 128 }), /too small/);
 assert.ok(main.includes("minimumResponseTokens: MINIMUM_RESPONSE_TOKENS"), "The app must reserve a minimum reply and adapt to actual prompt size");
 assert.ok(main.includes("max_tokens: fittedPrompt.responseTokens"), "Generation must use the prompt-adjusted output allowance");
 assert.ok(!main.includes("MINIMUM_PROMPT_BUDGET_TOKENS"), "A fixed 1,280-token prompt reservation must not restrict every request");
@@ -96,4 +102,4 @@ assert.ok(!main.includes("responseLevel"), "Gemstone themes must not set output-
 assert.ok(html.includes('id="crystal-theme"'), "The UI must expose gemstone theme selection");
 assert.ok(!html.includes('id="response-level"'), "The old response-tier selector must be removed");
 
-console.log("Prompt-budget verification passed with prompt-aware model-specific output budgets.");
+console.log("Prompt-budget verification passed with automatic prompt-aware generation budgets for all runtime contexts.");

@@ -106,9 +106,9 @@ assert(html.includes("data-model-download-source") &&
   html.includes("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"),
   "Hugging Face and GitHub model download menus are incomplete.");
 assert(runtime.includes("The active context is too small") &&
-  runtime.includes("model output target") &&
+  runtime.includes("automatic reply budget") &&
   runtime.includes("maximum reply headroom"),
-  "The published bundle must include model-specific output targets and prompt-safe reply limits.");
+  "The published bundle must include automatic prompt-aware reply budgeting and context safety.");
 assert(runtime.includes("document.createTextNode") &&
   runtime.includes("code-block-toolbar"),
   "Assistant Markdown and safe code-block rendering are missing.");

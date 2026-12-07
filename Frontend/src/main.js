@@ -184,7 +184,7 @@ function clampNumber(value, minimum, maximum, fallback) {
   return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
 }
 function readGenerationSettings() {
-  const defaults = { temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05, maxTokens: 1024 };
+  const defaults = { temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05 };
   try {
     const saved = JSON.parse(localStorage.getItem(GENERATION_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
@@ -192,8 +192,7 @@ function readGenerationSettings() {
       temperature: clampNumber(saved.temperature, 0, 2, defaults.temperature),
       topK: clampInteger(saved.topK, 1, 100, defaults.topK),
       topP: clampNumber(saved.topP, 0.05, 1, defaults.topP),
-      repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty),
-      maxTokens: clampInteger(saved.maxTokens, 128, 65536, defaults.maxTokens)
+      repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty)
     };
   } catch { return defaults; }
 }
@@ -226,7 +225,7 @@ let wasmPreflightPromise = null;
 
 function getEffectiveResponseLimit() {
   const activeContext = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
-  return getPromptSafeResponseLimit(activeContext, generationSettings.maxTokens, { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumResponseTokens: MINIMUM_RESPONSE_TOKENS });
+  return getPromptSafeResponseLimit(activeContext, activeContext, { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumResponseTokens: MINIMUM_RESPONSE_TOKENS });
 }
 
 function hasPendingRuntimeChanges() {
@@ -244,7 +243,7 @@ function updateResponseUI() {
   const activeContext = activePerformanceConfig?.n_ctx ?? selected.n_ctx;
   const effectiveLimit = getPromptSafeResponseLimit(
     activeContext,
-    generationSettings.maxTokens,
+    activeContext,
     { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumResponseTokens: MINIMUM_RESPONSE_TOKENS }
   );
   const state = engine
@@ -252,8 +251,8 @@ function updateResponseUI() {
     : " · used on next load";
   responseNote.hidden = false;
   responseNote.textContent = "Context " + activeContext.toLocaleString() +
-    " · model output target " + generationSettings.maxTokens.toLocaleString() +
-    " · maximum reply headroom " + effectiveLimit.toLocaleString() + " tokens before prompt adjustment" + state + ".";
+    " · automatic reply budget · maximum reply headroom " + effectiveLimit.toLocaleString() +
+    " tokens before prompt adjustment (384-token chat-template reserve; at least 128 reply tokens)" + state + ".";
 }
 function savePerformanceSettings() {
   try {
@@ -309,7 +308,7 @@ function updatePerformanceUI() {
     ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
     : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
   const limits = selected.memoryLimits;
-  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Jimmy uses an 8-bit Q8_0 key/value cache with Flash Attention enabled, which uses roughly half the KV-cache memory of F16 with a small precision trade-off. This reduces KV-cache memory only; model weights, WebAssembly, and other runtime buffers still occupy RAM. The existing context and batch safety ceilings are unchanged. Gemstone choices now change appearance only. Each supported model supplies its own output target, context, and sampling preset; device-memory safety limits can reduce the effective context and reply length. GPU acceleration is configured separately.`;
+  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Jimmy uses an 8-bit Q8_0 key/value cache with Flash Attention enabled, which uses roughly half the KV-cache memory of F16 with a small precision trade-off. This reduces KV-cache memory only; model weights, WebAssembly, and other runtime buffers still occupy RAM. The existing context and batch safety ceilings are unchanged. Gemstone choices now change appearance only. Each supported model supplies its sampling preset and native context. Reply length is automatically calculated from the tokenized prompt and remaining runtime context; device-memory safety limits can reduce that allowance. GPU acceleration is configured separately.`;
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -328,8 +327,7 @@ function updateGenerationControls() {
   generationSummary.textContent = "Next reply: temperature " + generationSettings.temperature.toFixed(1) +
     ", top-k " + generationSettings.topK + ", top-p " + generationSettings.topP.toFixed(2) +
     ", repeat penalty " + generationSettings.repeatPenalty.toFixed(2) +
-    ", model output target " + generationSettings.maxTokens.toLocaleString() +
-    " tokens; maximum reply headroom before prompt adjustment " + getEffectiveResponseLimit().toLocaleString() + ".";
+    ", automatic reply budget up to " + getEffectiveResponseLimit().toLocaleString() + " tokens before prompt adjustment.";
 }
 function saveGenerationSettings() {
   try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettings)); } catch {}
@@ -344,8 +342,7 @@ function applyModelGenerationPreset(modelFile) {
       temperature: 0.7,
       topK: 40,
       topP: 0.9,
-      repeatPenalty: 1.05,
-      maxTokens: 1024
+      repeatPenalty: 1.05
     };
     saveGenerationSettings();
     updateGenerationControls();
@@ -356,21 +353,16 @@ function applyModelGenerationPreset(modelFile) {
 
   generationSettings = {
     ...generationSettings,
-    ...preset.settings,
-    maxTokens: preset.maxOutputTokens
+    ...preset.settings
   };
   saveGenerationSettings();
   updateGenerationControls();
   const templateNote = preset.chatTemplateKwargs ? " Its reasoning mode is also configured automatically." : "";
-  const outputNote = preset.outputTokensSource
-    ? " Model output target: " + preset.maxOutputTokens.toLocaleString() + " tokens (" + preset.outputTokensSource + ")."
-    : "";
-  generationPresetNote.textContent = "Automatically applied " + preset.label + " settings from " + preset.source + "." +
-    outputNote + " Device-memory limits may reduce the effective context and reply length." +
+  generationPresetNote.textContent = "Automatically applied " + preset.label + " sampling and context settings from " + preset.source + "." +
+    " Reply length is calculated from the tokenized prompt and remaining runtime context, with 384 tokens reserved for chat-template overhead and at least 128 tokens kept for a reply." +
     " Sampling controls remain adjustable." + templateNote;
   addDiagnostic("Generation preset applied", preset.label, {
     ...preset.settings,
-    maxOutputTokens: preset.maxOutputTokens,
     contextLength: preset.contextLength
   });
   return true;
@@ -433,7 +425,7 @@ const SAFE_DIAGNOSTIC_KEYS = new Set([
   "classicBlobWorkerAvailable", "jsPIAvailable", "relaxedSIMDAvailable",
   "architecture", "contextLength", "metadataTruncated", "profile",
   "requestedCpuThreads", "runtimeConfig", "n_ctx", "n_batch", "n_ubatch", "n_threads",
-  "temperature", "topK", "topP", "repeatPenalty", "maxOutputTokens",
+  "temperature", "topK", "topP", "repeatPenalty",
   "cache_type_k", "cache_type_v", "flash_attn"
 ]);
 

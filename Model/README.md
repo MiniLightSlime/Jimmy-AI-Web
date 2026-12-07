@@ -103,22 +103,22 @@ The menu order is smallest to largest by approximate Q4 file size.
 - [Hugging Face download](https://huggingface.co/mradermacher/OpenCoder-1.5B-Instruct-GGUF/resolve/2cf0715e00e81df32ee6c7ed57736e579f7c1f70/OpenCoder-1.5B-Instruct.Q4_K_M.gguf?download=true)
 - [GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/OpenCoder-1.5B-Instruct.Q4_K_M.gguf)
 
-Jimmy reads GGUF metadata for model identity and native context length, then applies the matched model's sampling and output-token preset before configuring the runtime. Runtime context is based on the model's native context and reduced as needed by the resource profile and device-memory ceilings. The filename is used as a fallback if metadata is unavailable.
+Jimmy reads GGUF metadata for model identity and native context length, then applies the matched model's sampling preset before configuring the runtime. Runtime context is based on the model's native context and reduced as needed by the resource profile and device-memory ceilings. For every request, the reply budget is calculated from the active runtime context after tokenizing the prompt and reserving chat-template overhead. The filename is used as a fallback if metadata is unavailable.
 
 ## Recommended generation settings
 
-Before runtime configuration, Jimmy automatically applies each supported model's sampling settings, native context, and output-token target. Model-specific chat-template arguments are also passed to Wllama when required. Users can still adjust the sampling controls manually; the output target is automatic.
+Before runtime configuration, Jimmy automatically applies each supported model's sampling settings and native context. Model-specific chat-template arguments are also passed to Wllama when required. Users can still adjust the sampling controls manually; output length is determined automatically for each prompt from the remaining runtime context.
 
-| Model | Output target | Temperature | Top-k | Top-p | Repeat penalty | Chat-template setting |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| LFM2.5-350M QAD | 2,048 | 0.1 | 50 | 1.0 | 1.05 | — |
-| Qwen2.5-Coder-0.5B-Instruct | 8,192 | 0.7 | 20 | 0.8 | 1.05 | — |
-| K2-Horizon-0.9B | 32,768 | 0.6 | 40 | 0.95 | 1.0 | reasoning_effort=high |
-| MiniCPM5-1B Think | 4,096* | 0.9 | 40 | 0.95 | 1.0 | enable_thinking=true |
-| LFM2.5-1.2B-Instruct | 2,048 | 0.1 | 50 | 1.0 | 1.05 | — |
-| OpenCoder-1.5B-Instruct | 2,048 | 0.0 | 1 | 1.0 | 1.0 | — |
+| Model | Temperature | Top-k | Top-p | Repeat penalty | Chat-template setting |
+| --- | ---: | ---: | ---: | ---: | --- |
+| LFM2.5-350M QAD | 0.1 | 50 | 1.0 | 1.05 | — |
+| Qwen2.5-Coder-0.5B-Instruct | 0.7 | 20 | 0.8 | 1.05 | — |
+| K2-Horizon-0.9B | 0.6 | 40 | 0.95 | 1.0 | reasoning_effort=high |
+| MiniCPM5-1B Think | 0.9 | 40 | 0.95 | 1.0 | enable_thinking=true |
+| LFM2.5-1.2B-Instruct | 0.1 | 50 | 1.0 | 1.05 | — |
+| OpenCoder-1.5B-Instruct | 0.0 | 1 | 1.0 | 1.0 | — |
 
-Liquid AI publishes temperature 0.1, top-k 50, and repetition penalty 1.05 for both LFM2.5 models; top-p is left at 1.0 because the model card does not specify a top-p filter. Liquid AI's LFM2.5 examples use 256–512 new tokens depending on the example, and OpenCoder's example uses 512; these are demonstration values, not published hard maximums. Jimmy uses a 2,048-token application target for the LFM and OpenCoder models. Qwen's generation configuration specifies temperature 0.7, top-k 20, top-p 0.8, and repetition penalty 1.05; its 8K output target follows the Qwen2.5 model-family generation guidance. OpenCoder's official inference example uses greedy decoding (do_sample=false); Jimmy represents greedy decoding in llama.cpp/Wllama with temperature 0, top-k 1, and neutral top-p/repetition values. Its model-card example uses 512 new tokens, but Jimmy's 2,048-token application budget is intended to permit longer code responses. K2-Horizon's 32K output target follows its explicit best-practice recommendation. MiniCPM5 does not publish a fixed output ceiling, so 4,096 tokens is Jimmy's application default. K2-Horizon and MiniCPM5 sampling values follow their published reasoning recommendations; top-k 40 and repeat penalty 1.0 are neutral runtime values where the model cards do not specify alternatives.
+Liquid AI publishes temperature 0.1, top-k 50, and repetition penalty 1.05 for both LFM2.5 models; top-p is left at 1.0 because the model card does not specify a top-p filter. Liquid AI's LFM2.5 examples use 256–512 new tokens depending on the example, and OpenCoder's example uses 512; these are demonstrations, not published hard maximums. Qwen's generation configuration specifies temperature 0.7, top-k 20, top-p 0.8, and repetition penalty 1.05. OpenCoder's official inference example uses greedy decoding (do_sample=false); Jimmy represents greedy decoding in llama.cpp/Wllama with temperature 0, top-k 1, and neutral top-p/repetition values. K2-Horizon's best-practice recommendation is at least 32K output tokens, but this is not a fixed application limit. MiniCPM5 does not publish a fixed output ceiling. These upstream output examples and recommendations do not constrain Jimmy: each response receives the context space remaining after tokenizing the prompt and reserving 384 tokens for chat-template overhead, while preserving at least 128 tokens for a reply. K2-Horizon and MiniCPM5 sampling values follow their published reasoning recommendations; top-k 40 and repeat penalty 1.0 are neutral runtime values where the model cards do not specify alternatives.
 
 Wllama supports per-request `chat_template_kwargs`, and Jimmy enables Wllama's reasoning parser at model load so reasoning tokens are separated from final-answer output. Jimmy passes K2-Horizon's high reasoning effort and MiniCPM5's Think-mode flag on each generation request. The models' full published context lengths are not the same as Jimmy's runtime allocation.
 
@@ -146,7 +146,7 @@ Automatic verification is intentionally deferred: the browser's built-in Web Cry
 
 - File size is not the same as runtime memory use. WebAssembly, context, prompt buffers, and the KV cache require additional memory.
 - K2-Horizon and MiniCPM5 are approximately 666 MB and 688 MB respectively. They are smaller than OpenCoder-1.5B, but they can still exceed the available memory on some Chromebooks. Test one model at a time and close other heavy tabs first.
-- K2-Horizon supports a 128K native context and recommends at least 32,768 output tokens. Jimmy requests that model-specific output target, but device-memory limits cap maximum reply headroom at 1,536, 2,560, or 7,680 tokens for the representative memory classes. The actual allowance is then reduced dynamically according to the current prompt length, rather than reserving the entire maximum reply before checking the prompt. A Chromebook may therefore still truncate K2's reasoning before its final answer, so published benchmark scores should not be expected from this browser configuration.
+- K2-Horizon supports a 128K native context and recommends at least 32,768 output tokens. Jimmy does not enforce a separate K2 output target: device-memory limits cap maximum reply headroom at 1,664, 2,688, or 7,808 tokens before prompt accounting for the representative memory classes. The actual allowance is reduced by the current prompt's token count, with 384 tokens reserved for chat-template overhead and at least 128 reply tokens preserved. A Chromebook may therefore still truncate K2's reasoning before its final answer, so published benchmark scores should not be expected from this browser configuration.
 - MiniCPM5 supports Think and No-Think modes. Jimmy currently selects Think mode automatically for this model; there is no separate UI toggle yet.
 - All resource profiles apply context, batch, microbatch, and worker ceilings based on the browser's approximate device-memory estimate. Unknown estimates use conservative defaults; large model files on lower-memory devices receive stricter limits and a warning. Browser multi-threading requires cross-origin isolation and `SharedArrayBuffer`.
 - WebGPU availability does not guarantee that model layers are actually offloaded. The app provides an explicit CPU-only option for comparison.

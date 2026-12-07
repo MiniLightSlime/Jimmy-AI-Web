@@ -71,7 +71,7 @@ assert(html.includes("Checking WebAssembly builds") && html.includes("Reusing ca
   "Cached compatibility-aware preflight is missing.");
 // The standalone browser smoke test verifies the actual Blob Worker; minified local variable names are not asserted.
 assert(html.includes("classic-worker-ok"), "Classic Blob Worker test payload is missing.");
-assert(html.includes("model output target") && html.includes("maximum reply headroom"), "Model-specific output sizing is missing from the standalone build.");
+assert(html.includes("automatic reply budget") && html.includes("maximum reply headroom"), "Automatic prompt-aware output sizing is missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration"'), "GPU acceleration toggle is missing from the standalone build.");
 assert(html.includes("WebGPU is optional and disabled by default") &&
   html.includes("integrated GPUs can be slower than CPU inference") &&
