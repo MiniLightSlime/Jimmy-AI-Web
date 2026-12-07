@@ -1030,106 +1030,293 @@ modelPicker.addEventListener("change", async () => {
   changeModelButton.disabled = isLoadingModel || runtimeCleanupFailed;
 });
 
-form.addEventListener("submit", async (event) => {
+
+function getWorkspaceUI(mode) {
+  if (mode === "coding") return {
+    form: codingForm, input: codingInput, messages: codingMessagesElement,
+    sendButton: codingSendButton, stopButton: codingStopButton,
+    clearButton: codingClearButton, scroll: codingScroll, systemPrompt: codingSystemPrompt
+  };
+  return {
+    form, input, messages: messagesElement,
+    sendButton, stopButton, clearButton, scroll: conversationScroll, systemPrompt
+  };
+}
+function getWorkspaceConversation(mode) {
+  return mode === "coding" ? codingConversation : conversation;
+}
+function setWorkspaceConversation(mode, next) {
+  if (mode === "coding") codingConversation = next;
+  else conversation = next;
+}
+function setActiveWorkspace(mode) {
+  const coding = mode === "coding";
+  chatWorkspacePanel.hidden = coding;
+  codingWorkspacePanel.hidden = !coding;
+  chatTabButton.setAttribute("aria-selected", String(!coding));
+  codingTabButton.setAttribute("aria-selected", String(coding));
+  chatTabButton.tabIndex = coding ? -1 : 0;
+  codingTabButton.tabIndex = coding ? 0 : -1;
+}
+chatTabButton.addEventListener("click", () => setActiveWorkspace("chat"));
+codingTabButton.addEventListener("click", () => setActiveWorkspace("coding"));
+for (const tab of [chatTabButton, codingTabButton]) {
+  tab.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = tab === chatTabButton ? codingTabButton : chatTabButton;
+    next.focus();
+    next.click();
+  });
+}
+
+async function countTextTokens(text) {
+  try {
+    const tokenIds = await engine.tokenize(text, { addSpecial: false });
+    return Array.isArray(tokenIds) ? tokenIds.length : null;
+  } catch {
+    return null;
+  }
+}
+function isLengthFinishReason(reason) {
+  return ["length", "max_tokens", "max_output_tokens"].includes(String(reason || "").toLowerCase());
+}
+function createTokenStats(contextSize) {
+  return {
+    contextSize: contextSize,
+    promptTokens: 0,
+    outputAllowance: 0,
+    generatedTokens: 0,
+    generatedTokensKnown: true,
+    reasoningTokens: 0,
+    reasoningTokensReported: false,
+    finishReason: "not_reported",
+    attempts: 0,
+    continuations: 0,
+    truncated: false,
+    continuationFailed: false
+  };
+}
+function addRequestTokenStats(stats, request) {
+  stats.promptTokens += request.fittedPrompt.promptTokens;
+  stats.outputAllowance += request.fittedPrompt.responseTokens;
+  if (Number.isFinite(request.generatedTokens)) stats.generatedTokens += request.generatedTokens;
+  else stats.generatedTokensKnown = false;
+  const reasoning = request.streamResult.usage && request.streamResult.usage.reasoningTokens;
+  if (Number.isFinite(reasoning)) {
+    stats.reasoningTokens += reasoning;
+    stats.reasoningTokensReported = true;
+  }
+  stats.finishReason = request.streamResult.finishReason || "not_reported";
+  stats.attempts += 1;
+}
+function mergeTokenStats(target, source) {
+  target.contextSize = Math.max(target.contextSize || 0, source.contextSize || 0);
+  target.promptTokens += source.promptTokens;
+  target.outputAllowance += source.outputAllowance;
+  target.generatedTokens += source.generatedTokens;
+  target.generatedTokensKnown = target.generatedTokensKnown && source.generatedTokensKnown;
+  if (source.reasoningTokensReported) {
+    target.reasoningTokens += source.reasoningTokens;
+    target.reasoningTokensReported = true;
+  }
+  target.attempts += source.attempts;
+  target.continuations += source.continuations;
+  target.finishReason = source.finishReason || target.finishReason;
+  target.truncated = target.truncated || source.truncated;
+  target.continuationFailed = target.continuationFailed || source.continuationFailed;
+}
+async function requestGeneration(messages, mode, signal, onChunk, onStreamReady) {
+  const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
+    ? activePerformanceConfig.n_ctx
+    : getPerformanceConfig().config.n_ctx;
+  const fittedPrompt = await fitPromptMessages(messages, {
+    tokenize: (content, options) => engine.tokenize(content, options),
+    contextSize: contextSize,
+    responseTokens: getEffectiveResponseLimit(),
+    reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
+    minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
+  });
+  const samplingSettings = mode === "coding"
+    ? { ...generationSettings, temperature: codingSettings.temperature }
+    : generationSettings;
+  const templateKwargs = getSelectedModelChatTemplateKwargs();
+  const stream = await engine.createChatCompletion({
+    messages: fittedPrompt.messages,
+    max_tokens: fittedPrompt.responseTokens,
+    ...createSamplingOptions(samplingSettings),
+    ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
+    abortSignal: signal,
+    stream: true
+  });
+  if (onStreamReady) onStreamReady();
+  const streamResult = await collectChatStream(stream, { signal, onChunk: onChunk });
+  const generatedTokens = Number.isFinite(streamResult.usage && streamResult.usage.completionTokens)
+    ? streamResult.usage.completionTokens
+    : await countTextTokens(streamResult.reply);
+  return { fittedPrompt, streamResult, generatedTokens, contextSize };
+}
+async function generateWithContinuations(options) {
+  const mode = options.mode;
+  const signal = options.signal;
+  const maxContinuations = options.maxContinuations || 0;
+  const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
+    ? activePerformanceConfig.n_ctx
+    : getPerformanceConfig().config.n_ctx;
+  const stats = createTokenStats(contextSize);
+  let reply = "";
+  let currentMessages = options.messages;
+  for (let attempt = 0; attempt <= maxContinuations; attempt++) {
+    let request;
+    try {
+      request = await requestGeneration(currentMessages, mode, signal, options.onChunk, options.onStreamReady);
+    } catch (error) {
+      if (attempt > 0 && reply) {
+        stats.continuationFailed = true;
+        stats.truncated = true;
+        break;
+      }
+      throw error;
+    }
+    reply += request.streamResult.reply;
+    addRequestTokenStats(stats, request);
+    if (signal.aborted || request.streamResult.stopped) break;
+    if (!isLengthFinishReason(request.streamResult.finishReason)) break;
+    if (attempt === maxContinuations) {
+      stats.truncated = true;
+      break;
+    }
+    stats.continuations += 1;
+    const continuationPrompt =
+      "Original request:\n" + (options.originalRequest || "") +
+      "\n\nThe previous response reached the output token limit. Continue exactly where it stopped. Do not repeat earlier text, restart, or change the requested task. Preserve code fences and formatting.\n\nPrevious partial response:\n" +
+      reply + "\n\nContinue now with only the remaining response.";
+    currentMessages = [mode === "coding" ? codingSystemPrompt : systemPrompt, { role: "user", content: continuationPrompt }];
+  }
+  if (isLengthFinishReason(stats.finishReason)) stats.truncated = true;
+  return { reply: reply, stats: stats };
+}
+function looksLikeCode(text) {
+  return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
+    /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export)\b|<div\b)/i.test(text);
+}
+async function reviewCodingOutput(originalRequest, generatedReply, signal) {
+  const reviewPrompt =
+    "Original user request:\n" + originalRequest +
+    "\n\nGenerated response to review:\n" + generatedReply +
+    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
+  return generateWithContinuations({
+    messages: [codingSystemPrompt, { role: "user", content: reviewPrompt }],
+    mode: "coding",
+    signal: signal,
+    onChunk: () => {},
+    maxContinuations: codingSettings.autoContinue ? 1 : 0,
+    originalRequest: originalRequest
+  });
+}
+async function submitWorkspaceMessage(event, mode) {
   event.preventDefault();
-  const text = input.value.trim();
+  const ui = getWorkspaceUI(mode);
+  const text = ui.input.value.trim();
   if (!text || !engine || isGenerating) return;
 
-  addMessage(text, "user");
-  input.value = "";
+  addMessage(text, "user", ui.messages, ui.scroll);
+  ui.input.value = "";
   isGenerating = true;
+  activeGenerationUI = ui;
   const generationController = new AbortController();
   activeGenerationController = generationController;
-  sendButton.hidden = true;
-  stopButton.hidden = false;
-  stopButton.disabled = false;
-  stopButton.textContent = "Stop";
-  sendButton.disabled = true;
-  clearButton.disabled = true;
-  sendButton.textContent = "Thinking…";
+  ui.sendButton.hidden = true;
+  ui.stopButton.hidden = false;
+  ui.stopButton.disabled = false;
+  ui.stopButton.textContent = "Stop";
+  ui.sendButton.disabled = true;
+  ui.clearButton.disabled = true;
+  const otherUI = getWorkspaceUI(mode === "coding" ? "chat" : "coding");
+  otherUI.sendButton.disabled = true;
+  otherUI.input.disabled = true;
+  otherUI.clearButton.disabled = true;
 
-  const output = addMessage("Thinking…", "thinking");
-  conversation.push({ role: "user", content: text });
-
+  const output = addMessage("Thinking…", "thinking", ui.messages, ui.scroll);
+  const workspaceConversation = getWorkspaceConversation(mode);
+  workspaceConversation.push({ role: "user", content: text });
   const generationStartedAt = runtimeDiagnosticsEnabled ? performance.now() : 0;
   let streamReadyAt = null;
   let firstTokenAt = null;
   let streamedChunks = 0;
   let reply = "";
+  let tokenStats = createTokenStats(activePerformanceConfig ? activePerformanceConfig.n_ctx : 0);
+  let reviewCompleted = false;
+  let reviewUnavailable = false;
   const streamFadeDurationMs = 135;
   const streamBatcher = createStreamBatcher({
-    onBatch: text => {
+    onBatch: batchText => {
       const batch = document.createElement("span");
       batch.className = "message-text-batch";
-      batch.textContent = text;
+      batch.textContent = batchText;
       output.append(batch);
-      conversationScroll.scrollToBottom("auto");
+      ui.scroll.scrollToBottom("auto");
     }
   });
 
   try {
-    setStatus("Jimmy is thinking…", "loading");
-    const recentMessages = conversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-    if (recentMessages[0]?.role === "assistant") recentMessages.shift();
-
-    const responseTokenLimit = getEffectiveResponseLimit();
-    const contextSize = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
-    const fittedPrompt = await fitPromptMessages(
-      [systemPrompt, ...recentMessages],
-      {
-        tokenize: (content, options) => engine.tokenize(content, options),
-        contextSize,
-        responseTokens: responseTokenLimit,
-        reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
-        minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
-      }
-    );
-    conversation = fittedPrompt.messages;
-    if (generationController.signal.aborted) {
-      throw new DOMException("The generation was stopped.", "AbortError");
-    }
-
-    const streamPreset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
-      getModelGenerationPreset(selectedModel?.name);
-    const stream = await engine.createChatCompletion({
-      messages: fittedPrompt.messages,
-      max_tokens: fittedPrompt.responseTokens,
-      ...createSamplingOptions(generationSettings),
-      ...(streamPreset?.chatTemplateKwargs
-        ? { chat_template_kwargs: streamPreset.chatTemplateKwargs }
-        : {}),
-      abortSignal: generationController.signal,
-      stream: true
-    });
-    if (runtimeDiagnosticsEnabled) streamReadyAt = performance.now();
-
-    const streamResult = await collectChatStream(stream, {
+    setStatus(mode === "coding" ? "Jimmy is writing code…" : "Jimmy is thinking…", "loading");
+    const recentMessages = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+    if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
+    const generation = await generateWithContinuations({
+      messages: [ui.systemPrompt, ...recentMessages],
+      mode: mode,
       signal: generationController.signal,
+      onStreamReady: () => {
+        if (runtimeDiagnosticsEnabled && streamReadyAt === null) streamReadyAt = performance.now();
+      },
       onChunk: piece => {
         if (runtimeDiagnosticsEnabled && firstTokenAt === null) firstTokenAt = performance.now();
         if (runtimeDiagnosticsEnabled) streamedChunks += 1;
         if (output.classList.contains("message--thinking")) {
           output.className = "message message--assistant";
           output.replaceChildren();
-          setStatus("Jimmy is replying…", "loading");
+          setStatus(mode === "coding" ? "Jimmy is generating code…" : "Jimmy is replying…", "loading");
         }
         streamBatcher.push(piece);
-      }
+      },
+      maxContinuations: mode === "coding" && codingSettings.autoContinue ? 2 : 0,
+      originalRequest: text
     });
-    reply = streamResult.reply;
+    reply = generation.reply;
+    tokenStats = generation.stats;
     streamBatcher.flush();
-    if (streamResult.stopped || generationController.signal.aborted) {
-      throw new DOMException("The generation was stopped.", "AbortError");
+    if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+    if (!reply.trim()) throw new Error("The model returned an empty response.");
+
+    if (mode === "coding" && codingSettings.autoReview && looksLikeCode(reply)) {
+      const originalReply = reply;
+      output.className = "message message--thinking";
+      output.textContent = "Reviewing generated code with the local model…";
+      setStatus("Jimmy is reviewing the code…", "loading");
+      try {
+        const review = await reviewCodingOutput(text, originalReply, generationController.signal);
+        mergeTokenStats(tokenStats, review.stats);
+        if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+        if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
+          reply = review.reply;
+          reviewCompleted = true;
+        } else {
+          reviewUnavailable = true;
+          reply = originalReply;
+        }
+      } catch (error) {
+        if (generationController.signal.aborted || error.name === "AbortError") throw error;
+        reviewUnavailable = true;
+        reply = originalReply;
+      }
     }
-    if (generationController.signal.aborted) {
-      throw new DOMException("The generation was stopped.", "AbortError");
-    }
+
+    if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
     if (reply && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       await new Promise(resolve => window.setTimeout(resolve, streamFadeDurationMs));
     }
-    if (generationController.signal.aborted) {
-      throw new DOMException("The generation was stopped.", "AbortError");
-    }
+    if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
     const completedReply = reply.trim();
     if (!completedReply) throw new Error("The model returned an empty response.");
 
@@ -1137,37 +1324,57 @@ form.addEventListener("submit", async (event) => {
       const generationFinishedAt = performance.now();
       const words = completedReply.split(/\s+/).filter(Boolean).length;
       const generationMs = firstTokenAt === null ? 0 : generationFinishedAt - firstTokenAt;
+      const diagnosticTokens = {
+        contextSize: tokenStats.contextSize,
+        promptTokens: tokenStats.promptTokens,
+        outputAllowance: tokenStats.outputAllowance,
+        generatedTokens: tokenStats.generatedTokensKnown ? tokenStats.generatedTokens : null,
+        reasoningTokens: tokenStats.reasoningTokensReported ? tokenStats.reasoningTokens : null,
+        finishReason: tokenStats.finishReason,
+        attempts: tokenStats.attempts,
+        continuations: tokenStats.continuations
+      };
       renderRuntimeDiagnostics({
         backend: activeRuntimeBackend || "unknown",
-        streamSetupMs: (streamReadyAt ?? generationFinishedAt) - generationStartedAt,
+        streamSetupMs: (streamReadyAt === null ? generationFinishedAt : streamReadyAt) - generationStartedAt,
         firstTokenMs: firstTokenAt === null ? generationFinishedAt - generationStartedAt : firstTokenAt - generationStartedAt,
-        generationMs,
+        generationMs: generationMs,
         totalMs: generationFinishedAt - generationStartedAt,
-        words,
+        words: words,
         characters: completedReply.length,
         chunks: streamedChunks,
-        wordsPerSecond: generationMs > 0 ? words / (generationMs / 1000) : 0
+        wordsPerSecond: generationMs > 0 ? words / (generationMs / 1000) : 0,
+        tokens: diagnosticTokens
       });
+      addDiagnostic("Generation token usage", diagnosticTokens);
     }
 
-    conversation.push({ role: "assistant", content: completedReply });
-    // Keep the in-memory transcript bounded as well as the prompt sent to Wllama.
-    // This matters on memory-constrained devices during long chats.
-    const recentHistory = conversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-    if (recentHistory[0]?.role === "assistant") recentHistory.shift();
-    conversation = [systemPrompt, ...recentHistory];
+    workspaceConversation.push({ role: "assistant", content: completedReply });
+    const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+    if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
+    setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
     output.className = "message message--assistant";
     renderAssistantMarkdown(output, completedReply);
-    conversationScroll.scrollToBottom("auto");
+    if (reviewCompleted || reviewUnavailable || tokenStats.truncated) {
+      const note = document.createElement("span");
+      note.className = "message-stopped-note";
+      note.textContent = reviewCompleted
+        ? "AI self-review completed. The code was not executed or tested."
+        : reviewUnavailable
+          ? "AI self-review could not be completed; the original generated response was kept."
+          : "The response reached its output limit and may be incomplete.";
+      output.append(note);
+    }
+    ui.scroll.scrollToBottom("auto");
     setStatus("Local model ready", "connected");
   } catch (error) {
-    if (generationController.signal.aborted || error?.name === "AbortError") {
+    if (generationController.signal.aborted || error.name === "AbortError") {
       const partialReply = reply.trim();
       if (partialReply) {
-        conversation.push({ role: "assistant", content: partialReply });
-        const recentHistory = conversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-        if (recentHistory[0]?.role === "assistant") recentHistory.shift();
-        conversation = [systemPrompt, ...recentHistory];
+        workspaceConversation.push({ role: "assistant", content: partialReply });
+        const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+        if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
+        setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
         output.className = "message message--assistant";
         renderAssistantMarkdown(output, partialReply);
         const stoppedNote = document.createElement("span");
@@ -1180,28 +1387,41 @@ form.addEventListener("submit", async (event) => {
       addDiagnostic("Generation", "Stopped by user");
       setStatus("Generation stopped", "connected");
     } else {
-      conversation.pop();
+      workspaceConversation.pop();
+      setWorkspaceConversation(mode, workspaceConversation);
       output.remove();
-      addMessage(`Generation failed: ${error.message || error}`, "error");
+      addMessage("Generation failed: " + (error.message || error), "error", ui.messages, ui.scroll);
       setStatus(engine ? "Local model ready · generation error" : "Model unavailable", engine ? "connected" : "offline");
     }
   } finally {
     streamBatcher.clear();
     if (activeGenerationController === generationController) activeGenerationController = null;
+    activeGenerationUI = null;
     isGenerating = false;
-    stopButton.hidden = true;
-    stopButton.disabled = true;
-    stopButton.textContent = "Stop";
-    sendButton.hidden = false;
-    sendButton.disabled = !engine;
-    clearButton.disabled = false;
+    for (const workspace of [getWorkspaceUI("chat"), getWorkspaceUI("coding")]) {
+      workspace.sendButton.hidden = false;
+      workspace.stopButton.hidden = true;
+      workspace.stopButton.disabled = true;
+      workspace.stopButton.textContent = "Stop";
+      workspace.input.disabled = !engine;
+      workspace.sendButton.disabled = !engine;
+      workspace.clearButton.disabled = false;
+    }
     updatePerformanceUI();
-    sendButton.textContent = "Send";
-    input.focus();
+    ui.input.focus();
+  }
+}
+form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
+codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
+codingInput.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    codingForm.requestSubmit();
   }
 });
 
 stopButton.addEventListener("click", stopGeneration);
+codingStopButton.addEventListener("click", stopGeneration);
 loadButton.addEventListener("click", loadModel);
 changeModelButton.addEventListener("click", () => {
   if (isLoadingModel || isGenerating || runtimeCleanupFailed) return;
