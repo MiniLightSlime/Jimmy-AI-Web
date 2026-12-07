@@ -13,7 +13,7 @@ Jimmy now applies each supported model's own generation preset **before** config
 | LFM2.5-1.2B-Instruct | 32,768 tokens | 2,048 tokens | Temperature 0.1, top-k 50, top-p 1.0, repetition penalty 1.05 |
 | OpenCoder-1.5B-Instruct | 4,096 tokens | 2,048 tokens | Greedy decoding: temperature 0, top-k 1, top-p 1.0, repetition penalty 1.0 |
 
-*MiniCPM5's model card does not prescribe a fixed maximum output length; 4,096 is Jimmy's default output budget for this model, not an upstream hard limit. The LFM and OpenCoder model-card examples use 512 new tokens, but those are examples rather than maximums; Jimmy uses a 2,048-token application budget to allow longer code responses. Qwen's 8K output target follows the Qwen2.5 model-family generation-length guidance. K2-Horizon's 32K target follows its explicit best-practice recommendation.
+*MiniCPM5's model card does not prescribe a fixed maximum output length; 4,096 is Jimmy's default output budget for this model, not an upstream hard limit. Liquid AI's LFM2.5 examples use 256–512 new tokens depending on the example, and OpenCoder's example uses 512; these are demonstration values, not published hard maximums. Jimmy uses a 2,048-token application target for the LFM and OpenCoder models. Qwen's 8K output target follows the Qwen2.5 model-family generation-length guidance. K2-Horizon's 32K target follows its explicit best-practice recommendation.
 
 Sources:
 - [Liquid AI LFM2.5-350M model card](https://huggingface.co/LiquidAI/LFM2.5-350M)
