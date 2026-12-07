@@ -4,8 +4,8 @@ import { loadModelWithFallback } from "./model-loader.js";
 import { fitPromptMessages, getPromptSafeResponseLimit } from "./prompt-budget.js";
 import { createConversationScrollController } from "./conversation-scroll.js";
 import { createSamplingOptions } from "./sampling-options.js";
-import { getModelGenerationPreset } from "./model-generation-presets.js";
-import { systemPrompt } from "./prompts.js";
+import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
+import { codingSystemPrompt, systemPrompt } from "./prompts.js";
 import { buildPerformanceConfig, getModelMemoryWarning } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream } from "./stream-reader.js";
@@ -43,8 +43,10 @@ function readDiagnosticsPreference() {
 const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message-input");
 const messagesElement = document.querySelector("#messages");
-const conversationElement = document.querySelector(".conversation");
+const conversationElement = document.querySelector("#chat-workspace .conversation");
 const conversationScroll = createConversationScrollController(conversationElement);
+const codingConversationElement = document.querySelector("#coding-conversation");
+const codingScroll = createConversationScrollController(codingConversationElement);
 const welcome = document.querySelector("#welcome");
 const statusElement = document.querySelector("#status");
 const sendButton = document.querySelector("#send-button");
@@ -82,6 +84,27 @@ const settingsDrawer = document.querySelector("#settings-drawer");
 const settingsToggle = document.querySelector("#settings-toggle");
 const settingsPanel = document.querySelector("#performance-panel");
 const gpuAcceleration = document.querySelector("#gpu-acceleration");
+const extendedContextToggle = document.querySelector("#extended-context-toggle");
+const extendedContextNote = document.querySelector("#extended-context-note");
+const modelProfileSummary = document.querySelector("#model-profile-summary");
+const generationReasoning = document.querySelector("#generation-reasoning");
+const codingForm = document.querySelector("#coding-form");
+const codingInput = document.querySelector("#coding-input");
+const codingMessagesElement = document.querySelector("#coding-messages");
+const codingSendButton = document.querySelector("#coding-send-button");
+const codingStopButton = document.querySelector("#coding-stop-button");
+const codingClearButton = document.querySelector("#coding-clear-chat");
+const codingWelcome = document.querySelector("#coding-welcome");
+const codingLoadModel = document.querySelector("#coding-load-model");
+const codingModelNote = document.querySelector("#coding-model-note");
+const chatTabButton = document.querySelector("#chat-tab");
+const codingTabButton = document.querySelector("#coding-tab");
+const chatWorkspacePanel = document.querySelector("#chat-workspace");
+const codingWorkspacePanel = document.querySelector("#coding-workspace");
+const codingTemperature = document.querySelector("#coding-temperature");
+const codingTemperatureValue = document.querySelector("#coding-temperature-value");
+const codingAutoContinue = document.querySelector("#coding-auto-continue");
+const codingAutoReview = document.querySelector("#coding-auto-review");
 const renderRuntimeDiagnostics = createRuntimeDiagnostics(runtimeDiagnosticsSummary, runtimeDiagnosticsLog);
 for (const downloadSelect of document.querySelectorAll("[data-model-download-source]")) {
   downloadSelect.addEventListener("change", () => {
@@ -101,6 +124,8 @@ let loadStartedAt = 0;
 let elapsedInterval = null;
 let engine = null;
 let conversation = [systemPrompt];
+let codingConversation = [codingSystemPrompt];
+let activeGenerationUI = null;
 let isGenerating = false;
 let activeGenerationController = null;
 let selectedModel = null;
@@ -145,13 +170,14 @@ function updateCrystalTheme() {
 }
 
 function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false };
+  const defaults = { mode: "balanced", useGPU: false, extendedContext: false };
   try {
     const saved = JSON.parse(localStorage.getItem(PERFORMANCE_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
     return {
       mode: ["conservative", "balanced", "performance"].includes(saved.mode) ? saved.mode : defaults.mode,
-      useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU
+      useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
+      extendedContext: saved.extendedContext === true
     };
   } catch {
     return defaults;
@@ -178,28 +204,40 @@ function migrateGpuPreferenceToCpuDefault() {
   }
 }
 migrateGpuPreferenceToCpuDefault();
-const GENERATION_STORAGE_KEY = "jimmyGenerationSettings";
+const GENERATION_STORAGE_KEY = "jimmyGenerationSettingsByModel";
+const DEFAULT_GENERATION_SETTINGS = Object.freeze({ temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05 });
 function clampNumber(value, minimum, maximum, fallback) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
 }
-function readGenerationSettings() {
-  const defaults = { temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05 };
+function readGenerationSettingsByModel() {
   try {
     const saved = JSON.parse(localStorage.getItem(GENERATION_STORAGE_KEY) || "null");
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  } catch { return {}; }
+}
+let generationSettingsByModel = readGenerationSettingsByModel();
+let generationSettings = { ...DEFAULT_GENERATION_SETTINGS };
+const CODING_SETTINGS_STORAGE_KEY = "jimmyCodingSettings";
+function readCodingSettings() {
+  const defaults = { temperature: 0.3, autoContinue: true, autoReview: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(CODING_SETTINGS_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
     return {
-      temperature: clampNumber(saved.temperature, 0, 2, defaults.temperature),
-      topK: clampInteger(saved.topK, 1, 100, defaults.topK),
-      topP: clampNumber(saved.topP, 0.05, 1, defaults.topP),
-      repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty)
+      temperature: clampNumber(saved.temperature, 0, 1, defaults.temperature),
+      autoContinue: typeof saved.autoContinue === "boolean" ? saved.autoContinue : defaults.autoContinue,
+      autoReview: typeof saved.autoReview === "boolean" ? saved.autoReview : defaults.autoReview
     };
   } catch { return defaults; }
 }
-let generationSettings = readGenerationSettings();
+let codingSettings = readCodingSettings();
 function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(selectedModel?.name);
+}
+function getSelectedModelChatTemplateKwargs() {
+  return getModelChatTemplateKwargs(getSelectedModelPreset(), generationSettings.reasoningMode);
 }
 function getModelNativeContextLimit() {
   const metadataContext = Number(selectedModelMetadata?.contextLength);
@@ -284,7 +322,8 @@ function getPerformanceConfig() {
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
     modelSizeBytes: selectedModel?.size || 0,
-    recommendedBatch: preset?.recommendedBatch || 256
+    recommendedBatch: preset?.recommendedBatch || 256,
+    extendedContext: performanceSettings.extendedContext
   });
 }
 function updatePerformanceUI() {
@@ -318,6 +357,48 @@ function updatePerformanceSetting(key, value) {
   savePerformanceSettings();
   updatePerformanceUI();
 }
+function updateReasoningControl() {
+  const preset = getSelectedModelPreset();
+  const config = preset?.reasoningConfig;
+  generationReasoning.replaceChildren();
+  if (!config) {
+    const option = document.createElement("option");
+    option.value = "auto";
+    option.textContent = "Not configurable for this model";
+    generationReasoning.append(option);
+    generationReasoning.value = "auto";
+    generationReasoning.disabled = true;
+    return;
+  }
+  const recommended = config.kind === "effort"
+    ? "Model recommendation (" + config.default + ")"
+    : "Model recommendation (" + (config.default === "thinking" ? "Thinking" : "Direct") + ")";
+  const options = [{ value: "auto", label: recommended }, ...config.options];
+  for (const item of options) {
+    const option = document.createElement("option");
+    option.value = item.value;
+    option.textContent = item.label;
+    generationReasoning.append(option);
+  }
+  const current = options.some(item => item.value === generationSettings.reasoningMode) ? generationSettings.reasoningMode : "auto";
+  generationSettings.reasoningMode = current;
+  generationReasoning.value = current;
+  generationReasoning.disabled = isGenerating || isLoadingModel;
+}
+function updateModelProfileUI() {
+  const preset = getSelectedModelPreset();
+  if (!preset) {
+    modelProfileSummary.textContent = "Select a supported model to view its generation profile. Unknown models use conservative general-purpose sampling defaults.";
+    return;
+  }
+  const native = getModelNativeContextLimit();
+  const runtime = getPerformanceConfig().config.n_ctx;
+  const reasoning = preset.reasoningConfig ? "model-specific reasoning controls available" : "model-default reasoning";
+  modelProfileSummary.textContent = preset.label + " · Native context " +
+    (native ? native.toLocaleString() : "unknown") + " · Active runtime context " +
+    runtime.toLocaleString() + " · " + reasoning +
+    " · Output allowance uses the safe context remaining after prompt tokenization; no fixed output cap.";
+}
 function updateGenerationControls() {
   generationTemperature.value = String(generationSettings.temperature);
   generationTopK.value = String(generationSettings.topK);
@@ -328,39 +409,59 @@ function updateGenerationControls() {
     ", top-k " + generationSettings.topK + ", top-p " + generationSettings.topP.toFixed(2) +
     ", repeat penalty " + generationSettings.repeatPenalty.toFixed(2) +
     ", automatic reply budget up to " + getEffectiveResponseLimit().toLocaleString() + " tokens before prompt adjustment.";
+  updateModelProfileUI();
 }
 function saveGenerationSettings() {
-  try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettings)); } catch {}
+  const key = getSelectedModelPreset()?.id || "unrecognized";
+  generationSettingsByModel[key] = {
+    temperature: generationSettings.temperature,
+    topK: generationSettings.topK,
+    topP: generationSettings.topP,
+    repeatPenalty: generationSettings.repeatPenalty,
+    ...(generationSettings.reasoningMode ? { reasoningMode: generationSettings.reasoningMode } : {})
+  };
+  try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettingsByModel)); } catch {}
+}
+function saveCodingSettings() {
+  try { localStorage.setItem(CODING_SETTINGS_STORAGE_KEY, JSON.stringify(codingSettings)); } catch {}
+}
+function updateCodingSettingsUI() {
+  codingTemperature.value = String(codingSettings.temperature);
+  codingTemperatureValue.textContent = codingSettings.temperature.toFixed(2);
+  codingAutoContinue.checked = codingSettings.autoContinue;
+  codingAutoReview.checked = codingSettings.autoReview;
 }
 
 function applyModelGenerationPreset(modelFile) {
   const preset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(modelFile?.name);
+  const key = preset?.id || "unrecognized";
+  const saved = generationSettingsByModel[key] && typeof generationSettingsByModel[key] === "object"
+    ? generationSettingsByModel[key]
+    : {};
+  const defaults = preset?.settings || DEFAULT_GENERATION_SETTINGS;
+  generationSettings = {
+    temperature: clampNumber(saved.temperature, 0, 2, defaults.temperature),
+    topK: clampInteger(saved.topK, 1, 100, defaults.topK),
+    topP: clampNumber(saved.topP, 0.05, 1, defaults.topP),
+    repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty),
+    ...(preset?.reasoningConfig ? {
+      reasoningMode: preset.reasoningConfig.options.some(option => option.value === saved.reasoningMode)
+        ? saved.reasoningMode
+        : "auto"
+    } : {})
+  };
+  updateGenerationControls();
+  updateReasoningControl();
   if (!preset) {
-    generationSettings = {
-      ...generationSettings,
-      temperature: 0.7,
-      topK: 40,
-      topP: 0.9,
-      repeatPenalty: 1.05
-    };
-    saveGenerationSettings();
-    updateGenerationControls();
-    generationPresetNote.textContent = "No verified preset is registered for this GGUF. Jimmy is using conservative general-purpose defaults; model-specific recommendations are unavailable.";
+    generationPresetNote.textContent = "No verified preset is registered for this GGUF. Jimmy is using conservative general-purpose defaults.";
     addDiagnostic("Generation preset", "No matching model preset; conservative fallback applied");
     return false;
   }
-
-  generationSettings = {
-    ...generationSettings,
-    ...preset.settings
-  };
-  saveGenerationSettings();
-  updateGenerationControls();
-  const templateNote = preset.chatTemplateKwargs ? " Its reasoning mode is also configured automatically." : "";
-  generationPresetNote.textContent = "Automatically applied " + preset.label + " sampling and context settings from " + preset.source + "." +
-    " Reply length is calculated from the tokenized prompt and remaining runtime context, with 384 tokens reserved for chat-template overhead and at least 128 tokens kept for a reply." +
-    " Sampling controls remain adjustable." + templateNote;
+  const templateNote = preset.reasoningConfig ? " Its reasoning mode can be adjusted separately." : "";
+  generationPresetNote.textContent = "Automatically applied " + preset.label + " sampling and native-context settings from " + preset.source + "." +
+    " Reply length is calculated from the tokenized prompt and remaining runtime context; device-memory limits can reduce the active context." +
+    " Sampling and supported reasoning controls remain adjustable." + templateNote;
   addDiagnostic("Generation preset applied", preset.label, {
     ...preset.settings,
     contextLength: preset.contextLength
@@ -372,6 +473,7 @@ function updateGenerationSetting(key, value) {
   generationSettings[key] = value;
   saveGenerationSettings();
   updateGenerationControls();
+  updateReasoningControl();
   updatePerformanceUI();
 }
 function setStatus(message, state = "loading") {
