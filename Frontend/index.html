@@ -222,7 +222,7 @@
           <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Continue automatically when the output limit is reached</label>
           <label class="coding-option" for="coding-auto-review"><input id="coding-auto-review" type="checkbox"> Review and repair generated code (uses extra generation)</label>
         </div>
-        <p class="performance-note coding-disclosure">Automatic continuation only runs when the model reports an output-length stop. Review is an AI self-review; it does not execute or test code.</p>
+        <p class="performance-note coding-disclosure">Automatic continuation runs when the model reports a length stop or token counts show it used its output allowance. Review is an AI self-review; it does not execute or test code.</p>
       </form>
       <p class="notice">Runs locally · No cloud inference · Coding conversation is cleared when you close or reload this page</p>
     </section>
