@@ -1,5 +1,22 @@
 # Jimmy AI Web — Changelog
 
+## [0.4.9.patch11] - 2026-12-07
+
+### Added
+- Add a separate Coding workspace with its own system prompt, conversation history, code creativity setting, and independent new-session control.
+- Add optional automatic continuation when the model explicitly reports that generation stopped at its output token limit.
+- Add an optional model-based code review and repair pass; it does not execute generated code.
+- Add local token diagnostics for prompt size, output allowance, generated tokens, stop reason, continuation count, and reasoning tokens when reported.
+- Add per-model reasoning controls for K2-Horizon and MiniCPM5, plus persistent per-model sampling overrides.
+- Add an opt-in experimental extended-context setting for eligible devices, while preserving conservative limits on low-memory devices and large models.
+
+### Improved
+- Strengthen Coding workspace instructions so Jimmy produces the requested code, preserves the requested task and genre, and prioritizes complete implementations.
+- Explain each model's native and active runtime context separately from the dynamic per-prompt output allowance.
+
+### Privacy
+- Keep token diagnostics local and opt-in. They contain numeric/runtime measurements only, never prompts, conversations, generated code, model contents, or device identifiers.
+
 ## [0.4.9.patch10] - 2026-12-07
 
 ### Fixed
