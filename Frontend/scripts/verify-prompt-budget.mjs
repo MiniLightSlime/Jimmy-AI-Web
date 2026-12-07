@@ -45,8 +45,8 @@ for (const profile of profiles) {
 // Regression for the reported failure: a 1,423-token prompt must not be rejected
 // merely because Jimmy initially reserved the entire maximum reply allowance.
 const reportedPrompt = [
-  { role: "system", content: "system ".repeat(1100) },
-  { role: "user", content: "question ".repeat(323) }
+  { role: "system", content: "system ".repeat(1099) },
+  { role: "user", content: "question ".repeat(322) }
 ];
 const lowMemoryPrompt = await fitPromptMessages(reportedPrompt, {
   tokenize: tokenizeWords,
