@@ -42,17 +42,17 @@ The browser's `navigator.deviceMemory` value is a coarse, rounded estimate of to
 
 Representative context ceilings from the current memory policy:
 
-| Browser memory estimate | Maximum runtime context | Approximate response headroom after prompt and template reserves |
+| Browser memory estimate | Maximum runtime context | Maximum reply headroom before accounting for the actual prompt* |
 |---|---:|---:|
-| Unknown or 2 GB or less | 2,048 | 384 tokens |
-| 4 GB | 3,072 | 1,408 tokens |
-| Above 4 GB | 8,192 | 6,528 tokens |
+| Unknown or 2 GB or less | 2,048 | 1,536 tokens |
+| 4 GB | 3,072 | 2,560 tokens |
+| Above 4 GB | 8,192 | 7,680 tokens |
 
-These are conservative software limits, not guarantees that a browser has that much free RAM. Other tabs, ChromeOS, WebAssembly buffers, model weights, and the KV cache also consume memory. The composer displays the model's output target and the smaller device-safe reply cap currently available.
+These are conservative software limits, not guarantees that a browser has that much free RAM. Other tabs, ChromeOS, WebAssembly buffers, model weights, and the KV cache also consume memory. *The maximum reply headroom assumes only the 128-token minimum reply is reserved; the actual reply allowance is recalculated from each prompt's tokenizer length and never exceeds the selected model's output target. The composer displays the model's output target and the smaller device-safe reply cap currently available.
 
-Jimmy reserves at least 1,280 tokens for the system prompt and conversation input, plus 384 tokens for chat-template overhead. Before each generation, the effective output limit is reduced to fit the active runtime context; the exact model tokenizer then checks the actual prompt and refuses a request that still does not fit.
+Jimmy reserves 384 tokens for chat-template overhead and at least 128 tokens for a reply. It tokenizes the actual prompt before generation and dynamically reduces the requested output allowance to fit the remaining context. This means a short prompt can use more of the model's output target, while a longer prompt automatically receives more input room instead of being rejected just because Jimmy reserved the full maximum reply in advance. Older conversation turns are trimmed only when the current prompt cannot fit alongside the minimum reply.
 
-K2-Horizon's published best-practice recommendation is at least 32,768 output tokens. On the current browser memory policy, even the largest context allocation yields less output headroom than that recommendation. A Chromebook may therefore truncate K2's reasoning before its final answer. This is a device/runtime budget limitation, not a model-load incompatibility.
+K2-Horizon's published best-practice recommendation is at least 32,768 output tokens. The browser memory policy still limits the maximum reply headroom to 7,680 tokens on devices reporting more than 4 GB, and less on lower-memory devices; longer prompts reduce that allowance further. A Chromebook may therefore truncate K2's reasoning before its final answer. This is a device/runtime budget limitation, not a model-load incompatibility.
 
 ## Gemstone themes
 
