@@ -53,7 +53,7 @@ jobs:
           fi
           DISPLAY_VERSION="v${TAG#v}"
           if ! grep -Fq "<title>Jimmy $DISPLAY_VERSION</title>" index.html || \
-             ! grep -Fq "id=\\"app-version\\">$DISPLAY_VERSION</span>" index.html; then
+             ! grep -Fq "id=\"app-version\">$DISPLAY_VERSION</span>" index.html; then
             echo "::error::The Pages app does not display $DISPLAY_VERSION. Rebuild and sync the site before packaging this release."
             exit 1
           fi
