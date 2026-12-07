@@ -4,8 +4,8 @@ import { loadModelWithFallback } from "./model-loader.js";
 import { fitPromptMessages, getPromptSafeResponseLimit } from "./prompt-budget.js";
 import { createConversationScrollController } from "./conversation-scroll.js";
 import { createSamplingOptions } from "./sampling-options.js";
-import { getModelGenerationPreset } from "./model-generation-presets.js";
-import { systemPrompt } from "./prompts.js";
+import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
+import { codingSystemPrompt, systemPrompt } from "./prompts.js";
 import { buildPerformanceConfig, getModelMemoryWarning } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream } from "./stream-reader.js";
@@ -43,8 +43,10 @@ function readDiagnosticsPreference() {
 const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message-input");
 const messagesElement = document.querySelector("#messages");
-const conversationElement = document.querySelector(".conversation");
+const conversationElement = document.querySelector("#chat-workspace .conversation");
 const conversationScroll = createConversationScrollController(conversationElement);
+const codingConversationElement = document.querySelector("#coding-conversation");
+const codingScroll = createConversationScrollController(codingConversationElement);
 const welcome = document.querySelector("#welcome");
 const statusElement = document.querySelector("#status");
 const sendButton = document.querySelector("#send-button");
@@ -82,6 +84,27 @@ const settingsDrawer = document.querySelector("#settings-drawer");
 const settingsToggle = document.querySelector("#settings-toggle");
 const settingsPanel = document.querySelector("#performance-panel");
 const gpuAcceleration = document.querySelector("#gpu-acceleration");
+const extendedContextToggle = document.querySelector("#extended-context-toggle");
+const extendedContextNote = document.querySelector("#extended-context-note");
+const modelProfileSummary = document.querySelector("#model-profile-summary");
+const generationReasoning = document.querySelector("#generation-reasoning");
+const codingForm = document.querySelector("#coding-form");
+const codingInput = document.querySelector("#coding-input");
+const codingMessagesElement = document.querySelector("#coding-messages");
+const codingSendButton = document.querySelector("#coding-send-button");
+const codingStopButton = document.querySelector("#coding-stop-button");
+const codingClearButton = document.querySelector("#coding-clear-chat");
+const codingWelcome = document.querySelector("#coding-welcome");
+const codingLoadModel = document.querySelector("#coding-load-model");
+const codingModelNote = document.querySelector("#coding-model-note");
+const chatTabButton = document.querySelector("#chat-tab");
+const codingTabButton = document.querySelector("#coding-tab");
+const chatWorkspacePanel = document.querySelector("#chat-workspace");
+const codingWorkspacePanel = document.querySelector("#coding-workspace");
+const codingTemperature = document.querySelector("#coding-temperature");
+const codingTemperatureValue = document.querySelector("#coding-temperature-value");
+const codingAutoContinue = document.querySelector("#coding-auto-continue");
+const codingAutoReview = document.querySelector("#coding-auto-review");
 const renderRuntimeDiagnostics = createRuntimeDiagnostics(runtimeDiagnosticsSummary, runtimeDiagnosticsLog);
 for (const downloadSelect of document.querySelectorAll("[data-model-download-source]")) {
   downloadSelect.addEventListener("change", () => {
@@ -101,6 +124,8 @@ let loadStartedAt = 0;
 let elapsedInterval = null;
 let engine = null;
 let conversation = [systemPrompt];
+let codingConversation = [codingSystemPrompt];
+let activeGenerationUI = null;
 let isGenerating = false;
 let activeGenerationController = null;
 let selectedModel = null;
@@ -145,13 +170,14 @@ function updateCrystalTheme() {
 }
 
 function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false };
+  const defaults = { mode: "balanced", useGPU: false, extendedContext: false };
   try {
     const saved = JSON.parse(localStorage.getItem(PERFORMANCE_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
     return {
       mode: ["conservative", "balanced", "performance"].includes(saved.mode) ? saved.mode : defaults.mode,
-      useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU
+      useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
+      extendedContext: saved.extendedContext === true
     };
   } catch {
     return defaults;
@@ -178,28 +204,40 @@ function migrateGpuPreferenceToCpuDefault() {
   }
 }
 migrateGpuPreferenceToCpuDefault();
-const GENERATION_STORAGE_KEY = "jimmyGenerationSettings";
+const GENERATION_STORAGE_KEY = "jimmyGenerationSettingsByModel";
+const DEFAULT_GENERATION_SETTINGS = Object.freeze({ temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05 });
 function clampNumber(value, minimum, maximum, fallback) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
 }
-function readGenerationSettings() {
-  const defaults = { temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05 };
+function readGenerationSettingsByModel() {
   try {
     const saved = JSON.parse(localStorage.getItem(GENERATION_STORAGE_KEY) || "null");
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  } catch { return {}; }
+}
+let generationSettingsByModel = readGenerationSettingsByModel();
+let generationSettings = { ...DEFAULT_GENERATION_SETTINGS };
+const CODING_SETTINGS_STORAGE_KEY = "jimmyCodingSettings";
+function readCodingSettings() {
+  const defaults = { temperature: 0.3, autoContinue: true, autoReview: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(CODING_SETTINGS_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
     return {
-      temperature: clampNumber(saved.temperature, 0, 2, defaults.temperature),
-      topK: clampInteger(saved.topK, 1, 100, defaults.topK),
-      topP: clampNumber(saved.topP, 0.05, 1, defaults.topP),
-      repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty)
+      temperature: clampNumber(saved.temperature, 0, 1, defaults.temperature),
+      autoContinue: typeof saved.autoContinue === "boolean" ? saved.autoContinue : defaults.autoContinue,
+      autoReview: typeof saved.autoReview === "boolean" ? saved.autoReview : defaults.autoReview
     };
   } catch { return defaults; }
 }
-let generationSettings = readGenerationSettings();
+let codingSettings = readCodingSettings();
 function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(selectedModel?.name);
+}
+function getSelectedModelChatTemplateKwargs() {
+  return getModelChatTemplateKwargs(getSelectedModelPreset(), generationSettings.reasoningMode);
 }
 function getModelNativeContextLimit() {
   const metadataContext = Number(selectedModelMetadata?.contextLength);
@@ -284,7 +322,8 @@ function getPerformanceConfig() {
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
     modelSizeBytes: selectedModel?.size || 0,
-    recommendedBatch: preset?.recommendedBatch || 256
+    recommendedBatch: preset?.recommendedBatch || 256,
+    extendedContext: performanceSettings.extendedContext
   });
 }
 function updatePerformanceUI() {
@@ -296,8 +335,21 @@ function updatePerformanceUI() {
   };
   performanceSummary.textContent = `${names[selected.profile]} · up to ${selected.config.n_threads} CPU thread(s) · context ${selected.config.n_ctx.toLocaleString()} · batch ${selected.config.n_batch} · microbatch ${selected.config.n_ubatch} · Q8_0 KV cache (~50% less cache memory than F16).`;
   gpuAcceleration.checked = performanceSettings.useGPU;
+  extendedContextToggle.checked = performanceSettings.extendedContext;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.disabled = runtimeSettingsBusy;
+  const canUseExtendedContext = Boolean(selected.hardware.memory && selected.hardware.memory > 2);
+  extendedContextToggle.checked = performanceSettings.extendedContext;
+  extendedContextToggle.disabled = runtimeSettingsBusy || !canUseExtendedContext;
+  extendedContextNote.textContent = !canUseExtendedContext
+    ? "Unavailable for unknown/low-memory devices. Their conservative context limits remain in place."
+    : selectedModel?.size >= 1_000_000_000
+      ? "This large model keeps its stricter memory limit; extended context will not apply until a smaller model is selected."
+      : selected.memoryLimits.extendedContextApplied
+      ? "Experimental extended context is active. The current memory class allows up to " + selected.memoryLimits.maxContext.toLocaleString() + " tokens; watch for browser memory pressure."
+      : "Off. When enabled, the context ceiling can rise to 4,096 tokens on 4 GB devices or 12,288 tokens above 4 GB.";
+  updateReasoningControl();
+  updateModelProfileUI();
   performanceMode.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
@@ -308,7 +360,7 @@ function updatePerformanceUI() {
     ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
     : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
   const limits = selected.memoryLimits;
-  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Jimmy uses an 8-bit Q8_0 key/value cache with Flash Attention enabled, which uses roughly half the KV-cache memory of F16 with a small precision trade-off. This reduces KV-cache memory only; model weights, WebAssembly, and other runtime buffers still occupy RAM. The existing context and batch safety ceilings are unchanged. Gemstone choices now change appearance only. Each supported model supplies its sampling preset and native context. Reply length is automatically calculated from the tokenized prompt and remaining runtime context; device-memory safety limits can reduce that allowance. GPU acceleration is configured separately.`;
+  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Jimmy uses an 8-bit Q8_0 key/value cache with Flash Attention enabled, which uses roughly half the KV-cache memory of F16 with a small precision trade-off. This reduces KV-cache memory only; model weights, WebAssembly, and other runtime buffers still occupy RAM. Extended context is opt-in and remains unavailable to low-memory devices and large model files. Gemstone choices now change appearance only. Each supported model supplies its sampling preset and native context. Reply length is automatically calculated from the tokenized prompt and remaining runtime context; device-memory safety limits can reduce that allowance. GPU acceleration is configured separately.`;
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -317,6 +369,62 @@ function updatePerformanceSetting(key, value) {
   performanceSettings[key] = value;
   savePerformanceSettings();
   updatePerformanceUI();
+}
+function updateReasoningControl() {
+  const preset = getSelectedModelPreset();
+  const config = preset?.reasoningConfig;
+  const profileKey = config
+    ? config.kind + ":" + config.default + ":" + config.options.map(option => option.value + "=" + option.label).join("|")
+    : "none";
+  if (generationReasoning.dataset.profile !== profileKey) {
+    generationReasoning.replaceChildren();
+    if (!config) {
+      const option = document.createElement("option");
+      option.value = "auto";
+      option.textContent = "Not configurable for this model";
+      generationReasoning.append(option);
+    } else {
+      const recommended = config.kind === "effort"
+        ? "Model recommendation (" + config.default + ")"
+        : "Model recommendation (" + (config.default === "thinking" ? "Thinking" : "Direct") + ")";
+      const options = [{ value: "auto", label: recommended }, ...config.options];
+      for (const item of options) {
+        const option = document.createElement("option");
+        option.value = item.value;
+        option.textContent = item.label;
+        generationReasoning.append(option);
+      }
+    }
+    generationReasoning.dataset.profile = profileKey;
+  }
+  if (!config) {
+    generationReasoning.value = "auto";
+    generationReasoning.disabled = true;
+    return;
+  }
+  const validModes = ["auto", ...config.options.map(option => option.value)];
+  const current = validModes.includes(generationSettings.reasoningMode) ? generationSettings.reasoningMode : "auto";
+  generationSettings.reasoningMode = current;
+  generationReasoning.value = current;
+  generationReasoning.disabled = isGenerating || isLoadingModel;
+}
+function updateModelProfileUI() {
+  const preset = getSelectedModelPreset();
+  if (!preset) {
+    modelProfileSummary.textContent = "Select a supported model to view its generation profile. Unknown models use conservative general-purpose sampling defaults.";
+    return;
+  }
+  const native = getModelNativeContextLimit();
+  const selectedRuntime = getPerformanceConfig().config.n_ctx;
+  const activeRuntime = activePerformanceConfig?.n_ctx;
+  const runtimeText = activeRuntime
+    ? "Active runtime context " + activeRuntime.toLocaleString() +
+      (selectedRuntime !== activeRuntime ? " · next-load context " + selectedRuntime.toLocaleString() : "")
+    : "Runtime context on next load " + selectedRuntime.toLocaleString();
+  const reasoning = preset.reasoningConfig ? "model-specific reasoning controls available" : "model-default reasoning";
+  modelProfileSummary.textContent = preset.label + " · Native context " +
+    (native ? native.toLocaleString() : "unknown") + " · " + runtimeText + " · " + reasoning +
+    " · Output allowance uses the safe context remaining after prompt tokenization; no fixed output cap.";
 }
 function updateGenerationControls() {
   generationTemperature.value = String(generationSettings.temperature);
@@ -328,39 +436,59 @@ function updateGenerationControls() {
     ", top-k " + generationSettings.topK + ", top-p " + generationSettings.topP.toFixed(2) +
     ", repeat penalty " + generationSettings.repeatPenalty.toFixed(2) +
     ", automatic reply budget up to " + getEffectiveResponseLimit().toLocaleString() + " tokens before prompt adjustment.";
+  updateModelProfileUI();
 }
 function saveGenerationSettings() {
-  try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettings)); } catch {}
+  const key = getSelectedModelPreset()?.id || "unrecognized";
+  generationSettingsByModel[key] = {
+    temperature: generationSettings.temperature,
+    topK: generationSettings.topK,
+    topP: generationSettings.topP,
+    repeatPenalty: generationSettings.repeatPenalty,
+    ...(generationSettings.reasoningMode ? { reasoningMode: generationSettings.reasoningMode } : {})
+  };
+  try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettingsByModel)); } catch {}
+}
+function saveCodingSettings() {
+  try { localStorage.setItem(CODING_SETTINGS_STORAGE_KEY, JSON.stringify(codingSettings)); } catch {}
+}
+function updateCodingSettingsUI() {
+  codingTemperature.value = String(codingSettings.temperature);
+  codingTemperatureValue.textContent = codingSettings.temperature.toFixed(2);
+  codingAutoContinue.checked = codingSettings.autoContinue;
+  codingAutoReview.checked = codingSettings.autoReview;
 }
 
 function applyModelGenerationPreset(modelFile) {
   const preset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(modelFile?.name);
+  const key = preset?.id || "unrecognized";
+  const saved = generationSettingsByModel[key] && typeof generationSettingsByModel[key] === "object"
+    ? generationSettingsByModel[key]
+    : {};
+  const defaults = preset?.settings || DEFAULT_GENERATION_SETTINGS;
+  generationSettings = {
+    temperature: clampNumber(saved.temperature, 0, 2, defaults.temperature),
+    topK: clampInteger(saved.topK, 1, 100, defaults.topK),
+    topP: clampNumber(saved.topP, 0.05, 1, defaults.topP),
+    repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty),
+    ...(preset?.reasoningConfig ? {
+      reasoningMode: preset.reasoningConfig.options.some(option => option.value === saved.reasoningMode)
+        ? saved.reasoningMode
+        : "auto"
+    } : {})
+  };
+  updateGenerationControls();
+  updateReasoningControl();
   if (!preset) {
-    generationSettings = {
-      ...generationSettings,
-      temperature: 0.7,
-      topK: 40,
-      topP: 0.9,
-      repeatPenalty: 1.05
-    };
-    saveGenerationSettings();
-    updateGenerationControls();
-    generationPresetNote.textContent = "No verified preset is registered for this GGUF. Jimmy is using conservative general-purpose defaults; model-specific recommendations are unavailable.";
+    generationPresetNote.textContent = "No verified preset is registered for this GGUF. Jimmy is using conservative general-purpose defaults.";
     addDiagnostic("Generation preset", "No matching model preset; conservative fallback applied");
     return false;
   }
-
-  generationSettings = {
-    ...generationSettings,
-    ...preset.settings
-  };
-  saveGenerationSettings();
-  updateGenerationControls();
-  const templateNote = preset.chatTemplateKwargs ? " Its reasoning mode is also configured automatically." : "";
-  generationPresetNote.textContent = "Automatically applied " + preset.label + " sampling and context settings from " + preset.source + "." +
-    " Reply length is calculated from the tokenized prompt and remaining runtime context, with 384 tokens reserved for chat-template overhead and at least 128 tokens kept for a reply." +
-    " Sampling controls remain adjustable." + templateNote;
+  const templateNote = preset.reasoningConfig ? " Its reasoning mode can be adjusted separately." : "";
+  generationPresetNote.textContent = "Automatically applied " + preset.label + " sampling and native-context settings from " + preset.source + "." +
+    " Reply length is calculated from the tokenized prompt and remaining runtime context; device-memory limits can reduce the active context." +
+    " Sampling and supported reasoning controls remain adjustable." + templateNote;
   addDiagnostic("Generation preset applied", preset.label, {
     ...preset.settings,
     contextLength: preset.contextLength
@@ -372,6 +500,7 @@ function updateGenerationSetting(key, value) {
   generationSettings[key] = value;
   saveGenerationSettings();
   updateGenerationControls();
+  updateReasoningControl();
   updatePerformanceUI();
 }
 function setStatus(message, state = "loading") {
@@ -382,8 +511,9 @@ function setStatus(message, state = "loading") {
 function stopGeneration() {
   if (!isGenerating || !activeGenerationController || activeGenerationController.signal.aborted) return;
   activeGenerationController.abort();
-  stopButton.disabled = true;
-  stopButton.textContent = "Stopping…";
+  const activeStopButton = activeGenerationUI?.stopButton || stopButton;
+  activeStopButton.disabled = true;
+  activeStopButton.textContent = "Stopping…";
   setStatus("Stopping generation…", "loading");
 }
 
@@ -426,6 +556,7 @@ const SAFE_DIAGNOSTIC_KEYS = new Set([
   "architecture", "contextLength", "metadataTruncated", "profile",
   "requestedCpuThreads", "runtimeConfig", "n_ctx", "n_batch", "n_ubatch", "n_threads",
   "temperature", "topK", "topP", "repeatPenalty",
+  "contextSize", "promptTokens", "outputAllowance", "generatedTokens", "reasoningTokens", "attempts", "continuations", "finishReason",
   "cache_type_k", "cache_type_v", "flash_attn"
 ]);
 
@@ -449,7 +580,7 @@ const SAFE_DIAGNOSTIC_TEXT = new Set([
   "Stopped by user",
   "Previous model stopped cleanly; loading with updated settings",
   "The GPU runtime could not be stopped safely; reload this page before retrying",
-  "Details withheld",
+  "Details withheld", "stop", "length", "max_tokens", "max_output_tokens", "inferred_length", "not_reported",
   "Checking the selected GGUF file…", "Testing browser worker support…",
   "Checking WebAssembly builds…", "Creating Wllama instance…",
   "Configuring compatibility runtime…", "Starting local WebAssembly runtime…"
@@ -469,6 +600,7 @@ function formatDiagnosticValue(value) {
     if (typeof item === "number" && Number.isFinite(item)) safe[key] = item;
     else if (typeof item === "boolean") safe[key] = item;
     else if (key === "architecture" && typeof item === "string" && /^[a-z0-9_-]{1,32}$/i.test(item)) safe[key] = item;
+    else if (key === "finishReason" && ["stop", "length", "max_tokens", "max_output_tokens", "inferred_length", "not_reported"].includes(item)) safe[key] = item;
     else if (key === "profile" && ["conservative", "balanced", "performance"].includes(item)) safe[key] = item;
     else if (key === "runtimeConfig" && item && typeof item === "object") {
       safe.runtimeConfig = Object.fromEntries(Object.entries(item).filter(([nestedKey, nestedValue]) =>
@@ -635,12 +767,12 @@ function installRuntimeDiagnostics() {
   window.addEventListener("unhandledrejection", () => addDiagnostic("Unhandled promise rejection", "Details withheld"));
 }
 
-function addMessage(text, role) {
+function addMessage(text, role, targetMessages = messagesElement, targetScroll = conversationScroll) {
   const message = document.createElement("div");
   message.className = `message message--${role}`;
   message.textContent = text;
-  messagesElement.append(message);
-  conversationScroll.scrollToBottom("auto");
+  targetMessages.append(message);
+  targetScroll.scrollToBottom("auto");
   return message;
 }
 
@@ -695,7 +827,7 @@ async function loadModel() {
       getModelGenerationPreset(selectedModel?.name);
     const modelRuntimeConfig = {
       ...performance.config,
-      ...(modelPreset?.reasoning ? { reasoning: true } : {})
+      ...(modelPreset?.reasoning ? { reasoning: generationSettings.reasoningMode !== "direct" } : {})
     };
     addDiagnostic("Performance profile and runtime configuration", {
       profile: performance.profile,
@@ -742,7 +874,7 @@ async function loadModel() {
 
     if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
     engine = loadResult.engine;
-    activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU };
+    activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU, extendedContext: performanceSettings.extendedContext };
     activeRuntimeBackend = loadResult.backend;
 
     attemptEngine = null;
@@ -756,6 +888,10 @@ async function loadModel() {
     modelNote.hidden = false;
     input.disabled = false;
     sendButton.disabled = false;
+    codingInput.disabled = false;
+    codingSendButton.disabled = false;
+    codingLoadModel.hidden = true;
+    codingModelNote.textContent = "Using the shared local model. Coding history and instructions remain separate from Chat.";
     input.placeholder = "Message Jimmy…";
     loadButton.hidden = true;
     modelNote.textContent = (activeRuntimeBackend === "webgpu-requested"
@@ -817,6 +953,12 @@ async function loadModel() {
         changeModelButton.disabled = true;
         modelNote.textContent = "Jimmy could not confirm that the old runtime stopped. Reload this page before trying again, to avoid overlapping WebAssembly workers.";
       }
+      input.disabled = true;
+      sendButton.disabled = true;
+      codingInput.disabled = true;
+      codingSendButton.disabled = true;
+      codingLoadModel.hidden = false;
+      codingModelNote.textContent = "No model is currently loaded. Choose one from the Chat tab or here.";
       setStatus("Model unavailable", "offline");
       addMessage("I couldn't load the local model: " + getLoadErrorMessage(error), "error");
     }
@@ -836,7 +978,10 @@ async function switchLoadedModel(file) {
   activeRuntimeBackend = null;
   input.disabled = true;
   sendButton.disabled = true;
+  codingInput.disabled = true;
+  codingSendButton.disabled = true;
   clearButton.disabled = true;
+  codingClearButton.disabled = true;
   changeModelButton.disabled = true;
   setStatus("Switching local model…", "loading");
   modelNote.textContent = "Stopping the current model before loading the replacement…";
@@ -854,6 +999,7 @@ async function switchLoadedModel(file) {
     loadButton.textContent = "Reload page to recover";
     changeModelButton.disabled = true;
     clearButton.disabled = false;
+    codingClearButton.disabled = false;
     updatePerformanceUI();
     return;
   }
@@ -862,6 +1008,7 @@ async function switchLoadedModel(file) {
   loadButton.disabled = false;
   loadButton.textContent = "Load selected model";
   clearButton.disabled = false;
+  codingClearButton.disabled = false;
   await loadModel();
 }
 
@@ -873,6 +1020,7 @@ modelPicker.addEventListener("change", async () => {
       ? "Please choose a GGUF model file. The current model is still loaded."
       : "Please choose a GGUF model file.";
     modelPicker.value = "";
+    codingModelNote.textContent = "Please choose a valid GGUF model file.";
     if (!engine) {
       selectedModel = null;
       updatePerformanceUI();
@@ -885,6 +1033,9 @@ modelPicker.addEventListener("change", async () => {
 
   selectedModel = file;
   selectedModelMetadata = null;
+  applyModelGenerationPreset(file);
+  codingModelNote.textContent = file.name + " selected. Load it from the Chat tab or the Coding tab.";
+  codingLoadModel.hidden = false;
   updatePerformanceUI();
   if (engine) {
     await switchLoadedModel(file);
@@ -899,106 +1050,301 @@ modelPicker.addEventListener("change", async () => {
   changeModelButton.disabled = isLoadingModel || runtimeCleanupFailed;
 });
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const text = input.value.trim();
-  if (!text || !engine || isGenerating) return;
 
-  addMessage(text, "user");
-  input.value = "";
+function getWorkspaceUI(mode) {
+  if (mode === "coding") return {
+    form: codingForm, input: codingInput, messages: codingMessagesElement,
+    sendButton: codingSendButton, stopButton: codingStopButton,
+    clearButton: codingClearButton, scroll: codingScroll, systemPrompt: codingSystemPrompt
+  };
+  return {
+    form, input, messages: messagesElement,
+    sendButton, stopButton, clearButton, scroll: conversationScroll, systemPrompt
+  };
+}
+function getWorkspaceConversation(mode) {
+  return mode === "coding" ? codingConversation : conversation;
+}
+function setWorkspaceConversation(mode, next) {
+  if (mode === "coding") codingConversation = next;
+  else conversation = next;
+}
+function setActiveWorkspace(mode) {
+  const coding = mode === "coding";
+  chatWorkspacePanel.hidden = coding;
+  codingWorkspacePanel.hidden = !coding;
+  chatTabButton.setAttribute("aria-selected", String(!coding));
+  codingTabButton.setAttribute("aria-selected", String(coding));
+  chatTabButton.tabIndex = coding ? -1 : 0;
+  codingTabButton.tabIndex = coding ? 0 : -1;
+}
+chatTabButton.addEventListener("click", () => setActiveWorkspace("chat"));
+codingTabButton.addEventListener("click", () => setActiveWorkspace("coding"));
+for (const tab of [chatTabButton, codingTabButton]) {
+  tab.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = tab === chatTabButton ? codingTabButton : chatTabButton;
+    next.focus();
+    next.click();
+  });
+}
+
+async function countTextTokens(text) {
+  try {
+    const tokenIds = await engine.tokenize(text, { addSpecial: false });
+    return Array.isArray(tokenIds) ? tokenIds.length : null;
+  } catch {
+    return null;
+  }
+}
+function isLengthFinishReason(reason) {
+  return ["length", "max_tokens", "max_output_tokens", "inferred_length"].includes(String(reason || "").toLowerCase());
+}
+function createTokenStats(contextSize) {
+  return {
+    contextSize: contextSize,
+    promptTokens: 0,
+    outputAllowance: 0,
+    generatedTokens: 0,
+    generatedTokensKnown: true,
+    reasoningTokens: 0,
+    reasoningTokensReported: false,
+    finishReason: "not_reported",
+    attempts: 0,
+    continuations: 0,
+    truncated: false,
+    continuationFailed: false
+  };
+}
+function addRequestTokenStats(stats, request) {
+  stats.promptTokens += request.fittedPrompt.promptTokens;
+  stats.outputAllowance += request.fittedPrompt.responseTokens;
+  if (Number.isFinite(request.generatedTokens)) stats.generatedTokens += request.generatedTokens;
+  else stats.generatedTokensKnown = false;
+  const reasoning = request.streamResult.usage && request.streamResult.usage.reasoningTokens;
+  if (Number.isFinite(reasoning)) {
+    stats.reasoningTokens += reasoning;
+    stats.reasoningTokensReported = true;
+  }
+  const reason = request.streamResult.finishReason;
+  const allowanceReached = Number.isFinite(request.generatedTokens) &&
+    request.generatedTokens >= Math.max(1, request.fittedPrompt.responseTokens - 2);
+  stats.finishReason = isLengthFinishReason(reason) ? reason : allowanceReached ? "inferred_length" : reason || "not_reported";
+  stats.attempts += 1;
+}
+function mergeTokenStats(target, source) {
+  target.contextSize = Math.max(target.contextSize || 0, source.contextSize || 0);
+  target.promptTokens += source.promptTokens;
+  target.outputAllowance += source.outputAllowance;
+  target.generatedTokens += source.generatedTokens;
+  target.generatedTokensKnown = target.generatedTokensKnown && source.generatedTokensKnown;
+  if (source.reasoningTokensReported) {
+    target.reasoningTokens += source.reasoningTokens;
+    target.reasoningTokensReported = true;
+  }
+  target.attempts += source.attempts;
+  target.continuations += source.continuations;
+  target.finishReason = source.finishReason || target.finishReason;
+  target.truncated = target.truncated || source.truncated;
+  target.continuationFailed = target.continuationFailed || source.continuationFailed;
+}
+async function requestGeneration(messages, mode, signal, onChunk, onStreamReady) {
+  const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
+    ? activePerformanceConfig.n_ctx
+    : getPerformanceConfig().config.n_ctx;
+  const fittedPrompt = await fitPromptMessages(messages, {
+    tokenize: (content, options) => engine.tokenize(content, options),
+    contextSize: contextSize,
+    responseTokens: getEffectiveResponseLimit(),
+    reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
+    minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
+  });
+  const samplingSettings = mode === "coding"
+    ? { ...generationSettings, temperature: codingSettings.temperature }
+    : generationSettings;
+  const templateKwargs = getSelectedModelChatTemplateKwargs();
+  const stream = await engine.createChatCompletion({
+    messages: fittedPrompt.messages,
+    max_tokens: fittedPrompt.responseTokens,
+    ...createSamplingOptions(samplingSettings),
+    ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
+    abortSignal: signal,
+    stream: true
+  });
+  if (onStreamReady) onStreamReady();
+  const streamResult = await collectChatStream(stream, { signal, onChunk: onChunk });
+  const generatedTokens = Number.isFinite(streamResult.usage && streamResult.usage.completionTokens)
+    ? streamResult.usage.completionTokens
+    : (runtimeDiagnosticsEnabled || (mode === "coding" && codingSettings.autoContinue))
+      ? await countTextTokens(streamResult.reply)
+      : null;
+  return { fittedPrompt, streamResult, generatedTokens, contextSize };
+}
+async function generateWithContinuations(options) {
+  const mode = options.mode;
+  const signal = options.signal;
+  const maxContinuations = options.maxContinuations || 0;
+  const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
+    ? activePerformanceConfig.n_ctx
+    : getPerformanceConfig().config.n_ctx;
+  const stats = createTokenStats(contextSize);
+  let reply = "";
+  let currentMessages = options.messages;
+  for (let attempt = 0; attempt <= maxContinuations; attempt++) {
+    let request;
+    try {
+      request = await requestGeneration(currentMessages, mode, signal, options.onChunk, options.onStreamReady);
+    } catch (error) {
+      if (attempt > 0 && reply) {
+        stats.continuationFailed = true;
+        stats.truncated = true;
+        break;
+      }
+      throw error;
+    }
+    reply += request.streamResult.reply;
+    addRequestTokenStats(stats, request);
+    if (signal.aborted || request.streamResult.stopped) break;
+    if (!isLengthFinishReason(stats.finishReason)) break;
+    if (attempt === maxContinuations) {
+      stats.truncated = true;
+      break;
+    }
+    stats.continuations += 1;
+    const continuationPrompt =
+      "Original request:\n" + (options.originalRequest || "") +
+      "\n\nThe previous response reached the output token limit. Continue exactly where it stopped. Do not repeat earlier text, restart, or change the requested task. Preserve code fences and formatting.\n\nPrevious partial response:\n" +
+      reply + "\n\nContinue now with only the remaining response.";
+    currentMessages = [mode === "coding" ? codingSystemPrompt : systemPrompt, { role: "user", content: continuationPrompt }];
+  }
+  if (isLengthFinishReason(stats.finishReason)) stats.truncated = true;
+  return { reply: reply, stats: stats };
+}
+function looksLikeCode(text) {
+  return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
+    /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
+}
+async function reviewCodingOutput(originalRequest, generatedReply, signal) {
+  const reviewPrompt =
+    "Original user request:\n" + originalRequest +
+    "\n\nGenerated response to review:\n" + generatedReply +
+    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
+  return generateWithContinuations({
+    messages: [codingSystemPrompt, { role: "user", content: reviewPrompt }],
+    mode: "coding",
+    signal: signal,
+    onChunk: () => {},
+    maxContinuations: codingSettings.autoContinue ? 1 : 0,
+    originalRequest: originalRequest
+  });
+}
+async function submitWorkspaceMessage(event, mode) {
+  event.preventDefault();
+  const ui = getWorkspaceUI(mode);
+  const text = ui.input.value.trim();
+  if (!text || !engine || isGenerating) return;
+  const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
+  workspaceWelcome.hidden = true;
+
+  addMessage(text, "user", ui.messages, ui.scroll);
+  ui.input.value = "";
   isGenerating = true;
+  activeGenerationUI = ui;
+  updatePerformanceUI();
   const generationController = new AbortController();
   activeGenerationController = generationController;
-  sendButton.hidden = true;
-  stopButton.hidden = false;
-  stopButton.disabled = false;
-  stopButton.textContent = "Stop";
-  sendButton.disabled = true;
-  clearButton.disabled = true;
-  sendButton.textContent = "Thinking…";
+  ui.sendButton.hidden = true;
+  ui.stopButton.hidden = false;
+  ui.stopButton.disabled = false;
+  ui.stopButton.textContent = "Stop";
+  ui.sendButton.disabled = true;
+  ui.clearButton.disabled = true;
+  const otherUI = getWorkspaceUI(mode === "coding" ? "chat" : "coding");
+  otherUI.sendButton.disabled = true;
+  otherUI.input.disabled = true;
+  otherUI.clearButton.disabled = true;
 
-  const output = addMessage("Thinking…", "thinking");
-  conversation.push({ role: "user", content: text });
-
+  const output = addMessage("Thinking…", "thinking", ui.messages, ui.scroll);
+  const workspaceConversation = getWorkspaceConversation(mode);
+  workspaceConversation.push({ role: "user", content: text });
   const generationStartedAt = runtimeDiagnosticsEnabled ? performance.now() : 0;
   let streamReadyAt = null;
   let firstTokenAt = null;
   let streamedChunks = 0;
   let reply = "";
+  let tokenStats = createTokenStats(activePerformanceConfig ? activePerformanceConfig.n_ctx : 0);
+  let reviewCompleted = false;
+  let reviewUnavailable = false;
   const streamFadeDurationMs = 135;
   const streamBatcher = createStreamBatcher({
-    onBatch: text => {
+    onBatch: batchText => {
       const batch = document.createElement("span");
       batch.className = "message-text-batch";
-      batch.textContent = text;
+      batch.textContent = batchText;
       output.append(batch);
-      conversationScroll.scrollToBottom("auto");
+      ui.scroll.scrollToBottom("auto");
     }
   });
 
   try {
-    setStatus("Jimmy is thinking…", "loading");
-    const recentMessages = conversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-    if (recentMessages[0]?.role === "assistant") recentMessages.shift();
-
-    const responseTokenLimit = getEffectiveResponseLimit();
-    const contextSize = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
-    const fittedPrompt = await fitPromptMessages(
-      [systemPrompt, ...recentMessages],
-      {
-        tokenize: (content, options) => engine.tokenize(content, options),
-        contextSize,
-        responseTokens: responseTokenLimit,
-        reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
-        minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
-      }
-    );
-    conversation = fittedPrompt.messages;
-    if (generationController.signal.aborted) {
-      throw new DOMException("The generation was stopped.", "AbortError");
-    }
-
-    const streamPreset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
-      getModelGenerationPreset(selectedModel?.name);
-    const stream = await engine.createChatCompletion({
-      messages: fittedPrompt.messages,
-      max_tokens: fittedPrompt.responseTokens,
-      ...createSamplingOptions(generationSettings),
-      ...(streamPreset?.chatTemplateKwargs
-        ? { chat_template_kwargs: streamPreset.chatTemplateKwargs }
-        : {}),
-      abortSignal: generationController.signal,
-      stream: true
-    });
-    if (runtimeDiagnosticsEnabled) streamReadyAt = performance.now();
-
-    const streamResult = await collectChatStream(stream, {
+    setStatus(mode === "coding" ? "Jimmy is writing code…" : "Jimmy is thinking…", "loading");
+    const recentMessages = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+    if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
+    const generation = await generateWithContinuations({
+      messages: [ui.systemPrompt, ...recentMessages],
+      mode: mode,
       signal: generationController.signal,
+      onStreamReady: () => {
+        if (runtimeDiagnosticsEnabled && streamReadyAt === null) streamReadyAt = performance.now();
+      },
       onChunk: piece => {
         if (runtimeDiagnosticsEnabled && firstTokenAt === null) firstTokenAt = performance.now();
         if (runtimeDiagnosticsEnabled) streamedChunks += 1;
         if (output.classList.contains("message--thinking")) {
           output.className = "message message--assistant";
           output.replaceChildren();
-          setStatus("Jimmy is replying…", "loading");
+          setStatus(mode === "coding" ? "Jimmy is generating code…" : "Jimmy is replying…", "loading");
         }
         streamBatcher.push(piece);
-      }
+      },
+      maxContinuations: mode === "coding" && codingSettings.autoContinue ? 2 : 0,
+      originalRequest: text
     });
-    reply = streamResult.reply;
+    reply = generation.reply;
+    tokenStats = generation.stats;
     streamBatcher.flush();
-    if (streamResult.stopped || generationController.signal.aborted) {
-      throw new DOMException("The generation was stopped.", "AbortError");
+    if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+    if (!reply.trim()) throw new Error("The model returned an empty response.");
+
+    if (mode === "coding" && codingSettings.autoReview && looksLikeCode(reply)) {
+      const originalReply = reply;
+      output.className = "message message--thinking";
+      output.textContent = "Reviewing generated code with the local model…";
+      setStatus("Jimmy is reviewing the code…", "loading");
+      try {
+        const review = await reviewCodingOutput(text, originalReply, generationController.signal);
+        mergeTokenStats(tokenStats, review.stats);
+        if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+        if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
+          reply = review.reply;
+          reviewCompleted = true;
+        } else {
+          reviewUnavailable = true;
+          reply = originalReply;
+        }
+      } catch (error) {
+        if (generationController.signal.aborted || error.name === "AbortError") throw error;
+        reviewUnavailable = true;
+        reply = originalReply;
+      }
     }
-    if (generationController.signal.aborted) {
-      throw new DOMException("The generation was stopped.", "AbortError");
-    }
+
+    if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
     if (reply && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       await new Promise(resolve => window.setTimeout(resolve, streamFadeDurationMs));
     }
-    if (generationController.signal.aborted) {
-      throw new DOMException("The generation was stopped.", "AbortError");
-    }
+    if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
     const completedReply = reply.trim();
     if (!completedReply) throw new Error("The model returned an empty response.");
 
@@ -1006,37 +1352,57 @@ form.addEventListener("submit", async (event) => {
       const generationFinishedAt = performance.now();
       const words = completedReply.split(/\s+/).filter(Boolean).length;
       const generationMs = firstTokenAt === null ? 0 : generationFinishedAt - firstTokenAt;
+      const diagnosticTokens = {
+        contextSize: tokenStats.contextSize,
+        promptTokens: tokenStats.promptTokens,
+        outputAllowance: tokenStats.outputAllowance,
+        generatedTokens: tokenStats.generatedTokensKnown ? tokenStats.generatedTokens : null,
+        reasoningTokens: tokenStats.reasoningTokensReported ? tokenStats.reasoningTokens : null,
+        finishReason: tokenStats.finishReason,
+        attempts: tokenStats.attempts,
+        continuations: tokenStats.continuations
+      };
       renderRuntimeDiagnostics({
         backend: activeRuntimeBackend || "unknown",
-        streamSetupMs: (streamReadyAt ?? generationFinishedAt) - generationStartedAt,
+        streamSetupMs: (streamReadyAt === null ? generationFinishedAt : streamReadyAt) - generationStartedAt,
         firstTokenMs: firstTokenAt === null ? generationFinishedAt - generationStartedAt : firstTokenAt - generationStartedAt,
-        generationMs,
+        generationMs: generationMs,
         totalMs: generationFinishedAt - generationStartedAt,
-        words,
+        words: words,
         characters: completedReply.length,
         chunks: streamedChunks,
-        wordsPerSecond: generationMs > 0 ? words / (generationMs / 1000) : 0
+        wordsPerSecond: generationMs > 0 ? words / (generationMs / 1000) : 0,
+        tokens: diagnosticTokens
       });
+      addDiagnostic("Generation token usage", diagnosticTokens);
     }
 
-    conversation.push({ role: "assistant", content: completedReply });
-    // Keep the in-memory transcript bounded as well as the prompt sent to Wllama.
-    // This matters on memory-constrained devices during long chats.
-    const recentHistory = conversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-    if (recentHistory[0]?.role === "assistant") recentHistory.shift();
-    conversation = [systemPrompt, ...recentHistory];
+    workspaceConversation.push({ role: "assistant", content: completedReply });
+    const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+    if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
+    setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
     output.className = "message message--assistant";
     renderAssistantMarkdown(output, completedReply);
-    conversationScroll.scrollToBottom("auto");
+    if (reviewCompleted || reviewUnavailable || tokenStats.truncated) {
+      const note = document.createElement("span");
+      note.className = "message-stopped-note";
+      note.textContent = reviewCompleted
+        ? "AI self-review completed. The code was not executed or tested."
+        : reviewUnavailable
+          ? "AI self-review could not be completed; the original generated response was kept."
+          : "The response reached its output limit and may be incomplete.";
+      output.append(note);
+    }
+    ui.scroll.scrollToBottom("auto");
     setStatus("Local model ready", "connected");
   } catch (error) {
-    if (generationController.signal.aborted || error?.name === "AbortError") {
+    if (generationController.signal.aborted || error.name === "AbortError") {
       const partialReply = reply.trim();
       if (partialReply) {
-        conversation.push({ role: "assistant", content: partialReply });
-        const recentHistory = conversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-        if (recentHistory[0]?.role === "assistant") recentHistory.shift();
-        conversation = [systemPrompt, ...recentHistory];
+        workspaceConversation.push({ role: "assistant", content: partialReply });
+        const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+        if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
+        setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
         output.className = "message message--assistant";
         renderAssistantMarkdown(output, partialReply);
         const stoppedNote = document.createElement("span");
@@ -1049,28 +1415,41 @@ form.addEventListener("submit", async (event) => {
       addDiagnostic("Generation", "Stopped by user");
       setStatus("Generation stopped", "connected");
     } else {
-      conversation.pop();
+      workspaceConversation.pop();
+      setWorkspaceConversation(mode, workspaceConversation);
       output.remove();
-      addMessage(`Generation failed: ${error.message || error}`, "error");
+      addMessage("Generation failed: " + (error.message || error), "error", ui.messages, ui.scroll);
       setStatus(engine ? "Local model ready · generation error" : "Model unavailable", engine ? "connected" : "offline");
     }
   } finally {
     streamBatcher.clear();
     if (activeGenerationController === generationController) activeGenerationController = null;
+    activeGenerationUI = null;
     isGenerating = false;
-    stopButton.hidden = true;
-    stopButton.disabled = true;
-    stopButton.textContent = "Stop";
-    sendButton.hidden = false;
-    sendButton.disabled = !engine;
-    clearButton.disabled = false;
+    for (const workspace of [getWorkspaceUI("chat"), getWorkspaceUI("coding")]) {
+      workspace.sendButton.hidden = false;
+      workspace.stopButton.hidden = true;
+      workspace.stopButton.disabled = true;
+      workspace.stopButton.textContent = "Stop";
+      workspace.input.disabled = !engine;
+      workspace.sendButton.disabled = !engine;
+      workspace.clearButton.disabled = false;
+    }
     updatePerformanceUI();
-    sendButton.textContent = "Send";
-    input.focus();
+    ui.input.focus();
+  }
+}
+form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
+codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
+codingInput.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    codingForm.requestSubmit();
   }
 });
 
 stopButton.addEventListener("click", stopGeneration);
+codingStopButton.addEventListener("click", stopGeneration);
 loadButton.addEventListener("click", loadModel);
 changeModelButton.addEventListener("click", () => {
   if (isLoadingModel || isGenerating || runtimeCleanupFailed) return;
@@ -1083,7 +1462,10 @@ async function applyPerformanceSettings() {
   applyPerformanceButton.disabled = true;
   input.disabled = true;
   sendButton.disabled = true;
+  codingInput.disabled = true;
+  codingSendButton.disabled = true;
   clearButton.disabled = true;
+  codingClearButton.disabled = true;
   setStatus("Restarting Jimmy to apply runtime settings…", "loading");
   const previousEngine = engine;
   engine = null;
@@ -1101,6 +1483,8 @@ async function applyPerformanceSettings() {
     setStatus("Could not safely restart Jimmy", "offline");
     input.disabled = true;
     sendButton.disabled = true;
+    codingInput.disabled = true;
+    codingSendButton.disabled = true;
     loadButton.disabled = true;
     loadButton.hidden = false;
     loadButton.textContent = "Reload page to recover";
@@ -1108,6 +1492,7 @@ async function applyPerformanceSettings() {
     modelNote.textContent = "Jimmy could not confirm a clean runtime restart. Reload the page before trying again.";
   } finally {
     clearButton.disabled = false;
+    codingClearButton.disabled = false;
     if (engine) updatePerformanceUI();
   }
 }
@@ -1119,6 +1504,43 @@ gpuAcceleration.addEventListener("change", () => {
   performanceSettings.useGPU = gpuAcceleration.checked;
   savePerformanceSettings();
   updatePerformanceUI();
+});
+extendedContextToggle.addEventListener("change", () => {
+  const next = extendedContextToggle.checked;
+  if (next && !window.confirm("Extended context increases memory use and may cause the browser to run out of memory. Low-memory devices and large models remain on their conservative limits. Enable it for the next model load?")) {
+    extendedContextToggle.checked = false;
+    return;
+  }
+  updatePerformanceSetting("extendedContext", next);
+});
+generationReasoning.addEventListener("change", () => updateGenerationSetting("reasoningMode", generationReasoning.value));
+codingTemperature.addEventListener("input", () => {
+  codingTemperatureValue.textContent = Number(codingTemperature.value).toFixed(2);
+});
+codingTemperature.addEventListener("change", () => {
+  codingSettings.temperature = clampNumber(codingTemperature.value, 0, 1, 0.3);
+  saveCodingSettings();
+  updateCodingSettingsUI();
+});
+codingAutoContinue.addEventListener("change", () => {
+  codingSettings.autoContinue = codingAutoContinue.checked;
+  saveCodingSettings();
+});
+codingAutoReview.addEventListener("change", () => {
+  codingSettings.autoReview = codingAutoReview.checked;
+  saveCodingSettings();
+});
+codingLoadModel.addEventListener("click", () => {
+  setActiveWorkspace("chat");
+  if (!selectedModel) modelPicker.click();
+  else if (!engine) loadModel();
+});
+codingClearButton.addEventListener("click", () => {
+  if (isGenerating) return;
+  codingConversation = [codingSystemPrompt];
+  codingMessagesElement.replaceChildren();
+  codingWelcome.hidden = false;
+  codingInput.focus();
 });
 generationTemperature.value = String(generationSettings.temperature);
 generationTopK.value = String(generationSettings.topK);
@@ -1212,6 +1634,9 @@ settingsPanel.inert = true;
 settingsPanel.setAttribute("aria-hidden", "true");
 runtimeDiagnosticsToggle.checked = runtimeDiagnosticsEnabled;
 runtimeDiagnosticsPanel.hidden = !runtimeDiagnosticsEnabled;
+setActiveWorkspace("chat");
+updateCodingSettingsUI();
+updateReasoningControl();
 
 runtimeDiagnosticsToggle.addEventListener("change", () => {
   const enabled = runtimeDiagnosticsToggle.checked;
@@ -1249,7 +1674,7 @@ copyDiagnosticsButton.addEventListener("click", async () => {
     runtimeDiagnosticsLog.textContent || ""
   ].join("\n");
   const approved = window.confirm(
-    "You are about to copy startup, model-loading, and generation diagnostics. They may contain browser capability flags, runtime configuration values, relative loading times, performance measurements, and error categories. Arbitrary error messages and logger text are excluded. They do not contain conversation text, prompts, model contents, browser identity, or device identifiers. Review the text before sharing it. Continue?"
+    "You are about to copy startup, model-loading, and generation diagnostics. They may contain browser capability flags, runtime configuration values, relative loading times, prompt/output token counts, response limits, stop reasons, reasoning-token counts when reported, performance measurements, and error categories. Arbitrary error messages and logger text are excluded. They do not contain conversation text, prompts, generated code, model contents, browser identity, or device identifiers. Review the text before sharing it. Continue?"
   );
   if (!approved) return;
   try {

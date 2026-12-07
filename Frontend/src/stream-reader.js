@@ -1,1 +1,30 @@
-export async function collectChatStream(stream,{signal,onChunk=()=>{}}={}){let reply="";try{for await(const chunk of stream){if(signal?.aborted)return{reply,stopped:true};const piece=chunk?.choices?.[0]?.delta?.content;if(typeof piece!=="string"||!piece)continue;reply+=piece;onChunk(piece);}}catch(error){if(signal?.aborted||error?.name==="AbortError")return{reply,stopped:true};try{error.partialReply=reply;}catch{}throw error;}return{reply,stopped:Boolean(signal?.aborted)};}
+export async function collectChatStream(stream, { signal, onChunk = () => {} } = {}) {
+  let reply = "";
+  let finishReason = null;
+  let completionTokens = null;
+  let reasoningTokens = null;
+  try {
+    for await (const chunk of stream) {
+      if (signal?.aborted) return { reply, stopped: true, finishReason, usage: { completionTokens, reasoningTokens } };
+      const choice = chunk?.choices?.[0];
+      const piece = choice?.delta?.content;
+      if (typeof piece === "string" && piece) {
+        reply += piece;
+        onChunk(piece);
+      }
+      if (typeof choice?.finish_reason === "string" && choice.finish_reason) finishReason = choice.finish_reason;
+      const usage = chunk?.usage;
+      const completion = Number(usage?.completion_tokens ?? usage?.output_tokens);
+      if (Number.isFinite(completion) && completion >= 0) completionTokens = completion;
+      const reasoning = Number(usage?.completion_tokens_details?.reasoning_tokens ?? usage?.reasoning_tokens);
+      if (Number.isFinite(reasoning) && reasoning >= 0) reasoningTokens = reasoning;
+    }
+  } catch (error) {
+    if (signal?.aborted || error?.name === "AbortError") {
+      return { reply, stopped: true, finishReason, usage: { completionTokens, reasoningTokens } };
+    }
+    try { error.partialReply = reply; } catch {}
+    throw error;
+  }
+  return { reply, stopped: Boolean(signal?.aborted), finishReason, usage: { completionTokens, reasoningTokens } };
+}

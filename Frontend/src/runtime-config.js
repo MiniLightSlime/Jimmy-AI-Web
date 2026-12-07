@@ -19,10 +19,11 @@ export function getModelRuntimeConfig(nativeContext = null, requestedBatch = 256
   };
 }
 
-export function getMemorySafetyLimits(memoryGB, modelSizeBytes = 0) {
+export function getMemorySafetyLimits(memoryGB, modelSizeBytes = 0, { extendedContext = false } = {}) {
   const reportedMemory = Number(memoryGB);
   const hasMemoryEstimate = Number.isFinite(reportedMemory) && reportedMemory > 0;
   let limits;
+  const isLargeModel = Number(modelSizeBytes) >= 1_000_000_000;
 
   // deviceMemory is a rounded estimate of total device RAM, not free memory.
   // Unknown values therefore use the same conservative class as low-memory devices.
@@ -52,9 +53,15 @@ export function getMemorySafetyLimits(memoryGB, modelSizeBytes = 0) {
     };
   }
 
+  // Extended context is opt-in. Unknown/low-memory devices keep their existing
+  // conservative ceiling, and large models do not receive the higher allowance.
+  if (extendedContext && !isLargeModel) {
+    if (limits.memoryClass === "moderate") limits.maxContext = 4096;
+    if (limits.memoryClass === "higher") limits.maxContext = 12288;
+  }
+
   // Large quantized weights consume substantial memory before KV cache,
   // WebAssembly runtime, prompt buffers, and browser overhead are counted.
-  const isLargeModel = Number(modelSizeBytes) >= 1_000_000_000;
   if (isLargeModel && limits.memoryClass !== "higher") {
     limits = {
       ...limits,
@@ -70,6 +77,7 @@ export function getMemorySafetyLimits(memoryGB, modelSizeBytes = 0) {
 
   return {
     ...limits,
+    extendedContextApplied: Boolean(extendedContext && !isLargeModel && limits.memoryClass !== "low" && limits.memoryClass !== "unknown"),
     reportedMemory: hasMemoryEstimate ? reportedMemory : null
   };
 }
@@ -81,13 +89,14 @@ export function buildPerformanceConfig({
   multithreadingAvailable = false,
   modelContextLength = null,
   modelSizeBytes = 0,
-  recommendedBatch = 256
+  recommendedBatch = 256,
+  extendedContext = false
 } = {}) {
   const mode = ["conservative", "balanced", "performance"].includes(profile)
     ? profile
     : "balanced";
   const cpuCores = Math.max(1, Number(cores) || 2);
-  const memoryLimits = getMemorySafetyLimits(memory, modelSizeBytes);
+  const memoryLimits = getMemorySafetyLimits(memory, modelSizeBytes, { extendedContext });
   const requested = getModelRuntimeConfig(modelContextLength, recommendedBatch);
 
   const profileLimits = {

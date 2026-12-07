@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { getModelGenerationPreset } from "../src/model-generation-presets.js";
+import { getModelChatTemplateKwargs, getModelGenerationPreset } from "../src/model-generation-presets.js";
 import { createSamplingOptions } from "../src/sampling-options.js";
 
 const cases = [
@@ -37,3 +37,10 @@ assert.deepEqual(
 );
 
 console.log("Model generation preset verification passed (6 models, native contexts, reasoning templates, sampling, and automatic output budgeting).");
+
+
+assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("K2-Horizon-1B-Q4_K_M.gguf"), "auto"), { reasoning_effort: "high" });
+assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("K2-Horizon-1B-Q4_K_M.gguf"), "medium"), { reasoning_effort: "medium" });
+assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "auto"), { enable_thinking: true });
+assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "direct"), { enable_thinking: false });
+assert.equal(getModelChatTemplateKwargs(getModelGenerationPreset("LFM2.5-1.2B-Instruct-Q4_K_M.gguf"), "auto"), null);

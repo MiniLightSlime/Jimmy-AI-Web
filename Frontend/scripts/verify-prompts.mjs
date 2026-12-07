@@ -1,4 +1,4 @@
-import { systemPrompt } from "../src/prompts.js";
+import { codingSystemPrompt, systemPrompt } from "../src/prompts.js";
 
 function assertRule(label, pattern) {
   if (!pattern.test(systemPrompt.content)) {
@@ -48,3 +48,19 @@ if (systemPrompt.content.length > 4200) {
 }
 
 console.log("Jimmy compact system prompt verification passed (" + requiredRules.length + " rules, " + systemPrompt.content.length + " characters).");
+
+
+if (codingSystemPrompt.role !== "system" || codingSystemPrompt.content.length <= systemPrompt.content.length) {
+  throw new Error("The separate Coding workspace must extend Jimmy's core system prompt.");
+}
+for (const [label, pattern] of [
+  ["produce code immediately", /Produce the requested code in this response/i],
+  ["preserve requested genre and features", /Follow the requested application type, genre, features/i],
+  ["single-file HTML", /one complete HTML document/i],
+  ["prefer complete implementations", /complete, small working implementation/i],
+  ["review implementation requirements", /check the requested features against the implementation/i],
+  ["honest execution claims", /Never claim that generated code was executed/i]
+]) {
+  if (!pattern.test(codingSystemPrompt.content)) throw new Error("Missing Coding prompt rule: " + label);
+}
+console.log("Separate Coding workspace prompt verification passed.");

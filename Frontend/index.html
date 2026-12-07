@@ -42,6 +42,8 @@
                   Use GPU acceleration (WebGPU)
                 </label>
                 <p class="performance-note">WebGPU is optional and disabled by default. Some integrated GPUs can be slower than CPU inference; restart Jimmy after changing this setting.</p>
+                <label class="gpu-setting" for="extended-context-toggle"><input id="extended-context-toggle" type="checkbox"> Enable experimental extended context</label>
+                <p class="performance-note" id="extended-context-note">Off by default. Extended context can use more memory and may make the browser run out of memory.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply runtime settings (restart Jimmy)</button>
                 <div class="generation-settings">
@@ -54,6 +56,10 @@
                     <label>Top-p <input id="generation-top-p" type="number" min="0.05" max="1" step="0.05"></label>
                     <label>Repeat penalty <input id="generation-repeat" type="number" min="1" max="2" step="0.05"></label>
                   </div>
+                  <label class="reasoning-setting" for="generation-reasoning">Reasoning mode
+                    <select id="generation-reasoning"><option value="auto">Model recommendation</option></select>
+                  </label>
+                  <p class="performance-summary" id="model-profile-summary">Select a supported model to view its generation profile.</p>
                   <p class="performance-summary" id="generation-summary"></p>
                   <p class="performance-note" id="generation-preset-note">Each supported model automatically receives its sampling and context preset when loaded. Reply length is calculated separately for every prompt from the remaining context after the prompt is tokenized. Sampling controls remain adjustable.</p>
                 </div>
@@ -67,7 +73,8 @@
                     <li>Browser flags: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker/Blob Worker support.</li>
                     <li>Whether the selected file has a valid GGUF header, plus its embedded architecture and context-length metadata and whether that metadata was truncated—not its filename, contents, or size.</li>
                     <li>Runtime profile, configured CPU thread count, context/batch/microbatch sizes, parallel-worker count, and GPU policy. Error events are recorded by category only; arbitrary error messages and logger text are excluded.</li>
-                    <li>Generation timing (stream setup, first token, generation/total time), response word/character/chunk counts, and words per second.</li>
+                    <li>Generation timing, prompt/output token counts, output allowance, context size, stop reason, and reasoning-token counts when the runtime reports them.</li>
+                    <li>Automatic continuation counts and whether a response reached its output limit. These are numeric/runtime fields only; generated text is not recorded.</li>
                   </ul>
                   <p class="performance-note">No conversation text, prompts, model contents, browser identity, or device identifiers are recorded. Entries stay in this page, are not sent automatically. Your opt-in choice is saved in this browser.</p>
                 </div>
@@ -79,7 +86,7 @@
                 <div class="runtime-diagnostics-panel" id="runtime-diagnostics-panel" hidden>
                   <section class="generation-diagnostics">
                     <h3>Generation diagnostics</h3>
-                    <p class="performance-note">Response timing and output-size measurements. No conversation text is recorded.</p>
+                    <p class="performance-note">Response timing, token-budget, stop-reason, and output-size measurements. No conversation text or generated code is recorded.</p>
                     <p class="performance-summary" id="runtime-diagnostics-summary">No response has been measured yet.</p>
                     <pre id="runtime-diagnostics-log" tabindex="0" aria-label="Generation timing diagnostics"></pre>
                   </section>
@@ -116,6 +123,11 @@
       </div>
     </aside>
     <div class="app-screen">
+    <nav class="workspace-tabs" role="tablist" aria-label="Jimmy workspace">
+      <button class="workspace-tab" id="chat-tab" type="button" role="tab" aria-selected="true" aria-controls="chat-workspace" tabindex="0">Chat</button>
+      <button class="workspace-tab" id="coding-tab" type="button" role="tab" aria-selected="false" aria-controls="coding-workspace" tabindex="-1">Coding</button>
+    </nav>
+    <section class="workspace-panel" id="chat-workspace" role="tabpanel" aria-labelledby="chat-tab">
     <section class="conversation" aria-label="Conversation">
       <div class="welcome" id="welcome">
         <h2>Hello. I'm Jimmy.</h2>
@@ -181,6 +193,39 @@
       </div>
     </form>
     <p class="notice">Runs locally · No cloud inference · Chat is cleared when you close or reload this page</p>
+    </section>
+    <section class="workspace-panel coding-workspace" id="coding-workspace" role="tabpanel" aria-labelledby="coding-tab" hidden>
+      <div class="coding-toolbar">
+        <div><h2>Coding workspace</h2><p>Separate instructions and conversation from Chat. Both tabs use the same locally loaded model.</p></div>
+        <button class="clear-button" id="coding-clear-chat" type="button">New coding session</button>
+      </div>
+      <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
+        <div class="welcome" id="coding-welcome">
+          <h2>Build with Jimmy.</h2>
+          <p>Describe the program, feature, or bug you want to work on. Coding has its own conversation and code-focused instructions.</p>
+          <button class="load-button" id="coding-load-model" type="button">Choose local AI model</button>
+          <p class="model-note" id="coding-model-note" aria-live="polite">No model loaded. Load one from this tab or the Chat tab.</p>
+        </div>
+        <div class="messages" id="coding-messages" aria-live="polite"></div>
+      </section>
+      <form class="composer coding-composer" id="coding-form">
+        <div class="composer-main">
+          <label class="sr-only" for="coding-input">Describe the coding task</label>
+          <textarea id="coding-input" rows="2" maxlength="5000" placeholder="Describe what you want Jimmy to build or fix…" required disabled></textarea>
+          <button id="coding-send-button" type="submit" disabled>Generate</button>
+          <button id="coding-stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop code generation">Stop</button>
+        </div>
+        <div class="composer-options coding-options">
+          <label class="coding-creativity" for="coding-temperature">Code creativity <output id="coding-temperature-value">0.3</output>
+            <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
+          </label>
+          <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Continue automatically when the output limit is reached</label>
+          <label class="coding-option" for="coding-auto-review"><input id="coding-auto-review" type="checkbox"> Review and repair generated code (uses extra generation)</label>
+        </div>
+        <p class="performance-note coding-disclosure">Automatic continuation runs when the model reports a length stop or token counts show it used its output allowance. Review is an AI self-review; it does not execute or test code.</p>
+      </form>
+      <p class="notice">Runs locally · No cloud inference · Coding conversation is cleared when you close or reload this page</p>
+    </section>
     </div>
   </main>
   <script type="module" src="/src/main.js"></script>
