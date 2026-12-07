@@ -373,27 +373,37 @@ function updatePerformanceSetting(key, value) {
 function updateReasoningControl() {
   const preset = getSelectedModelPreset();
   const config = preset?.reasoningConfig;
-  generationReasoning.replaceChildren();
+  const profileKey = config
+    ? config.kind + ":" + config.default + ":" + config.options.map(option => option.value + "=" + option.label).join("|")
+    : "none";
+  if (generationReasoning.dataset.profile !== profileKey) {
+    generationReasoning.replaceChildren();
+    if (!config) {
+      const option = document.createElement("option");
+      option.value = "auto";
+      option.textContent = "Not configurable for this model";
+      generationReasoning.append(option);
+    } else {
+      const recommended = config.kind === "effort"
+        ? "Model recommendation (" + config.default + ")"
+        : "Model recommendation (" + (config.default === "thinking" ? "Thinking" : "Direct") + ")";
+      const options = [{ value: "auto", label: recommended }, ...config.options];
+      for (const item of options) {
+        const option = document.createElement("option");
+        option.value = item.value;
+        option.textContent = item.label;
+        generationReasoning.append(option);
+      }
+    }
+    generationReasoning.dataset.profile = profileKey;
+  }
   if (!config) {
-    const option = document.createElement("option");
-    option.value = "auto";
-    option.textContent = "Not configurable for this model";
-    generationReasoning.append(option);
     generationReasoning.value = "auto";
     generationReasoning.disabled = true;
     return;
   }
-  const recommended = config.kind === "effort"
-    ? "Model recommendation (" + config.default + ")"
-    : "Model recommendation (" + (config.default === "thinking" ? "Thinking" : "Direct") + ")";
-  const options = [{ value: "auto", label: recommended }, ...config.options];
-  for (const item of options) {
-    const option = document.createElement("option");
-    option.value = item.value;
-    option.textContent = item.label;
-    generationReasoning.append(option);
-  }
-  const current = options.some(item => item.value === generationSettings.reasoningMode) ? generationSettings.reasoningMode : "auto";
+  const validModes = ["auto", ...config.options.map(option => option.value)];
+  const current = validModes.includes(generationSettings.reasoningMode) ? generationSettings.reasoningMode : "auto";
   generationSettings.reasoningMode = current;
   generationReasoning.value = current;
   generationReasoning.disabled = isGenerating || isLoadingModel;
