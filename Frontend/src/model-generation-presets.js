@@ -27,6 +27,7 @@ const MODEL_GENERATION_PRESETS = [
     contextSource: "K2-Horizon model card (128K context)",
     settings: Object.freeze({ temperature: 0.6, topK: 40, topP: 0.95, repeatPenalty: 1 }),
     chatTemplateKwargs: Object.freeze({ reasoning_effort: "high" }),
+    reasoningConfig: Object.freeze({ kind: "effort", default: "high", options: Object.freeze([{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }]) }),
     reasoningConfig: Object.freeze({ kind: "effort", default: "high", options: Object.freeze([{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }]) })
   },
   {
@@ -39,6 +40,7 @@ const MODEL_GENERATION_PRESETS = [
     contextSource: "MiniCPM5-1B model card (128K context)",
     settings: Object.freeze({ temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }),
     chatTemplateKwargs: Object.freeze({ enable_thinking: true }),
+    reasoningConfig: Object.freeze({ kind: "toggle", default: "thinking", options: Object.freeze([{ value: "thinking", label: "Thinking" }, { value: "direct", label: "Direct (no thinking)" }]) }),
     reasoningConfig: Object.freeze({ kind: "toggle", default: "thinking", options: Object.freeze([{ value: "thinking", label: "Thinking" }, { value: "direct", label: "Direct (no thinking)" }]) })
   },
   {
@@ -65,6 +67,19 @@ const MODEL_GENERATION_PRESETS = [
 export function getModelGenerationPreset(filename) {
   const name = String(filename ?? "");
   return MODEL_GENERATION_PRESETS.find(preset => preset.pattern.test(name)) ?? null;
+}
+
+
+export function getModelChatTemplateKwargs(preset, selectedMode = "auto") {
+  if (!preset) return null;
+  const config = preset.reasoningConfig;
+  if (!config) return preset.chatTemplateKwargs ?? null;
+  const requested = selectedMode === "auto" || !selectedMode ? config.default : selectedMode;
+  const valid = config.options.some(option => option.value === requested);
+  const mode = valid ? requested : config.default;
+  if (config.kind === "effort") return { reasoning_effort: mode };
+  if (config.kind === "toggle") return { enable_thinking: mode === "thinking" };
+  return preset.chatTemplateKwargs ?? null;
 }
 
 
