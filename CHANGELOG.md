@@ -1,5 +1,21 @@
 # Jimmy AI Web — Changelog
 
+## [0.4.9.patch7] - 2026-12-07
+
+### Fixed
+- Allocate response tokens after tokenizing the actual prompt instead of reserving the full maximum reply in advance, preventing avoidable prompt-budget failures on every supported model.
+- Preserve each model's load-time output target while dynamically reducing the actual per-request allowance to fit the active context, chat-template reserve, and a minimum reply.
+- Trim older conversation turns only when the current prompt cannot fit alongside the minimum reply.
+
+### Improved
+- Update model-context guidance and regression tests to cover all six model presets, device-memory classes, and the reported 1,423-token prompt-budget failure.
+
+### Notes
+- Gemstone themes remain appearance-only. Native model context, model-specific output targets, and device-safe runtime limits are independent of theme selection.
+- Model output targets remain constrained by available browser memory and prompt length; the fix does not promise that a browser can allocate each model's full published context or recommended output length.
+
+
+
 ## [0.4.9.patch6] - 2026-12-07
 
 ### Fixed
