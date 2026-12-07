@@ -7,7 +7,7 @@ function assert(condition, message) {
 }
 
 const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
-const appVersion = `v${packageInfo.version}`;
+const appVersion = "v" + (process.env.JIMMY_APP_VERSION || packageInfo.version);
 const html = await readFile(path.join(dist, "index.html"), "utf8");
 const manifest = JSON.parse(await readFile(path.join(dist, "manifest.webmanifest"), "utf8"));
 const worker = await readFile(path.join(dist, "sw.js"), "utf8");
@@ -27,8 +27,11 @@ assert(html.includes("Download providers receive the normal request metadata") &
   html.includes('class="model-download-disclosure"'), "Model-download privacy disclosure is missing beside the model controls.");
 assert(html.includes("Error events are recorded by category only"), "Diagnostics must disclose the reduced error-detail policy.");
 assert(html.includes("jimmy-icon.svg") && html.includes("brand-mark"), "Jimmy brand mark is missing.");
-assert(html.includes('id="app-version"') && html.includes(`Jimmy ${appVersion}`),
+assert(html.includes('id="app-version"') && html.includes("Jimmy " + appVersion),
   "The app version must appear beside Jimmy's name and in the browser title.");
+const expectedCacheName = "jimmy-pwa-" + appVersion + "-drawer-centered";
+assert(worker.includes("const CACHE_NAME = " + JSON.stringify(expectedCacheName) + ";"),
+  "The PWA cache name must include the complete app version, including maintenance patches.");
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
