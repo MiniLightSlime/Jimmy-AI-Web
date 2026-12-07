@@ -107,7 +107,7 @@ assert(html.includes("data-model-download-source") &&
   "Hugging Face and GitHub model download menus are incomplete.");
 assert(runtime.includes("The active context is too small") &&
   runtime.includes("model output target") &&
-  runtime.includes("device-safe reply cap"),
+  runtime.includes("maximum reply headroom"),
   "The published bundle must include model-specific output targets and prompt-safe reply limits.");
 assert(runtime.includes("document.createTextNode") &&
   runtime.includes("code-block-toolbar"),
