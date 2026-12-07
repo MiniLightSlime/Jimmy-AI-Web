@@ -1099,7 +1099,7 @@ async function countTextTokens(text) {
   }
 }
 function isLengthFinishReason(reason) {
-  return ["length", "max_tokens", "max_output_tokens"].includes(String(reason || "").toLowerCase());
+  return ["length", "max_tokens", "max_output_tokens", "inferred_length"].includes(String(reason || "").toLowerCase());
 }
 function createTokenStats(contextSize) {
   return {
@@ -1127,7 +1127,10 @@ function addRequestTokenStats(stats, request) {
     stats.reasoningTokens += reasoning;
     stats.reasoningTokensReported = true;
   }
-  stats.finishReason = request.streamResult.finishReason || "not_reported";
+  const reason = request.streamResult.finishReason;
+  const allowanceReached = Number.isFinite(request.generatedTokens) &&
+    request.generatedTokens >= Math.max(1, request.fittedPrompt.responseTokens - 2);
+  stats.finishReason = isLengthFinishReason(reason) ? reason : allowanceReached ? "inferred_length" : reason || "not_reported";
   stats.attempts += 1;
 }
 function mergeTokenStats(target, source) {
@@ -1173,7 +1176,9 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady)
   const streamResult = await collectChatStream(stream, { signal, onChunk: onChunk });
   const generatedTokens = Number.isFinite(streamResult.usage && streamResult.usage.completionTokens)
     ? streamResult.usage.completionTokens
-    : runtimeDiagnosticsEnabled ? await countTextTokens(streamResult.reply) : null;
+    : (runtimeDiagnosticsEnabled || (mode === "coding" && codingSettings.autoContinue))
+      ? await countTextTokens(streamResult.reply)
+      : null;
   return { fittedPrompt, streamResult, generatedTokens, contextSize };
 }
 async function generateWithContinuations(options) {
@@ -1201,7 +1206,7 @@ async function generateWithContinuations(options) {
     reply += request.streamResult.reply;
     addRequestTokenStats(stats, request);
     if (signal.aborted || request.streamResult.stopped) break;
-    if (!isLengthFinishReason(request.streamResult.finishReason)) break;
+    if (!isLengthFinishReason(stats.finishReason)) break;
     if (attempt === maxContinuations) {
       stats.truncated = true;
       break;
