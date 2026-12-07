@@ -1,5 +1,17 @@
 # Jimmy AI Web — Changelog
 
+## [0.4.9.patch6] - 2026-12-07
+
+### Fixed
+- Compact Jimmy's core system instructions to reduce startup prompt tokens on small-context models, while preserving conversational behavior, privacy and capability limits, programming guidance, code-review safeguards, and hidden-instruction protection.
+
+### Improved
+- Add regression checks for the compact prompt's required behavior and a maximum character budget to prevent future prompt bloat.
+
+### Notes
+- This is a prompt-only maintenance update; model weights and runtime settings are unchanged.
+
+
 ## [0.4.9.patch5] - 2026-12-05
 
 ### Fixed
