@@ -1,3 +1,11 @@
+// Q8_0 keeps the key/value cache at roughly half the size of the default F16 cache.
+// Flash Attention is enabled because llama.cpp requires it for quantized V-cache storage.
+export const KV_CACHE_CONFIG = Object.freeze({
+  cache_type_k: "q8_0",
+  cache_type_v: "q8_0",
+  flash_attn: true
+});
+
 export function getModelRuntimeConfig(nativeContext = null, requestedBatch = 256) {
   const reportedNativeContext = Number(nativeContext);
   const batch = Number(requestedBatch);
@@ -100,6 +108,7 @@ export function buildPerformanceConfig({
     mode,
     profile: mode,
     config: {
+      ...KV_CACHE_CONFIG,
       n_ctx,
       n_batch,
       n_threads: multithreadingAvailable ? requestedThreads : 1,

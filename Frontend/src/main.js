@@ -295,7 +295,7 @@ function updatePerformanceUI() {
     balanced: "Balanced",
     performance: "Performance"
   };
-  performanceSummary.textContent = `${names[selected.profile]} · up to ${selected.config.n_threads} CPU thread(s) · context ${selected.config.n_ctx.toLocaleString()} · batch ${selected.config.n_batch} · microbatch ${selected.config.n_ubatch}.`;
+  performanceSummary.textContent = `${names[selected.profile]} · up to ${selected.config.n_threads} CPU thread(s) · context ${selected.config.n_ctx.toLocaleString()} · batch ${selected.config.n_batch} · microbatch ${selected.config.n_ubatch} · Q8_0 KV cache (~50% less cache memory than F16).`;
   gpuAcceleration.checked = performanceSettings.useGPU;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.disabled = runtimeSettingsBusy;
@@ -309,7 +309,7 @@ function updatePerformanceUI() {
     ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
     : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
   const limits = selected.memoryLimits;
-  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Gemstone choices now change appearance only. Each supported model supplies its own output target, context, and sampling preset; device-memory safety limits can reduce the effective context and reply length. GPU acceleration is configured separately.`;
+  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Jimmy uses an 8-bit Q8_0 key/value cache with Flash Attention enabled, which uses roughly half the KV-cache memory of F16 with a small precision trade-off. This reduces KV-cache memory only; model weights, WebAssembly, and other runtime buffers still occupy RAM. The existing context and batch safety ceilings are unchanged. Gemstone choices now change appearance only. Each supported model supplies its own output target, context, and sampling preset; device-memory safety limits can reduce the effective context and reply length. GPU acceleration is configured separately.`;
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -433,7 +433,8 @@ const SAFE_DIAGNOSTIC_KEYS = new Set([
   "classicBlobWorkerAvailable", "jsPIAvailable", "relaxedSIMDAvailable",
   "architecture", "contextLength", "metadataTruncated", "profile",
   "requestedCpuThreads", "runtimeConfig", "n_ctx", "n_batch", "n_ubatch", "n_threads",
-  "temperature", "topK", "topP", "repeatPenalty", "maxOutputTokens"
+  "temperature", "topK", "topP", "repeatPenalty", "maxOutputTokens",
+  "cache_type_k", "cache_type_v", "flash_attn"
 ]);
 
 const SAFE_DIAGNOSTIC_TEXT = new Set([
@@ -479,8 +480,10 @@ function formatDiagnosticValue(value) {
     else if (key === "profile" && ["conservative", "balanced", "performance"].includes(item)) safe[key] = item;
     else if (key === "runtimeConfig" && item && typeof item === "object") {
       safe.runtimeConfig = Object.fromEntries(Object.entries(item).filter(([nestedKey, nestedValue]) =>
-        ["n_ctx", "n_batch", "n_ubatch", "n_threads"].includes(nestedKey) &&
-        typeof nestedValue === "number" && Number.isFinite(nestedValue)
+        (["n_ctx", "n_batch", "n_ubatch", "n_threads"].includes(nestedKey) &&
+          typeof nestedValue === "number" && Number.isFinite(nestedValue)) ||
+        (["cache_type_k", "cache_type_v"].includes(nestedKey) && ["q8_0", "f16"].includes(nestedValue)) ||
+        (nestedKey === "flash_attn" && typeof nestedValue === "boolean")
       ));
     }
   }

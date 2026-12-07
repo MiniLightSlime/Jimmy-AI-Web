@@ -25,6 +25,8 @@ Gemstone themes are Quartz, Amethyst, Sapphire, Topaz, Emerald, and Ruby; they c
 
 Jimmy applies context, batch, microbatch, and worker limits in all resource profiles. The browser's navigator.deviceMemory value is a coarse, rounded estimate of total device memory, not free RAM. When unavailable, Jimmy uses the low-memory limits. Devices reporting 4 GB or less receive reduced context, batch, microbatch, and worker limits across all resource profiles; large model files receive an additional reduction and a warning before loading. These limits reduce risk but cannot guarantee that a browser will have enough memory, because other tabs and operating-system processes also consume RAM.
 
+All models use an 8-bit Q8_0 key/value (KV) cache with Flash Attention enabled. Compared with the default F16 cache, Q8_0 uses approximately half the KV-cache memory, with a small precision trade-off. This is an in-memory optimization, not disk-backed inference: model weights, the WebAssembly runtime, prompt buffers, and other allocations still occupy RAM. The existing context and batch ceilings are unchanged.
+
 OpenCoder's native 4,096-token context is read from GGUF metadata when available. Its output target and generation settings are model-specific and independent of the selected gemstone appearance theme; the filename is only a fallback if GGUF metadata is unavailable.
 
 WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimmy shuts down that attempt and retries in CPU-only mode. Multi-threaded WebAssembly requires cross-origin isolation and SharedArrayBuffer; the service worker supplies isolation headers for controlled navigation responses on GitHub Pages.
