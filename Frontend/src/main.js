@@ -1204,7 +1204,7 @@ async function generateWithContinuations(options) {
 }
 function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
-    /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export)\b|<div\b)/i.test(text);
+    /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
 async function reviewCodingOutput(originalRequest, generatedReply, signal) {
   const reviewPrompt =
