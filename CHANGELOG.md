@@ -4,7 +4,7 @@
 
 ### Added
 - Add a separate Coding workspace with its own system prompt, conversation history, code creativity setting, and independent new-session control.
-- Add optional automatic continuation when the model explicitly reports that generation stopped at its output token limit.
+- Add optional automatic continuation when the runtime reports an output-length stop or token counts indicate the output allowance was exhausted.
 - Add an optional model-based code review and repair pass; it does not execute generated code.
 - Add local token diagnostics for prompt size, output allowance, generated tokens, stop reason, continuation count, and reasoning tokens when reported.
 - Add per-model reasoning controls for K2-Horizon and MiniCPM5, plus persistent per-model sampling overrides.
