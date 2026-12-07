@@ -103,3 +103,10 @@ assert.ok(html.includes('id="crystal-theme"'), "The UI must expose gemstone them
 assert.ok(!html.includes('id="response-level"'), "The old response-tier selector must be removed");
 
 console.log("Prompt-budget verification passed with automatic prompt-aware generation budgets for all runtime contexts.");
+
+
+const extendedRuntime = buildPerformanceConfig({
+  profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true,
+  modelContextLength: 131072, extendedContext: true
+});
+assert.equal(extendedRuntime.config.n_ctx, 4096, "Opt-in extended context must raise the 4 GB runtime ceiling to 4,096 tokens.");
