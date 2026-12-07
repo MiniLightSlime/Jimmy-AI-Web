@@ -813,7 +813,7 @@ async function loadModel() {
       getModelGenerationPreset(selectedModel?.name);
     const modelRuntimeConfig = {
       ...performance.config,
-      ...(modelPreset?.reasoning ? { reasoning: true } : {})
+      ...(modelPreset?.reasoning ? { reasoning: generationSettings.reasoningMode !== "direct" } : {})
     };
     addDiagnostic("Performance profile and runtime configuration", {
       profile: performance.profile,
