@@ -542,6 +542,7 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .workspace-tab[aria-selected="true"] { border-color:var(--crystal); background:linear-gradient(135deg,var(--crystal-deep),#101a13); color:var(--crystal-bright); }
 .workspace-panel { display:flex; flex:1 1 0; min-width:0; min-height:0; flex-direction:column; }
 .workspace-panel[hidden] { display:none; }
+.coding-workspace { min-height:0; }
 .coding-toolbar { display:flex; flex:0 0 auto; align-items:center; justify-content:space-between; gap:14px; padding:12px clamp(14px,3vw,30px); border-bottom:1px solid var(--line); background:rgba(16,22,18,.82); }
 .coding-toolbar h2 { margin-bottom:3px; color:#e5eee7; font-size:15px; }
 .coding-toolbar p { color:var(--muted); font-size:11px; line-height:1.4; }
