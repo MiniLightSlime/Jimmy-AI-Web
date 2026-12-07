@@ -48,7 +48,7 @@ Representative context ceilings from the current memory policy:
 | 4 GB | 3,072 | 2,560 tokens |
 | Above 4 GB | 8,192 | 7,680 tokens |
 
-These are conservative software limits, not guarantees that a browser has that much free RAM. Other tabs, ChromeOS, WebAssembly buffers, model weights, and the KV cache also consume memory. *The maximum reply headroom assumes only the 128-token minimum reply is reserved; the actual reply allowance is recalculated from each prompt's tokenizer length and never exceeds the selected model's output target. The composer displays the model's output target and the smaller device-safe reply cap currently available.
+These are conservative software limits, not guarantees that a browser has that much free RAM. Other tabs, ChromeOS, WebAssembly buffers, model weights, and the KV cache also consume memory. *The maximum reply headroom assumes only the 128-token minimum reply is reserved; the actual reply allowance is recalculated from each prompt's tokenizer length and never exceeds the selected model's output target. The composer displays the model's output target and the maximum reply headroom before the actual prompt is accounted for.
 
 Jimmy reserves 384 tokens for chat-template overhead and at least 128 tokens for a reply. It tokenizes the actual prompt before generation and dynamically reduces the requested output allowance to fit the remaining context. This means a short prompt can use more of the model's output target, while a longer prompt automatically receives more input room instead of being rejected just because Jimmy reserved the full maximum reply in advance. Older conversation turns are trimmed only when the current prompt cannot fit alongside the minimum reply.
 
