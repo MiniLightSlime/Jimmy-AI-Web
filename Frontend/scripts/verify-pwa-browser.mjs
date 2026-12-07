@@ -27,18 +27,21 @@ async function verifyRuntimeHelpers() {
     "Repeat penalty is not mapped to Wllama's penalty_repeat option.");
   const words = async text => text.trim().split(/\s+/).filter(Boolean);
   const lowMemory = buildPerformanceConfig({ responseTokens: 256, profile: "balanced", cores: 8, memory: 2, multithreadingAvailable: true });
-  const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, 1024, { reserveTokens: 384, minimumPromptTokens: 1280 });
-  assert(lowMemory.config.n_ctx === 2048 && lowMemoryResponse === 384, "Low-memory response caps must preserve room for the full system prompt.");
+  const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, 1024, { reserveTokens: 384, minimumResponseTokens: 128 });
+  assert(lowMemory.config.n_ctx === 2048 && lowMemoryResponse === 1024, "Low-memory output targets must use the model allowance when it fits the context.");
   const fittedSystemPrompt = await fitPromptMessages([systemPrompt, { role: "user", content: "Hello Jimmy." }], {
-    tokenize: words, contextSize: lowMemory.config.n_ctx, responseTokens: lowMemoryResponse, reserveTokens: 384
+    tokenize: words, contextSize: lowMemory.config.n_ctx, responseTokens: lowMemoryResponse, reserveTokens: 384, minimumResponseTokens: 128
   });
-  assert(fittedSystemPrompt.promptTokens <= fittedSystemPrompt.promptBudget && fittedSystemPrompt.promptBudget >= 1280, "Jimmy system prompt must fit within the conservative 2 GB context.");
+  assert(fittedSystemPrompt.promptTokens <= fittedSystemPrompt.promptBudget &&
+    fittedSystemPrompt.responseTokens >= 128 &&
+    fittedSystemPrompt.promptTokens + fittedSystemPrompt.responseTokens + 384 <= lowMemory.config.n_ctx,
+    "Jimmy must dynamically balance the full system prompt and reply within the conservative 2 GB context.");
   const fitted = await fitPromptMessages([
     { role: "system", content: "system ".repeat(8) },
     { role: "user", content: "old question ".repeat(20) },
     { role: "assistant", content: "old answer ".repeat(20) },
     { role: "user", content: "current question" }
-  ], { tokenize: words, contextSize: 40, responseTokens: 10, reserveTokens: 5 });
+  ], { tokenize: words, contextSize: 40, responseTokens: 10, reserveTokens: 5, minimumResponseTokens: 1 });
   assert(fitted.trimmedMessages === 2 && fitted.messages.length === 2 &&
     fitted.messages[1].content === "current question", "Prompt budgeting did not trim old turns correctly.");
 
@@ -47,7 +50,7 @@ async function verifyRuntimeHelpers() {
     await fitPromptMessages([
       { role: "system", content: "system instructions" },
       { role: "user", content: "a message that is too long for the remaining prompt budget" }
-    ], { tokenize: words, contextSize: 12, responseTokens: 5, reserveTokens: 2 });
+    ], { tokenize: words, contextSize: 12, responseTokens: 5, reserveTokens: 2, minimumResponseTokens: 1 });
   } catch (error) { oversizedPromptRejected = error.message.toLowerCase().includes("shorten your message"); }
   assert(oversizedPromptRejected, "An oversized current message was not rejected.");
 
