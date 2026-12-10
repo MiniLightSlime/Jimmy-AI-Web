@@ -215,7 +215,7 @@ jobs:
       # Do not publish a release from an obsolete source build if main advanced
       # while this workflow was preparing or synchronizing the generated site.
       - name: Dispatch explicitly requested application release
-        if: github.ref == 'refs/heads/main' && steps.sync.outputs.stale != 'true' && env.JIMMY_RELEASE_TAG != ''
+        if: github.ref == 'refs/heads/main' && steps.sync.outputs.stale != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISHED_SHA: ${{ steps.sync.outputs.published_sha }}
@@ -226,6 +226,11 @@ jobs:
           latest_main_sha="$(git rev-parse origin/main)"
           if [[ "$latest_main_sha" != "$PUBLISHED_SHA" ]]; then
             echo "::notice::Skipping release dispatch because main advanced after the Pages build was synchronized."
+            exit 0
+          fi
+
+          if [[ -z "${JIMMY_RELEASE_TAG:-}" ]]; then
+            echo "::notice::No new release tag was requested; publishing the site without creating a release."
             exit 0
           fi
 
