@@ -7,6 +7,16 @@ on:
       - "Frontend/**"
       - "LICENSE"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional explicit release tag (for example v0.6.0 or v0.5.0.patch1)"
+        required: false
+        type: string
+      allow_patch:
+        description: "Allow a maintenance patch release when an explicit patch tag is supplied"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,41 +56,57 @@ jobs:
       - name: Prepare runtime and licenses
         working-directory: Frontend
         run: npm run prepare:runtime
-      - name: Resolve display version and next release tag
+      - name: Resolve display version and optional release tag
         env:
           GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.release_tag || '' }}
+          ALLOW_PATCH: ${{ inputs.allow_patch || false }}
         shell: bash
         run: |
           set -euo pipefail
           gh auth setup-git
           VERSION="$(node -p "require('./Frontend/package.json').version")"
           BASE_TAG="v$VERSION"
-          TAG="$BASE_TAG"
+          TAG="$REQUESTED_TAG"
 
-          if git ls-remote --exit-code --tags origin "refs/tags/$BASE_TAG" >/dev/null 2>&1 || \
-             gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            max_patch=0
-            patch_prefix="${BASE_TAG}.patch"
-            while IFS= read -r existing_tag; do
-              [[ "$existing_tag" == "$patch_prefix"* ]] || continue
-              number="${existing_tag#"$patch_prefix"}"
-              if [[ "$number" =~ ^[1-9][0-9]*$ ]] && (( number > max_patch )); then
-                max_patch="$number"
-              fi
-            done < <(git ls-remote --tags --refs origin "${patch_prefix}*" | sed 's#.*refs/tags/##')
-            TAG="${BASE_TAG}.patch$((max_patch + 1))"
+          if [[ -n "$TAG" ]]; then
+            if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(\.patch[1-9][0-9]*)?$ ]]; then
+              echo "::error::Invalid release tag: $TAG"
+              exit 1
+            fi
+            TAG_BASE_VERSION="${BASH_REMATCH[1]}"
+            if [[ "$TAG_BASE_VERSION" != "$VERSION" ]]; then
+              echo "::error::Release tag $TAG does not match package version $VERSION."
+              exit 1
+            fi
+            if [[ "$TAG" == *.patch* && "$ALLOW_PATCH" != "true" ]]; then
+              echo "::error::Maintenance patch releases require explicit allow_patch=true."
+              exit 1
+            fi
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || \
+               gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "::error::Tag or release $TAG already exists; refusing to overwrite it."
+              exit 1
+            fi
+          else
+            if git ls-remote --exit-code --tags origin "refs/tags/$BASE_TAG" >/dev/null 2>&1 || \
+               gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              TAG=""
+            else
+              TAG="$BASE_TAG"
+            fi
           fi
 
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || \
-             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Tag or release $TAG already exists; refusing to overwrite it."
-            exit 1
-          fi
-
-          APP_VERSION="${TAG#v}"
+          APP_VERSION="$VERSION"
+          if [[ -n "$TAG" ]]; then APP_VERSION="${TAG#v}"; fi
           echo "JIMMY_APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           echo "JIMMY_RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          echo "Jimmy will display v$APP_VERSION and publish $TAG."
+          echo "JIMMY_ALLOW_PATCH=$ALLOW_PATCH" >> "$GITHUB_ENV"
+          if [[ -n "$TAG" ]]; then
+            echo "Jimmy will display v$APP_VERSION and publish $TAG."
+          else
+            echo "Jimmy will display v$APP_VERSION; no new release tag is requested."
+          fi
       - name: Generate app icons
         run: |
           sudo apt-get update
@@ -188,8 +214,8 @@ jobs:
 
       # Do not publish a release from an obsolete source build if main advanced
       # while this workflow was preparing or synchronizing the generated site.
-      - name: Dispatch application release if this version is not published
-        if: github.ref == 'refs/heads/main' && steps.sync.outputs.stale != 'true'
+      - name: Dispatch explicitly requested application release
+        if: github.ref == 'refs/heads/main' && steps.sync.outputs.stale != 'true' && env.JIMMY_RELEASE_TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISHED_SHA: ${{ steps.sync.outputs.published_sha }}
@@ -203,5 +229,7 @@ jobs:
             exit 0
           fi
 
-          TAG="${JIMMY_RELEASE_TAG:?The build did not resolve a release tag.}"
-          gh workflow run package-app-release.yml --repo "$GITHUB_REPOSITORY" --ref main --field "tag=$TAG"
+          TAG="$JIMMY_RELEASE_TAG"
+          ALLOW_PATCH="${JIMMY_ALLOW_PATCH:-false}"
+          gh workflow run package-app-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            --field "tag=$TAG" --field "allow_patch=$ALLOW_PATCH"
