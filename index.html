@@ -7,16 +7,16 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
-  <title>Jimmy v0.5.0</title>
-  <script type="module" crossorigin src="./assets/index-BlTP0mMd.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-0g9UAnMK.css">
+  <title>Jimmy v0.5.0.patch1</title>
+  <script type="module" crossorigin src="./assets/index-C7fIVNAk.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BkWV8VJa.css">
 </head>
 <body>
   <main class="app" data-settings-open="false">
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.5.0</span></h1><p>Private, on-device assistant</p></div>
+        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.5.0.patch1</span></h1><p>Private, on-device assistant</p></div>
       </div>
       <div class="header-actions">
         <span class="status" id="status" role="status">Runtime not loaded</span>
@@ -43,9 +43,9 @@
                   <input id="gpu-acceleration" type="checkbox">
                   Use GPU acceleration (WebGPU)
                 </label>
-                <p class="performance-note">WebGPU is optional and disabled by default. Some integrated GPUs can be slower than CPU inference; restart Jimmy after changing this setting.</p>
+                <p class="performance-note">WebGPU is optional and disabled by default. Some integrated GPUs can be slower than CPU inference; restart Jimmy after changing it.</p>
                 <label class="gpu-setting" for="extended-context-toggle"><input id="extended-context-toggle" type="checkbox"> Enable experimental extended context</label>
-                <p class="performance-note" id="extended-context-note">Off by default. Extended context can use more memory and may make the browser run out of memory.</p>
+                <p class="performance-note" id="extended-context-note">Uses more memory and may cause instability on low-memory devices.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply runtime settings (restart Jimmy)</button>
                 <div class="generation-settings">
@@ -63,22 +63,22 @@
                   </label>
                   <p class="performance-summary" id="model-profile-summary">Select a supported model to view its generation profile.</p>
                   <p class="performance-summary" id="generation-summary"></p>
-                  <p class="performance-note" id="generation-preset-note">Each supported model automatically receives its sampling and context preset when loaded. Reply length is calculated separately for every prompt from the remaining context after the prompt is tokenized. Sampling controls remain adjustable.</p>
+                  <p class="performance-note" id="generation-preset-note">Jimmy applies each model's recommended settings and adjusts reply length to the remaining context. Sampling controls stay adjustable.</p>
                 </div>
               </section>
               <section class="runtime-diagnostics" aria-label="Diagnostics">
                 <h3>Local diagnostics</h3>
                 <div class="diagnostics-consent">
-                  <p class="performance-note">Diagnostics are optional. When enabled, Jimmy records the following information locally:</p>
+                  <p class="performance-note">Optional diagnostics are stored only in this browser:</p>
                   <ul class="diagnostics-data-list">
-                    <li>Startup and model-loading stage names/status and page-relative elapsed times.</li>
-                    <li>Browser flags: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker/Blob Worker support.</li>
-                    <li>Whether the selected file has a valid GGUF header, plus its embedded architecture and context-length metadata and whether that metadata was truncated—not its filename, contents, or size.</li>
-                    <li>Runtime profile, configured CPU thread count, context/batch/microbatch sizes, parallel-worker count, and GPU policy. Error events are recorded by category only; arbitrary error messages and logger text are excluded.</li>
+                    <li>Startup and model-loading stage names/status and elapsed time.</li>
+                    <li>Browser checks: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker support.</li>
+                    <li>GGUF header validity, embedded architecture and context-length metadata, and whether that metadata was truncated—not filename, contents, or size.</li>
+                    <li>Runtime profile, configured CPU thread count, context/batch sizes, parallel workers, and GPU policy. Error events are recorded by category only; raw messages and logger text are excluded.</li>
                     <li>Generation timing, prompt/output token counts, output allowance, context size, stop reason, and reasoning-token counts when the runtime reports them.</li>
-                    <li>Automatic continuation counts and whether a response reached its output limit. These are numeric/runtime fields only; generated text is not recorded.</li>
+                    <li>Automatic continuation counts and output-limit status; generated text is not recorded.</li>
                   </ul>
-                  <p class="performance-note">No conversation text, prompts, model contents, browser identity, or device identifiers are recorded. Entries stay in this page, are not sent automatically. Your opt-in choice is saved in this browser.</p>
+                  <p class="performance-note">No chats, prompts, model contents, browser identity, or device IDs are stored. Diagnostics are not sent automatically. Your opt-in choice is saved in this browser.</p>
                 </div>
                 <label class="diagnostics-toggle" for="runtime-diagnostics-toggle">
                   <input id="runtime-diagnostics-toggle" type="checkbox" role="switch" aria-controls="runtime-diagnostics-panel">
@@ -104,7 +104,7 @@
                 <h3 id="app-info-title">Quick reference</h3>
                 <section class="info-block" aria-labelledby="model-download-info-title">
                   <h4 id="model-download-info-title">Model downloads</h4>
-                  <p>Choose a model from either source below. Both menus are sorted by size and open downloads in a new tab. Hugging Face is upstream; GitHub is a mirror. Download providers receive the normal request metadata needed to deliver the file, such as your IP address, request time, and requested model. Jimmy does not send them your conversations or selected local model.</p>
+                  <p>Choose a model from either source below. Hugging Face is upstream; GitHub is a mirror. Providers receive normal download metadata, but never your chats or local model.</p>
                 </section>
                 <section class="info-block" aria-labelledby="model-license-info-title">
                   <h4 id="model-license-info-title">Licenses & checksums</h4>
@@ -118,7 +118,7 @@
                 </section>
                 <section class="info-block" aria-labelledby="model-loading-info-title">
                   <h4 id="model-loading-info-title">Loading a model</h4>
-                  <p>After downloading, choose the GGUF file to load it. Your browser requires your selection; Jimmy cannot browse Downloads automatically.</p>
+                  <p>After downloading, choose the GGUF file to load it. Your browser controls file access; Jimmy can't open Downloads automatically.</p>
                 </section>
               </section>
             </section>
@@ -164,7 +164,7 @@
             </select>
           </label>
         </div>
-        <p class="model-download-disclosure">Model downloads open an external provider. It receives ordinary request metadata such as your IP address, request time, and selected model. Jimmy does not send it your conversations or local model files.</p>
+        <p class="model-download-disclosure">Download providers receive the normal request metadata needed to deliver the file, including your IP address, request time, and selected model. Jimmy does not send them your chats or local model files.</p>
         <section class="load-progress" id="load-progress" aria-live="polite" hidden>
           <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
           <div class="progress-details"><span id="progress-text">Waiting to start…</span><span id="load-elapsed">Elapsed: 0:00</span></div>
@@ -222,7 +222,7 @@
             <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
           </label>
           <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Continue automatically when the output limit is reached</label>
-          <label class="coding-option" for="coding-auto-review"><input id="coding-auto-review" type="checkbox"> Review and repair generated code (uses extra generation)</label>
+          <label class="coding-option" for="coding-auto-review"><input id="coding-auto-review" type="checkbox" checked> Review and repair code automatically (uses extra generation)</label>
         </div>
         <p class="performance-note coding-disclosure">Automatic continuation runs when the model reports a length stop or token counts show it used its output allowance. Review is an AI self-review; it does not execute or test code.</p>
       </form>
