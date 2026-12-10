@@ -73,7 +73,7 @@
                     <li>Browser checks: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker support.</li>
                     <li>GGUF header validity, embedded architecture and context-length metadata, and whether that metadata was truncated—not filename, contents, or size.</li>
                     <li>Runtime profile, configured CPU thread count, context/batch sizes, parallel workers, and GPU policy. Error events are recorded by category only; raw messages and logger text are excluded.</li>
-                    <li>Generation timing, prompt/output token counts, output allowance, context size, stop reason, and reasoning-token counts when reported.</li>
+                    <li>Generation timing, prompt/output token counts, output allowance, context size, stop reason, and reasoning-token counts when the runtime reports them.</li>
                     <li>Automatic continuation counts and output-limit status; generated text is not recorded.</li>
                   </ul>
                   <p class="performance-note">No chats, prompts, model contents, browser identity, or device IDs are stored. Diagnostics are not sent automatically. Your opt-in choice is saved in this browser.</p>
