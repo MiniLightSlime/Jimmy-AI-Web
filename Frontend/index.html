@@ -69,12 +69,12 @@
                 <div class="diagnostics-consent">
                   <p class="performance-note">Optional diagnostics are stored only in this browser:</p>
                   <ul class="diagnostics-data-list">
-                    <li>Startup and model-loading stages and timing.</li>
-                    <li>Browser and runtime capability checks.</li>
-                    <li>GGUF validity, architecture, and context metadata—not the filename or contents.</li>
-                    <li>Runtime settings and error categories. Error events are recorded by category only; raw error messages and logger text are excluded.</li>
-                    <li>Generation timing, token counts, output allowance, and stop reason.</li>
-                    <li>Continuation counts and output-limit status.</li>
+                    <li>Startup and model-loading stage names/status and elapsed time.</li>
+                    <li>Browser checks: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker support.</li>
+                    <li>GGUF header validity, embedded architecture and context-length metadata, and whether that metadata was truncated—not filename, contents, or size.</li>
+                    <li>Runtime profile, configured CPU thread count, context/batch sizes, parallel workers, and GPU policy. Error events are recorded by category only; raw messages and logger text are excluded.</li>
+                    <li>Generation timing, prompt/output token counts, output allowance, context size, stop reason, and reasoning-token counts when reported.</li>
+                    <li>Automatic continuation counts and output-limit status; generated text is not recorded.</li>
                   </ul>
                   <p class="performance-note">No chats, prompts, model contents, browser identity, or device IDs are stored. Diagnostics are not sent automatically. Your opt-in choice is saved in this browser.</p>
                 </div>
