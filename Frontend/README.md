@@ -39,3 +39,7 @@ The GitHub Actions workflows prepare the WebAssembly runtime, license notices, a
 The browser smoke tests use deliberately truncated GGUF files to verify Wllama worker startup and runtime behavior; they do not measure full model quality or device-specific performance. A manual real-model workflow covers all six model choices, checks instruction following and arithmetic, and structurally scores then sandbox-executes generated HTML when it meets basic requirements. Incomplete code-generation results are reported as warnings because capability differs by model; these smoke tests do not replace human quality review.
 
 Model weights are not included in the application site. See Model/README.md for upstream revisions, hashes, and model licenses.
+
+## Release versioning
+
+Automatic Pages builds keep the current package version when its base release already exists; they do not create maintenance patch tags automatically. A new base release is created when the package version is deliberately advanced. Maintenance patch releases require a manual workflow dispatch with an explicit patch tag and `allow_patch: true`, so ordinary merges can be collected and published together.
