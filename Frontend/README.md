@@ -42,4 +42,6 @@ Model weights are not included in the application site. See Model/README.md for 
 
 ## Release versioning
 
-Automatic Pages builds keep the current package version when its base release already exists; they do not create maintenance patch tags automatically. A new base release is created when the package version is deliberately advanced. Maintenance patch releases require a manual workflow dispatch with an explicit patch tag and `allow_patch: true`, so ordinary merges can be collected and published together.
+Use standard semantic versioning: PATCH for fixes (for example, `0.5.1`), MINOR for backward-compatible features (`0.6.0`), and MAJOR for breaking changes (`1.0.0`). Do not use `.patchN` suffixes for new releases.
+
+Routine merges at the current version rebuild the site without creating a release. When a new version is deliberately set in `Frontend/package.json` and `Frontend/package-lock.json`, the next Pages build publishes that version and creates its matching GitHub Release. Add the dated changelog entry before advancing the version.

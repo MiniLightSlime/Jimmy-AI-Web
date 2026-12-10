@@ -1,5 +1,15 @@
 # Jimmy AI Web — Changelog
 
+## [0.5.1] - 2026-12-10
+
+### Improved
+- Center the Chat and Coding workspace tabs for a more balanced layout.
+- Expand the Coding prompt as text is entered instead of using an internal scrollbar.
+- Simplify sidebar and settings descriptions while preserving the full diagnostics and privacy disclosures.
+
+### Changed
+- Enable automatic code review and repair by default for users without a saved preference; existing saved choices remain respected.
+
 ## [0.5.0] - 2026-12-07
 
 ### Beta milestone
@@ -335,6 +345,4 @@ This changelog records user-facing changes to the compiled public web applicatio
 
 ## Future releases
 
-Every public application release must add a dated version section above before packaging. The release workflow extracts that version's section and uses it as the GitHub Release description.
-
-For maintenance fixes that do not warrant a new base version, the Pages workflow automatically selects the next unused `vMAJOR.MINOR.PATCH.patchN` tag after the base version has been published. Patch numbering is based on existing Git tags, never on a hard-coded patch number.
+Use standard semantic versioning for every release: increment PATCH for fixes (for example, 0.5.1), MINOR for backward-compatible features (0.6.0), and MAJOR for breaking changes (1.0.0). Do not create new `.patchN` tags. Add a dated version section at the top of this changelog before publishing; the release workflow uses that section as the GitHub Release description.

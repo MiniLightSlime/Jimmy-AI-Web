@@ -7,18 +7,12 @@ on:
         description: "Release tag to package"
         required: false
         type: string
-      allow_patch:
-        description: "Allow a maintenance patch release (explicit opt-in)"
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 jobs:
   package-release:
-    if: ${{ inputs.allow_patch || !contains(inputs.tag, '.patch') }}
     name: Verify, package, and publish the static app
     permissions:
       contents: write
@@ -40,15 +34,15 @@ jobs:
           gh auth setup-git
           TAG="$REQUESTED_TAG"
           if [[ -z "$TAG" ]]; then
-            VERSION="$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+(\.patch[1-9][0-9]*)?)\].*/\1/p' CHANGELOG.md | head -n 1)"
+            VERSION="$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/p' CHANGELOG.md | head -n 1)"
             if [[ -z "$VERSION" ]]; then
               echo "::error::No versioned changelog entry was found."
               exit 1
             fi
             TAG="v$VERSION"
           fi
-          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(\.patch[1-9][0-9]*)?$ ]]; then
-            echo "::error::Enter a release tag such as v0.4.10 or a patch tag such as v0.4.9.patch3."
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Enter a semantic-version release tag such as v0.5.1."
             exit 1
           fi
           TAG_BASE_VERSION="${BASH_REMATCH[1]}"
