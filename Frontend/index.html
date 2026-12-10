@@ -41,7 +41,7 @@
                   <input id="gpu-acceleration" type="checkbox">
                   Use GPU acceleration (WebGPU)
                 </label>
-                <p class="performance-note">GPU acceleration can be slower on some devices. Restart Jimmy after changing it.</p>
+                <p class="performance-note">WebGPU is optional and disabled by default. Some integrated GPUs can be slower than CPU inference; restart Jimmy after changing it.</p>
                 <label class="gpu-setting" for="extended-context-toggle"><input id="extended-context-toggle" type="checkbox"> Enable experimental extended context</label>
                 <p class="performance-note" id="extended-context-note">Uses more memory and may cause instability on low-memory devices.</p>
                 <p class="performance-note" id="performance-note"></p>
@@ -72,11 +72,11 @@
                     <li>Startup and model-loading stages and timing.</li>
                     <li>Browser and runtime capability checks.</li>
                     <li>GGUF validity, architecture, and context metadata—not the filename or contents.</li>
-                    <li>Runtime settings and error categories, not raw error messages.</li>
+                    <li>Runtime settings and error categories. Error events are recorded by category only; raw error messages and logger text are excluded.</li>
                     <li>Generation timing, token counts, output allowance, and stop reason.</li>
                     <li>Continuation counts and output-limit status.</li>
                   </ul>
-                  <p class="performance-note">No chats, prompts, model contents, browser identity, or device IDs are stored. Nothing is sent automatically.</p>
+                  <p class="performance-note">No chats, prompts, model contents, browser identity, or device IDs are stored. Diagnostics are not sent automatically. Your opt-in choice is saved in this browser.</p>
                 </div>
                 <label class="diagnostics-toggle" for="runtime-diagnostics-toggle">
                   <input id="runtime-diagnostics-toggle" type="checkbox" role="switch" aria-controls="runtime-diagnostics-panel">
@@ -102,7 +102,7 @@
                 <h3 id="app-info-title">Quick reference</h3>
                 <section class="info-block" aria-labelledby="model-download-info-title">
                   <h4 id="model-download-info-title">Model downloads</h4>
-                  <p>Choose a model from either source. Hugging Face is upstream; GitHub is a mirror. Providers receive normal download metadata, but never your chats or local model.</p>
+                  <p>Choose a model from either source below. Hugging Face is upstream; GitHub is a mirror. Providers receive normal download metadata, but never your chats or local model.</p>
                 </section>
                 <section class="info-block" aria-labelledby="model-license-info-title">
                   <h4 id="model-license-info-title">Licenses & checksums</h4>
@@ -116,7 +116,7 @@
                 </section>
                 <section class="info-block" aria-labelledby="model-loading-info-title">
                   <h4 id="model-loading-info-title">Loading a model</h4>
-                  <p>Choose the GGUF file you downloaded. Your browser controls file access; Jimmy can't open Downloads automatically.</p>
+                  <p>After downloading, choose the GGUF file to load it. Your browser controls file access; Jimmy can't open Downloads automatically.</p>
                 </section>
               </section>
             </section>
