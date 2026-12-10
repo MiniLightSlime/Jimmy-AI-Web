@@ -7,12 +7,18 @@ on:
         description: "Release tag to package"
         required: false
         type: string
+      allow_patch:
+        description: "Allow a maintenance patch release (explicit opt-in)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   package-release:
+    if: ${{ inputs.allow_patch || !contains(inputs.tag, '.patch') }}
     name: Verify, package, and publish the static app
     permissions:
       contents: write
