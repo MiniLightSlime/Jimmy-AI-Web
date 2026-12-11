@@ -1216,11 +1216,17 @@ function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
-async function reviewCodingOutput(originalRequest, generatedReply, signal) {
+async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal) {
+  const priorContext = conversationHistory
+    .filter(message => message && (message.role === "user" || message.role === "assistant"))
+    .slice(-MAX_HISTORY_MESSAGES)
+    .map(message => message.role.toUpperCase() + ":\n" + message.content)
+    .join("\n\n");
   const reviewPrompt =
-    "Original user request:\n" + originalRequest +
+    "Recent Coding conversation context (preserve existing requirements and decisions):\n" + priorContext +
+    "\n\nLatest user request:\n" + originalRequest +
     "\n\nGenerated response to review:\n" + generatedReply +
-    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
+    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the conversation context as requirements. Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
   return generateWithContinuations({
     messages: [codingSystemPrompt, { role: "user", content: reviewPrompt }],
     mode: "coding",
@@ -1315,7 +1321,9 @@ async function submitWorkspaceMessage(event, mode) {
       output.textContent = "Reviewing code…";
       setStatus("Reviewing code…", "loading");
       try {
-        const review = await reviewCodingOutput(text, originalReply, generationController.signal);
+        const review = await reviewCodingOutput(
+          text, originalReply, recentMessages, generationController.signal
+        );
         mergeTokenStats(tokenStats, review.stats);
         if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
         if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
@@ -1587,34 +1595,8 @@ document.addEventListener("keydown", (event) => {
 });
 
 function recordStartupDiagnostics() {
-  const profile = getPerformanceConfig();
-  let relaxedSIMDAvailable = false;
-  try {
-    relaxedSIMDAvailable = typeof WebAssembly === "object" &&
-      typeof WebAssembly.validate === "function" &&
-      WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,0,253,15,65,0,253,15,253,128,2,11]));
-  } catch {}
-
   addDiagnostic("Jimmy startup", "Interface initialized; diagnostics enabled " +
     Math.round(performance.now() - appStartedAt) + " ms after page start");
-  addDiagnostic("Startup environment", {
-    secureContext: window.isSecureContext,
-    crossOriginIsolated: window.crossOriginIsolated,
-    sharedArrayBufferAvailable: typeof SharedArrayBuffer === "function",
-    webGPUApiAvailable: Boolean(navigator.gpu),
-    webAssemblyAvailable: typeof WebAssembly === "object",
-    workerAvailable: typeof Worker === "function",
-    classicBlobWorkerAvailable: typeof Worker === "function" &&
-      typeof Blob === "function" && typeof URL.createObjectURL === "function",
-    jsPIAvailable: typeof WebAssembly === "object" && typeof WebAssembly.Suspending === "function",
-    relaxedSIMDAvailable
-  });
-  addDiagnostic("Startup runtime configuration", {
-    profile: profile.profile,
-    requestedCpuThreads: profile.requestedThreads,
-    runtimeConfig: profile.config,
-    gpuAcceleration: performanceSettings.useGPU ? "Enabled" : "Disabled"
-  });
 }
 
 settingsPanel.inert = true;
@@ -1662,7 +1644,7 @@ copyDiagnosticsButton.addEventListener("click", async () => {
     runtimeDiagnosticsLog.textContent || ""
   ].join("\n");
   const approved = window.confirm(
-    "You are about to copy startup, model-loading, and generation diagnostics. They may contain browser capability flags, runtime configuration values, relative loading times, prompt/output token counts, response limits, stop reasons, reasoning-token counts when reported, performance measurements, and error categories. Arbitrary error messages and logger text are excluded. They do not contain conversation text, prompts, generated code, model contents, browser identity, or device identifiers. Review the text before sharing it. Continue?"
+    "You are about to copy local startup/load stages, model metadata check results, relative timing, token counts, response limits, stop reasons, and error categories. Raw errors and logger text are excluded. No browser capability details, CPU thread counts, device identifiers, conversations, prompts, generated code, or model contents are included. Review the text before sharing it. Continue?"
   );
   if (!approved) return;
   try {
