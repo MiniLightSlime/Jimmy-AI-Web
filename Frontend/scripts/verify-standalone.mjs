@@ -31,7 +31,7 @@ assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   html.includes("Choose a download source.") &&
   html.includes("SHA-256 checksums") &&
   html.includes("Download a GGUF, then select it below.") &&
-  html.includes("Download providers receive the normal request metadata") &&
+  html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'),
   "The standalone app must keep model setup information in the sidebar.");
 assert(html.includes("border-left:0") && html.includes("border-radius:0 12px 12px 0"),
