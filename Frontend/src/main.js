@@ -552,7 +552,7 @@ const SAFE_DIAGNOSTIC_TEXT = new Set([
   "Valid",
   "Passed; validation will be reused for this page session",
   "Reusing cached validation from this page session",
-  "Skipped; GPU acceleration is disabled", "Failed",
+  "Failed",
   "Completed",
   "Configured; Wllama selects the supported build",
   "Calling Wllama loadModel() with the selected runtime policy",
@@ -705,17 +705,13 @@ async function runPreflightChecks(deadlineAt) {
   await withinDeadline(wasmPreflightPromise, "WebAssembly checks");
 
   webGPUAdapterAvailable = false;
-  if (!performanceSettings.useGPU) {
-    // Do not wake or initialize the GPU when CPU-only inference is selected.
-    addDiagnostic("WebGPU adapter", "Skipped; GPU acceleration is disabled");
-  } else if (navigator.gpu && typeof navigator.gpu.requestAdapter === "function") {
+  if (performanceSettings.useGPU && navigator.gpu && typeof navigator.gpu.requestAdapter === "function") {
     try {
       const adapter = await withinDeadline(navigator.gpu.requestAdapter(), "WebGPU adapter check");
       webGPUAdapterAvailable = Boolean(adapter);
     } catch (error) {
       if (performance.now() >= deadlineAt) throw new Error("Model loading exceeded the 10-minute overall limit during WebGPU adapter check.");
     }
-  } else {
   }
 }
 
