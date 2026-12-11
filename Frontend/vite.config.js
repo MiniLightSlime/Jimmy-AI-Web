@@ -4,8 +4,8 @@ import { defineConfig } from "vite";
 const { version: packageVersion } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const version = process.env.JIMMY_APP_VERSION || packageVersion;
 
-if (!/^\d+\.\d+\.\d+(?:\.patch[1-9]\d*)?$/.test(version)) {
-  throw new Error("JIMMY_APP_VERSION must be a semantic app version with an optional .patchN suffix.");
+if (!/^\d+\.\d+\.\d+$/.test(version)) {
+  throw new Error("JIMMY_APP_VERSION must be a semantic app version (major.minor.patch).");
 }
 
 export default defineConfig({

@@ -60,6 +60,12 @@ assert.deepEqual([large.config.n_ctx, large.config.n_batch, large.config.n_ubatc
 assert.equal(large.memoryLimits.largeModelAdjusted, true);
 const largeExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, modelSizeBytes: 1420000000, extendedContext: true });
 assert.equal(largeExtended.config.n_ctx, 2048);
+const eightLarge = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 4096, modelSizeBytes: 1420000000 });
+assert.deepEqual([eightLarge.config.n_ctx, eightLarge.config.n_batch, eightLarge.config.n_ubatch, eightLarge.config.n_threads], [2048, 32, 16, 1]);
+assert.equal(eightLarge.memoryLimits.largeModelAdjusted, true);
+const eightMediumLarge = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 32768, modelSizeBytes: 731000000 });
+assert.deepEqual([eightMediumLarge.config.n_ctx, eightMediumLarge.config.n_batch, eightMediumLarge.config.n_ubatch, eightMediumLarge.config.n_threads], [3072, 64, 32, 2]);
+assert.ok(getModelMemoryWarning(1420000000, 8)?.includes("roughly 17%"));
 assert.equal(largeExtended.memoryLimits.extendedContextApplied, false);
 assert.ok(getModelMemoryWarning(1420000000, 4)?.includes("approximate 4 GB"));
 assert.equal(getModelMemoryWarning(350000000, 4), null);

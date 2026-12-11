@@ -23,7 +23,9 @@ export function getMemorySafetyLimits(memoryGB, modelSizeBytes = 0, { extendedCo
   const reportedMemory = Number(memoryGB);
   const hasMemoryEstimate = Number.isFinite(reportedMemory) && reportedMemory > 0;
   let limits;
-  const isLargeModel = Number(modelSizeBytes) >= 1_000_000_000;
+  const modelBytes = Number(modelSizeBytes);
+  const isLargeModel = Number.isFinite(modelBytes) && modelBytes >= 650_000_000;
+  const isVeryLargeModel = Number.isFinite(modelBytes) && modelBytes >= 1_000_000_000;
 
   // Firefox does not expose navigator.deviceMemory. Keep context and batch
   // conservative when RAM is unknown, but allow two CPU threads when the browser
@@ -70,15 +72,19 @@ export function getMemorySafetyLimits(memoryGB, modelSizeBytes = 0, { extendedCo
     if (limits.memoryClass === "higher") limits.maxContext = 12288;
   }
 
-  // Large quantized weights consume substantial memory before KV cache,
-  // WebAssembly runtime, prompt buffers, and browser overhead are counted.
-  if (isLargeModel && limits.memoryClass !== "higher") {
+  // Quantized weights are only one part of model memory use. Apply explicit
+  // safeguards on every device class, including 8 GB systems where the OS,
+  // browser, WebAssembly runtime, KV cache, and prompt buffers need headroom.
+  if (isLargeModel) {
+    const largeModelLimits = isVeryLargeModel
+      ? { maxContext: 2048, maxBatch: 32, maxMicrobatch: 16, maxThreads: 1 }
+      : { maxContext: 3072, maxBatch: 64, maxMicrobatch: 32, maxThreads: 2 };
     limits = {
       ...limits,
-      maxContext: Math.min(limits.maxContext, 2048),
-      maxBatch: Math.min(limits.maxBatch, 32),
-      maxMicrobatch: Math.min(limits.maxMicrobatch, 16),
-      maxThreads: 1,
+      maxContext: Math.min(limits.maxContext, largeModelLimits.maxContext),
+      maxBatch: Math.min(limits.maxBatch, largeModelLimits.maxBatch),
+      maxMicrobatch: Math.min(limits.maxMicrobatch, largeModelLimits.maxMicrobatch),
+      maxThreads: Math.min(limits.maxThreads, largeModelLimits.maxThreads),
       largeModelAdjusted: true
     };
   } else {
@@ -159,7 +165,7 @@ export function getModelMemoryWarning(fileSizeBytes, memoryGB) {
   }
 
   const share = size / (reportedMemory * (1024 ** 3));
-  if (share < 0.25) return null;
+  if (share < 0.10) return null;
 
   return "This model file is about " + gib.toFixed(2) + " GiB, roughly " +
     Math.round(share * 100) + "% of the browser's approximate " + reportedMemory +
