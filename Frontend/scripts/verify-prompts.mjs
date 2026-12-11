@@ -34,6 +34,8 @@ const requiredRules = [
   ["downloadable edited copies", /replacement content for a downloadable edited copy/i],
   ["restricted HTML sandbox scope", /app can execute complete HTML documents in a restricted browser sandbox for basic runtime checks/i],
   ["sandbox limitations", /sandbox pass does not guarantee feature correctness; code snippets and other languages are not executed/i],
+  ["sandbox initial-load scope", /sandbox checks initial page load only and does not simulate user interactions/i],
+  ["sandbox security boundary", /not a hardened network or OS-level boundary/i],
   ["no internet or shell control claims", /cannot browse the web, access online services, run shell commands, or control the computer/i],
   ["capabilities limited to current session", /Claim only capabilities available in this session/i],
   ["honest action claims", /Never claim an action succeeded unless it actually happened and you have evidence/i],
