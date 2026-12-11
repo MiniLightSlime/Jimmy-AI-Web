@@ -279,50 +279,77 @@ function pdfString(token, cmaps) {
   }
   return decodePdfBytes(new Uint8Array(bytes), cmaps);
 }
-async function extractPdf(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer()), binary = latin1(bytes);
-  const cmapReferences = [...binary.matchAll(/\/ToUnicode\s+(\d+)\s+\d+\s+R/g)].map(match => Number(match[1]));
-  const streams = /(\d+)\s+\d+\s+obj\b([\s\S]*?)stream\r?\n/g, cmaps = [], pieces = [];
-  let match;
-  while ((match = streams.exec(binary)) !== null) {
-    const objectId = Number(match[1]), header = match[2], start = streams.lastIndex, end = binary.indexOf("endstream", start);
-    if (end < 0) break;
-    let stop = end; while (stop > start && /[\r\n]/.test(binary[stop - 1])) stop -= 1;
-    let data = bytesFromLatin1(binary.slice(start, stop)); streams.lastIndex = end + 9;
-    try {
-      if (/\/FlateDecode\b/.test(header)) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
-      else if (/\/ASCIIHexDecode\b/.test(header)) { const hex = latin1(data).replace(/[\s>]/g, ""); data = Uint8Array.from({ length: Math.floor(hex.length / 2) }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16)); }
-      else if (/\/ASCII85Decode\b/.test(header)) continue;
-      if (cmapReferences.includes(objectId)) {
-        const cmap = parsePdfCMap(latin1(data));
-        if (cmap) cmaps.push(cmap);
-      }
-    } catch { /* Unsupported font-map streams are ignored. */ }
+function readPdfStreams(binary) {
+  const streams = [];
+  const objects = /(\d+)\s+\d+\s+obj\b([\s\S]*?)endobj/g;
+  for (const match of binary.matchAll(objects)) {
+    const body = match[2];
+    const marker = /stream\r?\n/.exec(body);
+    if (!marker) continue;
+    const dataStart = marker.index + marker[0].length;
+    const header = body.slice(0, marker.index);
+    const declaredLength = Number((header.match(/\/Length\s+(\d+)\b/) || [])[1]);
+    const streamEnd = body.indexOf("endstream", dataStart);
+    if (streamEnd < 0) continue;
+    let dataEnd = Number.isFinite(declaredLength) && declaredLength >= 0 && dataStart + declaredLength <= streamEnd
+      ? dataStart + declaredLength
+      : streamEnd;
+    if (dataEnd === streamEnd) while (dataEnd > dataStart && /[\r\n]/.test(body[dataEnd - 1])) dataEnd -= 1;
+    streams.push({ objectId: Number(match[1]), header, bytes: bytesFromLatin1(body.slice(dataStart, dataEnd)) });
   }
-  streams.lastIndex = 0;
-  while ((match = streams.exec(binary)) !== null) {
-    const header = match[2], start = streams.lastIndex, end = binary.indexOf("endstream", start);
-    if (end < 0) break;
-    let stop = end; while (stop > start && /[\r\n]/.test(binary[stop - 1])) stop -= 1;
-    let data = bytesFromLatin1(binary.slice(start, stop)); streams.lastIndex = end + 9;
+  return streams;
+}
+async function decodePdfStream(stream) {
+  let data = stream.bytes;
+  if (/\/FlateDecode\b/.test(stream.header)) {
+    data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+  } else if (/\/ASCIIHexDecode\b/.test(stream.header)) {
+    const hex = latin1(data).replace(/[\s>]/g, "");
+    data = Uint8Array.from({ length: Math.floor(hex.length / 2) }, (_, index) => parseInt(hex.slice(index * 2, index * 2 + 2), 16));
+  } else if (/\/ASCII85Decode\b/.test(stream.header)) {
+    return null;
+  }
+  return data;
+}
+async function extractPdf(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const binary = latin1(bytes);
+  const cmapReferences = [...binary.matchAll(/\/ToUnicode\s+(\d+)\s+\d+\s+R/g)].map(match => Number(match[1]));
+  const decodedStreams = [];
+  for (const stream of readPdfStreams(binary)) {
     try {
-      if (/\/FlateDecode\b/.test(header)) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
-      else if (/\/ASCIIHexDecode\b/.test(header)) { const hex = latin1(data).replace(/[\s>]/g, ""); data = Uint8Array.from({ length: Math.floor(hex.length / 2) }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16)); }
-      else if (/\/ASCII85Decode\b/.test(header)) continue;
-      const stream = latin1(data);
-      for (const block of stream.matchAll(/BT([\s\S]*?)ET/g)) {
-        const ops = /(<[\da-f\s]+>|\((?:\\.|[^\\)])*\))\s*Tj|\[((?:.|\r|\n)*?)\]\s*TJ|[-+\d.]+\s+[-+\d.]+\s+Td|\bT\*/gi;
-        let op;
-        while ((op = ops.exec(block[1])) !== null) {
-          if (op[1]) pieces.push(pdfString(op[1], cmaps));
-          else if (op[2] !== undefined) for (const item of op[2].matchAll(/<[\da-f\s]+>|\((?:\\.|[^\\)])*\)/gi)) pieces.push(pdfString(item[0], cmaps));
-          else pieces.push("\n");
-        }
+      const data = await decodePdfStream(stream);
+      if (data) decodedStreams.push({ objectId: stream.objectId, data });
+    } catch {
+      // Ignore individual streams with unsupported filters or damaged compressed data.
+    }
+  }
+  const cmaps = [];
+  for (const stream of decodedStreams) {
+    if (!cmapReferences.includes(stream.objectId)) continue;
+    const cmap = parsePdfCMap(latin1(stream.data));
+    if (cmap) cmaps.push(cmap);
+  }
+  const pieces = [];
+  for (const stream of decodedStreams) {
+    const content = latin1(stream.data);
+    for (const block of content.matchAll(/BT([\s\S]*?)ET/g)) {
+      const operations = /(<[\da-f\s]+>|\((?:\\.|[^\\)])*\))\s*Tj|\[((?:.|\r|\n)*?)\]\s*TJ|[-+\d.]+\s+[-+\d.]+\s+Td|\bT\*/gi;
+      let operation;
+      while ((operation = operations.exec(block[1])) !== null) {
+        if (operation[1]) pieces.push(pdfString(operation[1], cmaps));
+        else if (operation[2] !== undefined) {
+          for (const token of operation[2].matchAll(/<[\da-f\s]+>|\((?:\\.|[^\\)])*\)/gi)) {
+            pieces.push(pdfString(token[0], cmaps));
+          }
+        } else pieces.push("\n");
       }
-    } catch { /* Some PDF streams use filters this lightweight reader does not support. */ }
+    }
   }
   const result = pieces.join("").replace(/[ \t]+\n/g, "\n").trim();
-  if (!result) throw new Error("No selectable text could be extracted. This PDF may be scanned, encrypted, or use an unsupported font encoding; image OCR is not available.");
+  if (!result) {
+    throw new Error("No selectable text could be extracted. This PDF may be scanned, encrypted, or use an unsupported font encoding; image OCR is not available.");
+  }
   return result;
 }
 function stripRtf(source) {
