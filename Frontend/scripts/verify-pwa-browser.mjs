@@ -512,11 +512,11 @@ try {
     "Changing gemstone colors must not change runtime context.");
   await page.locator("#performance-mode").selectOption("conservative");
   const conservative = await page.locator("#performance-summary").textContent();
-  assert((conservative || "").includes("context 4,096"), "Conservative mode did not reduce context memory.");
+  assert((conservative || "").includes("4,096 context"), "Conservative mode did not reduce context memory.");
   await page.locator("#performance-mode").selectOption("performance");
   const performance = await page.locator("#performance-summary").textContent();
-  assert((performance || "").includes("context 8,192") &&
-    /up to 4 CPU thread/.test(performance || ""),
+  assert((performance || "").includes("8,192 context") &&
+    /4 CPU threads/.test(performance || ""),
     "Performance mode did not obey the 8 GB memory ceiling and four-thread cap.");
 
   await page.locator("#model-picker").setInputFiles({
