@@ -175,5 +175,5 @@ assert(html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
   "Extended context and model-specific reasoning/profile controls are missing.");
-assert(html.includes("token counts") && !html.includes("CPU thread counts"),
+assert(html.includes("token counts") && html.includes("No browser capability details"),
   "Local token diagnostics and their privacy disclosure are missing.");
