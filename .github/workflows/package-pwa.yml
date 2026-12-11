@@ -34,17 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE_VERSION="$(node -p "require('./Frontend/package.json').version")"
-          max_patch=0
-          patch_prefix="v${BASE_VERSION}.patch"
-          while IFS= read -r existing_tag; do
-            [[ "$existing_tag" == "$patch_prefix"* ]] || continue
-            number="${existing_tag#"$patch_prefix"}"
-            if [[ "$number" =~ ^[1-9][0-9]*$ ]] && (( number > max_patch )); then
-              max_patch="$number"
-            fi
-          done < <(git tag --list "${patch_prefix}*")
           APP_VERSION="$BASE_VERSION"
-          if (( max_patch > 0 )); then APP_VERSION="${BASE_VERSION}.patch$max_patch"; fi
           echo "JIMMY_APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           echo "Jimmy package will display v$APP_VERSION."
       - name: Install dependencies
@@ -122,7 +112,7 @@ jobs:
           VERSION="${JIMMY_APP_VERSION:-$(node -p "require('./Frontend/package.json').version")}"
           TAG="$REQUESTED_TAG"
           if [[ -z "$TAG" ]]; then TAG="pwa-v$VERSION"; fi
-          if [[ ! "$TAG" =~ ^pwa-v[0-9]+\.[0-9]+\.[0-9]+(\.patch[1-9][0-9]*)?$ ]]; then
+          if [[ ! "$TAG" =~ ^pwa-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Enter a tag such as pwa-v$VERSION."
             exit 1
           fi

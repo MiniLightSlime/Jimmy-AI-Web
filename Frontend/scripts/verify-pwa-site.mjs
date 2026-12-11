@@ -25,7 +25,7 @@ assert(html.includes('rel="manifest"'), "PWA manifest is not linked from index.h
 assert(html.includes('http-equiv="Content-Security-Policy"'), "PWA must ship a Content Security Policy.");
 assert(html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'), "Model-download privacy disclosure is missing beside the model controls.");
-assert(html.includes("Runtime settings and error categories."), "Diagnostics must disclose the reduced error-detail policy.");
+assert(html.includes("Error categories. No device settings."), "Diagnostics must disclose the reduced error-detail policy.");
 assert(html.includes("jimmy-icon.svg") && html.includes("brand-mark"), "Jimmy brand mark is missing.");
 assert(html.includes('id="app-version"') && html.includes("Jimmy " + appVersion),
   "The app version must appear beside Jimmy's name and in the browser title.");
@@ -79,11 +79,13 @@ assert(runtime.includes("penalty_repeat"),
   "Repeat penalty must use Wllama's penalty_repeat sampling option.");
 assert(runtime.includes("top_p"),
   "Model-specific Top-p sampling must be included in Wllama generation options.");
-assert(runtime.includes("WebGPU requested; Wllama may offload supported layers automatically") &&
-  runtime.includes("CPU fallback") &&
-  runtime.includes("Skipped; GPU acceleration is disabled") &&
-  runtime.includes("Runtime mode:"),
-  "GPU policy must avoid unused adapter requests, retain CPU fallback, and identify the backend in generation diagnostics.");
+assert(runtime.includes("requestAdapter") &&
+  runtime.includes("cpu-fallback") &&
+  runtime.includes("Runtime mode:") &&
+  !runtime.includes("Startup environment") &&
+  !runtime.includes("Performance profile and runtime configuration") &&
+  !runtime.includes("WebGPU adapter:"),
+  "GPU policy must retain CPU fallback and backend reporting without exposing device capability details in diagnostics.");
 assert(html.includes('for="gpu-acceleration"') &&
   html.includes("Use GPU (WebGPU)") && html.includes("Optional. Restart to apply."),
   "The GPU setting must explain that WebGPU may underperform CPU and is disabled by default.");

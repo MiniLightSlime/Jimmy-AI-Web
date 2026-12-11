@@ -541,11 +541,7 @@ function sanitizeDiagnosticText(value) {
 }
 
 const SAFE_DIAGNOSTIC_KEYS = new Set([
-  "secureContext", "crossOriginIsolated", "sharedArrayBufferAvailable",
-  "webGPUApiAvailable", "webAssemblyAvailable", "workerAvailable",
-  "classicBlobWorkerAvailable", "jsPIAvailable", "relaxedSIMDAvailable",
-  "architecture", "contextLength", "metadataTruncated", "profile",
-  "requestedCpuThreads", "runtimeConfig", "n_ctx", "n_batch", "n_ubatch", "n_threads",
+  "architecture", "contextLength", "metadataTruncated",
   "temperature", "topK", "topP", "repeatPenalty",
   "contextSize", "promptTokens", "outputAllowance", "generatedTokens", "reasoningTokens", "attempts", "continuations", "finishReason",
   "cache_type_k", "cache_type_v", "flash_attn"
@@ -553,15 +549,11 @@ const SAFE_DIAGNOSTIC_KEYS = new Set([
 
 const SAFE_DIAGNOSTIC_TEXT = new Set([
   "Default settings applied",
-  "Passed; generic browser capability only, not an end-to-end Wllama worker test",
-  "Valid", "Not supported by this browser", "Unavailable",
+  "Valid",
   "Passed; validation will be reused for this page session",
   "Reusing cached validation from this page session",
-  "Skipped; GPU acceleration is disabled", "Available",
-  "No compatible adapter returned", "Failed",
-  "WebGPU API unavailable in this browser or launch context",
-  "Enabled; Wllama may offload supported layers if an adapter is available",
-  "Disabled; CPU-only inference requested", "Completed",
+  "Failed",
+  "Completed",
   "Configured; Wllama selects the supported build",
   "Calling Wllama loadModel() with the selected runtime policy",
   "Wllama loadModel() completed", "Promise resolved",
@@ -592,15 +584,6 @@ function formatDiagnosticValue(value) {
     else if (typeof item === "boolean") safe[key] = item;
     else if (key === "architecture" && typeof item === "string" && /^[a-z0-9_-]{1,32}$/i.test(item)) safe[key] = item;
     else if (key === "finishReason" && ["stop", "length", "max_tokens", "max_output_tokens", "inferred_length", "not_reported"].includes(item)) safe[key] = item;
-    else if (key === "profile" && ["conservative", "balanced", "performance"].includes(item)) safe[key] = item;
-    else if (key === "runtimeConfig" && item && typeof item === "object") {
-      safe.runtimeConfig = Object.fromEntries(Object.entries(item).filter(([nestedKey, nestedValue]) =>
-        (["n_ctx", "n_batch", "n_ubatch", "n_threads"].includes(nestedKey) &&
-          typeof nestedValue === "number" && Number.isFinite(nestedValue)) ||
-        (["cache_type_k", "cache_type_v"].includes(nestedKey) && ["q8_0", "f16"].includes(nestedValue)) ||
-        (nestedKey === "flash_attn" && typeof nestedValue === "boolean")
-      ));
-    }
   }
   return Object.keys(safe).length ? JSON.stringify(safe) : "";
 }
@@ -663,17 +646,7 @@ async function testBlobWorker() {
 async function runPreflightChecks(deadlineAt) {
   const remaining = () => Math.max(0, deadlineAt - performance.now());
   const withinDeadline = (promise, stage) => withTimeout(promise, remaining(), "Model loading exceeded the 10-minute overall limit during " + stage + ".");
-  addDiagnostic("Environment", {
-    secureContext: window.isSecureContext,
-    crossOriginIsolated: window.crossOriginIsolated,
-    sharedArrayBufferAvailable: typeof SharedArrayBuffer === "function",
-    webGPUApiAvailable: !!navigator.gpu,
-    wasmAvailable: typeof WebAssembly === "object",
-    workerAvailable: typeof Worker === "function",
-    classicBlobWorkerExpected: true,
-    jsPIAvailable: typeof WebAssembly.Suspending === "function",
-    relaxedSIMDAvailable: typeof WebAssembly === "object" && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,0,253,15,65,0,253,15,253,128,2,11]))
-  });
+
   if (typeof WebAssembly !== "object") throw new Error("WebAssembly is unavailable in this browser.");
   if (!window.JIMMY_WASM_DEFAULT || !window.JIMMY_WASM_COMPAT) {
     throw new Error("The embedded WebAssembly data URLs are missing from this package.");
@@ -691,7 +664,6 @@ async function runPreflightChecks(deadlineAt) {
 
   setLoadStage("Testing browser worker support…");
   await withinDeadline(testBlobWorker(), "browser worker checks");
-  addDiagnostic("Blob Classic Worker test", "Passed; generic browser capability only, not an end-to-end Wllama worker test");
 
   setLoadStage("Checking WebAssembly builds…");
   if (!wasmPreflightPromise) {
@@ -705,14 +677,12 @@ async function runPreflightChecks(deadlineAt) {
             if (!response.ok) throw new Error("Fetch failed with status " + response.status);
             const bytes = await response.arrayBuffer();
             const valid = WebAssembly.validate(bytes);
-            addDiagnostic(label, valid ? "Valid" : "Not supported by this browser", bytes.byteLength + " bytes");
             return { valid };
           } finally {
             window.clearTimeout(timer);
           }
         } catch (error) {
           if (remaining() <= 0) throw new Error("Model loading exceeded the 10-minute overall limit during WebAssembly checks.");
-          addDiagnostic(label, "Unavailable", error);
           return { valid: false };
         }
       }
@@ -735,22 +705,14 @@ async function runPreflightChecks(deadlineAt) {
   await withinDeadline(wasmPreflightPromise, "WebAssembly checks");
 
   webGPUAdapterAvailable = false;
-  if (!performanceSettings.useGPU) {
-    // Do not wake or initialize the GPU when CPU-only inference is selected.
-    addDiagnostic("WebGPU adapter", "Skipped; GPU acceleration is disabled");
-  } else if (navigator.gpu && typeof navigator.gpu.requestAdapter === "function") {
+  if (performanceSettings.useGPU && navigator.gpu && typeof navigator.gpu.requestAdapter === "function") {
     try {
       const adapter = await withinDeadline(navigator.gpu.requestAdapter(), "WebGPU adapter check");
       webGPUAdapterAvailable = Boolean(adapter);
-      addDiagnostic("WebGPU adapter", webGPUAdapterAvailable ? "Available" : "No compatible adapter returned");
     } catch (error) {
       if (performance.now() >= deadlineAt) throw new Error("Model loading exceeded the 10-minute overall limit during WebGPU adapter check.");
-      addDiagnostic("WebGPU adapter check", "Failed", error);
     }
-  } else {
-    addDiagnostic("WebGPU adapter", "WebGPU API unavailable in this browser or launch context");
   }
-  addDiagnostic("GPU setting", performanceSettings.useGPU ? "Enabled; Wllama may offload supported layers if an adapter is available" : "Disabled; CPU-only inference requested");
 }
 
 function installRuntimeDiagnostics() {
@@ -820,10 +782,7 @@ async function loadModel() {
       ...performance.config,
       ...(modelPreset?.reasoning ? { reasoning: generationSettings.reasoningMode !== "direct" } : {})
     };
-    addDiagnostic("Performance profile and runtime configuration", {
-      profile: performance.profile,
-      runtimeConfig: modelRuntimeConfig
-    });
+;
     const runtimeLogger = {
       debug: () => addDiagnostic("Wllama debug event"),
       log: () => addDiagnostic("Wllama log event"),
@@ -844,9 +803,6 @@ async function loadModel() {
     };
 
     setLoadStage("Starting model runtime…", "Starting local WebAssembly runtime…");
-    addDiagnostic("GPU policy", performanceSettings.useGPU
-      ? (webGPUAdapterAvailable ? "WebGPU requested; Wllama manages supported layer offload, but actual GPU layer use is not reported" : "WebGPU requested, but no adapter is available; CPU-only mode will be used")
-      : "Disabled; CPU-only inference requested");
     addDiagnostic("Runtime handoff", "Calling Wllama loadModel() with the selected runtime policy");
     const loadResult = await loadModelWithFallback({
       createEngine: createAttemptEngine,
@@ -1216,13 +1172,19 @@ function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
-async function reviewCodingOutput(originalRequest, generatedReply, signal) {
+async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal) {
+  const priorContext = conversationHistory
+    .filter(message => message && (message.role === "user" || message.role === "assistant"))
+    .slice(-MAX_HISTORY_MESSAGES);
+  if (priorContext.at(-1)?.role === "user" && priorContext.at(-1).content === originalRequest) {
+    priorContext.pop();
+  }
   const reviewPrompt =
-    "Original user request:\n" + originalRequest +
+    "Latest user request:\n" + originalRequest +
     "\n\nGenerated response to review:\n" + generatedReply +
-    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
+    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements. Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
   return generateWithContinuations({
-    messages: [codingSystemPrompt, { role: "user", content: reviewPrompt }],
+    messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
     mode: "coding",
     signal: signal,
     onChunk: () => {},
@@ -1240,7 +1202,6 @@ async function submitWorkspaceMessage(event, mode) {
 
   addMessage(text, "user", ui.messages, ui.scroll);
   ui.input.value = "";
-  if (mode === "coding") resizeCodingInput();
   isGenerating = true;
   activeGenerationUI = ui;
   updatePerformanceUI();
@@ -1315,7 +1276,9 @@ async function submitWorkspaceMessage(event, mode) {
       output.textContent = "Reviewing code…";
       setStatus("Reviewing code…", "loading");
       try {
-        const review = await reviewCodingOutput(text, originalReply, generationController.signal);
+        const review = await reviewCodingOutput(
+          text, originalReply, recentMessages, generationController.signal
+        );
         mergeTokenStats(tokenStats, review.stats);
         if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
         if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
@@ -1587,34 +1550,8 @@ document.addEventListener("keydown", (event) => {
 });
 
 function recordStartupDiagnostics() {
-  const profile = getPerformanceConfig();
-  let relaxedSIMDAvailable = false;
-  try {
-    relaxedSIMDAvailable = typeof WebAssembly === "object" &&
-      typeof WebAssembly.validate === "function" &&
-      WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,0,253,15,65,0,253,15,253,128,2,11]));
-  } catch {}
-
   addDiagnostic("Jimmy startup", "Interface initialized; diagnostics enabled " +
     Math.round(performance.now() - appStartedAt) + " ms after page start");
-  addDiagnostic("Startup environment", {
-    secureContext: window.isSecureContext,
-    crossOriginIsolated: window.crossOriginIsolated,
-    sharedArrayBufferAvailable: typeof SharedArrayBuffer === "function",
-    webGPUApiAvailable: Boolean(navigator.gpu),
-    webAssemblyAvailable: typeof WebAssembly === "object",
-    workerAvailable: typeof Worker === "function",
-    classicBlobWorkerAvailable: typeof Worker === "function" &&
-      typeof Blob === "function" && typeof URL.createObjectURL === "function",
-    jsPIAvailable: typeof WebAssembly === "object" && typeof WebAssembly.Suspending === "function",
-    relaxedSIMDAvailable
-  });
-  addDiagnostic("Startup runtime configuration", {
-    profile: profile.profile,
-    requestedCpuThreads: profile.requestedThreads,
-    runtimeConfig: profile.config,
-    gpuAcceleration: performanceSettings.useGPU ? "Enabled" : "Disabled"
-  });
 }
 
 settingsPanel.inert = true;
@@ -1622,7 +1559,6 @@ settingsPanel.setAttribute("aria-hidden", "true");
 runtimeDiagnosticsToggle.checked = runtimeDiagnosticsEnabled;
 runtimeDiagnosticsPanel.hidden = !runtimeDiagnosticsEnabled;
 setActiveWorkspace("chat");
-resizeCodingInput();
 updateCodingSettingsUI();
 updateReasoningControl();
 
@@ -1662,7 +1598,7 @@ copyDiagnosticsButton.addEventListener("click", async () => {
     runtimeDiagnosticsLog.textContent || ""
   ].join("\n");
   const approved = window.confirm(
-    "You are about to copy startup, model-loading, and generation diagnostics. They may contain browser capability flags, runtime configuration values, relative loading times, prompt/output token counts, response limits, stop reasons, reasoning-token counts when reported, performance measurements, and error categories. Arbitrary error messages and logger text are excluded. They do not contain conversation text, prompts, generated code, model contents, browser identity, or device identifiers. Review the text before sharing it. Continue?"
+    "You are about to copy local startup/load stages, model metadata, generation preset and cache settings, runtime mode, relative timing, output statistics, token counts, response limits, stop reasons, and error categories. Raw errors and logger text are excluded. No browser capability details, CPU thread counts, device identifiers, conversations, prompts, generated code, or model contents are included. Review the text before sharing it. Continue?"
   );
   if (!approved) return;
   try {

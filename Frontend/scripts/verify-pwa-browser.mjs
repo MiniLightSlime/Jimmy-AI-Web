@@ -307,6 +307,24 @@ try {
   assert(!(await page.locator("#gpu-acceleration").isChecked()),
     "The browser test did not return to CPU-only mode after checking that GPU opt-in persists.");
 
+  await page.locator("#coding-tab").click();
+  assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
+    "Coding composer must use the same concise prompt instruction as the current interface.");
+  assert(await page.locator("#coding-auto-review").isChecked(),
+    "Automatic Coding review must be enabled by default.");
+  await page.evaluate(() => {
+    window.__jimmyCodingSubmitEvents = 0;
+    document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);
+  });
+  await page.evaluate(() => {
+    document.querySelector("#coding-input").disabled = false;
+    document.querySelector("#coding-send-button").disabled = false;
+  });
+  await page.locator("#coding-input").fill("Enter key smoke test");
+  await page.locator("#coding-input").press("Enter");
+  assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),
+    "Pressing Enter in the Coding composer must submit its form.");
+  await page.locator("#chat-tab").click();
   const versionLabel = (await page.locator("#app-version").textContent())?.trim();
   assert(versionLabel === appVersion && (await page.title()) === `Jimmy ${appVersion}`,
     "The visible Jimmy version and browser tab title must match the built app version.");
@@ -315,9 +333,9 @@ try {
     text: element.textContent || ""
   }));
   assert(infoSection.inSidebar &&
-    infoSection.text.includes("Choose a model from either source below") &&
+    infoSection.text.includes("Choose a download source.") &&
     infoSection.text.includes("SHA-256 checksums") &&
-    infoSection.text.includes("After downloading, choose the GGUF file to load it."),
+    infoSection.text.includes("Download a GGUF, then select it below."),
     "Model setup instructions and license links must be available in the sidebar information section.");
   const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
     const rect = element.getBoundingClientRect();
@@ -440,14 +458,13 @@ try {
   await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
   const disclosureText = (consentDisclosure || "").toLowerCase();
-  assert(disclosureText.includes("startup and model-loading stage names/status") &&
-    disclosureText.includes("webgpu api/adapter availability") &&
-    disclosureText.includes("configured cpu thread count") &&
-    disclosureText.includes("embedded architecture and context-length metadata") &&
-    disclosureText.includes("whether that metadata was truncated") &&
-    disclosureText.includes("generation timing") &&
-    disclosureText.includes("not sent automatically"),
-    "The inline diagnostics disclosure does not describe the information collected.");
+  assert(disclosureText.includes("startup and load stages") &&
+    disclosureText.includes("model metadata and generation settings") &&
+    disclosureText.includes("runtime mode, cache settings, timing, output stats, and token counts") &&
+    disclosureText.includes("continuation counts. no generated text") &&
+    disclosureText.includes("no chats, prompts, model files, or device ids") &&
+    disclosureText.includes("nothing is sent"),
+    "The inline diagnostics disclosure does not describe the limited information collected.");
 
   let diagnosticsPromptShown = false;
   const diagnosticsPromptHandler = async dialog => {
@@ -455,7 +472,20 @@ try {
     await dialog.dismiss();
   };
   page.on("dialog", diagnosticsPromptHandler);
-  await page.locator(".diagnostics-toggle").click();
+  await page.evaluate(() => {
+    const toggle = document.querySelector("#runtime-diagnostics-toggle");
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const diagnosticsPanelState = await page.evaluate(() => ({
+    checked: document.querySelector("#runtime-diagnostics-toggle")?.checked,
+    panelHidden: document.querySelector("#runtime-diagnostics-panel")?.hidden,
+    logPresent: Boolean(document.querySelector("#diagnostic-log"))
+  }));
+  assert(diagnosticsPanelState.checked && diagnosticsPanelState.panelHidden === false,
+    "Diagnostics change handler did not open its panel: " + JSON.stringify({ diagnosticsPanelState, pageErrors }));
   page.off("dialog", diagnosticsPromptHandler);
   assert(!diagnosticsPromptShown, "Enabling diagnostics unexpectedly opened a confirmation prompt.");
   assert(await page.locator("#runtime-diagnostics-toggle").isChecked() &&
@@ -464,8 +494,8 @@ try {
 
   const startupDiagnostics = await page.locator("#diagnostic-log").textContent();
   assert(startupDiagnostics?.includes("Jimmy startup") &&
-    startupDiagnostics.includes("Startup environment") &&
-    startupDiagnostics.includes("Startup runtime configuration"),
+    !startupDiagnostics.includes("Startup environment") &&
+    !startupDiagnostics.includes("Startup runtime configuration"),
     "Startup diagnostics were not added to the shared diagnostics log.");
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
@@ -482,11 +512,11 @@ try {
     "Changing gemstone colors must not change runtime context.");
   await page.locator("#performance-mode").selectOption("conservative");
   const conservative = await page.locator("#performance-summary").textContent();
-  assert((conservative || "").includes("context 4,096"), "Conservative mode did not reduce context memory.");
+  assert((conservative || "").includes("4,096 context"), "Conservative mode did not reduce context memory.");
   await page.locator("#performance-mode").selectOption("performance");
   const performance = await page.locator("#performance-summary").textContent();
-  assert((performance || "").includes("context 8,192") &&
-    /up to 4 CPU thread/.test(performance || ""),
+  assert((performance || "").includes("8,192 context") &&
+    /4 CPU threads/.test(performance || ""),
     "Performance mode did not obey the 8 GB memory ceiling and four-thread cap.");
 
   await page.locator("#model-picker").setInputFiles({
@@ -509,17 +539,19 @@ try {
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
   assert(!(await page.locator("#gpu-acceleration").isChecked()) &&
     gpuAdapterRequests === 0 &&
-    diagnostics?.includes("WebGPU adapter: Skipped; GPU acceleration is disabled"),
-    "CPU-only default unexpectedly requested a WebGPU adapter.");
+    !diagnostics?.includes("WebGPU adapter"),
+    "CPU-only default unexpectedly requested a WebGPU adapter or recorded its availability.");
   assert(!(await page.locator("#runtime-diagnostics-panel").isHidden()), "Loading diagnostics are not in the Settings panel.");
   assert(!diagnostics?.includes("worker-smoke-test.gguf") && !diagnostics?.includes("Mozilla/") &&
     !diagnostics?.includes("hardwareConcurrency") && !diagnostics?.includes("deviceMemory") &&
     !diagnostics?.includes("modelName") && !diagnostics?.includes("modelBytes"),
     "Diagnostics exposed a model filename or raw device identifier.");
-  assert(diagnostics?.includes("WebGPU adapter") && diagnostics.includes("crossOriginIsolated") &&
-    diagnostics.includes("Performance profile and runtime configuration") &&
+  assert(!diagnostics.includes("WebGPU adapter") &&
+    !diagnostics.includes("crossOriginIsolated") &&
+    !diagnostics.includes("Performance profile and runtime configuration") &&
+    !diagnostics.includes("n_threads") &&
     diagnostics.includes("Wllama constructor") && diagnostics.includes("Runtime handoff"),
-    "Loading diagnostics omitted useful runtime information. Captured log: " + diagnostics);
+    "Loading diagnostics must retain useful load stages without exposing browser or CPU configuration. Captured log: " + diagnostics);
   assert(diagnostics.includes("Wllama worker error event") &&
     !diagnostics.includes("gguf_init_from_reader") &&
     !diagnostics.includes("llama_model_load"),

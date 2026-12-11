@@ -22,9 +22,6 @@ export async function loadModelWithFallback({
     onDiagnostic("GPU load attempt", "WebGPU requested; Wllama may offload supported layers automatically, but actual GPU layer use is not reported");
   } else {
     config.n_gpu_layers = 0;
-    onDiagnostic("GPU policy", useGPU
-      ? "No compatible WebGPU adapter was available; using CPU-only inference"
-      : "GPU acceleration disabled; n_gpu_layers=0 enforces CPU-only inference");
   }
   const load = async (candidate, candidateConfig) => {
     const remainingMs = deadline - now();

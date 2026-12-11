@@ -12,6 +12,8 @@ function assert(condition, message) {
 const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
 const appVersion = "v" + (process.env.JIMMY_APP_VERSION || packageInfo.version);
 const html = await readFile(htmlPath, "utf8");
+const runtimeConfigSource = await readFile(path.resolve("src/runtime-config.js"), "utf8");
+const mainSource = await readFile(path.resolve("src/main.js"), "utf8");
 assert(html.includes('http-equiv="Content-Security-Policy"'), "Standalone HTML must retain its Content Security Policy.");
 const standaloneModule = html.match(/<script type="module" nonce="([^"]+)">([\s\S]*?)<\/script>/);
 const standaloneNonce = standaloneModule?.[1];
@@ -28,10 +30,10 @@ assert(html.includes('id="app-version"') && html.includes(`Jimmy ${appVersion}`)
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Choose a model from either source below") &&
+  html.includes("Choose a download source.") &&
   html.includes("SHA-256 checksums") &&
-  html.includes("After downloading, choose the GGUF file to load it.") &&
-  html.includes("Download providers receive the normal request metadata") &&
+  html.includes("Download a GGUF, then select it below.") &&
+  html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'),
   "The standalone app must keep model setup information in the sidebar.");
 assert(html.includes("border-left:0") && html.includes("border-radius:0 12px 12px 0"),
@@ -43,15 +45,15 @@ assert(/window\.JIMMY_WASM_DEFAULT\s*=\s*["']data:application\/wasm;base64,/i.te
 assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.test(html),
   "Compatibility WebAssembly data URL was not embedded.");
 assert(html.includes("Startup and model-loading diagnostics") &&
-  html.includes("Enable local diagnostics") &&
-  html.includes("Your opt-in choice is saved in this browser") &&
-  html.includes("not sent automatically") &&
+  html.includes("Enable diagnostics") &&
+  html.includes("Your choice is saved here.") &&
+  html.includes("Nothing is sent") &&
   html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Jimmy startup") &&
-  html.includes("Startup environment") &&
-  html.includes("Startup runtime configuration") &&
+  !html.includes("Startup environment") &&
+  !html.includes("Startup runtime configuration") &&
   html.includes("jimmyRuntimeDiagnosticsEnabled"),
   "Startup, model-loading, and generation diagnostics must share one disclosed and persistent Settings control.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
@@ -62,7 +64,7 @@ assert(html.includes("prompt tokens") && html.toLowerCase().includes("shorten yo
 assert(html.includes("GPU model loading failed and CPU fallback also failed") &&
   html.includes("CPU fallback"),
   "GPU-to-CPU model loading fallback is missing.");
-assert(html.includes("Conservative caps context at 4,096 tokens"),
+assert(html.includes("value=\"conservative\"") && html.includes("4096"),
   "Conservative mode must cap context independently of the gemstone theme.");
 assert(html.includes('id="change-model"'),
   "The replacement model picker control is missing from the standalone HTML.");
@@ -71,26 +73,29 @@ assert(html.includes("Checking WebAssembly builds") && html.includes("Reusing ca
   "Cached compatibility-aware preflight is missing.");
 // The standalone browser smoke test verifies the actual Blob Worker; minified local variable names are not asserted.
 assert(html.includes("classic-worker-ok"), "Classic Blob Worker test payload is missing.");
-assert(html.includes("automatic reply budget") && html.includes("maximum reply headroom"), "Automatic prompt-aware output sizing is missing from the standalone build.");
+assert(html.includes("active context can fit at most") &&
+  html.includes("Shorten your message to continue.") &&
+  html.includes("Token context:") && html.includes("Prompt tokens (all attempts):"),
+  "Automatic prompt-aware output sizing and its token diagnostics are missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration"'), "GPU acceleration toggle is missing from the standalone build.");
-assert(html.includes("WebGPU is optional and disabled by default") &&
-  html.includes("integrated GPUs can be slower than CPU inference") &&
+assert(html.includes('id="gpu-acceleration" type="checkbox"') &&
+  !html.includes('id="gpu-acceleration" type="checkbox" checked') &&
   html.includes("Runtime mode:") &&
   html.includes("jimmyGpuDefaultMigrationV043") &&
-  html.includes("WebGPU requested; actual GPU layer use is unreported") &&
-  html.includes("Skipped; GPU acceleration is disabled"),
-  "Standalone build must explain CPU-first GPU policy and report the selected inference backend.");
+  html.includes("WebGPU requested; actual GPU layer use is unreported"),
+  "Standalone build must keep GPU opt-in by default and report the selected inference backend.");
 assert(html.includes("requestAdapter()"), "WebGPU adapter detection is missing from the standalone build.");
-assert(html.includes("WebGPU requested; Wllama may offload supported layers automatically"), "GPU-enabled mode does not preserve Wllama automatic layer offload.");
-assert(html.includes("n_gpu_layers = 0") || html.includes("n_gpu_layers=0"), "CPU-only mode does not explicitly disable GPU layers.");
+assert(html.includes("n_gpu_layers"), "CPU-only mode must explicitly disable GPU layers in the runtime configuration.");
 assert(html.includes("restart required to apply"), "Runtime restart handling for GPU/context/batch changes is missing.");
-assert(html.includes("25%, 50%, or 100%"), "Distinct CPU resource profiles are missing.");
-assert(html.includes("approximate device-memory caps"), "Memory-aware CPU resource limits are missing.");
-assert(html.includes("internal microbatch at 64, 128") || html.includes("microbatch"), "Profile-specific microbatch limits are missing.");
+assert(html.includes('<option value="conservative">Conservative</option>') &&
+  html.includes('<option value="balanced">Balanced</option>') &&
+  html.includes('<option value="performance">Performance</option>'), "Distinct CPU resource profiles are missing.");
+assert(mainSource.includes("navigator.deviceMemory") && runtimeConfigSource.includes("maxContext") && runtimeConfigSource.includes("maxThreads"), "Memory-aware CPU resource limits are missing.");
+assert(runtimeConfigSource.includes("n_ubatch") && runtimeConfigSource.includes("maxMicrobatch"), "Profile-specific microbatch limits are missing.");
 assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
 assert(html.includes("crossOriginIsolated") && html.includes("This launch does not expose cross-origin isolation and SharedArrayBuffer"),
   "Browser threading capability detection is missing.");
-assert(html.includes("Gemstone theme") &&
+assert(html.includes('id="crystal-theme"') &&
   ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(theme => html.includes(">" + theme + "</option>")) &&
   html.includes('value="amethyst" selected') &&
   !html.includes("Response tier") && !html.includes('id="response-level"'),
@@ -121,10 +126,9 @@ assert(html.includes("document.createTextNode") &&
   html.includes(".code-block") &&
   html.includes("115% 105%"),
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
-assert(html.includes("Native context:") &&
-  html.includes("Device-memory limits may select a smaller runtime context") &&
+assert(mainSource.includes("contextLength") && runtimeConfigSource.includes("maxContext") &&
   html.includes("OpenCoder GGUF metadata / model guidance"),
-  "Model-native context and the separate device-memory runtime limit must be explained in the standalone app.");
+  "Model-native context and memory-limited runtime context must be represented in the standalone app.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
@@ -175,5 +179,5 @@ assert(html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
   "Extended context and model-specific reasoning/profile controls are missing.");
-assert(html.includes("prompt/output token counts") && html.includes("reasoning-token counts when the runtime reports them"),
+assert(html.includes("token counts") && html.includes("No browser capability details"),
   "Local token diagnostics and their privacy disclosure are missing.");

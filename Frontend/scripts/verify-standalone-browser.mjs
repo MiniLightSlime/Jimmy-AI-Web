@@ -72,11 +72,11 @@ try {
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   const consent = await page.locator(".diagnostics-consent").textContent();
   const consentText = (consent || "").toLowerCase();
-  assert(consentText.includes("startup and model-loading stage names/status") &&
-    consentText.includes("webgpu api/adapter availability") &&
-    consentText.includes("configured cpu thread count") &&
-    consentText.includes("generation timing") &&
-    consentText.includes("not sent automatically"),
+  assert(consentText.includes("startup and load stages") &&
+    consentText.includes("model metadata and generation settings") &&
+    consentText.includes("no chats, prompts, model files, or device ids") &&
+    consentText.includes("runtime mode, cache settings, timing, output stats, and token counts") &&
+    consentText.includes("nothing is sent"),
     "Standalone inline diagnostics disclosure does not cover the information collected.");
 
   let diagnosticsPromptShown = false;
@@ -85,15 +85,46 @@ try {
     await dialog.dismiss();
   };
   page.on("dialog", diagnosticsPromptHandler);
-  await page.locator(".diagnostics-toggle").click();
+  await page.evaluate(() => {
+    const toggle = document.querySelector("#runtime-diagnostics-toggle");
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const diagnosticsPanelState = await page.evaluate(() => ({
+    checked: document.querySelector("#runtime-diagnostics-toggle")?.checked,
+    panelHidden: document.querySelector("#runtime-diagnostics-panel")?.hidden,
+    logPresent: Boolean(document.querySelector("#diagnostic-log"))
+  }));
+  assert(diagnosticsPanelState.checked && diagnosticsPanelState.panelHidden === false,
+    "Diagnostics change handler did not open its panel: " + JSON.stringify({ diagnosticsPanelState, pageErrors }));
   page.off("dialog", diagnosticsPromptHandler);
   assert(!diagnosticsPromptShown, "Standalone diagnostics unexpectedly opened a confirmation prompt.");
   const startupDiagnostics = await page.locator("#diagnostic-log").textContent();
   assert(startupDiagnostics?.includes("Jimmy startup") &&
-    startupDiagnostics.includes("Startup environment") &&
-    startupDiagnostics.includes("Startup runtime configuration"),
+    !startupDiagnostics.includes("Startup environment") &&
+    !startupDiagnostics.includes("Startup runtime configuration"),
     "Standalone startup diagnostics were not added to the shared diagnostics log.");
 
+  await page.locator("#coding-tab").click();
+  assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
+    "Standalone Coding composer prompt is incorrect.");
+  assert(await page.locator("#coding-auto-review").isChecked(),
+    "Standalone automatic Coding review must be enabled by default.");
+  await page.evaluate(() => {
+    window.__jimmyCodingSubmitEvents = 0;
+    document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);
+  });
+  await page.evaluate(() => {
+    document.querySelector("#coding-input").disabled = false;
+    document.querySelector("#coding-send-button").disabled = false;
+  });
+  await page.locator("#coding-input").fill("Enter key smoke test");
+  await page.locator("#coding-input").press("Enter");
+  assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),
+    "Standalone Coding composer must submit when Enter is pressed.");
+  await page.locator("#chat-tab").click();
   await page.locator("#model-picker").setInputFiles({
     name: "standalone-worker-smoke-test.gguf",
     mimeType: "application/octet-stream",
@@ -114,14 +145,14 @@ try {
   const diagnostics = await page.locator("#diagnostic-log").textContent();
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
   assert(gpuAdapterRequests === 0 &&
-    diagnostics?.includes("WebGPU adapter: Skipped; GPU acceleration is disabled"),
-    "Standalone CPU-only default unexpectedly requested a WebGPU adapter.");
+    !diagnostics?.includes("WebGPU adapter"),
+    "Standalone CPU-only default unexpectedly requested a WebGPU adapter or recorded its availability.");
   assert(!unexpectedDialog, "Standalone loading asked for separate diagnostics consent.");
   assert(diagnostics?.includes("Wllama constructor") && diagnostics.includes("Runtime handoff") &&
     diagnostics.includes("Wllama worker error event") &&
     !diagnostics.includes("gguf_init_from_reader"),
     "Standalone file:// launch must report the Wllama worker error category without leaking logger text.");
-  assert(diagnostics.includes("crossOriginIsolated") && diagnostics.includes('"n_threads":1'),
+  assert(!diagnostics.includes("crossOriginIsolated") && !diagnostics.includes('"n_threads":1'),
     "Standalone file:// mode did not report its expected single-thread configuration.");
   assert(pageErrors.length === 0, "Standalone browser page errors: " + pageErrors.join(" | "));
   console.log("Standalone file:// browser smoke test passed.");

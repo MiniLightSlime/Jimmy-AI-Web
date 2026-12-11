@@ -122,6 +122,14 @@ assert.ok(source.indexOf("applyModelGenerationPreset(selectedModel);") < source.
 assert.ok(!source.includes("responseLevel"), "Gemstone selection must not control response limits");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_KEYS = new Set("), "Diagnostics must use an explicit field allowlist");
 assert.ok(source.includes('"cache_type_k", "cache_type_v", "flash_attn"'), "Diagnostics may expose only the explicit KV-cache configuration fields");
+const diagnosticAllowlistStart = source.indexOf("const SAFE_DIAGNOSTIC_KEYS = new Set(");
+const diagnosticAllowlistEnd = source.indexOf("]);", diagnosticAllowlistStart);
+const diagnosticAllowlist = source.slice(diagnosticAllowlistStart, diagnosticAllowlistEnd);
+assert.ok(!/secureContext|crossOriginIsolated|sharedArrayBufferAvailable|webGPUApiAvailable|requestedCpuThreads|runtimeConfig|n_threads|deviceMemory|hardwareConcurrency/.test(diagnosticAllowlist), "Diagnostics must not collect browser capability or device/runtime configuration details");
+assert.ok(!source.includes('addDiagnostic("Environment"') && !source.includes('addDiagnostic("Performance profile and runtime configuration"'), "Startup diagnostics must not record device environment or CPU configuration");
+assert.ok(source.includes("async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal)"), "Automatic Coding review must receive prior conversation context");
+assert.ok(source.includes("messages: [codingSystemPrompt, ...priorContext, { role: \"user\", content: reviewPrompt }]"), "Automatic Coding review must keep prior turns separate so prompt budgeting can preserve recent context");
+assert.ok(source.includes("text, originalReply, recentMessages, generationController.signal"), "Automatic Coding review must include the active conversation history");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_TEXT = new Set("), "Diagnostic status text must use an explicit safe-string allowlist");
 assert.ok(source.includes('if (typeof value === "number" || typeof value === "boolean")'), "Diagnostic strings must not be copied verbatim");
 assert.ok(source.includes('return "Error (details withheld)"'), "Diagnostic errors must not expose arbitrary error messages");
