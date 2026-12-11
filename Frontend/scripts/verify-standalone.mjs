@@ -134,9 +134,10 @@ assert(html.includes("document.createTextNode") &&
   html.includes(".code-block") &&
   html.includes("115% 105%"),
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
-assert(mainSource.includes("contextLength") && runtimeConfigSource.includes("maxContext") &&
+assert(mainSource.includes("contextLength") && mainSource.includes("Native context:") &&
+  mainSource.includes("Jimmy runtime context:") && runtimeConfigSource.includes("FIXED_CONTEXT_SIZE") &&
   html.includes("Gemma 4 GGUF metadata / model guidance"),
-  "Model-native context and memory-limited runtime context must be represented in the standalone app.");
+  "Model-native context and the fixed 4,096-token runtime context must be represented in the standalone app.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
@@ -180,9 +181,10 @@ assert(html.includes('id="chat-tab"') && html.includes('id="coding-tab"') &&
 assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"') &&
   html.includes('id="coding-auto-continue"') && html.includes('id="coding-auto-review"'),
   "The separate Coding workspace and its optional continuation/review controls are missing.");
-assert(html.includes('id="extended-context-toggle"') &&
+assert(html.includes("Fixed at 4,096 tokens for consistent model testing.") &&
+  !html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
-  "Extended context and model-specific reasoning/profile controls are missing.");
+  "The fixed test context and model-specific reasoning/profile controls are missing.");
 assert(html.includes("token counts") && html.includes("No browser capability details"),
   "Local token diagnostics and their privacy disclosure are missing.");
