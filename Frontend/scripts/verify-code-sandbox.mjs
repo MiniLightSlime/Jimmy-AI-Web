@@ -23,6 +23,9 @@ assert.match(main, /originalWasRunnable && correctedSandbox\.status !== "passed"
 assert.match(main, /Sandbox execution passed\. Feature correctness is not guaranteed\./, "A sandbox pass must not be described as proof of feature correctness");
 
 assert.equal(extractRunnableHtml("<!doctype html><html><body>ok</body></html>") !== null, true);
+const fence = String.fromCharCode(96).repeat(3);
+const mixedBlocks = "Notes first.\\n" + fence + "js\\nconsole.log(1);\\n" + fence + "\\n" + fence + "html\\n<!doctype html><html><body>ok</body></html>\\n" + fence;
+assert.match(extractRunnableHtml(mixedBlocks), /<html>/i, "The sandbox must find HTML even when another code block appears first.");
 assert.match(findStaticCodeFindings("counter.textContent += 1;")[0], /concatenate text/);
 assert.deepEqual(findStaticCodeFindings("count += 1; counter.textContent = count;"), []);
 const skippedCheck = await runHtmlInSandbox("counter.textContent += 1;");
