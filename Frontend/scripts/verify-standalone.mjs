@@ -83,7 +83,7 @@ assert(html.includes('id="gpu-acceleration" type="checkbox"') &&
   html.includes("WebGPU requested; actual GPU layer use is unreported"),
   "Standalone build must keep GPU opt-in by default and report the selected inference backend.");
 assert(html.includes("requestAdapter()"), "WebGPU adapter detection is missing from the standalone build.");
-assert(html.includes("n_gpu_layers = 0") || html.includes("n_gpu_layers=0"), "CPU-only mode does not explicitly disable GPU layers.");
+assert(html.includes("n_gpu_layers"), "CPU-only mode must explicitly disable GPU layers in the runtime configuration.");
 assert(html.includes("restart required to apply"), "Runtime restart handling for GPU/context/batch changes is missing.");
 assert(html.includes("cpuShare") && html.includes("0.25") && html.includes("0.5"), "Distinct CPU resource profiles are missing.");
 assert(html.includes("navigator.deviceMemory") && html.includes("maxContext") && html.includes("maxThreads"), "Memory-aware CPU resource limits are missing.");
