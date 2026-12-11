@@ -56,7 +56,7 @@ const gemmaBalancedOneThread = buildPerformanceConfig({ profile: "balanced", cor
 assert.equal(gemmaBalancedOneThread.config.n_threads, 1);
 assert.match(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaBalancedOneThread), /Performance mode/);
 const gemmaWithoutIsolation = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: false, modelContextLength: 262144 });
-assert.match(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaWithoutIsolation), /cross-origin isolation and SharedArrayBuffer/);
+assert.match(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaWithoutIsolation), /[Cc]ross-origin isolation and SharedArrayBuffer/);
 const gemmaReady = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 262144 });
 assert.ok(gemmaReady.config.n_threads > 1);
 assert.equal(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaReady), null);
