@@ -308,6 +308,25 @@ try {
     "The browser test did not return to CPU-only mode after checking that GPU opt-in persists.");
 
   await page.locator("#coding-tab").click();
+  const attachmentRequests = [];
+  page.on("request", request => attachmentRequests.push({ method: request.method(), url: request.url() }));
+  assert(await page.locator("#coding-attach-button").isVisible(),
+    "Coding must expose a local file attachment control.");
+  assert(await page.locator("#coding-file-picker").getAttribute("multiple") !== null,
+    "Coding must accept multiple files.");
+  await page.locator("#coding-file-picker").setInputFiles({
+    name: "jimmy-attachment-smoke.js",
+    mimeType: "text/javascript",
+    buffer: Buffer.from("let count = 0; count += 1;")
+  });
+  await page.locator("#coding-attachments").waitFor({ state: "visible" });
+  assert((await page.locator("#coding-attachments").innerText()).includes("jimmy-attachment-smoke.js"),
+    "Coding did not display the attached local file.");
+  await page.locator("#coding-attachments .attachment-remove").click();
+  assert(await page.locator("#coding-attachments").isHidden(),
+    "Removing an attachment did not clear the Coding attachment list.");
+  assert(attachmentRequests.length === 0,
+    "Attaching a local file must not make a network request.");
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Coding composer must use the same concise prompt instruction as the current interface.");
   assert(await page.locator("#coding-auto-review").isChecked(),
@@ -325,6 +344,21 @@ try {
   assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),
     "Pressing Enter in the Coding composer must submit its form.");
   await page.locator("#chat-tab").click();
+  assert(await page.locator("#chat-attach-button").isVisible(),
+    "Chat must expose a local file attachment control.");
+  await page.locator("#chat-file-picker").setInputFiles({
+    name: "jimmy-chat-attachment.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("A locally attached note.")
+  });
+  await page.locator("#chat-attachments").waitFor({ state: "visible" });
+  assert((await page.locator("#chat-attachments").innerText()).includes("jimmy-chat-attachment.txt"),
+    "Chat did not display the attached local file.");
+  await page.locator("#chat-attachments .attachment-remove").click();
+  assert(await page.locator("#chat-attachments").isHidden(),
+    "Removing an attachment did not clear the Chat attachment list.");
+  assert(attachmentRequests.length === 0,
+    "Attaching files in either workspace must not upload them.");
   const versionLabel = (await page.locator("#app-version").textContent())?.trim();
   assert(versionLabel === appVersion && (await page.title()) === `Jimmy ${appVersion}`,
     "The visible Jimmy version and browser tab title must match the built app version.");
@@ -575,7 +609,7 @@ try {
     "A saved diagnostics opt-in did not automatically collect startup diagnostics after reload.");
   assert(pageErrors.length === 0, "Browser page errors: " + pageErrors.join(" | "));
   console.log("PWA browser smoke test passed.");
-  console.log("Verified first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, gemstone themes, model-specific budgets, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
+  console.log("Verified local file attachments in Chat and Coding without network uploads, first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, gemstone themes, model-specific budgets, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
   console.log("The worker smoke test uses a truncated GGUF intentionally; model parsing is expected to fail.");
 } finally {
   if (browser) await browser.close();
