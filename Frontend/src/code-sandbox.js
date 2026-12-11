@@ -28,7 +28,7 @@ function buildSandboxDocument(html, nonce) {
     "  addEventListener(\"load\", () => setTimeout(() => send(\"complete\", { errors }), 100));",
     "  send(\"ready\");",
     "})();",
-    "</script>"
+    "<" + "/script>"
   ].join("\n");
   if (/<head\b[^>]*>/i.test(html)) {
     return html.replace(/<head\b[^>]*>/i, match => match + csp + bridge);
