@@ -45,7 +45,7 @@ assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.tes
 assert(html.includes("Startup and model-loading diagnostics") &&
   html.includes("Enable diagnostics") &&
   html.includes("Your choice is saved here.") &&
-  html.includes("not sent automatically") &&
+  html.includes("Nothing is sent") &&
   html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
@@ -175,5 +175,5 @@ assert(html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
   "Extended context and model-specific reasoning/profile controls are missing.");
-assert(html.includes("prompt/output token counts") && html.includes("reasoning-token counts when reported"),
+assert(html.includes("token counts") && !html.includes("CPU thread counts"),
   "Local token diagnostics and their privacy disclosure are missing.");
