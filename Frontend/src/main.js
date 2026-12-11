@@ -11,6 +11,7 @@ import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
 import { createStreamBatcher } from "./stream-batcher.js";
 import { runHtmlInSandbox } from "./code-sandbox.js";
+import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import "./styles.css";
 
@@ -108,6 +109,12 @@ const codingTemperature = document.querySelector("#coding-temperature");
 const codingTemperatureValue = document.querySelector("#coding-temperature-value");
 const codingAutoContinue = document.querySelector("#coding-auto-continue");
 const codingAutoReview = document.querySelector("#coding-auto-review");
+const chatAttachButton = document.querySelector("#chat-attach-button");
+const chatFilePicker = document.querySelector("#chat-file-picker");
+const chatAttachmentList = document.querySelector("#chat-attachments");
+const codingAttachButton = document.querySelector("#coding-attach-button");
+const codingFilePicker = document.querySelector("#coding-file-picker");
+const codingAttachmentList = document.querySelector("#coding-attachments");
 const renderRuntimeDiagnostics = createRuntimeDiagnostics(runtimeDiagnosticsSummary, runtimeDiagnosticsLog);
 for (const downloadSelect of document.querySelectorAll("[data-model-download-source]")) {
   downloadSelect.addEventListener("change", () => {
@@ -128,6 +135,7 @@ let elapsedInterval = null;
 let engine = null;
 let conversation = [systemPrompt];
 let codingConversation = [codingSystemPrompt];
+let pendingAttachments = { chat: [], coding: [] };
 let activeGenerationUI = null;
 let isGenerating = false;
 let activeGenerationController = null;
@@ -1042,12 +1050,109 @@ function getWorkspaceUI(mode) {
   if (mode === "coding") return {
     form: codingForm, input: codingInput, messages: codingMessagesElement,
     sendButton: codingSendButton, stopButton: codingStopButton,
-    clearButton: codingClearButton, scroll: codingScroll, systemPrompt: codingSystemPrompt
+    clearButton: codingClearButton, scroll: codingScroll, systemPrompt: codingSystemPrompt,
+    attachButton: codingAttachButton, filePicker: codingFilePicker, attachmentList: codingAttachmentList
   };
   return {
     form, input, messages: messagesElement,
-    sendButton, stopButton, clearButton, scroll: conversationScroll, systemPrompt
+    sendButton, stopButton, clearButton, scroll: conversationScroll, systemPrompt,
+    attachButton: chatAttachButton, filePicker: chatFilePicker, attachmentList: chatAttachmentList
   };
+}
+function formatAttachmentSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+function renderPendingAttachments(mode) {
+  const ui = getWorkspaceUI(mode);
+  ui.attachmentList.replaceChildren();
+  for (const attachment of pendingAttachments[mode]) {
+    const item = document.createElement("div");
+    item.className = "attachment-item";
+    const details = document.createElement("div");
+    details.className = "attachment-details";
+    const name = document.createElement("span");
+    name.className = "attachment-name";
+    name.textContent = attachment.name;
+    const status = document.createElement("span");
+    status.className = "attachment-status";
+    status.textContent = attachment.state === "loading" ? "Reading…" :
+      attachment.state === "error" ? "Could not attach: " + attachment.error :
+      formatAttachmentSize(attachment.size);
+    details.append(name, status);
+    item.append(details);
+    if (attachment.warning) {
+      const warning = document.createElement("p");
+      warning.className = "attachment-warning";
+      warning.textContent = attachment.warning;
+      item.append(warning);
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "attachment-remove";
+    remove.textContent = "Remove";
+    remove.disabled = isGenerating;
+    remove.addEventListener("click", () => {
+      pendingAttachments[mode] = pendingAttachments[mode].filter(entry => entry.id !== attachment.id);
+      renderPendingAttachments(mode);
+    });
+    item.append(remove);
+    ui.attachmentList.append(item);
+  }
+  ui.attachmentList.hidden = pendingAttachments[mode].length === 0;
+}
+async function addFilesToWorkspace(mode, files) {
+  for (const file of Array.from(files || [])) {
+    const pending = { id: crypto.randomUUID(), file, name: file.name, size: file.size, state: "loading" };
+    pendingAttachments[mode].push(pending);
+    renderPendingAttachments(mode);
+    try {
+      const prepared = await prepareFileAttachment(file);
+      Object.assign(pending, prepared, { state: "ready" });
+    } catch (error) {
+      pending.state = "error";
+      pending.error = error?.message || String(error);
+    }
+    renderPendingAttachments(mode);
+  }
+}
+function addEditedFileActions(output, attachments, reply) {
+  const actions = document.createElement("div");
+  actions.className = "message-file-actions";
+  const label = document.createElement("span");
+  label.textContent = "Edited copies";
+  actions.append(label);
+  for (const attachment of attachments) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "edited-file-button";
+    button.textContent = "Download " + attachment.name;
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "Preparing…";
+      try {
+        const result = await createEditedFile(attachment, reply, attachments.length);
+        const url = URL.createObjectURL(result.blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = result.filename;
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        button.textContent = "Download again: " + attachment.name;
+      } catch (error) {
+        button.textContent = "Export failed";
+        button.title = error?.message || String(error);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    actions.append(button);
+  }
+  output.append(actions);
 }
 function getWorkspaceConversation(mode) {
   return mode === "coding" ? codingConversation : conversation;
@@ -1254,10 +1359,21 @@ async function submitWorkspaceMessage(event, mode) {
   const ui = getWorkspaceUI(mode);
   const text = ui.input.value.trim();
   if (!text || !engine || isGenerating) return;
+  if (pendingAttachments[mode].some(item => item.state === "loading")) {
+    setStatus("Still reading attached files…", "loading");
+    return;
+  }
+  const sentAttachments = pendingAttachments[mode].filter(item => item.state === "ready");
+  const messageContent = buildAttachmentPrompt(text, sentAttachments);
+  const visibleText = text + (sentAttachments.length
+    ? "\n\nAttached: " + sentAttachments.map(item => item.name).join(", ")
+    : "");
   const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
   workspaceWelcome.hidden = true;
 
-  addMessage(text, "user", ui.messages, ui.scroll);
+  addMessage(visibleText, "user", ui.messages, ui.scroll);
+  pendingAttachments[mode] = pendingAttachments[mode].filter(item => item.state === "error");
+  renderPendingAttachments(mode);
   ui.input.value = "";
   isGenerating = true;
   activeGenerationUI = ui;
@@ -1269,15 +1385,17 @@ async function submitWorkspaceMessage(event, mode) {
   ui.stopButton.disabled = false;
   ui.stopButton.textContent = "Stop";
   ui.sendButton.disabled = true;
+  ui.attachButton.disabled = true;
   ui.clearButton.disabled = true;
   const otherUI = getWorkspaceUI(mode === "coding" ? "chat" : "coding");
   otherUI.sendButton.disabled = true;
+  otherUI.attachButton.disabled = true;
   otherUI.input.disabled = true;
   otherUI.clearButton.disabled = true;
 
   const output = addMessage("Thinking…", "thinking", ui.messages, ui.scroll);
   const workspaceConversation = getWorkspaceConversation(mode);
-  workspaceConversation.push({ role: "user", content: text });
+  workspaceConversation.push({ role: "user", content: messageContent });
   const generationStartedAt = runtimeDiagnosticsEnabled ? performance.now() : 0;
   let streamReadyAt = null;
   let firstTokenAt = null;
@@ -1319,7 +1437,7 @@ async function submitWorkspaceMessage(event, mode) {
         streamBatcher.push(piece);
       },
       maxContinuations: mode === "coding" && codingSettings.autoContinue ? null : 0,
-      originalRequest: text
+      originalRequest: messageContent
     });
     reply = generation.reply;
     tokenStats = generation.stats;
@@ -1341,7 +1459,7 @@ async function submitWorkspaceMessage(event, mode) {
           output.textContent = "Reviewing code…";
           setStatus("Reviewing code…", "loading");
           const review = await reviewCodingOutput(
-            text, originalReply, recentMessages, generationController.signal,
+            messageContent, originalReply, recentMessages, generationController.signal,
             sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing." :
               "Browser sandbox findings: " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || [])
           );
@@ -1407,6 +1525,7 @@ async function submitWorkspaceMessage(event, mode) {
     setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
     output.className = "message message--assistant";
     renderAssistantMarkdown(output, completedReply);
+    if (sentAttachments.length) addEditedFileActions(output, sentAttachments, completedReply);
     if (reviewCompleted || reviewUnavailable || tokenStats.truncated) {
       const note = document.createElement("span");
       note.className = "message-stopped-note";
@@ -1479,6 +1598,7 @@ async function submitWorkspaceMessage(event, mode) {
       workspace.stopButton.textContent = "Stop";
       workspace.input.disabled = !engine;
       workspace.sendButton.disabled = !engine;
+      workspace.attachButton.disabled = false;
       workspace.clearButton.disabled = false;
     }
     updatePerformanceUI();
@@ -1487,6 +1607,28 @@ async function submitWorkspaceMessage(event, mode) {
 }
 form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
+for (const mode of ["chat", "coding"]) {
+  const ui = getWorkspaceUI(mode);
+  ui.attachButton.addEventListener("click", () => ui.filePicker.click());
+  ui.filePicker.addEventListener("change", () => {
+    addFilesToWorkspace(mode, ui.filePicker.files);
+    ui.filePicker.value = "";
+  });
+  ui.form.addEventListener("dragover", event => {
+    if (!Array.from(event.dataTransfer?.types || []).includes("Files")) return;
+    event.preventDefault();
+    ui.form.classList.add("composer--drag-over");
+  });
+  ui.form.addEventListener("dragleave", event => {
+    if (!ui.form.contains(event.relatedTarget)) ui.form.classList.remove("composer--drag-over");
+  });
+  ui.form.addEventListener("drop", event => {
+    if (!event.dataTransfer?.files?.length) return;
+    event.preventDefault();
+    ui.form.classList.remove("composer--drag-over");
+    addFilesToWorkspace(mode, event.dataTransfer.files);
+  });
+}
 
 
 stopButton.addEventListener("click", stopGeneration);
@@ -1594,6 +1736,8 @@ codingLoadModel.addEventListener("click", () => {
 codingClearButton.addEventListener("click", () => {
   if (isGenerating) return;
   codingConversation = [codingSystemPrompt];
+  pendingAttachments.coding = [];
+  renderPendingAttachments("coding");
   codingMessagesElement.replaceChildren();
   codingWelcome.hidden = false;
   codingInput.focus();
@@ -1625,6 +1769,8 @@ updatePerformanceUI();
 clearButton.addEventListener("click", () => {
   if (isGenerating) return;
   conversation = [systemPrompt];
+  pendingAttachments.chat = [];
+  renderPendingAttachments("chat");
   messagesElement.replaceChildren();
   // The model is already loaded; do not reopen the model-selection welcome screen.
   welcome.hidden = false;
