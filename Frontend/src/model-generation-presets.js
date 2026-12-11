@@ -1,7 +1,7 @@
 const MODEL_GENERATION_PRESETS = [
   {
     id: "lfm2.5-350m",
-    pattern: /lfm2\\.5-350m/i,
+    pattern: /lfm2\.5-350m/i,
     label: "LFM2.5-350M",
     source: "Liquid AI LFM2.5-350M model card",
     contextLength: 32768,
@@ -22,7 +22,7 @@ const MODEL_GENERATION_PRESETS = [
   },
   {
     id: "lfm2.5-1.2b-thinking",
-    pattern: /lfm2\\.5-1\\.2b-thinking/i,
+    pattern: /lfm2\.5-1\.2b-thinking/i,
     label: "LFM2.5-1.2B Thinking",
     source: "Liquid AI LFM2.5-1.2B-Thinking model card",
     contextLength: 32768,
