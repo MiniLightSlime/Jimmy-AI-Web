@@ -200,16 +200,25 @@ jobs:
               };
             });
             const expectedMenus = [
-              { id: "huggingface-model-download", host: "huggingface.co" },
-              { id: "github-model-download", host: "github.com" }
-            ];
-            const expectedModels = [
-              "LFM2.5-350M-QAD-Q4_0.gguf",
-              "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
-              "K2-Horizon-1B-Q4_K_M.gguf",
-              "MiniCPM5-1B-Q4_K_M.gguf",
-              "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
-              "OpenCoder-1.5B-Instruct.Q4_K_M.gguf"
+              {
+                id: "huggingface-model-download",
+                host: "huggingface.co",
+                models: [
+                  "LFM2.5-350M-QAD-Q4_0.gguf",
+                  "MiniCPM5-1B-Q4_K_M.gguf",
+                  "LFM2.5-1.2B-Thinking-Q4_K_M.gguf",
+                  "gemma-4-12B-it-Q4_0.gguf"
+                ]
+              },
+              {
+                id: "github-model-download",
+                host: "github.com",
+                models: [
+                  "LFM2.5-350M-QAD-Q4_0.gguf",
+                  "MiniCPM5-1B-Q4_K_M.gguf",
+                  "LFM2.5-1.2B-Thinking-Q4_K_M.gguf"
+                ]
+              }
             ];
             if (downloads.menus.length !== expectedMenus.length) {
               throw new Error("Expected separate Hugging Face and GitHub model dropdowns.");
@@ -217,24 +226,22 @@ jobs:
             for (let index = 0; index < expectedMenus.length; index++) {
               const menu = downloads.menus[index];
               const expected = expectedMenus[index];
-              if (menu.id !== expected.id || menu.options.length !== expectedModels.length) {
-                throw new Error("The " + expected.id + " dropdown is missing or has the wrong number of models.");
+              if (menu.id !== expected.id || menu.options.length !== expected.models.length) {
+                throw new Error("The " + expected.id + " dropdown is missing or has the wrong model lineup.");
               }
-              for (let modelIndex = 0; modelIndex < expectedModels.length; modelIndex++) {
+              for (let modelIndex = 0; modelIndex < expected.models.length; modelIndex++) {
                 const option = menu.options[modelIndex];
-                if (!option.url.includes(expectedModels[modelIndex]) ||
+                if (!option.url.includes(expected.models[modelIndex]) ||
                     new URL(option.url).hostname !== expected.host) {
-                  throw new Error("Model downloads must be sorted smallest-to-largest in both source dropdowns.");
+                  throw new Error("Model downloads must match the current lineup and source for " + expected.id + ".");
                 }
               }
             }
-            if (downloads.licenses.length !== 5 ||
+            if (downloads.licenses.length !== 3 ||
                 !downloads.licenses.some(url => url.includes("LFM-Open-License")) ||
-                !downloads.licenses.some(url => url.includes("OpenCoder-INF-License")) ||
-                !downloads.licenses.some(url => url.includes("Qwen-Apache-2.0-LICENSE")) ||
-                !downloads.licenses.some(url => url.includes("K2-Horizon-Apache-2.0-LICENSE")) ||
+                !downloads.licenses.some(url => url.includes("Apache-2.0-LICENSE")) ||
                 !downloads.licenses.some(url => url.includes("SHA256SUMS.txt"))) {
-              throw new Error("Model license and SHA-256 checksum links are missing.");
+              throw new Error("Current model license and SHA-256 checksum links are missing.");
             }
 
             const expectedThemes = ["quartz", "amethyst", "sapphire", "topaz", "emerald", "ruby"];
