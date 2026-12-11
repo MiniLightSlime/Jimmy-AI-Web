@@ -315,9 +315,9 @@ try {
     text: element.textContent || ""
   }));
   assert(infoSection.inSidebar &&
-    infoSection.text.includes("Choose a model from either source below") &&
+    infoSection.text.includes("Choose a download source.") &&
     infoSection.text.includes("SHA-256 checksums") &&
-    infoSection.text.includes("After downloading, choose the GGUF file to load it."),
+    infoSection.text.includes("Download a GGUF, then select it below."),
     "Model setup instructions and license links must be available in the sidebar information section.");
   const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
     const rect = element.getBoundingClientRect();
