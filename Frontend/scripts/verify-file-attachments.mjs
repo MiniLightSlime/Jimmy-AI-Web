@@ -6,6 +6,41 @@ import {
   createEditedFile
 } from "../src/file-attachments.js";
 
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function makeStoredZip(files) {
+  const encoder = new TextEncoder();
+  const local = [], central = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const nameBytes = encoder.encode(name), data = encoder.encode(text), crc = crc32(data);
+    const localHeader = new Uint8Array(30 + nameBytes.length), lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
+    lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true); localHeader.set(nameBytes, 30);
+    local.push(localHeader, data);
+    const centralHeader = new Uint8Array(46 + nameBytes.length), cv = new DataView(centralHeader.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true); cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true); cv.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46); central.push(centralHeader);
+    offset += localHeader.length + data.length;
+  }
+  const centralSize = central.reduce((sum, item) => sum + item.length, 0);
+  const end = new Uint8Array(22), view = new DataView(end.buffer);
+  view.setUint32(0, 0x06054b50, true); view.setUint16(8, central.length, true);
+  view.setUint16(10, central.length, true); view.setUint32(12, centralSize, true);
+  view.setUint32(16, offset, true);
+  return new Blob([...local, ...central, end]);
+}
+
 const textFile = new File(["let count = 0;\ncount += 1;"], "counter.js", { type: "text/javascript" });
 const attachment = await prepareFileAttachment(textFile);
 assert.equal(attachment.kind, "text");
@@ -28,6 +63,27 @@ assert.equal(new TextDecoder().decode(pdfBytes.slice(0, 8)), "%PDF-1.4");
 assert.match(new TextDecoder("windows-1252").decode(pdfBytes), /Updated PDF text/);
 const reopenedPdf = await prepareFileAttachment(new File([pdfOutput.blob], "notes-edited.pdf", { type: "application/pdf" }));
 assert.match(reopenedPdf.content, /Updated PDF text/);
+
+const docxFile = new File([makeStoredZip({
+  "[Content_Types].xml": "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>",
+  "word/document.xml": "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>Original document</w:t></w:r></w:p></w:body></w:document>"
+})], "notes.docx");
+const docxAttachment = await prepareFileAttachment(docxFile);
+assert.match(docxAttachment.content, /Original document/);
+const docxEdited = await createEditedFile(docxAttachment, "```notes.docx\nRevised document\n```");
+const docxReopened = await prepareFileAttachment(new File([docxEdited.blob], docxEdited.filename));
+assert.match(docxReopened.content, /Revised document/);
+
+const xlsxFile = new File([makeStoredZip({
+  "xl/workbook.xml": "<workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Data\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+  "xl/_rels/workbook.xml.rels": "<Relationships><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\" Type=\"worksheet\"/></Relationships>",
+  "xl/worksheets/sheet1.xml": "<worksheet><dimension ref=\"A1:B2\"/><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Name</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Score</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>Ada</t></is></c><c r=\"B2\"><v>10</v></c></row></sheetData></worksheet>"
+})], "scores.xlsx");
+const xlsxAttachment = await prepareFileAttachment(xlsxFile);
+assert.match(xlsxAttachment.content, /Ada/);
+const xlsxEdited = await createEditedFile(xlsxAttachment, "```scores.xlsx csv\nName,Score\nAda,12\n```");
+const xlsxReopened = await prepareFileAttachment(new File([xlsxEdited.blob], xlsxEdited.filename));
+assert.match(xlsxReopened.content, /Ada,12/);
 
 const rtfAttachment = { id: "rtf-test", file: new File(["{\\rtf1\\ansi Original}"], "memo.rtf"), name: "memo.rtf", extension: "rtf", kind: "rtf", size: 20, content: "Original" };
 const rtfOutput = await createEditedFile(rtfAttachment, "Revised memo");
