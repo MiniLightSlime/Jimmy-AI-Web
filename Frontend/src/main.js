@@ -338,6 +338,7 @@ function updatePerformanceUI() {
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.checked = performanceSettings.useGPU;
   memoryOverrideEnabled.checked = performanceSettings.memoryOverrideEnabled;
+  memoryOverrideEnabled.disabled = runtimeSettingsBusy;
   memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
   memoryOverrideGB.disabled = runtimeSettingsBusy || !performanceSettings.memoryOverrideEnabled;
   extendedContextToggle.checked = performanceSettings.extendedContext;
@@ -1469,7 +1470,8 @@ applyPerformanceButton.addEventListener("click", applyPerformanceSettings);
 performanceMode.value = performanceSettings.mode;
 memoryOverrideEnabled.checked = performanceSettings.memoryOverrideEnabled;
 memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
-memoryOverrideGB.disabled = !performanceSettings.memoryOverrideEnabled;
+memoryOverrideEnabled.disabled = isLoadingModel || isGenerating || runtimeCleanupFailed;
+memoryOverrideGB.disabled = !performanceSettings.memoryOverrideEnabled || isLoadingModel || isGenerating || runtimeCleanupFailed;
 memoryOverrideEnabled.addEventListener("change", () => {
   performanceSettings.memoryOverrideEnabled = memoryOverrideEnabled.checked;
   savePerformanceSettings();
