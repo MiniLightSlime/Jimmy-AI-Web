@@ -1103,6 +1103,7 @@ function renderPendingAttachments(mode) {
   ui.attachmentList.hidden = pendingAttachments[mode].length === 0;
 }
 async function addFilesToWorkspace(mode, files) {
+  if (isGenerating) return;
   for (const file of Array.from(files || [])) {
     const pending = { id: crypto.randomUUID(), file, name: file.name, size: file.size, state: "loading" };
     pendingAttachments[mode].push(pending);
@@ -1116,6 +1117,7 @@ async function addFilesToWorkspace(mode, files) {
     }
     renderPendingAttachments(mode);
   }
+  if (engine && !isGenerating) setStatus("Ready", "connected");
 }
 function addEditedFileActions(output, attachments, reply) {
   const actions = document.createElement("div");
