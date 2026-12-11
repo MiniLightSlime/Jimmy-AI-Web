@@ -1206,7 +1206,6 @@ async function submitWorkspaceMessage(event, mode) {
 
   addMessage(text, "user", ui.messages, ui.scroll);
   ui.input.value = "";
-  if (mode === "coding") resizeCodingInput();
   isGenerating = true;
   activeGenerationUI = ui;
   updatePerformanceUI();
@@ -1564,7 +1563,6 @@ settingsPanel.setAttribute("aria-hidden", "true");
 runtimeDiagnosticsToggle.checked = runtimeDiagnosticsEnabled;
 runtimeDiagnosticsPanel.hidden = !runtimeDiagnosticsEnabled;
 setActiveWorkspace("chat");
-resizeCodingInput();
 updateCodingSettingsUI();
 updateReasoningControl();
 
