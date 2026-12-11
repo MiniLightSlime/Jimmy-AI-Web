@@ -407,7 +407,16 @@ export async function prepareFileAttachment(file) {
   } else throw new Error("Unsupported file type. Jimmy supports text/code files, CSV, JSON, PDF, RTF, DOCX, and XLSX.");
   if (!content.trim()) content = "[This file is empty.]";
   const textWarning = content.length > 100000 ? "The extracted text is very large (" + content.length.toLocaleString() + " characters); it may not fit in one model prompt." : "";
-  return { id: crypto.randomUUID(), file, name: file.name, size: file.size, extension, kind, content, warning: [warning, textWarning].filter(Boolean).join(" ") };
+  const formatNote = kind === "pdf"
+    ? "PDF export rebuilds text and does not preserve the original page layout or images."
+    : kind === "docx"
+      ? "DOCX export rebuilds document text; original formatting may change."
+      : kind === "xlsx"
+        ? "Editing replaces the first worksheet; other worksheets are retained."
+        : kind === "rtf"
+          ? "RTF export rebuilds plain text; rich formatting may change."
+          : "";
+  return { id: crypto.randomUUID(), file, name: file.name, size: file.size, extension, kind, content, warning: [warning, textWarning].filter(Boolean).join(" "), formatNote };
 }
 
 export function buildAttachmentPrompt(userText, attachments) {
