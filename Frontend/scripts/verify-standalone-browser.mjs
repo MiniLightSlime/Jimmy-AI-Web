@@ -75,7 +75,7 @@ try {
   assert(consentText.includes("startup and load stages") &&
     consentText.includes("model metadata checks") &&
     consentText.includes("no chats, prompts, model files, or device ids") &&
-    consentText.includes("timing and token counts") &&
+    consentText.includes("runtime mode, timing, output stats, and token counts") &&
     consentText.includes("nothing is sent"),
     "Standalone inline diagnostics disclosure does not cover the information collected.");
 
