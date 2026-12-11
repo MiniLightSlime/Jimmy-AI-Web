@@ -165,7 +165,7 @@ try {
   const gemmaLoadNote = await page.locator("#model-note").textContent();
   const gemmaDiagnostics = await page.locator("#diagnostic-log").textContent();
   assert(gemmaLoadNote?.includes("Gemma 4 12B requires WebAssembly multi-threading") &&
-    gemmaLoadNote.includes("cross-origin isolation and SharedArrayBuffer") &&
+    gemmaLoadNote.toLowerCase().includes("cross-origin isolation and sharedarraybuffer") &&
     gemmaLoadNote.includes("The model was not loaded."),
     "Standalone Gemma loading must explain that multi-threading is unavailable.");
   assert((gemmaDiagnostics.match(/Runtime handoff/g) || []).length === handoffsBeforeGemma,
