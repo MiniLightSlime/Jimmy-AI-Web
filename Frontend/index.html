@@ -14,10 +14,10 @@
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy <span class="brand-version" id="app-version">v%APP_VERSION%</span></h1><p>Private, on-device assistant</p></div>
+        <div><h1>Jimmy <span class="brand-version" id="app-version">v%APP_VERSION%</span></h1><p>Private AI</p></div>
       </div>
       <div class="header-actions">
-        <span class="status" id="status" role="status">Runtime not loaded</span>
+        <span class="status" id="status" role="status">Not loaded</span>
         <button class="clear-button" id="clear-chat" type="button">New chat</button>
       </div>
     </header>
@@ -28,8 +28,8 @@
               <h2 class="settings-title">Settings</h2>
               <section class="performance-settings" aria-labelledby="performance-title">
                 <div class="performance-heading">
-                  <h3 id="performance-title">Computer limits</h3>
-                  <label for="performance-mode">Resource profile</label>
+                  <h3 id="performance-title">Performance</h3>
+                  <label for="performance-mode">Mode</label>
                   <select id="performance-mode">
                     <option value="conservative">Conservative</option>
                     <option value="balanced">Balanced</option>
@@ -39,73 +39,73 @@
                 <p class="performance-summary" id="performance-summary"></p>
                 <label class="gpu-setting" for="gpu-acceleration">
                   <input id="gpu-acceleration" type="checkbox">
-                  Use GPU acceleration (WebGPU)
+                  Use GPU (WebGPU)
                 </label>
-                <p class="performance-note">WebGPU is optional and disabled by default. Some integrated GPUs can be slower than CPU inference; restart Jimmy after changing it.</p>
-                <label class="gpu-setting" for="extended-context-toggle"><input id="extended-context-toggle" type="checkbox"> Enable experimental extended context</label>
-                <p class="performance-note" id="extended-context-note">Uses more memory and may cause instability on low-memory devices.</p>
+                <p class="performance-note">Optional. Restart to apply.</p>
+                <label class="gpu-setting" for="extended-context-toggle"><input id="extended-context-toggle" type="checkbox"> Extended context (experimental)</label>
+                <p class="performance-note" id="extended-context-note">Uses more memory. May be unstable.</p>
                 <p class="performance-note" id="performance-note"></p>
-                <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply runtime settings (restart Jimmy)</button>
+                <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply (restart Jimmy)</button>
                 <div class="generation-settings">
-                  <h3>Generation tuning</h3>
+                  <h3>Generation</h3>
                   <div class="generation-controls">
-                    <label>Creativity <output id="temperature-value">0.1</output>
+                    <label>Temperature <output id="temperature-value">0.1</output>
                       <input id="generation-temperature" type="range" min="0" max="2" step="0.1">
                     </label>
                     <label>Top-k <input id="generation-top-k" type="number" min="1" max="100" step="1"></label>
                     <label>Top-p <input id="generation-top-p" type="number" min="0.05" max="1" step="0.05"></label>
-                    <label>Repeat penalty <input id="generation-repeat" type="number" min="1" max="2" step="0.05"></label>
+                    <label>Repeat <input id="generation-repeat" type="number" min="1" max="2" step="0.05"></label>
                   </div>
-                  <label class="reasoning-setting" for="generation-reasoning">Reasoning mode
-                    <select id="generation-reasoning"><option value="auto">Model recommendation</option></select>
+                  <label class="reasoning-setting" for="generation-reasoning">Reasoning
+                    <select id="generation-reasoning"><option value="auto">Auto</option></select>
                   </label>
-                  <p class="performance-summary" id="model-profile-summary">Select a supported model to view its generation profile.</p>
+                  <p class="performance-summary" id="model-profile-summary">Model settings</p>
                   <p class="performance-summary" id="generation-summary"></p>
-                  <p class="performance-note" id="generation-preset-note">Jimmy applies each model's recommended settings and adjusts reply length to the remaining context. Sampling controls stay adjustable.</p>
+                  <p class="performance-note" id="generation-preset-note">Model settings are automatic. Sampling can be changed.</p>
                 </div>
               </section>
               <section class="runtime-diagnostics" aria-label="Diagnostics">
-                <h3>Local diagnostics</h3>
+                <h3>Diagnostics</h3>
                 <div class="diagnostics-consent">
-                  <p class="performance-note">Optional diagnostics are stored only in this browser:</p>
+                  <p class="performance-note">Optional. Stored in this browser:</p>
                   <ul class="diagnostics-data-list">
-                    <li>Startup and model-loading stage names/status and elapsed time.</li>
-                    <li>Browser checks: secure context, cross-origin isolation, SharedArrayBuffer, WebGPU API/adapter availability, WebAssembly/SIMD, and Worker support.</li>
-                    <li>GGUF header validity, embedded architecture and context-length metadata, and whether that metadata was truncated—not filename, contents, or size.</li>
-                    <li>Runtime profile, configured CPU thread count, context/batch sizes, parallel workers, and GPU policy. Error events are recorded by category only; raw messages and logger text are excluded.</li>
-                    <li>Generation timing, prompt/output token counts, output allowance, context size, stop reason, and reasoning-token counts when the runtime reports them.</li>
-                    <li>Automatic continuation counts and output-limit status; generated text is not recorded.</li>
+                    <li>Startup and load stages.</li>
+                    <li>Browser feature checks.</li>
+                    <li>Model metadata checks. No filename or contents.</li>
+                    <li>Runtime settings and error categories.</li>
+                    <li>Timing and token counts.</li>
+                    <li>Continuation counts. No generated text.</li>
                   </ul>
-                  <p class="performance-note">No chats, prompts, model contents, browser identity, or device IDs are stored. Diagnostics are not sent automatically. Your opt-in choice is saved in this browser.</p>
+                  <p class="performance-note">No chats, prompts, model files, or device IDs. Nothing is sent. Your choice is saved here.</p>
                 </div>
                 <label class="diagnostics-toggle" for="runtime-diagnostics-toggle">
                   <input id="runtime-diagnostics-toggle" type="checkbox" role="switch" aria-controls="runtime-diagnostics-panel">
                   <span class="diagnostics-switch" aria-hidden="true"></span>
-                  <span>Enable local diagnostics</span>
+                  <span>Enable diagnostics</span>
                 </label>
                 <div class="runtime-diagnostics-panel" id="runtime-diagnostics-panel" hidden>
                   <section class="generation-diagnostics">
-                    <h3>Generation diagnostics</h3>
-                    <p class="performance-note">Response timing, token-budget, stop-reason, and output-size measurements. No conversation text or generated code is recorded.</p>
-                    <p class="performance-summary" id="runtime-diagnostics-summary">No response has been measured yet.</p>
+                    <h3>Generation</h3>
+                    <p class="performance-note">Timing and token counts only. No chat or code.</p>
+                    <p class="performance-summary" id="runtime-diagnostics-summary">No data yet.</p>
                     <pre id="runtime-diagnostics-log" tabindex="0" aria-label="Generation timing diagnostics"></pre>
                   </section>
                   <section class="loading-diagnostics">
-                    <h3>Startup and model-loading diagnostics</h3>
-                    <p class="performance-note">Startup environment details, model-loading stages, browser/runtime checks, and error categories appear here while diagnostics are enabled. Arbitrary error messages and runtime logger text are deliberately withheld.</p>
-                    <pre id="diagnostic-log" tabindex="0" aria-label="Jimmy startup and loading diagnostics">No startup or model-loading diagnostics have been collected yet.</pre>
+                    <h3>Startup</h3>
+                    <p class="performance-note">Startup, browser checks, and error categories. Raw errors are hidden.</p>
+                    <pre id="diagnostic-log" tabindex="0" aria-label="Jimmy startup and loading diagnostics">No data yet.</pre>
                     <button class="copy-diagnostics" id="copy-diagnostics" type="button">Copy diagnostics</button>
                   </section>
                 </div>
               </section>
               <section class="app-info" id="app-info" aria-labelledby="app-info-title">
-                <h3 id="app-info-title">Quick reference</h3>
+                <h3 id="app-info-title">Info</h3>
                 <section class="info-block" aria-labelledby="model-download-info-title">
                   <h4 id="model-download-info-title">Model downloads</h4>
-                  <p>Choose a model from either source below. Hugging Face is upstream; GitHub is a mirror. Providers receive normal download metadata, but never your chats or local model.</p>
+                  <p>Choose a download source. GitHub is a mirror. Your chats stay private.</p>
                 </section>
                 <section class="info-block" aria-labelledby="model-license-info-title">
-                  <h4 id="model-license-info-title">Licenses & checksums</h4>
+                  <h4 id="model-license-info-title">Licenses</h4>
                   <ul class="info-link-list">
                     <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM-Open-License-v1.0.txt" rel="noreferrer">LFM Open License v1.0</a></li>
                     <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/OpenCoder-INF-License.txt" rel="noreferrer">OpenCoder INF License</a></li>
@@ -116,7 +116,7 @@
                 </section>
                 <section class="info-block" aria-labelledby="model-loading-info-title">
                   <h4 id="model-loading-info-title">Loading a model</h4>
-                  <p>After downloading, choose the GGUF file to load it. Your browser controls file access; Jimmy can't open Downloads automatically.</p>
+                  <p>Download a GGUF, then select it below.</p>
                 </section>
               </section>
             </section>
@@ -131,16 +131,16 @@
     <section class="conversation" aria-label="Conversation">
       <div class="welcome" id="welcome">
         <h2>Hello. I'm Jimmy.</h2>
-        <p>Your local assistant. The model runs on your device; messages are not sent to a remote AI service.</p>
+        <p>Runs on your device. Chats stay local.</p>
         <input id="model-picker" type="file" accept=".gguf,application/octet-stream" hidden>
-        <button class="load-button" id="load-model" type="button">Choose local AI model</button>
-        <button class="change-model-button" id="change-model" type="button" hidden>Choose a different model</button>
-        <p class="model-note" id="model-note" aria-live="polite">No model loaded yet.</p>
+        <button class="load-button" id="load-model" type="button">Load model</button>
+        <button class="change-model-button" id="change-model" type="button" hidden>Change model</button>
+        <p class="model-note" id="model-note" aria-live="polite">No model loaded.</p>
         <div class="model-downloads" aria-label="Model download sources">
           <label class="model-download-group" for="huggingface-model-download">
             <span>Hugging Face</span>
             <select class="model-download-select" id="huggingface-model-download" data-model-download-source aria-label="Download a model from Hugging Face">
-              <option value="">Choose a model…</option>
+              <option value="">Choose model…</option>
               <option value="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true">LFM2.5-350M QAD · 219 MB</option>
               <option value="https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/bf1da6ca8f02b444067db175f02a14e74f49c5c0/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf?download=true">Qwen2.5-Coder-0.5B · 491 MB</option>
               <option value="https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/resolve/8055ef2dc1d1577663e03b64f0aaa06ac036d8ef/K2-Horizon-1B-Q4_K_M.gguf?download=true">K2-Horizon-0.9B · 666 MB</option>
@@ -150,9 +150,9 @@
             </select>
           </label>
           <label class="model-download-group" for="github-model-download">
-            <span>GitHub mirrors</span>
+            <span>GitHub</span>
             <select class="model-download-select" id="github-model-download" data-model-download-source aria-label="Download a model from the GitHub mirror">
-              <option value="">Choose a model…</option>
+              <option value="">Choose model…</option>
               <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-350M-QAD-Q4_0.gguf">LFM2.5-350M QAD · 219 MB</option>
               <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf">Qwen2.5-Coder-0.5B · 491 MB</option>
               <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/K2-Horizon-1B-Q4_K_M.gguf">K2-Horizon-0.9B · 666 MB</option>
@@ -162,11 +162,11 @@
             </select>
           </label>
         </div>
-        <p class="model-download-disclosure">Download providers receive the normal request metadata needed to deliver the file, including your IP address, request time, and selected model. Jimmy does not send them your chats or local model files.</p>
+        <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
         <section class="load-progress" id="load-progress" aria-live="polite" hidden>
           <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
-          <div class="progress-details"><span id="progress-text">Waiting to start…</span><span id="load-elapsed">Elapsed: 0:00</span></div>
-          <p class="load-warning" id="load-warning" hidden>Local-file loading does not provide byte-by-byte progress. If loading exceeds 10 minutes, Jimmy will stop waiting and report a timeout; low available memory may be the cause.</p>
+          <div class="progress-details"><span id="progress-text">Starting…</span><span id="load-elapsed">0:00</span></div>
+          <p class="load-warning" id="load-warning" hidden>Large models may take several minutes. Low memory can cause timeouts.</p>
         </section>
       </div>
       <div class="messages" id="messages" aria-live="polite"></div>
@@ -180,7 +180,7 @@
         <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
       </div>
       <div class="composer-options">
-        <label class="response-label" for="crystal-theme">Gemstone theme</label>
+        <label class="response-label" for="crystal-theme">Theme</label>
         <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
           <option value="quartz">Quartz</option>
           <option value="amethyst" selected>Amethyst</option>
@@ -192,39 +192,39 @@
         <span id="response-note" class="response-note" hidden></span>
       </div>
     </form>
-    <p class="notice">Runs locally · No cloud inference · Chat is cleared when you close or reload this page</p>
+    <p class="notice">Local AI · Chat clears on reload</p>
     </section>
     <section class="workspace-panel coding-workspace" id="coding-workspace" role="tabpanel" aria-labelledby="coding-tab" hidden>
       <div class="coding-toolbar">
-        <div><h2>Coding workspace</h2><p>Separate instructions and conversation from Chat. Both tabs use the same locally loaded model.</p></div>
-        <button class="clear-button" id="coding-clear-chat" type="button">New coding session</button>
+        <div><h2>Coding</h2><p>Separate chat. Same model.</p></div>
+        <button class="clear-button" id="coding-clear-chat" type="button">New chat</button>
       </div>
       <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
         <div class="welcome" id="coding-welcome">
           <h2>Build with Jimmy.</h2>
-          <p>Describe the program, feature, or bug you want to work on. Coding has its own conversation and code-focused instructions.</p>
-          <button class="load-button" id="coding-load-model" type="button">Choose local AI model</button>
-          <p class="model-note" id="coding-model-note" aria-live="polite">No model loaded. Load one from this tab or the Chat tab.</p>
+          <p>Describe what you want to build or fix.</p>
+          <button class="load-button" id="coding-load-model" type="button">Load model</button>
+          <p class="model-note" id="coding-model-note" aria-live="polite">No model loaded. Load one above.</p>
         </div>
         <div class="messages" id="coding-messages" aria-live="polite"></div>
       </section>
       <form class="composer coding-composer" id="coding-form">
         <div class="composer-main">
-          <label class="sr-only" for="coding-input">Describe the coding task</label>
-          <textarea id="coding-input" rows="2" maxlength="5000" placeholder="Describe what you want Jimmy to build or fix…" required disabled></textarea>
+          <label class="sr-only" for="coding-input">Coding prompt</label>
+          <textarea id="coding-input" rows="2" maxlength="5000" placeholder="What should Jimmy build or fix?" required disabled></textarea>
           <button id="coding-send-button" type="submit" disabled>Generate</button>
           <button id="coding-stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop code generation">Stop</button>
         </div>
         <div class="composer-options coding-options">
-          <label class="coding-creativity" for="coding-temperature">Code creativity <output id="coding-temperature-value">0.3</output>
+          <label class="coding-creativity" for="coding-temperature">Creativity <output id="coding-temperature-value">0.3</output>
             <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
           </label>
-          <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Continue automatically when the output limit is reached</label>
-          <label class="coding-option" for="coding-auto-review"><input id="coding-auto-review" type="checkbox" checked> Review and repair code automatically (uses extra generation)</label>
+          <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Auto-continue</label>
+          <label class="coding-option" for="coding-auto-review"><input id="coding-auto-review" type="checkbox" checked> Auto-review code</label>
         </div>
-        <p class="performance-note coding-disclosure">Automatic continuation runs when the model reports a length stop or token counts show it used its output allowance. Review is an AI self-review; it does not execute or test code.</p>
+        <p class="performance-note coding-disclosure">Auto-continue on output limit. AI review does not run or test code.</p>
       </form>
-      <p class="notice">Runs locally · No cloud inference · Coding conversation is cleared when you close or reload this page</p>
+      <p class="notice">Local AI · Coding chat clears on reload</p>
     </section>
     </div>
   </main>
