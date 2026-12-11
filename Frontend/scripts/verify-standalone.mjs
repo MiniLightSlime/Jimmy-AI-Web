@@ -28,9 +28,9 @@ assert(html.includes('id="app-version"') && html.includes(`Jimmy ${appVersion}`)
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Choose a model from either source below") &&
+  html.includes("Choose a download source.") &&
   html.includes("SHA-256 checksums") &&
-  html.includes("After downloading, choose the GGUF file to load it.") &&
+  html.includes("Download a GGUF, then select it below.") &&
   html.includes("Download providers receive the normal request metadata") &&
   html.includes('class="model-download-disclosure"'),
   "The standalone app must keep model setup information in the sidebar.");
@@ -43,8 +43,8 @@ assert(/window\.JIMMY_WASM_DEFAULT\s*=\s*["']data:application\/wasm;base64,/i.te
 assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.test(html),
   "Compatibility WebAssembly data URL was not embedded.");
 assert(html.includes("Startup and model-loading diagnostics") &&
-  html.includes("Enable local diagnostics") &&
-  html.includes("Your opt-in choice is saved in this browser") &&
+  html.includes("Enable diagnostics") &&
+  html.includes("Your choice is saved here.") &&
   html.includes("not sent automatically") &&
   html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
@@ -175,5 +175,5 @@ assert(html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
   "Extended context and model-specific reasoning/profile controls are missing.");
-assert(html.includes("prompt/output token counts") && html.includes("reasoning-token counts when the runtime reports them"),
+assert(html.includes("prompt/output token counts") && html.includes("reasoning-token counts when reported"),
   "Local token diagnostics and their privacy disclosure are missing.");
