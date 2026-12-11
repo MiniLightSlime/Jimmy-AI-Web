@@ -539,14 +539,14 @@ try {
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
   assert(!(await page.locator("#gpu-acceleration").isChecked()) &&
     gpuAdapterRequests === 0 &&
-    diagnostics?.includes("WebGPU adapter: Skipped; GPU acceleration is disabled"),
-    "CPU-only default unexpectedly requested a WebGPU adapter.");
+    !diagnostics?.includes("WebGPU adapter"),
+    "CPU-only default unexpectedly requested a WebGPU adapter or recorded its availability.");
   assert(!(await page.locator("#runtime-diagnostics-panel").isHidden()), "Loading diagnostics are not in the Settings panel.");
   assert(!diagnostics?.includes("worker-smoke-test.gguf") && !diagnostics?.includes("Mozilla/") &&
     !diagnostics?.includes("hardwareConcurrency") && !diagnostics?.includes("deviceMemory") &&
     !diagnostics?.includes("modelName") && !diagnostics?.includes("modelBytes"),
     "Diagnostics exposed a model filename or raw device identifier.");
-  assert(diagnostics?.includes("WebGPU adapter: Skipped; GPU acceleration is disabled") &&
+  assert(!diagnostics.includes("WebGPU adapter") &&
     !diagnostics.includes("crossOriginIsolated") &&
     !diagnostics.includes("Performance profile and runtime configuration") &&
     !diagnostics.includes("n_threads") &&
