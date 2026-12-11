@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { deflateRawSync } from "node:zlib";
 import {
   prepareFileAttachment,
   buildAttachmentPrompt,
@@ -19,19 +20,19 @@ function makeStoredZip(files) {
   const local = [], central = [];
   let offset = 0;
   for (const [name, text] of Object.entries(files)) {
-    const nameBytes = encoder.encode(name), data = encoder.encode(text), crc = crc32(data);
+    const nameBytes = encoder.encode(name), data = encoder.encode(text), compressed = deflateRawSync(data), crc = crc32(data);
     const localHeader = new Uint8Array(30 + nameBytes.length), lv = new DataView(localHeader.buffer);
     lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
-    lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true);
+    lv.setUint16(8, 8, true); lv.setUint32(14, crc, true); lv.setUint32(18, compressed.length, true); lv.setUint32(22, data.length, true);
     lv.setUint16(26, nameBytes.length, true); localHeader.set(nameBytes, 30);
-    local.push(localHeader, data);
+    local.push(localHeader, compressed);
     const centralHeader = new Uint8Array(46 + nameBytes.length), cv = new DataView(centralHeader.buffer);
     cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0x0800, true); cv.setUint32(16, crc, true);
-    cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+    cv.setUint16(8, 0x0800, true); cv.setUint16(10, 8, true); cv.setUint16(12, 0, true); cv.setUint16(14, 0x0021, true); cv.setUint32(16, crc, true);
+    cv.setUint32(20, compressed.length, true); cv.setUint32(24, data.length, true);
     cv.setUint16(28, nameBytes.length, true); cv.setUint32(42, offset, true);
     centralHeader.set(nameBytes, 46); central.push(centralHeader);
-    offset += localHeader.length + data.length;
+    offset += localHeader.length + compressed.length;
   }
   const centralSize = central.reduce((sum, item) => sum + item.length, 0);
   const end = new Uint8Array(22), view = new DataView(end.buffer);
