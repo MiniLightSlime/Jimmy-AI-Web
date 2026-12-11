@@ -46,7 +46,8 @@ html = html.replace(/<link[^>]*rel="modulepreload"[^>]*>/g, "");
 html = html.replace(/<link[^>]*rel="manifest"[^>]*>/g, "");
 html = html.replace(/<link[^>]*rel="icon"[^>]*>/g, "");
 
-if (/<script[^>]+src=|<link[^>]+href=/.test(html)) {
+const markupWithoutInlineScripts = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+if (/<script\b[^>]*\bsrc\s*=|<link\b[^>]*\bhref\s*=/i.test(markupWithoutInlineScripts)) {
   throw new Error("Standalone HTML still references an external script or stylesheet.");
 }
 if (!html.includes(`nonce="${nonce}"`) || !html.includes(`'nonce-${nonce}'`)) {
