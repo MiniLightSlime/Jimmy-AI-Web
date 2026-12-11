@@ -1,19 +1,18 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildPerformanceConfig } from "../src/runtime-config.js";
+import { FIXED_CONTEXT_SIZE, buildPerformanceConfig } from "../src/runtime-config.js";
 import { fitPromptMessages, getPromptSafeResponseLimit } from "../src/prompt-budget.js";
 import { systemPrompt } from "../src/prompts.js";
 
 const tokenizeWords = async text => text.trim().split(/\s+/).filter(Boolean);
 const profiles = [
-  { name: "2 GB LFM2.5-350M uses all context remaining after the template reserve", memory: 2, native: 32768, expectedContext: 2048, expectedHeadroom: 1664 },
-  { name: "4 GB MiniCPM5 uses all context remaining after the template reserve", memory: 4, native: 131072, expectedContext: 3072, expectedHeadroom: 2688 },
-  { name: "8 GB LFM2.5 Thinking uses all context remaining after the template reserve", memory: 8, native: 32768, expectedContext: 8192, expectedHeadroom: 7808 },
-  { name: "8 GB MiniCPM5 uses all context remaining after the template reserve", memory: 8, native: 131072, expectedContext: 8192, expectedHeadroom: 7808 },
-  { name: "16 GB Gemma 4 uses all context remaining after the template reserve", memory: 16, native: 262144, expectedContext: 32768, expectedHeadroom: 32384 },
-  { name: "32 GB Gemma 4 uses all context remaining after the template reserve", memory: 32, native: 262144, expectedContext: 65536, expectedHeadroom: 65152 },
-  { name: "32 GB Gemma 4 extended context uses all context remaining after the template reserve", memory: 32, native: 262144, extendedContext: true, expectedContext: 131072, expectedHeadroom: 130688 }
-];
+  { name: "2 GB LFM2.5-350M", memory: 2, native: 32768, expectedContext: FIXED_CONTEXT_SIZE },
+  { name: "4 GB MiniCPM5", memory: 4, native: 131072, expectedContext: FIXED_CONTEXT_SIZE },
+  { name: "8 GB LFM2.5 Thinking", memory: 8, native: 32768, expectedContext: FIXED_CONTEXT_SIZE },
+  { name: "8 GB MiniCPM5", memory: 8, native: 131072, expectedContext: FIXED_CONTEXT_SIZE },
+  { name: "16 GB Gemma 4", memory: 16, native: 262144, expectedContext: FIXED_CONTEXT_SIZE },
+  { name: "32 GB Gemma 4", memory: 32, native: 262144, expectedContext: FIXED_CONTEXT_SIZE }
+].map(profile => ({ ...profile, expectedHeadroom: FIXED_CONTEXT_SIZE - 384 }));
 
 for (const profile of profiles) {
   const runtime = buildPerformanceConfig({
@@ -21,8 +20,7 @@ for (const profile of profiles) {
     cores: 8,
     memory: profile.memory,
     multithreadingAvailable: true,
-    modelContextLength: profile.native,
-    extendedContext: profile.extendedContext === true
+    modelContextLength: profile.native
   });
   assert.equal(runtime.config.n_ctx, profile.expectedContext, profile.name + " context");
   const safeResponse = getPromptSafeResponseLimit(runtime.config.n_ctx, runtime.config.n_ctx, {
@@ -61,15 +59,15 @@ assert.equal(lowMemoryPrompt.promptTokens, 1423);
 assert.equal(lowMemoryPrompt.responseTokens, 241);
 assert.equal(lowMemoryPrompt.promptBudget, 1423);
 
-const eightGbPrompt = await fitPromptMessages(reportedPrompt, {
+const fixedContextPrompt = await fitPromptMessages(reportedPrompt, {
   tokenize: tokenizeWords,
-  contextSize: 8192,
-  responseTokens: 7808,
+  contextSize: FIXED_CONTEXT_SIZE,
+  responseTokens: FIXED_CONTEXT_SIZE - 384,
   reserveTokens: 384,
   minimumResponseTokens: 128
 });
-assert.equal(eightGbPrompt.promptTokens, 1423);
-assert.equal(eightGbPrompt.responseTokens, 6385);
+assert.equal(fixedContextPrompt.promptTokens, 1423);
+assert.equal(fixedContextPrompt.responseTokens, FIXED_CONTEXT_SIZE - 384 - 1423);
 
 const trimmed = await fitPromptMessages([
   { role: "system", content: "system" },
@@ -101,13 +99,8 @@ assert.ok(!main.includes("MINIMUM_PROMPT_BUDGET_TOKENS"), "A fixed 1,280-token p
 assert.ok(main.includes('return "amethyst";'), "Amethyst must be the default gemstone theme");
 assert.ok(!main.includes("responseLevel"), "Gemstone themes must not set output-token limits");
 assert.ok(html.includes('id="crystal-theme"'), "The UI must expose gemstone theme selection");
+assert.ok(html.includes("Fixed at 4,096 tokens for consistent model testing."), "The UI must disclose the fixed testing context.");
+assert.ok(!html.includes('id="extended-context-toggle"'), "The temporary fixed-context test configuration must not expose an ineffective extended-context toggle.");
 assert.ok(!html.includes('id="response-level"'), "The old response-tier selector must be removed");
 
-console.log("Prompt-budget verification passed with automatic prompt-aware generation budgets for all runtime contexts.");
-
-
-const extendedRuntime = buildPerformanceConfig({
-  profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true,
-  modelContextLength: 131072, extendedContext: true
-});
-assert.equal(extendedRuntime.config.n_ctx, 4096, "Opt-in extended context must raise the 4 GB runtime ceiling to 4,096 tokens.");
+console.log("Prompt-budget verification passed with a fixed 4,096-token runtime context and automatic prompt-aware generation budgets.");
