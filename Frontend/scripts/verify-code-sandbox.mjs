@@ -15,7 +15,7 @@ assert.match(main, /runHtmlInSandbox\(originalReply\)/, "coding review must exec
 assert.match(main, /sandboxResult\.status\s*===\s*"failed"/, "runtime failures must trigger AI review");
 assert.match(main, /Automated check findings/, "AI review must receive automated findings");
 assert.match(sandbox, /match => match \+ csp \+ bridge/, "The error bridge must be installed in the document head before generated scripts run");
-assert.doesNotMatch(sandbox, /<\\/script>/i, "The bundled JavaScript must not contain a literal closing script tag");
+assert.doesNotMatch(sandbox, /<\/script>/i, "The bundled JavaScript must not contain a literal closing script tag");
 assert.match(sandbox, /Potential counter bug/, "The sandbox must flag direct numeric additions to textContent and innerText");
 assert.match(main, /const correctedSandbox = await runHtmlInSandbox\(review\.reply\)/, "Corrected HTML must be sandboxed before it replaces the original");
 assert.match(main, /correctedSandbox\.status === "failed" \|\| correctedSandbox\.status === "timeout"/, "Failed corrected code must not replace the original response");
