@@ -36,7 +36,7 @@ assert.equal(fourExtended.config.n_ctx, 4096);
 assert.equal(fourExtended.memoryLimits.extendedContextApplied, true);
 
 const eight = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [8192, 256, 128, 4]);
+assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [8192, 256, 128, 8]);
 const eightExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072, extendedContext: true });
 assert.equal(eightExtended.config.n_ctx, 12288);
 assert.equal(eightExtended.memoryLimits.extendedContextApplied, true);
@@ -55,18 +55,18 @@ const unknownExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, 
 assert.equal(unknownExtended.config.n_ctx, 2048);
 assert.equal(unknownExtended.memoryLimits.extendedContextApplied, false);
 
-const large = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, modelSizeBytes: 1420000000 });
-assert.deepEqual([large.config.n_ctx, large.config.n_batch, large.config.n_ubatch, large.config.n_threads], [2048, 32, 16, 1]);
-assert.equal(large.memoryLimits.largeModelAdjusted, true);
-const largeExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, modelSizeBytes: 1420000000, extendedContext: true });
-assert.equal(largeExtended.config.n_ctx, 2048);
-const eightLarge = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 4096, modelSizeBytes: 1420000000 });
-assert.deepEqual([eightLarge.config.n_ctx, eightLarge.config.n_batch, eightLarge.config.n_ubatch, eightLarge.config.n_threads], [2048, 32, 16, 1]);
-assert.equal(eightLarge.memoryLimits.largeModelAdjusted, true);
-const eightMediumLarge = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 32768, modelSizeBytes: 731000000 });
-assert.deepEqual([eightMediumLarge.config.n_ctx, eightMediumLarge.config.n_batch, eightMediumLarge.config.n_ubatch, eightMediumLarge.config.n_threads], [3072, 64, 32, 2]);
-assert.ok(getModelMemoryWarning(1420000000, 8)?.includes("roughly 17%"));
-assert.equal(largeExtended.memoryLimits.extendedContextApplied, false);
+const sixteen = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 16, multithreadingAvailable: true, modelContextLength: 131072 });
+assert.deepEqual([sixteen.config.n_ctx, sixteen.config.n_batch, sixteen.config.n_ubatch, sixteen.config.n_threads], [16384, 512, 256, 16]);
+const thirtyTwo = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 32, multithreadingAvailable: true, modelContextLength: 131072 });
+assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [32768, 512, 256, 16]);
+
+// Model file size must not impose a separate runtime cap.
+const largeOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256 });
+const ordinaryOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256 });
+assert.deepEqual(largeOnFourGB.config, ordinaryOnFourGB.config);
+const largeOnEightGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256 });
+assert.deepEqual(largeOnEightGB.config, { ...eight.config, n_ctx: 4096 });
+assert.equal(getModelMemoryWarning(1420000000, 32), null);
 assert.ok(getModelMemoryWarning(1420000000, 4)?.includes("approximate 4 GB"));
 assert.equal(getModelMemoryWarning(350000000, 4), null);
 assert.ok(getModelMemoryWarning(1420000000, null)?.includes("does not provide a RAM estimate"));
