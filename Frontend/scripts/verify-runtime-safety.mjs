@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildPerformanceConfig, getModelMemoryWarning, getModelRuntimeConfig, getModelLoadBlockReason, KV_CACHE_CONFIG } from "../src/runtime-config.js";
+import { FIXED_CONTEXT_SIZE, buildPerformanceConfig, getModelMemoryWarning, getModelRuntimeConfig, getModelLoadBlockReason, KV_CACHE_CONFIG } from "../src/runtime-config.js";
 import { inspectGgufMetadata } from "../src/gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "../src/stream-reader.js";
 import { createStreamBatcher } from "../src/stream-batcher.js";
@@ -22,31 +22,27 @@ function makeGguf(entries) {
 }
 function asFile(bytes) { return { size: bytes.length, slice(a, b) { return new Blob([bytes.slice(a, b)]); } }; }
 
-assert.deepEqual(getModelRuntimeConfig(32768), { n_ctx: 32768, n_batch: 256 });
-assert.deepEqual(getModelRuntimeConfig(131072, 128), { n_ctx: 131072, n_batch: 128 });
+assert.equal(FIXED_CONTEXT_SIZE, 4096);
+assert.deepEqual(getModelRuntimeConfig(32768), { n_ctx: 4096, n_batch: 256 });
+assert.deepEqual(getModelRuntimeConfig(131072, 128), { n_ctx: 4096, n_batch: 128 });
+assert.deepEqual(getModelRuntimeConfig(2048), { n_ctx: 2048, n_batch: 256 });
 assert.deepEqual(getModelRuntimeConfig(null), { n_ctx: 4096, n_batch: 256 });
 assert.deepEqual(KV_CACHE_CONFIG, { cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
 
 const fourB = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768 });
 const fourP = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([fourB.config.n_ctx, fourB.config.n_batch, fourB.config.n_ubatch, fourB.config.n_threads], [3072, 64, 32, 2]);
-assert.deepEqual([fourP.config.n_ctx, fourP.config.n_batch, fourP.config.n_ubatch, fourP.config.n_threads], [3072, 64, 32, 2]);
-const fourExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768, extendedContext: true });
-assert.equal(fourExtended.config.n_ctx, 4096);
-assert.equal(fourExtended.memoryLimits.extendedContextApplied, true);
+assert.deepEqual([fourB.config.n_ctx, fourB.config.n_batch, fourB.config.n_ubatch, fourB.config.n_threads], [4096, 64, 32, 2]);
+assert.deepEqual([fourP.config.n_ctx, fourP.config.n_batch, fourP.config.n_ubatch, fourP.config.n_threads], [4096, 64, 32, 2]);
 
 const eight = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [8192, 256, 128, 8]);
-const eightExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072, extendedContext: true });
-assert.equal(eightExtended.config.n_ctx, 12288);
-assert.equal(eightExtended.memoryLimits.extendedContextApplied, true);
+assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [4096, 256, 128, 8]);
 assert.deepEqual(
   { cache_type_k: eight.config.cache_type_k, cache_type_v: eight.config.cache_type_v, flash_attn: eight.config.flash_attn },
   KV_CACHE_CONFIG
 );
 
 const unknown = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch, unknown.config.n_threads], [2048, 64, 2]);
+assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch, unknown.config.n_threads], [4096, 64, 2]);
 const unknownPerformance = buildPerformanceConfig({ profile: "performance", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.equal(unknownPerformance.config.n_threads, 2);
 const unknownWithoutIsolation = buildPerformanceConfig({ profile: "performance", cores: 8, memory: null, multithreadingAvailable: false, modelContextLength: 131072 });
@@ -62,21 +58,17 @@ const gemmaReady = buildPerformanceConfig({ profile: "performance", cores: 8, me
 assert.ok(gemmaReady.config.n_threads > 1);
 assert.equal(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaReady), null);
 assert.equal(getModelLoadBlockReason("MiniCPM5-1B-Q4_K_M.gguf", gemmaBalancedOneThread), null);
-const unknownExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072, extendedContext: true });
-assert.equal(unknownExtended.config.n_ctx, 2048);
-assert.equal(unknownExtended.memoryLimits.extendedContextApplied, false);
-
 const sixteen = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 16, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([sixteen.config.n_ctx, sixteen.config.n_batch, sixteen.config.n_ubatch, sixteen.config.n_threads], [32768, 512, 256, 16]);
+assert.deepEqual([sixteen.config.n_ctx, sixteen.config.n_batch, sixteen.config.n_ubatch, sixteen.config.n_threads], [4096, 512, 256, 16]);
 const thirtyTwo = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 32, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [65536, 512, 256, 16]);
+assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [4096, 512, 256, 16]);
 
 // Model file size must not impose a separate runtime cap.
 const largeOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256, modelSizeBytes: 7220000000 });
 const ordinaryOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256 });
 assert.deepEqual(largeOnFourGB.config, ordinaryOnFourGB.config);
 const largeOnEightGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256, modelSizeBytes: 7220000000 });
-assert.deepEqual(largeOnEightGB.config, { ...eight.config, n_ctx: 8192 });
+assert.deepEqual(largeOnEightGB.config, eight.config);
 assert.equal(getModelMemoryWarning(7220000000, 32), null);
 assert.ok(getModelMemoryWarning(7220000000, 16)?.includes("approximate 16 GB"));
 assert.ok(getModelMemoryWarning(7220000000, 4)?.includes("approximate 4 GB"));
