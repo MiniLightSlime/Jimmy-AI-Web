@@ -18,7 +18,7 @@ function extractHtmlDocument(source) {
   }
   return htmlPattern.test(text) ? text : null;
 }
-function buildSandboxDocument(html, nonce) {
+export function buildSandboxDocument(html, nonce) {
   const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'; navigate-to \'none\';\">";
   const bridge = [
     "<script>",
