@@ -335,12 +335,12 @@ function updatePerformanceUI() {
     performance: "Performance"
   };
   performanceSummary.textContent = `${names[selected.profile]} · ${selected.config.n_threads} CPU threads · ${selected.config.n_ctx.toLocaleString()} context`;
+  const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.checked = performanceSettings.useGPU;
   memoryOverrideEnabled.checked = performanceSettings.memoryOverrideEnabled;
   memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
   memoryOverrideGB.disabled = runtimeSettingsBusy || !performanceSettings.memoryOverrideEnabled;
   extendedContextToggle.checked = performanceSettings.extendedContext;
-  const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.disabled = runtimeSettingsBusy;
   const canUseExtendedContext = Boolean(selected.hardware.memory && selected.hardware.memory > 2);
   extendedContextToggle.checked = performanceSettings.extendedContext;
