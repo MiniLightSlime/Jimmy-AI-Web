@@ -749,7 +749,7 @@ async function loadModel() {
     return;
   }
 
-  const warning = getModelMemoryWarning(selectedModel.size, detectHardwareProfile().memory);
+  const warning = getModelMemoryWarning(selectedModel.size, getPerformanceConfig().hardware.memory);
   if (warning && !window.confirm(warning + "\n\nContinue loading this model?")) return;
 
   isLoadingModel = true;
@@ -994,7 +994,7 @@ modelPicker.addEventListener("change", async () => {
     return;
   }
 
-  const selectionMemoryWarning = getModelMemoryWarning(file.size, detectHardwareProfile().memory);
+  const selectionMemoryWarning = getModelMemoryWarning(file.size, getPerformanceConfig().hardware.memory);
   modelNote.textContent = `${file.name} selected · ${(file.size / 1024 / 1024).toFixed(0)} MB.${getSelectedModelContextNote()}${selectionMemoryWarning ? " Memory warning: " + selectionMemoryWarning : ""} Select Load local AI model to start.`;
   loadButton.textContent = "Load selected model";
   loadButton.disabled = isLoadingModel || runtimeCleanupFailed;
