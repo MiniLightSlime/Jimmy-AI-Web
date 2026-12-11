@@ -52,8 +52,12 @@ export function findStaticCodeFindings(source) {
   return findings;
 }
 export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
-  const html = extractHtmlDocument(String(source || ""));
-  if (!html) return Promise.resolve({ status: "skipped", reason: "No complete HTML document was found." });
+  const input = String(source || "");
+  const html = extractHtmlDocument(input);
+  if (!html) {
+    const errors = findStaticCodeFindings(input).map(message => ({ message, line: null }));
+    return Promise.resolve({ status: "skipped", reason: "No complete HTML document was found.", errors });
+  }
 
   return new Promise(resolve => {
     const iframe = document.createElement("iframe");
