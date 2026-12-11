@@ -23,7 +23,7 @@ const files = allFiles
   .sort();
 
 for (const required of ["index.html", "manifest.webmanifest", "jimmy-icon.svg", "jimmy-icon-192.png", "jimmy-icon-512.png",
-  "wllama/wasm/wllama.wasm", "wllama-compat/wasm/wllama.wasm"]) {
+  "wllama/wasm/wllama.wasm", "wllama-compat/wasm/wllama.wasm", "sandbox.html"]) {
   if (!files.includes(required)) throw new Error("PWA build is missing required file: " + required);
 }
 
@@ -77,23 +77,31 @@ self.addEventListener("fetch", event => {
 
   if (request.mode === "navigate") {
     event.respondWith((async () => {
+      const appRootPath = new URL("./", self.registration.scope).pathname;
+      const appShellPath = new URL("./index.html", self.registration.scope).pathname;
+      const isAppShell = url.pathname === appRootPath || url.pathname === appShellPath;
       try {
         const networkResponse = await fetch(request);
         if (networkResponse.ok) {
           const response = addIsolationHeaders(networkResponse);
           const cache = await caches.open(CACHE_NAME);
-          await cache.put(APP_SHELL_URL, response.clone());
+          await cache.put(request, response.clone());
+          if (isAppShell) await cache.put(APP_SHELL_URL, response.clone());
           return response;
         }
       } catch {
-        // The app shell is available from Cache Storage after installation.
+        // The requested page is served from Cache Storage while offline.
       }
-      const cached = await caches.match(APP_SHELL_URL);
-      return cached ? addIsolationHeaders(cached) : Response.error();
+      const requestedPage = await caches.match(request, { ignoreSearch: true });
+      if (requestedPage) return addIsolationHeaders(requestedPage);
+      if (isAppShell) {
+        const cachedShell = await caches.match(APP_SHELL_URL);
+        if (cachedShell) return addIsolationHeaders(cachedShell);
+      }
+      return Response.error();
     })());
     return;
   }
-
   event.respondWith((async () => {
     const cached = await caches.match(request, { ignoreSearch: true });
     if (cached) return cached;

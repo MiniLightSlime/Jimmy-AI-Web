@@ -9,6 +9,7 @@
     "verify:standalone": "node scripts/verify-standalone.mjs",
     "verify:model-presets": "node scripts/verify-model-generation-presets.mjs",
     "verify:runtime-safety": "node scripts/verify-runtime-safety.mjs",
+    "verify:code-review": "node scripts/verify-code-review.mjs",
     "patch:wllama-worker": "node scripts/patch-wllama-worker.mjs",
     "package:pwa": "node scripts/create-pwa-site.mjs",
     "verify:pwa": "node scripts/verify-pwa-site.mjs",
@@ -16,10 +17,10 @@
     "prepare:runtime": "node scripts/prepare-runtime.mjs",
     "generate:icons": "node scripts/generate-app-icons.mjs",
     "verify:standalone-browser": "node scripts/verify-standalone-browser.mjs",
-    "prebuild": "node scripts/verify-prompts.mjs && node scripts/verify-runtime-safety.mjs && node scripts/verify-prompt-budget.mjs",
+    "prebuild": "node scripts/verify-prompts.mjs && node scripts/verify-runtime-safety.mjs && node scripts/verify-prompt-budget.mjs && node scripts/verify-code-review.mjs",
     "verify:prompts": "node scripts/verify-prompts.mjs",
     "verify:prompt-budget": "node scripts/verify-prompt-budget.mjs",
-    "test": "npm run verify:prompts && npm run verify:model-presets && npm run verify:runtime-safety && npm run verify:prompt-budget && npm run verify:real-inference-script",
+    "test": "npm run verify:prompts && npm run verify:model-presets && npm run verify:runtime-safety && npm run verify:prompt-budget && npm run verify:code-review && npm run verify:real-inference-script",
     "verify:real-inference-script": "node --check scripts/verify-real-model-browser.mjs"
   },
   "dependencies": {

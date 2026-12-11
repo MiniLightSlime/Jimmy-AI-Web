@@ -60,6 +60,8 @@ assert(worker.includes("Cross-Origin-Opener-Policy") && worker.includes("Cross-O
   "Offline navigation responses do not restore cross-origin isolation headers.");
 assert(worker.includes("cache.addAll") && worker.includes('request.mode === "navigate"'),
   "Service worker does not precache and serve the offline app shell.");
+assert(worker.includes("cache.put(request, response.clone())") && worker.includes("caches.match(request, { ignoreSearch: true })"),
+  "Service worker must cache and restore standalone HTML documents such as the execution sandbox while offline.");
 assert(worker.includes("wllama/wasm/wllama.wasm") && worker.includes("wllama-compat/wasm/wllama.wasm"),
   "Service worker does not precache both WebAssembly runtimes.");
 assert(html.includes("model-picker"), "Local GGUF file selection is missing.");

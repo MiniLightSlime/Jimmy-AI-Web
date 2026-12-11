@@ -25,6 +25,8 @@ const requiredRules = [
   ["end-to-end interaction tracing", /Trace an important interaction from input through state change to visible output/i],
   ["targeted debugging", /targeted fixes, not unrelated rewrites/i],
   ["honest mental review", /Mental review is not execution/i],
+  ["restricted HTML sandbox capability", /restricted browser sandbox/i],
+  ["sandbox results must be reported by the app", /unless the app explicitly reports them/i],
   ["honest test claims", /never say code was run, tested, compiled, or verified unless a tool actually did so/i],
   ["untested code disclosure", /identify unexecuted code as untested/i],
   ["local model context", /run locally in the user's browser/i],

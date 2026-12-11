@@ -1,6 +1,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
+import { buildSandboxDocument } from "../src/code-sandbox.js";
 
 const htmlPath = path.resolve("dist/index.html");
 function assert(condition, message) { if (!condition) throw new Error(message); }
@@ -27,6 +28,47 @@ try {
     if (message.type() === "error") browserConsoleErrors.push(message.text());
   });
   await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
+
+  const sandboxSource = [
+    "<!doctype html><html><head><title>Standalone sandbox test</title></head><body>",
+    "<p id=\"count\">0</p><button id=\"increase\">Increase</button>",
+    "<script>",
+    "let count = 0;",
+    "document.querySelector(\"#increase\").addEventListener(\"click\", () => { count += 1; document.querySelector(\"#count\").textContent = String(count); });",
+    "try { parent.document.body; document.body.dataset.parentAccess = \"open\"; } catch { document.body.dataset.parentAccess = \"blocked\"; }",
+    "fetch(\"https://example.invalid\").catch(() => {});",
+    "</script></body></html>"
+  ].join("\n");
+  const sandboxDocument = buildSandboxDocument(sandboxSource, "standalone-sandbox-token");
+  const sandboxResult = await page.evaluate(async html => new Promise((resolve, reject) => {
+    const frame = document.createElement("iframe");
+    const token = "standalone-sandbox-token";
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.referrerPolicy = "no-referrer";
+    const timer = setTimeout(() => { cleanup(); reject(new Error("Standalone sandbox did not respond.")); }, 4000);
+    let resultPort = null;
+    const cleanup = () => { clearTimeout(timer); window.removeEventListener("message", listener); resultPort?.close(); frame.remove(); };
+    const listener = event => {
+      if (event.source !== frame.contentWindow || event.data?.token !== token || event.data.type !== "jimmy-sandbox-ready" || resultPort) return;
+      const channel = new MessageChannel();
+      resultPort = channel.port1;
+      resultPort.onmessage = messageEvent => {
+        if (messageEvent.data?.type !== "jimmy-sandbox-result") return;
+        cleanup();
+        resolve(messageEvent.data.result);
+      };
+      frame.contentWindow.postMessage({ type: "jimmy-sandbox-inspect", token, probe: { selector: "#increase", waitMs: 40 } }, "*", [channel.port2]);
+    };
+    window.addEventListener("message", listener);
+    frame.addEventListener("load", () => frame.contentWindow.postMessage({ type: "jimmy-sandbox-load", token, html }, "*"), { once: true });
+    frame.src = new URL("./sandbox.html", location.href).href;
+    document.body.append(frame);
+  }), sandboxDocument);
+  assert(sandboxResult.probe?.text.includes("1") &&
+    sandboxResult.bodyDataset.parentAccess === "blocked" &&
+    sandboxResult.blockedRequests.includes("fetch") &&
+    sandboxResult.errors.length === 0,
+    "The file:// standalone sandbox must execute code while isolating Jimmy and blocking network access.");
   const startupState = await page.evaluate(() => ({
     wasmConfig: typeof window.JIMMY_WASM_DEFAULT,
     drawerPresent: Boolean(document.querySelector("#settings-drawer")),

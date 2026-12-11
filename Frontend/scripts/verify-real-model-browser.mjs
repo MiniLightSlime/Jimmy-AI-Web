@@ -2,6 +2,7 @@ import http from "node:http";
 import { open, readFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
+import { extractHtmlDocument } from "../src/code-review.js";
 
 const root = path.resolve("dist");
 const modelPaths = (process.env.JIMMY_MODEL_PATHS || "")
@@ -40,6 +41,12 @@ const mime = {
 const server = http.createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+    if (pathname === "/__test__/code-sandbox.js") {
+      const moduleSource = await readFile(path.resolve("src/code-sandbox.js"));
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
+      response.end(moduleSource);
+      return;
+    }
     const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
     const file = path.resolve(root, relative);
     if (!file.startsWith(root + path.sep) && file !== path.join(root, "index.html")) {
@@ -131,12 +138,45 @@ try {
       await page.locator("#clear-chat").click();
       return reply;
     }
+    async function askCoding(prompt, label) {
+      await page.locator("#coding-tab").click();
+      if (!(await page.locator("#coding-auto-review").isChecked())) {
+        throw new Error("Automatic code checks are not enabled by default.");
+      }
+      const assistantCount = await page.locator("#coding-messages .message--assistant").count();
+      const errorCount = await page.locator("#coding-messages .message--error").count();
+      await page.locator("#coding-input").fill(prompt);
+      await page.locator("#coding-send-button").click();
+      await page.waitForFunction(({ a, e }) => {
+        const send = document.querySelector("#coding-send-button");
+        return send && !send.disabled &&
+          (document.querySelectorAll("#coding-messages .message--assistant").length > a ||
+            document.querySelectorAll("#coding-messages .message--error").length > e);
+      }, { a: assistantCount, e: errorCount }, { timeout: 600000 });
+      if (await page.locator("#coding-messages .message--error").count() > errorCount) {
+        throw new Error(label + " failed (" + modelName + "): " +
+          await page.locator("#coding-messages .message--error").last().textContent());
+      }
+      const message = page.locator("#coding-messages .message--assistant").last();
+      const reply = (await message.textContent())?.trim();
+      const reviewNote = (await message.locator(".message-stopped-note").textContent().catch(() => ""))?.trim();
+      if (!reply) throw new Error(label + " returned an empty response: " + modelName);
+      if (!reviewNote) throw new Error(label + " did not report an automatic code-check result: " + modelName);
+      if (/original response was kept|correction was incomplete|could not be completed/i.test(reviewNote)) {
+        throw new Error(label + " automatic correction failed (" + modelName + "): " + reviewNote);
+      }
+      await page.locator("#coding-clear-chat").click();
+      await page.locator("#chat-tab").click();
+      return { reply, reviewNote };
+    }
     const readyReply = await ask("Reply with exactly the word READY and nothing else.", "Instruction-following test");
     if (!/^READY[.!]?$/i.test(readyReply)) throw new Error("Instruction-following test failed (" + modelName + "): " + readyReply);
     const arithmeticReply = await ask("What is 17 + 25? Reply with only the number.", "Arithmetic test");
     if (!/\b42\b/.test(arithmeticReply)) throw new Error("Arithmetic test failed (" + modelName + "): " + arithmeticReply);
     await page.locator("#crystal-theme").selectOption("sapphire");
-    const codeReply = await ask("Write a minimal complete HTML page that adds two numbers from two number inputs when a button is clicked. Include HTML and JavaScript. Return only the code.", "Code-generation test");
+    const codingResult = await askCoding("Write a minimal complete HTML page that adds two numbers from two number inputs when a button is clicked. Include HTML and JavaScript. Return only the code.", "Code-generation test");
+    const codeReply = codingResult.reply;
+    console.log("Automatic code review result (" + modelName + "): " + codingResult.reviewNote);
     const codeChecks = {
       html: /<!doctype html|<html/i.test(codeReply),
       numberInputs: (codeReply.match(/<input\b[^>]*type=["']?number/gi) || []).length >= 2,
@@ -150,27 +190,23 @@ try {
     let executionError = "";
     if (!missing.length) {
       try {
-        functionalResult = await page.evaluate(async source => {
-          const fence = source.match(/^\u0060\u0060\u0060(?:html)?\s*([\s\S]*?)\s*\u0060\u0060\u0060$/i);
-          const html = fence ? fence[1] : source;
-          const frame = document.createElement("iframe");
-          frame.setAttribute("sandbox", "allow-scripts");
-          const harness = '<script>window.addEventListener("load",()=>setTimeout(()=>{try{const inputs=[...document.querySelectorAll("input[type=number]")];const button=document.querySelector("button");if(inputs.length<2||!button)throw new Error("Expected two number inputs and a button");inputs[0].value="17";inputs[1].value="25";button.click();setTimeout(()=>parent.postMessage({type:"jimmy-code-benchmark",text:document.body.innerText}, "*"),50)}catch(error){parent.postMessage({type:"jimmy-code-benchmark",error:error.message}, "*")}},0));<\/script>';
-          const policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:\">";
-          return await new Promise((resolve, reject) => {
-            const timer = setTimeout(() => { cleanup(); reject(new Error("Generated page did not report a result within 3 seconds")); }, 3000);
-            const listener = event => {
-              if (event.data?.type !== "jimmy-code-benchmark") return;
-              cleanup();
-              if (event.data.error) reject(new Error(event.data.error));
-              else resolve(event.data.text || "");
-            };
-            const cleanup = () => { clearTimeout(timer); window.removeEventListener("message", listener); frame.remove(); };
-            window.addEventListener("message", listener);
-            frame.srcdoc = policy + html + harness;
-            document.body.append(frame);
+        const htmlSource = extractHtmlDocument(codeReply) || codeReply;
+        const sandboxResult = await page.evaluate(async source => {
+          const { inspectHtmlInSandbox } = await import("/__test__/code-sandbox.js");
+          const result = await inspectHtmlInSandbox(source, {
+            timeoutMs: 5000,
+            probe: {
+              selector: "button",
+              inputSelector: 'input[type="number"]',
+              inputValues: ["17", "25"],
+              waitMs: 120
+            }
           });
-        }, codeReply);
+          if (result.status !== "executed") throw new Error(result.errors?.[0] || "The sandbox did not finish.");
+          if (result.errors.length) throw new Error(result.errors.join("; "));
+          return result;
+        }, htmlSource);
+        functionalResult = sandboxResult.probe?.text || sandboxResult.text || "";
       } catch (error) {
         executionError = error.message;
       }

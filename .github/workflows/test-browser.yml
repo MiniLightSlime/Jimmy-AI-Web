@@ -45,6 +45,10 @@ jobs:
         working-directory: Frontend
         run: npm run verify:prompt-budget
 
+      - name: Verify code review and sandbox policy regressions
+        working-directory: Frontend
+        run: npm run verify:code-review
+
       - name: Verify system prompt rules
         working-directory: Frontend
         run: node scripts/verify-prompts.mjs

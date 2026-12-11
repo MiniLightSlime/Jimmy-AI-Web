@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000000">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self' file:">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
   <title>Jimmy v%APP_VERSION%</title>
@@ -217,9 +217,9 @@
             <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
           </label>
           <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Auto-continue</label>
-          <label class="coding-option" for="coding-auto-review"><input id="coding-auto-review" type="checkbox" checked> Auto-review code</label>
+          <label class="coding-option" for="coding-auto-review"><input id="coding-auto-review" type="checkbox" checked> Auto-check &amp; fix code</label>
         </div>
-        <p class="performance-note coding-disclosure">Auto-continue on output limit. AI review does not run or test code.</p>
+        <p class="performance-note coding-disclosure">Auto-checks run HTML in an isolated sandbox. Network and file pickers are blocked; infinite loops can still freeze this tab.</p>
       </form>
       <p class="notice">Local AI · Coding chat clears on reload</p>
     </section>

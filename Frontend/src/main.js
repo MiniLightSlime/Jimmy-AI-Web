@@ -6,6 +6,8 @@ import { createConversationScrollController } from "./conversation-scroll.js";
 import { createSamplingOptions } from "./sampling-options.js";
 import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
+import { analyzeCodeResponse, extractHtmlDocument, formatCodeIssues, isCorrectionAcceptable, shouldRunAiCorrection } from "./code-review.js";
+import { inspectHtmlInSandbox, mountHtmlPreview } from "./code-sandbox.js";
 import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
@@ -1227,7 +1229,39 @@ function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
-async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal) {
+async function inspectGeneratedCode(originalRequest, generatedReply, signal) {
+  const report = analyzeCodeResponse(originalRequest, generatedReply);
+  if (report.html) {
+    const execution = await inspectHtmlInSandbox(report.html, { timeoutMs: 3500, signal: signal });
+    if (signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+    report.execution = execution;
+    if (execution.status !== "executed") {
+      report.issues.push({
+        code: "sandbox-execution-failed",
+        severity: "blocking",
+        message: execution.errors?.[0] || "The HTML could not be executed in the isolated sandbox."
+      });
+    } else if (execution.errors.length) {
+      report.issues.push({
+        code: "sandbox-runtime-error",
+        severity: "blocking",
+        message: "The sandbox reported a runtime error: " + execution.errors[0]
+      });
+    }
+    if (execution.blockedRequests?.length) {
+      report.issues.push({
+        code: "sandbox-blocked-resource",
+        severity: "warning",
+        message: "The sandbox blocked network, file-picker, or external-resource access. The page must work without those capabilities to run fully offline."
+      });
+    }
+  }
+  report.blockingIssues = report.issues.filter(issue => issue.severity === "blocking");
+  report.warnings = report.issues.filter(issue => issue.severity !== "blocking");
+  return report;
+}
+
+async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, issues) {
   const priorContext = conversationHistory
     .filter(message => message && (message.role === "user" || message.role === "assistant"))
     .slice(-MAX_HISTORY_MESSAGES);
@@ -1236,8 +1270,9 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
   }
   const reviewPrompt =
     "Latest user request:\n" + originalRequest +
-    "\n\nGenerated response to review:\n" + generatedReply +
-    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements. Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
+    "\n\nConcrete issues found by automatic checks:\n" + formatCodeIssues(issues) +
+    "\n\nGenerated response to correct:\n" + generatedReply +
+    "\n\nFix the listed issues and any directly related mistakes. Preserve all requested features and existing working behavior. Do not redesign or remove unrelated functionality. Return the complete corrected response with its original code format. Do not claim that you executed or tested the code; the app will run its checks again.";
   return generateWithContinuations({
     messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
     mode: "coding",
@@ -1246,6 +1281,49 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     maxContinuations: codingSettings.autoContinue ? null : 0,
     originalRequest: originalRequest
   });
+}
+
+function addHtmlPreviewControls(message, response) {
+  const html = extractHtmlDocument(response);
+  if (!html) return;
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "code-preview-toolbar";
+  const runButton = document.createElement("button");
+  runButton.type = "button";
+  runButton.className = "code-preview-button";
+  runButton.textContent = "Run preview";
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "code-preview-button code-preview-close";
+  closeButton.textContent = "Close";
+  closeButton.hidden = true;
+  const preview = document.createElement("div");
+  preview.className = "code-preview-container";
+  preview.hidden = true;
+  const note = document.createElement("p");
+  note.className = "code-preview-note";
+  note.textContent = "Runs in an isolated frame. Network, file pickers, popups, and access to Jimmy are blocked. Storage is temporary. A tight infinite loop can still freeze this tab.";
+
+  runButton.addEventListener("click", () => {
+    try {
+      preview.hidden = false;
+      mountHtmlPreview(preview, html);
+      runButton.textContent = "Restart preview";
+      closeButton.hidden = false;
+    } catch (error) {
+      runButton.textContent = "Preview unavailable";
+      note.textContent = error.message || "The preview could not be started.";
+    }
+  });
+  closeButton.addEventListener("click", () => {
+    preview.replaceChildren();
+    preview.hidden = true;
+    runButton.textContent = "Run preview";
+    closeButton.hidden = true;
+  });
+  toolbar.append(runButton, closeButton);
+  message.append(toolbar, preview, note);
 }
 async function submitWorkspaceMessage(event, mode) {
   event.preventDefault();
@@ -1284,6 +1362,9 @@ async function submitWorkspaceMessage(event, mode) {
   let tokenStats = createTokenStats(activePerformanceConfig ? activePerformanceConfig.n_ctx : 0);
   let reviewCompleted = false;
   let reviewUnavailable = false;
+  let reviewNoteText = "";
+  let reviewWarnings = [];
+  let reviewWasExecuted = false;
   const streamFadeDurationMs = 135;
   const streamBatcher = createStreamBatcher({
     onBatch: batchText => {
@@ -1328,25 +1409,60 @@ async function submitWorkspaceMessage(event, mode) {
     if (mode === "coding" && codingSettings.autoReview && !tokenStats.truncated && looksLikeCode(reply)) {
       const originalReply = reply;
       output.className = "message message--thinking";
-      output.textContent = "Reviewing code…";
-      setStatus("Reviewing code…", "loading");
+      output.textContent = "Checking code…";
+      setStatus("Checking code…", "loading");
       try {
-        const review = await reviewCodingOutput(
-          text, originalReply, recentMessages, generationController.signal
-        );
-        mergeTokenStats(tokenStats, review.stats);
+        const initialReport = await inspectGeneratedCode(text, originalReply, generationController.signal);
         if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-        if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
-          reply = review.reply;
-          reviewCompleted = true;
+        reviewWarnings = initialReport.warnings;
+        reviewWasExecuted = initialReport.execution?.status === "executed";
+
+        if (shouldRunAiCorrection(initialReport)) {
+          output.textContent = "Fixing detected issues…";
+          setStatus("Fixing detected issues…", "loading");
+          const review = await reviewCodingOutput(
+            text, originalReply, recentMessages, generationController.signal, initialReport.blockingIssues
+          );
+          mergeTokenStats(tokenStats, review.stats);
+          if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+
+          if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
+            output.textContent = "Verifying correction…";
+            setStatus("Verifying correction…", "loading");
+            const correctedReport = await inspectGeneratedCode(text, review.reply.trim(), generationController.signal);
+            if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+            if (isCorrectionAcceptable(initialReport, correctedReport)) {
+              reply = review.reply.trim();
+              reviewCompleted = true;
+              reviewWarnings = correctedReport.warnings;
+              reviewWasExecuted = correctedReport.execution?.status === "executed";
+              reviewNoteText = reviewWasExecuted
+                ? "Detected issues were corrected and the updated page passed sandbox checks."
+                : "Detected issues were corrected; static checks passed, but the code was not executed.";
+            } else {
+              reviewUnavailable = true;
+              reply = originalReply;
+              reviewNoteText = "The correction did not pass the checks; the original response was kept.";
+            }
+          } else {
+            reviewUnavailable = true;
+            reply = originalReply;
+            reviewNoteText = "The correction was incomplete; the original response was kept.";
+          }
         } else {
-          reviewUnavailable = true;
-          reply = originalReply;
+          reviewCompleted = true;
+          reviewNoteText = reviewWasExecuted
+            ? "Sandbox checks passed. This is not a guarantee that every feature works."
+            : "Static checks passed; the code was not executed.";
+        }
+        if (reviewWarnings.length) {
+          reviewNoteText += " Warning: " + reviewWarnings.slice(0, 2).map(issue => issue.message).join(" ");
         }
       } catch (error) {
         if (generationController.signal.aborted || error.name === "AbortError") throw error;
         reviewUnavailable = true;
         reply = originalReply;
+        reviewNoteText = "Automatic checks or correction could not be completed; the original response was kept.";
       }
     }
 
@@ -1387,19 +1503,23 @@ async function submitWorkspaceMessage(event, mode) {
       addDiagnostic("Generation token usage", diagnosticTokens);
     }
 
-    workspaceConversation.push({ role: "assistant", content: completedReply });
+    const conversationReply = reviewNoteText
+      ? completedReply + "\n\n[Jimmy automatic code-check result: " + reviewNoteText + "]"
+      : completedReply;
+    workspaceConversation.push({ role: "assistant", content: conversationReply });
     const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
     if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
     setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
     output.className = "message message--assistant";
     renderAssistantMarkdown(output, completedReply);
+    if (mode === "coding") addHtmlPreviewControls(output, completedReply);
     if (reviewCompleted || reviewUnavailable || tokenStats.truncated) {
       const note = document.createElement("span");
       note.className = "message-stopped-note";
       note.textContent = reviewCompleted
-        ? "Review complete. Code not tested."
+        ? (reviewNoteText || "Automatic checks completed; results are not exhaustive.")
         : reviewUnavailable
-          ? "AI self-review could not be completed; the original generated response was kept."
+          ? (reviewNoteText || "Automatic correction could not be verified; the original response was kept.")
           : tokenStats.continuationFailed
             ? "A continuation failed; the partial response was kept."
             : "The response reached its output limit and may be incomplete.";
