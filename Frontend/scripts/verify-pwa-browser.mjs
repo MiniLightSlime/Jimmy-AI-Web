@@ -28,14 +28,14 @@ async function verifyRuntimeHelpers() {
   const words = async text => text.trim().split(/\s+/).filter(Boolean);
   const lowMemory = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 2, multithreadingAvailable: true });
   const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, lowMemory.config.n_ctx, { reserveTokens: 384, minimumResponseTokens: 128 });
-  assert(lowMemory.config.n_ctx === 2048 && lowMemoryResponse === 1664, "Low-memory automatic output budgets must use all context after the template reserve.");
+  assert(lowMemory.config.n_ctx === 4096 && lowMemoryResponse === 3712, "The fixed 4,096-token context must apply on low-memory profiles, with reply space calculated after the template reserve.");
   const fittedSystemPrompt = await fitPromptMessages([systemPrompt, { role: "user", content: "Hello Jimmy." }], {
     tokenize: words, contextSize: lowMemory.config.n_ctx, responseTokens: lowMemoryResponse, reserveTokens: 384, minimumResponseTokens: 128
   });
   assert(fittedSystemPrompt.promptTokens <= fittedSystemPrompt.promptBudget &&
     fittedSystemPrompt.responseTokens >= 128 &&
     fittedSystemPrompt.promptTokens + fittedSystemPrompt.responseTokens + 384 <= lowMemory.config.n_ctx,
-    "Jimmy must dynamically balance the full system prompt and reply within the conservative 2 GB context.");
+    "Jimmy must dynamically balance the full system prompt and reply within the fixed 4,096-token context on a 2 GB profile.");
   const fitted = await fitPromptMessages([
     { role: "system", content: "system ".repeat(8) },
     { role: "user", content: "old question ".repeat(20) },
@@ -556,12 +556,12 @@ try {
     "Changing gemstone colors must not change runtime context.");
   await page.locator("#performance-mode").selectOption("conservative");
   const conservative = await page.locator("#performance-summary").textContent();
-  assert((conservative || "").includes("4,096 context"), "Conservative mode did not reduce context memory.");
+  assert((conservative || "").includes("4,096 context"), "Conservative mode changed the fixed 4,096-token testing context.");
   await page.locator("#performance-mode").selectOption("performance");
   const performance = await page.locator("#performance-summary").textContent();
-  assert((performance || "").includes("8,192 context") &&
+  assert((performance || "").includes("4,096 context") &&
     /4 CPU threads/.test(performance || ""),
-    "Performance mode did not obey the 8 GB memory ceiling and four-thread cap.");
+    "Performance mode changed the fixed context or failed to use the expected four CPU threads.");
 
   await page.locator("#model-picker").setInputFiles({
     name: "worker-smoke-test.gguf", mimeType: "application/octet-stream", buffer: Buffer.from("GGUF")
