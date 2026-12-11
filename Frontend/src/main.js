@@ -541,14 +541,9 @@ function sanitizeDiagnosticText(value) {
 }
 
 const SAFE_DIAGNOSTIC_KEYS = new Set([
-  "secureContext", "crossOriginIsolated", "sharedArrayBufferAvailable",
-  "webGPUApiAvailable", "webAssemblyAvailable", "workerAvailable",
-  "classicBlobWorkerAvailable", "jsPIAvailable", "relaxedSIMDAvailable",
-  "architecture", "contextLength", "metadataTruncated", "profile",
-  "requestedCpuThreads", "runtimeConfig", "n_ctx", "n_batch", "n_ubatch", "n_threads",
+  "architecture", "contextLength", "metadataTruncated",
   "temperature", "topK", "topP", "repeatPenalty",
-  "contextSize", "promptTokens", "outputAllowance", "generatedTokens", "reasoningTokens", "attempts", "continuations", "finishReason",
-  "cache_type_k", "cache_type_v", "flash_attn"
+  "contextSize", "promptTokens", "outputAllowance", "generatedTokens", "reasoningTokens", "attempts", "continuations", "finishReason"
 ]);
 
 const SAFE_DIAGNOSTIC_TEXT = new Set([
@@ -592,15 +587,6 @@ function formatDiagnosticValue(value) {
     else if (typeof item === "boolean") safe[key] = item;
     else if (key === "architecture" && typeof item === "string" && /^[a-z0-9_-]{1,32}$/i.test(item)) safe[key] = item;
     else if (key === "finishReason" && ["stop", "length", "max_tokens", "max_output_tokens", "inferred_length", "not_reported"].includes(item)) safe[key] = item;
-    else if (key === "profile" && ["conservative", "balanced", "performance"].includes(item)) safe[key] = item;
-    else if (key === "runtimeConfig" && item && typeof item === "object") {
-      safe.runtimeConfig = Object.fromEntries(Object.entries(item).filter(([nestedKey, nestedValue]) =>
-        (["n_ctx", "n_batch", "n_ubatch", "n_threads"].includes(nestedKey) &&
-          typeof nestedValue === "number" && Number.isFinite(nestedValue)) ||
-        (["cache_type_k", "cache_type_v"].includes(nestedKey) && ["q8_0", "f16"].includes(nestedValue)) ||
-        (nestedKey === "flash_attn" && typeof nestedValue === "boolean")
-      ));
-    }
   }
   return Object.keys(safe).length ? JSON.stringify(safe) : "";
 }
@@ -663,17 +649,7 @@ async function testBlobWorker() {
 async function runPreflightChecks(deadlineAt) {
   const remaining = () => Math.max(0, deadlineAt - performance.now());
   const withinDeadline = (promise, stage) => withTimeout(promise, remaining(), "Model loading exceeded the 10-minute overall limit during " + stage + ".");
-  addDiagnostic("Environment", {
-    secureContext: window.isSecureContext,
-    crossOriginIsolated: window.crossOriginIsolated,
-    sharedArrayBufferAvailable: typeof SharedArrayBuffer === "function",
-    webGPUApiAvailable: !!navigator.gpu,
-    wasmAvailable: typeof WebAssembly === "object",
-    workerAvailable: typeof Worker === "function",
-    classicBlobWorkerExpected: true,
-    jsPIAvailable: typeof WebAssembly.Suspending === "function",
-    relaxedSIMDAvailable: typeof WebAssembly === "object" && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,0,253,15,65,0,253,15,253,128,2,11]))
-  });
+
   if (typeof WebAssembly !== "object") throw new Error("WebAssembly is unavailable in this browser.");
   if (!window.JIMMY_WASM_DEFAULT || !window.JIMMY_WASM_COMPAT) {
     throw new Error("The embedded WebAssembly data URLs are missing from this package.");
@@ -820,10 +796,7 @@ async function loadModel() {
       ...performance.config,
       ...(modelPreset?.reasoning ? { reasoning: generationSettings.reasoningMode !== "direct" } : {})
     };
-    addDiagnostic("Performance profile and runtime configuration", {
-      profile: performance.profile,
-      runtimeConfig: modelRuntimeConfig
-    });
+;
     const runtimeLogger = {
       debug: () => addDiagnostic("Wllama debug event"),
       log: () => addDiagnostic("Wllama log event"),
