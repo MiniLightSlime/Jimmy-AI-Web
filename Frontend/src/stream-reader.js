@@ -1,3 +1,23 @@
+export function preservePartialReply(error, previousReply = "") {
+  const currentReply = typeof error?.partialReply === "string" ? error.partialReply : "";
+  const combinedReply = (typeof previousReply === "string" ? previousReply : "") + currentReply;
+  if (!combinedReply) return error;
+
+  if (error && (typeof error === "object" || typeof error === "function")) {
+    try {
+      error.partialReply = combinedReply;
+      return error;
+    } catch {
+      // Fall through and wrap errors that cannot accept additional properties.
+    }
+  }
+
+  const wrapped = new Error(typeof error === "string" ? error : "Generation failed");
+  wrapped.cause = error;
+  wrapped.partialReply = combinedReply;
+  return wrapped;
+}
+
 export async function collectChatStream(stream, { signal, onChunk = () => {} } = {}) {
   let reply = "";
   let finishReason = null;
