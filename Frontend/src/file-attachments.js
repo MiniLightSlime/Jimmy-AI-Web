@@ -104,11 +104,15 @@ function extractDocx(entries) {
   ).join("\n");
 }
 function replaceDocx(original, text) {
-  const section = (original.match(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/) || [""])[0];
+  const source = String(original);
+  const rootTag = (source.match(/<w:document\b[^>]*>/) || [])[0] ||
+    "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">";
+  const sections = [...source.matchAll(/<w:sectPr\b[^>]*\/>|<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/g)];
+  const section = sections.at(-1)?.[0] || "";
   const paragraphs = String(text).replace(/\r\n?/g, "\n").split("\n").map(line =>
     line ? "<w:p><w:r><w:t xml:space=\"preserve\">" + xmlEscape(line) + "</w:t></w:r></w:p>" : "<w:p/>"
   ).join("");
-  return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>" + paragraphs + section + "</w:body></w:document>";
+  return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" + rootTag + "<w:body>" + paragraphs + section + "</w:body></w:document>";
 }
 function colIndex(reference) {
   const letters = (String(reference).match(/^[A-Z]+/i) || [""])[0].toUpperCase();
@@ -420,12 +424,71 @@ function blocksIn(reply) {
   }
   return blocks;
 }
-function payloadFor(reply, attachment, count) {
+const REPLACEMENT_LABELS = Object.freeze({
+  txt: ["txt", "text", "plain text", "plaintext"],
+  md: ["md", "markdown"],
+  markdown: ["md", "markdown"],
+  csv: ["csv"],
+  tsv: ["tsv"],
+  json: ["json"],
+  xml: ["xml"],
+  html: ["html"],
+  htm: ["html"],
+  css: ["css"],
+  js: ["js", "javascript"],
+  mjs: ["mjs", "js", "javascript"],
+  ts: ["ts", "typescript"],
+  tsx: ["tsx", "typescript"],
+  jsx: ["jsx", "javascript"],
+  py: ["py", "python"],
+  java: ["java"],
+  c: ["c"],
+  cpp: ["cpp", "c++"],
+  h: ["h", "c", "cpp", "header"],
+  rs: ["rs", "rust"],
+  go: ["go", "golang"],
+  sh: ["sh", "bash", "shell"],
+  sql: ["sql"],
+  yaml: ["yaml", "yml"],
+  yml: ["yaml", "yml"],
+  toml: ["toml"],
+  ini: ["ini"],
+  log: ["log", "text"],
+  svg: ["svg", "xml"],
+  srt: ["srt", "text"],
+  vtt: ["vtt", "text"],
+  tex: ["tex", "latex"],
+  rtf: ["rtf", "text", "plain text"],
+  pdf: ["pdf", "text", "plain text"],
+  docx: ["docx", "text", "plain text"],
+  xlsx: ["csv"]
+});
+function findReplacementBlock(reply, attachment, count) {
   const blocks = blocksIn(reply);
-  if (!blocks.length) return String(reply).trim();
-  const selected = blocks.find(block => block.label.includes(attachment.name.toLowerCase()) || block.label.includes(attachment.extension) || (attachment.kind === "xlsx" && count === 1 && block.label.includes("csv")));
-  if (selected) return selected.content;
-  return count === 1 && blocks.length === 1 ? blocks[0].content : String(reply).trim();
+  const filename = String(attachment.name || "").trim().toLowerCase();
+  const exact = blocks.find(block =>
+    block.label === filename ||
+    block.label.startsWith(filename + " ") ||
+    block.label.startsWith(filename + ":")
+  );
+  if (exact) return exact;
+  if (count !== 1) return null;
+  const aliases = REPLACEMENT_LABELS[attachment.extension] || [];
+  const typed = blocks.find(block => aliases.some(alias =>
+    block.label === alias || block.label.startsWith(alias + " ")
+  ));
+  if (typed) return typed;
+  return blocks.length === 1 && !blocks[0].label ? blocks[0] : null;
+}
+export function hasEditedFilePayload(reply, attachment, attachmentCount = 1) {
+  return Boolean(findReplacementBlock(reply, attachment, attachmentCount));
+}
+function payloadFor(reply, attachment, count) {
+  const selected = findReplacementBlock(reply, attachment, count);
+  if (!selected) {
+    throw new Error("Jimmy did not return a clearly labelled replacement block for " + attachment.name + ".");
+  }
+  return selected.content;
 }
 function editedName(name) {
   const dot = String(name).lastIndexOf(".");
@@ -450,7 +513,7 @@ export async function prepareFileAttachment(file) {
   if (!content.trim()) content = "[This file is empty.]";
   const textWarning = content.length > 100000 ? "The extracted text is very large (" + content.length.toLocaleString() + " characters); it may not fit in one model prompt." : "";
   const formatNote = kind === "pdf"
-    ? "PDF export rebuilds text and does not preserve the original page layout or images."
+    ? "PDF export rebuilds text, does not preserve the original page layout or images, and may replace unsupported Unicode characters."
     : kind === "docx"
       ? "DOCX export rebuilds document text; original formatting may change."
       : kind === "xlsx"
@@ -480,9 +543,7 @@ export async function createEditedFile(attachment, reply, attachmentCount = 1) {
   } else if (attachment.kind === "xlsx") {
     const entries = await readZip(new Uint8Array(await attachment.file.arrayBuffer())), sheets = workbookSheets(entries);
     if (!sheets.length) throw new Error("The original XLSX workbook could not be reopened.");
-    const blocks = blocksIn(reply);
-    const csv = (blocks.find(block => block.label.includes(attachment.name.toLowerCase())) || (attachmentCount === 1 ? blocks.find(block => block.label.includes("csv")) : null))?.content || payload;
-    entries.set(sheets[0].path, UTF8.encode(replaceWorksheet(zipText(entries, sheets[0].path), csv)));
+    entries.set(sheets[0].path, UTF8.encode(replaceWorksheet(zipText(entries, sheets[0].path), payload)));
     blob = writeZip(entries); mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   } else blob = new Blob([payload], { type: mimeType });
   return { blob, filename: editedName(attachment.name), mimeType };
