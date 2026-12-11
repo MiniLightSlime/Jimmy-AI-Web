@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { analyzeCodeResponse, extractHtmlDocument, isCorrectionAcceptable, shouldRunAiCorrection } from "../src/code-review.js";
-import { buildSandboxDocument } from "../src/code-sandbox.js";
+import { buildSandboxDocument, prepareSandboxDocument } from "../src/code-sandbox.js";
 
 const brokenCounter = [
   "<!doctype html>",
@@ -83,6 +83,10 @@ const scriptWithoutHandler = analyzeCodeResponse("Make a complete HTML page with
   "<!doctype html><html><body><button>Click</button><script>const label = 'ready';</script></body></html>");
 assert.ok(scriptWithoutHandler.blockingIssues.some(issue => issue.code === "controls-without-handlers"),
   "Interactive controls with a script but no event handlers must be flagged.");
+const inlineHandler = analyzeCodeResponse("Make a complete HTML page with a working button.",
+  "<!doctype html><html><body><button onclick='this.textContent = \"Clicked\"'>Click</button></body></html>");
+assert.ok(inlineHandler.blockingIssues.some(issue => issue.code === "inline-handlers-blocked"),
+  "Inline event handlers must be flagged because the sandbox only permits blob scripts.");
 
 const fence = String.fromCharCode(96).repeat(3);
 const htmlFence = "Here is the page:\n" + fence + "html\n" + correctedCounter + "\n" + fence + "\n";
@@ -96,6 +100,12 @@ assert.ok(sandboxDocument.includes("connect-src &#39;none&#39;") || sandboxDocum
   "The sandbox must block network connections.");
 assert.ok(sandboxDocument.includes("jimmy-sandbox-inspect"), "The sandbox inspection harness is missing.");
 assert.ok(!sandboxDocument.includes("allow-same-origin"), "The sandbox must not share the app's origin.");
+assert.ok(sandboxDocument.includes("script-src blob:"),
+  "The sandbox must restrict scripts to the isolated blob execution path.");
+const preparedSandbox = prepareSandboxDocument(correctedCounter, "test-token");
+assert.ok(preparedSandbox.html.includes("script-src blob:") && (preparedSandbox.html.match(/src="blob:/g) || []).length >= 2,
+  "Inline bootstrap and app scripts must be converted to isolated blob scripts for CSP-compatible execution.");
+for (const url of preparedSandbox.blobUrls) URL.revokeObjectURL(url);
 
 assert.equal(isCorrectionAcceptable(correctedReport, counterReport), false,
   "A correction must not be accepted when blocking issues remain.");

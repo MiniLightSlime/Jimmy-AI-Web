@@ -59,6 +59,7 @@ for (const [label, pattern] of [
   ["produce code immediately", /Produce the requested code in this response/i],
   ["preserve requested genre and features", /Follow the requested application type, genre, features/i],
   ["single-file HTML", /one complete HTML document/i],
+  ["sandbox-compatible event handlers", /Use addEventListener for browser interactions instead of inline event-handler attributes/i],
   ["prefer complete implementations", /complete, small working implementation/i],
   ["review implementation requirements", /check the requested features against the implementation/i],
   ["honest execution claims", /Never claim that generated code was executed/i]

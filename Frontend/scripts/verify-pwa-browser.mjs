@@ -9,7 +9,6 @@ import { createConversationScrollController, isAtBottom, scrollToBottomIfNeeded 
 import { loadModelWithFallback } from "../src/model-loader.js";
 import { createSamplingOptions } from "../src/sampling-options.js";
 import { createRuntimeDiagnostics } from "../src/runtime-diagnostics.js";
-import { buildSandboxDocument } from "../src/code-sandbox.js";
 
 const root = path.resolve("dist");
 const mime = {
@@ -284,7 +283,8 @@ try {
     "Assistant Markdown must display untrusted HTML as text rather than creating executable elements.");
 
   const sandboxSafety = await page.evaluate(async () => {
-    const { inspectHtmlInSandbox, mountHtmlPreview } = await import("/__test__/code-sandbox.js");
+    const { inspectHtmlInSandbox, mountHtmlPreview, disposeHtmlPreview } = await import("/__test__/code-sandbox.js");
+    window.__jimmySandboxInspect = inspectHtmlInSandbox;
     const source = [
       "<!doctype html><html><head><title>Sandbox probe</title></head><body>",
       "<p id=\"count\">0</p><button id=\"increase\">Increase</button>",
@@ -314,12 +314,11 @@ try {
       sandbox: preview.getAttribute("sandbox"),
       allow: preview.getAttribute("allow"),
       title: preview.title,
-      dataSandbox: preview.src.startsWith("data:text/html;charset=utf-8,")
+      srcdocSandbox: preview.srcdoc.includes("script-src blob:")
     };
-    preview.remove();
+    disposeHtmlPreview(preview);
     return { result, previewInfo };
   });
-  console.log("Sandbox runtime diagnostics:", JSON.stringify(sandboxSafety));
   assert(sandboxSafety.result.status === "executed" &&
     sandboxSafety.result.errors.length === 0 &&
     sandboxSafety.result.probe?.text.includes("1") &&
@@ -332,7 +331,7 @@ try {
   assert(sandboxSafety.previewInfo.sandbox === "allow-scripts" &&
     sandboxSafety.previewInfo.allow.includes("camera 'none'") &&
     sandboxSafety.previewInfo.title === "Jimmy HTML preview" &&
-    sandboxSafety.previewInfo.dataSandbox,
+    sandboxSafety.previewInfo.srcdocSandbox,
     "HTML previews must use the restricted iframe sandbox and dedicated shell.");
   assert(!(await page.evaluate(() => window.crossOriginIsolated)),
     "The test server supplied isolation headers; first-visit isolation must come from the service worker.");
@@ -611,6 +610,15 @@ try {
   await page.locator("#change-model").click();
   await replacementPicker;
   await context.setOffline(true);
+  const offlineSandbox = await page.evaluate(async () => {
+    const source = "<!doctype html><html><body><p id='count'>0</p><button id='increase'>Increase</button><script>let count=0;document.querySelector('#increase').addEventListener('click',()=>{count+=1;document.querySelector('#count').textContent=String(count)});fetch('https://example.invalid').catch(()=>{});</script></body></html>";
+    return await window.__jimmySandboxInspect(source, {
+      timeoutMs: 3000,
+      probe: { selector: "#increase", waitMs: 40 }
+    });
+  });
+  assert(offlineSandbox.status === "executed" && offlineSandbox.probe?.text.includes("1") && offlineSandbox.errors.length === 0,
+    "The isolated srcdoc/blob sandbox must continue executing code while the app is offline.");
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#welcome").waitFor({ state: "visible", timeout: 15000 });
   const offline = await page.evaluate(async () => ({
@@ -619,43 +627,6 @@ try {
     iconLoaded: await fetch("./jimmy-icon-512.png").then(response => response.ok)
   }));
   assert(offline.controller && offline.isolated && offline.iconLoaded, "Offline PWA shell verification failed.");
-  const offlineSandboxDocument = buildSandboxDocument(
-    "<!doctype html><html><body><p id='count'>0</p><button id='increase'>Increase</button><script>let count=0;document.querySelector('#increase').addEventListener('click',()=>{count+=1;document.querySelector('#count').textContent=String(count)});fetch('https://example.invalid').catch(()=>{});</script></body></html>",
-    "offline-sandbox-token"
-  );
-  const offlineSandbox = await page.evaluate(async html => new Promise((resolve, reject) => {
-    const frame = document.createElement("iframe");
-    const token = "offline-sandbox-token";
-    frame.setAttribute("sandbox", "allow-scripts");
-    frame.referrerPolicy = "no-referrer";
-    const timer = setTimeout(() => { cleanup(); reject(new Error("Offline sandbox shell was not available from cache.")); }, 4000);
-    let resultPort = null;
-    const cleanup = () => { clearTimeout(timer); window.removeEventListener("message", listener); resultPort?.close(); frame.remove(); };
-    const listener = event => {
-      if (event.source !== frame.contentWindow || event.data?.token !== token || event.data.type !== "jimmy-sandbox-ready" || resultPort) return;
-      const channel = new MessageChannel();
-      resultPort = channel.port1;
-      resultPort.onmessage = messageEvent => {
-        if (messageEvent.data?.type !== "jimmy-sandbox-result") return;
-        cleanup();
-        resolve(messageEvent.data.result);
-      };
-      frame.contentWindow.postMessage({ type: "jimmy-sandbox-inspect", token, probe: { selector: "#increase", waitMs: 40 } }, "*", [channel.port2]);
-    };
-    window.addEventListener("message", listener);
-    frame.addEventListener("load", () => frame.contentWindow.postMessage({ type: "jimmy-sandbox-load", token, html }, "*"), { once: true });
-    const shell = [
-      "<!doctype html><html><head><meta charset=\"UTF-8\">",
-      "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'; prefetch-src 'none\">",
-      "</head><body><script>",
-      "window.addEventListener('message', event => { if (event.source !== parent || event.data?.type !== 'jimmy-sandbox-load' || typeof event.data.html !== 'string') return; document.open(); document.write(event.data.html); document.close(); });",
-      "</script></body></html>"
-    ].join("");
-    frame.src = "data:text/html;charset=utf-8," + encodeURIComponent(shell);
-    document.body.append(frame);
-  }), offlineSandboxDocument);
-  assert(offlineSandbox.probe?.text.includes("1") && offlineSandbox.errors.length === 0,
-    "The isolated execution sandbox must remain available after the app goes offline.");
   const persistedDiagnostics = await page.evaluate(() => ({
     enabled: document.querySelector("#runtime-diagnostics-toggle")?.checked,
     panelVisible: !document.querySelector("#runtime-diagnostics-panel")?.hidden,

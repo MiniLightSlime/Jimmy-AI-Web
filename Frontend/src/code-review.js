@@ -47,6 +47,10 @@ export function analyzeCodeResponse(originalRequest, response) {
     const hasInlineHandler = /\bon(?:click|submit|change|input)\s*=/i.test(html);
     const hasScript = openScripts > 0;
     const hasListener = /\baddEventListener\s*\(|\.(?:onclick|onsubmit|onchange|oninput)\s*=/i.test(code);
+  if (hasInlineHandler) {
+    addIssue(issues, "inline-handlers-blocked", "blocking",
+      "Inline event handlers are blocked by the sandbox. Use addEventListener instead.");
+  }
     if (interactive && !hasScript && !hasInlineHandler) {
       addIssue(issues, "interactive-without-script", "blocking",
         "The page contains interactive controls but no script or inline event handler to make them work.");

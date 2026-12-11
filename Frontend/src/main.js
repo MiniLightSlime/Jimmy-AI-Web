@@ -7,7 +7,7 @@ import { createSamplingOptions } from "./sampling-options.js";
 import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
 import { analyzeCodeResponse, extractHtmlDocument, formatCodeIssues, isCorrectionAcceptable, shouldRunAiCorrection } from "./code-review.js";
-import { inspectHtmlInSandbox, mountHtmlPreview } from "./code-sandbox.js";
+import { inspectHtmlInSandbox, mountHtmlPreview, disposeHtmlPreview } from "./code-sandbox.js";
 import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
@@ -1232,10 +1232,21 @@ function looksLikeCode(text) {
 async function inspectGeneratedCode(originalRequest, generatedReply, signal) {
   const report = analyzeCodeResponse(originalRequest, generatedReply);
   if (report.html) {
-    const execution = await inspectHtmlInSandbox(report.html, { timeoutMs: 3500, signal: signal });
+    let execution;
+    try {
+      execution = await inspectHtmlInSandbox(report.html, { timeoutMs: 3500, signal: signal });
+    } catch (error) {
+      execution = { status: "unavailable", errors: [error?.message || "The browser sandbox is unavailable."], blockedRequests: [] };
+    }
     if (signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
     report.execution = execution;
-    if (execution.status !== "executed") {
+    if (execution.status === "unavailable") {
+      report.issues.push({
+        code: "sandbox-unavailable",
+        severity: "warning",
+        message: "The browser could not start the isolated sandbox: " + (execution.errors?.[0] || "unknown error")
+      });
+    } else if (execution.status !== "executed") {
       report.issues.push({
         code: "sandbox-execution-failed",
         severity: "blocking",
@@ -1301,6 +1312,7 @@ function addHtmlPreviewControls(message, response) {
   const preview = document.createElement("div");
   preview.className = "code-preview-container";
   preview.hidden = true;
+  let previewFrame = null;
   const note = document.createElement("p");
   note.className = "code-preview-note";
   note.textContent = "Runs in an isolated frame. Network, file pickers, popups, and access to Jimmy are blocked. Storage is temporary. A tight infinite loop can still freeze this tab.";
@@ -1308,7 +1320,8 @@ function addHtmlPreviewControls(message, response) {
   runButton.addEventListener("click", () => {
     try {
       preview.hidden = false;
-      mountHtmlPreview(preview, html);
+      if (previewFrame) disposeHtmlPreview(previewFrame);
+      previewFrame = mountHtmlPreview(preview, html);
       runButton.textContent = "Restart preview";
       closeButton.hidden = false;
     } catch (error) {
@@ -1317,6 +1330,8 @@ function addHtmlPreviewControls(message, response) {
     }
   });
   closeButton.addEventListener("click", () => {
+    disposeHtmlPreview(previewFrame);
+    previewFrame = null;
     preview.replaceChildren();
     preview.hidden = true;
     runButton.textContent = "Run preview";

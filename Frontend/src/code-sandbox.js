@@ -5,7 +5,7 @@ export const SANDBOX_RESULT_MESSAGE = "jimmy-sandbox-result";
 
 const SANDBOX_POLICY = [
   "default-src 'none'",
-  "script-src 'unsafe-inline'",
+  "script-src blob:",
   "style-src 'unsafe-inline'",
   "img-src data: blob:",
   "media-src data: blob:",
@@ -194,6 +194,21 @@ export function buildSandboxDocument(source, token = makeToken()) {
   return "<!doctype html><html><head>" + policy + bootstrap + "</head><body>" + html + "</body></html>";
 }
 
+export function prepareSandboxDocument(source, token = makeToken()) {
+  const html = buildSandboxDocument(source, token);
+  const blobUrls = [];
+  const preparedHtml = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi, (whole, attributes, scriptSource) => {
+    if (/\bsrc\s*=/.test(attributes)) return whole;
+    const typeMatch = /\btype\s*=\s*(["'])(.*?)\1/i.exec(attributes);
+    const scriptType = typeMatch ? typeMatch[2].toLowerCase() : "";
+    if (scriptType && !/(?:javascript|ecmascript|module)/i.test(scriptType)) return whole;
+    const url = URL.createObjectURL(new Blob([scriptSource], { type: "text/javascript" }));
+    blobUrls.push(url);
+    return "<script" + attributes + ' src="' + url + '"></script>';
+  });
+  return { html: preparedHtml, blobUrls };
+}
+
 function createSandboxFrame(title) {
   const frame = document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-scripts");
@@ -203,26 +218,15 @@ function createSandboxFrame(title) {
   return frame;
 }
 
-function startSandboxFrame(frame, html, token) {
-  const shell = [
-    "<!doctype html><html lang=\"en\"><head><meta charset=\"UTF-8\">",
-    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'; prefetch-src 'none\">",
-    "</head><body><script>",
-    "window.addEventListener('message', event => { if (event.source !== parent || event.data?.type !== 'jimmy-sandbox-load' || typeof event.data.html !== 'string') return; document.open(); document.write(event.data.html); document.close(); });",
-    "</script></body></html>"
-  ].join("");
-  frame.addEventListener("load", () => {
-    try {
-      frame.contentWindow.postMessage({ type: SANDBOX_LOAD_MESSAGE, token, html }, "*");
-    } catch {}
-  }, { once: true });
-  frame.src = "data:text/html;charset=utf-8," + encodeURIComponent(shell);
+function startSandboxFrame(frame, prepared) {
+  frame.srcdoc = prepared.html;
+  frame._jimmySandboxBlobUrls = prepared.blobUrls;
 }
 
 export function inspectHtmlInSandbox(source, options = {}) {
   const timeoutMs = Math.max(500, Math.min(15000, Number(options.timeoutMs) || 3500));
   const token = makeToken();
-  const html = buildSandboxDocument(source, token);
+  const prepared = prepareSandboxDocument(source, token);
   const frame = createSandboxFrame("Jimmy automated code check");
   frame.style.cssText = "position:fixed;left:-10000px;top:0;width:800px;height:600px;border:0;opacity:0;pointer-events:none;";
   return new Promise(resolve => {
@@ -236,6 +240,7 @@ export function inspectHtmlInSandbox(source, options = {}) {
       window.removeEventListener("message", onMessage);
       options.signal?.removeEventListener("abort", onAbort);
       resultPort?.close();
+      for (const url of prepared.blobUrls) URL.revokeObjectURL(url);
       frame.remove();
       resolve(result);
     };
@@ -273,17 +278,24 @@ export function inspectHtmlInSandbox(source, options = {}) {
       return;
     }
     document.body.append(frame);
-    startSandboxFrame(frame, html, token);
+    startSandboxFrame(frame, prepared);
   });
+}
+
+export function disposeHtmlPreview(frame) {
+  if (!frame) return;
+  for (const url of frame._jimmySandboxBlobUrls || []) URL.revokeObjectURL(url);
+  frame._jimmySandboxBlobUrls = [];
+  frame.remove();
 }
 
 export function mountHtmlPreview(container, source) {
   if (!container) throw new Error("A preview container is required.");
   const token = makeToken();
-  const html = buildSandboxDocument(source, token);
+  const prepared = prepareSandboxDocument(source, token);
   const frame = createSandboxFrame("Jimmy HTML preview");
   frame.className = "code-preview-frame";
   container.replaceChildren(frame);
-  startSandboxFrame(frame, html, token);
+  startSandboxFrame(frame, prepared);
   return frame;
 }

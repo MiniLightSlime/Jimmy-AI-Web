@@ -169,6 +169,7 @@ assert.ok(source.includes("messages: [codingSystemPrompt, ...priorContext, { rol
 assert.ok(source.includes("text, originalReply, recentMessages, generationController.signal, initialReport.blockingIssues"), "Automatic Coding correction must include active conversation history and the concrete issue list.");
 assert.ok(source.includes("reply = originalReply;") && source.includes("The correction did not pass the checks; the original response was kept."), "A failed or unverified correction must preserve the original generated code and disclose the failure.");
 assert.ok(source.includes("function addHtmlPreviewControls") && source.includes("mountHtmlPreview"), "Generated HTML must have an explicit isolated preview control.");
+assert.ok(source.includes("disposeHtmlPreview(previewFrame)"), "Closing or restarting a preview must release its sandbox resources.");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_TEXT = new Set("), "Diagnostic status text must use an explicit safe-string allowlist");
 assert.ok(source.includes('if (typeof value === "number" || typeof value === "boolean")'), "Diagnostic strings must not be copied verbatim");
 assert.ok(source.includes('return "Error (details withheld)"'), "Diagnostic errors must not expose arbitrary error messages");

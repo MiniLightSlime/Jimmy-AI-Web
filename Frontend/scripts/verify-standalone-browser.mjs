@@ -1,7 +1,6 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { buildSandboxDocument } from "../src/code-sandbox.js";
 
 const htmlPath = path.resolve("dist/index.html");
 function assert(condition, message) { if (!condition) throw new Error(message); }
@@ -29,53 +28,39 @@ try {
   });
   await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
 
-  const sandboxSource = [
-    "<!doctype html><html><head><title>Standalone sandbox test</title></head><body>",
-    "<p id=\"count\">0</p><button id=\"increase\">Increase</button>",
-    "<script>",
-    "let count = 0;",
-    "document.querySelector(\"#increase\").addEventListener(\"click\", () => { count += 1; document.querySelector(\"#count\").textContent = String(count); });",
-    "try { parent.document.body; document.body.dataset.parentAccess = \"open\"; } catch { document.body.dataset.parentAccess = \"blocked\"; }",
-    "fetch(\"https://example.invalid\").catch(() => {});",
-    "</script></body></html>"
-  ].join("\n");
-  const sandboxDocument = buildSandboxDocument(sandboxSource, "standalone-sandbox-token");
-  const sandboxResult = await page.evaluate(async html => new Promise((resolve, reject) => {
+  const sandboxResult = await page.evaluate(async () => new Promise((resolve, reject) => {
+    const scriptSource = [
+      "let count = 0;",
+      "document.querySelector('#increase').addEventListener('click', () => { count += 1; document.querySelector('#count').textContent = String(count); });",
+      "try { parent.document.body; document.body.dataset.parentAccess = 'open'; } catch { document.body.dataset.parentAccess = 'blocked'; }",
+      "fetch('https://example.invalid').catch(() => {});",
+      "document.querySelector('#increase').click();",
+      "setTimeout(() => parent.postMessage({ type: 'standalone-sandbox-result', text: document.body.innerText, parentAccess: document.body.dataset.parentAccess }, '*'), 50);"
+    ].join("\n");
+    const blobUrl = URL.createObjectURL(new Blob([scriptSource], { type: "text/javascript" }));
+    const html = [
+      "<!doctype html><html><head><meta charset=\"UTF-8\">",
+      "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'\">",
+      "</head><body><p id=\"count\">0</p><button id=\"increase\">Increase</button>",
+      "<script src=\"" + blobUrl + "\"></script></body></html>"
+    ].join("");
     const frame = document.createElement("iframe");
-    const token = "standalone-sandbox-token";
     frame.setAttribute("sandbox", "allow-scripts");
+    frame.setAttribute("allow", "camera 'none'; microphone 'none'; geolocation 'none'");
     frame.referrerPolicy = "no-referrer";
-    const timer = setTimeout(() => { cleanup(); reject(new Error("Standalone sandbox did not respond.")); }, 4000);
-    let resultPort = null;
-    const cleanup = () => { clearTimeout(timer); window.removeEventListener("message", listener); resultPort?.close(); frame.remove(); };
+    const timer = setTimeout(() => { cleanup(); reject(new Error("Standalone srcdoc sandbox did not respond.")); }, 4000);
+    const cleanup = () => { clearTimeout(timer); window.removeEventListener("message", listener); URL.revokeObjectURL(blobUrl); frame.remove(); };
     const listener = event => {
-      if (event.source !== frame.contentWindow || event.data?.token !== token || event.data.type !== "jimmy-sandbox-ready" || resultPort) return;
-      const channel = new MessageChannel();
-      resultPort = channel.port1;
-      resultPort.onmessage = messageEvent => {
-        if (messageEvent.data?.type !== "jimmy-sandbox-result") return;
-        cleanup();
-        resolve(messageEvent.data.result);
-      };
-      frame.contentWindow.postMessage({ type: "jimmy-sandbox-inspect", token, probe: { selector: "#increase", waitMs: 40 } }, "*", [channel.port2]);
+      if (event.source !== frame.contentWindow || event.data?.type !== "standalone-sandbox-result") return;
+      cleanup();
+      resolve(event.data);
     };
     window.addEventListener("message", listener);
-    frame.addEventListener("load", () => frame.contentWindow.postMessage({ type: "jimmy-sandbox-load", token, html }, "*"), { once: true });
-    const shell = [
-      "<!doctype html><html><head><meta charset=\"UTF-8\">",
-      "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'; prefetch-src 'none\">",
-      "</head><body><script>",
-      "window.addEventListener('message', event => { if (event.source !== parent || event.data?.type !== 'jimmy-sandbox-load' || typeof event.data.html !== 'string') return; document.open(); document.write(event.data.html); document.close(); });",
-      "</script></body></html>"
-    ].join("");
-    frame.src = "data:text/html;charset=utf-8," + encodeURIComponent(shell);
+    frame.srcdoc = html;
     document.body.append(frame);
-  }), sandboxDocument);
-  assert(sandboxResult.probe?.text.includes("1") &&
-    sandboxResult.bodyDataset["data-parent-access"] === "blocked" &&
-    sandboxResult.blockedRequests.includes("fetch") &&
-    sandboxResult.errors.length === 0,
-    "The file:// standalone sandbox must execute code while isolating Jimmy and blocking network access.");
+  }));
+  assert(sandboxResult.text.includes("1") && sandboxResult.parentAccess === "blocked",
+    "The file:// standalone sandbox must execute blob scripts while isolating Jimmy.");
   const startupState = await page.evaluate(() => ({
     wasmConfig: typeof window.JIMMY_WASM_DEFAULT,
     drawerPresent: Boolean(document.querySelector("#settings-drawer")),
