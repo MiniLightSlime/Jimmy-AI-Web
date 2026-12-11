@@ -11,7 +11,7 @@ import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
 import { createStreamBatcher } from "./stream-batcher.js";
 import { runHtmlInSandbox } from "./code-sandbox.js";
-import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile } from "./file-attachments.js";
+import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import "./styles.css";
 
@@ -1111,7 +1111,7 @@ function renderPendingAttachments(mode) {
 async function addFilesToWorkspace(mode, files) {
   if (isGenerating) return;
   for (const file of Array.from(files || [])) {
-    const pending = { id: crypto.randomUUID(), file, name: file.name, size: file.size, state: "loading" };
+    const pending = { id: crypto.randomUUID(), file, name: file.name, size: file.size, state: "loading", warning: file.size > LARGE_FILE_WARNING_BYTES ? "Large file (" + (file.size / 1048576).toFixed(1) + " MB). There is no size cutoff, but reading it uses extra memory and its contents may exceed the model context." : "" };
     pendingAttachments[mode].push(pending);
     renderPendingAttachments(mode);
     try {
