@@ -76,12 +76,12 @@ assert(html.includes("active context can fit at most") &&
   html.includes("Token context:") && html.includes("Prompt tokens (all attempts):"),
   "Automatic prompt-aware output sizing and its token diagnostics are missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration"'), "GPU acceleration toggle is missing from the standalone build.");
-assert(html.includes("WebGPU is optional and disabled by default") &&
-  html.includes("integrated GPUs can be slower than CPU inference") &&
+assert(html.includes('id="gpu-acceleration" type="checkbox"') &&
+  !html.includes('id="gpu-acceleration" type="checkbox" checked') &&
   html.includes("Runtime mode:") &&
   html.includes("jimmyGpuDefaultMigrationV043") &&
   html.includes("WebGPU requested; actual GPU layer use is unreported"),
-  "Standalone build must explain CPU-first GPU policy and report the selected inference backend.");
+  "Standalone build must keep GPU opt-in by default and report the selected inference backend.");
 assert(html.includes("requestAdapter()"), "WebGPU adapter detection is missing from the standalone build.");
 assert(html.includes("n_gpu_layers = 0") || html.includes("n_gpu_layers=0"), "CPU-only mode does not explicitly disable GPU layers.");
 assert(html.includes("restart required to apply"), "Runtime restart handling for GPU/context/batch changes is missing.");
