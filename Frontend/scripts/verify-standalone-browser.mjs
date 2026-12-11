@@ -65,7 +65,7 @@ try {
     document.body.append(frame);
   }), sandboxDocument);
   assert(sandboxResult.probe?.text.includes("1") &&
-    sandboxResult.bodyDataset.parentAccess === "blocked" &&
+    sandboxResult.bodyDataset["data-parent-access"] === "blocked" &&
     sandboxResult.blockedRequests.includes("fetch") &&
     sandboxResult.errors.length === 0,
     "The file:// standalone sandbox must execute code while isolating Jimmy and blocking network access.");

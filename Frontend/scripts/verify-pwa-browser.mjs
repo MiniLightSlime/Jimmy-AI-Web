@@ -318,12 +318,11 @@ try {
     preview.remove();
     return { result, previewInfo };
   });
-  console.log("Sandbox runtime diagnostics:", JSON.stringify(sandboxSafety));
   assert(sandboxSafety.result.status === "executed" &&
     sandboxSafety.result.errors.length === 0 &&
     sandboxSafety.result.probe?.text.includes("1") &&
-    sandboxSafety.result.bodyDataset.parentAccess === "blocked" &&
-    sandboxSafety.result.bodyDataset.storage === "memory-only" &&
+    sandboxSafety.result.bodyDataset["data-parent-access"] === "blocked" &&
+    sandboxSafety.result.bodyDataset["data-storage"] === "memory-only" &&
     sandboxSafety.result.blockedRequests.includes("fetch") &&
     sandboxSafety.result.blockedRequests.includes("file-picker") &&
     sandboxSafety.result.blockedRequests.includes("link-navigation"),
