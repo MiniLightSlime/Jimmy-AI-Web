@@ -35,9 +35,9 @@ assert(worker.includes("const CACHE_NAME = " + JSON.stringify(expectedCacheName)
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Choose a model from either source below") &&
+  html.includes("Choose a download source.") &&
   html.includes("SHA-256 checksums") &&
-  html.includes("After downloading, choose the GGUF file to load it."),
+  html.includes("Download a GGUF, then select it below."),
   "Model source guidance, licenses/checksums, and file-loading instructions must live in the sidebar information section.");
 assert(runtime.includes("JIMMY_WASM_DEFAULT") && runtime.includes("JIMMY_WASM_COMPAT"),
   "WebAssembly runtime URLs are not configured in the application bundle.");
