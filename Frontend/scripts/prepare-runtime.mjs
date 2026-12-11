@@ -3,9 +3,7 @@ import path from "node:path";
 
 const publicDir = path.resolve("public");
 const licensesDir = path.join(publicDir, "licenses");
-const modelRevision = "8ed288026e23958ad9dfa92d53ed773a8eee7125";
-const openCoderLicenseRevision = "d1d1fec467bb8cb9cb1b9bd8b5267fabac284df9";
-const qwenLicenseRevision = "d1d892d2c32f1b51e8615fc30dd0ff83e26d3711";
+const lfmThinkingRevision = "b71945805f7d4d87dabd73e26098d44bcad6c35f";
 
 async function download(url, destination, validate = () => {}) {
   const response = await fetch(url, { redirect: "follow" });
@@ -21,7 +19,7 @@ await mkdir(path.join(publicDir, "wllama-compat"), { recursive: true });
 await copyFile(path.resolve("../LICENSE"), path.join(licensesDir, "JIMMY-GPL-3.0.txt"));
 
 await download(
-  `https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/${modelRevision}/LICENSE`,
+  `https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/${lfmThinkingRevision}/LICENSE`,
   path.join(licensesDir, "LFM-OPEN-LICENSE.txt"),
   bytes => {
     const text = bytes.toString("utf8");
@@ -31,32 +29,12 @@ await download(
   }
 );
 await download(
-  `https://huggingface.co/infly/OpenCoder-1.5B-Instruct/resolve/${openCoderLicenseRevision}/LICENSE`,
-  path.join(licensesDir, "OpenCoder-INF-License.txt"),
-  bytes => {
-    const text = bytes.toString("utf8");
-    if (bytes.length < 1000 || !/license/i.test(text) || text.trimStart().startsWith("<")) {
-      throw new Error("The pinned OpenCoder INF license could not be verified.");
-    }
-  }
-);
-await download(
-  `https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct/resolve/${qwenLicenseRevision}/LICENSE`,
-  path.join(licensesDir, "Qwen-Apache-2.0-LICENSE.txt"),
+  "https://www.apache.org/licenses/LICENSE-2.0.txt",
+  path.join(licensesDir, "Apache-2.0-LICENSE.txt"),
   bytes => {
     const text = bytes.toString("utf8");
     if (!text.includes("Apache License") || !text.includes("Version 2.0")) {
-      throw new Error("The pinned Qwen Apache 2.0 license could not be verified.");
-    }
-  }
-);
-await download(
-  "https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/resolve/8055ef2dc1d1577663e03b64f0aaa06ac036d8ef/LICENSE",
-  path.join(licensesDir, "K2-Horizon-Apache-2.0-LICENSE.txt"),
-  bytes => {
-    const text = bytes.toString("utf8");
-    if (!text.includes("Apache License") || !text.includes("Version 2.0")) {
-      throw new Error("The pinned K2-Horizon Apache 2.0 license could not be verified.");
+      throw new Error("The Apache 2.0 license could not be verified.");
     }
   }
 );
@@ -82,10 +60,7 @@ await cp(wasmSource, wasmTarget, { recursive: true });
 await mkdir(compatTarget, { recursive: true });
 await cp(compatSource, path.join(compatTarget, "wllama.wasm"));
 
-for (const file of [
-  path.join(wasmTarget, "wllama.wasm"),
-  path.join(compatTarget, "wllama.wasm")
-]) {
+for (const file of [path.join(wasmTarget, "wllama.wasm"), path.join(compatTarget, "wllama.wasm")]) {
   if ((await stat(file)).size === 0) throw new Error("Missing or empty WebAssembly runtime: " + file);
 }
 
@@ -99,9 +74,7 @@ await writeFile(path.join(licensesDir, "THIRD-PARTY-NOTICES.txt"), `Jimmy includ
 
 The model weights are not bundled with Jimmy. License copies are included for:
 - Liquid AI LFM2.5 models: LFM Open License v1.0
-- OpenCoder-1.5B-Instruct: custom Infly INF license
-- Qwen2.5-Coder-0.5B-Instruct: Apache License 2.0
-- K2-Horizon-0.9B and MiniCPM5-1B: Apache License 2.0
+- MiniCPM5-1B and Gemma 4 12B: Apache License 2.0
 `);
 
 console.log("Wllama WebAssembly builds and third-party licenses prepared.");

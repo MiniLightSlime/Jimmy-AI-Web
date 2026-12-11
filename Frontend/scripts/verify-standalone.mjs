@@ -100,34 +100,42 @@ assert(html.includes('id="crystal-theme"') &&
   html.includes('value="amethyst" selected') &&
   !html.includes("Response tier") && !html.includes('id="response-level"'),
   "Six gemstone color themes must be present, defaulting to Amethyst, with no response-tier selector.");
-const expectedModelOptions = [
-  "LFM2.5-350M QAD · 219 MB",
-  "Qwen2.5-Coder-0.5B · 491 MB",
-  "K2-Horizon-0.9B · 666 MB",
-  "MiniCPM5-1B · 688 MB",
-  "LFM2.5-1.2B · 731 MB",
-  "OpenCoder-1.5B · 1.42 GB"
-];
-for (const id of ["huggingface-model-download", "github-model-download"]) {
+const expectedModelOptions = new Map([
+  ["huggingface-model-download", [
+    "LFM2.5-350M QAD · 219 MB",
+    "MiniCPM5-1B · 688 MB",
+    "LFM2.5-1.2B Thinking · 731 MB",
+    "Gemma 4 12B IT · 7.22 GB · PC recommended"
+  ]],
+  ["github-model-download", [
+    "LFM2.5-350M QAD · 219 MB",
+    "MiniCPM5-1B · 688 MB",
+    "LFM2.5-1.2B Thinking · 731 MB"
+  ]]
+]);
+for (const [id, expected] of expectedModelOptions) {
   const start = html.indexOf(`<select class="model-download-select" id="${id}"`);
   const end = html.indexOf("</select>", start);
   const menu = html.slice(start, end);
-  const positions = expectedModelOptions.map(option => menu.indexOf(option));
+  const positions = expected.map(option => menu.indexOf(option));
   assert(start >= 0 && end > start && positions.every((position, index) =>
     position >= 0 && (index === 0 || position > positions[index - 1])),
-  id + " must list all six models from smallest to largest.");
+  id + " must list its supported models in ascending file-size order.");
 }
 assert(html.includes("data-model-download-source") &&
-  html.includes("OpenCoder-1.5B-Instruct.Q4_K_M.gguf") &&
-  html.includes("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"),
-  "Hugging Face and GitHub model download menus are incomplete.");
+  html.includes("LFM2.5-1.2B-Thinking-Q4_K_M.gguf") &&
+  html.includes("gemma-4-12B-it-Q4_0.gguf") &&
+  !html.includes("OpenCoder-1.5B-Instruct") &&
+  !html.includes("qwen2.5-coder-0.5b-instruct") &&
+  !html.includes("K2-Horizon-1B-Q4_K_M.gguf"),
+  "The model menus must contain only the four selected models, with Gemma 4 Hugging Face only.");
 assert(html.includes("document.createTextNode") &&
   html.includes("code-block-toolbar") &&
   html.includes(".code-block") &&
   html.includes("115% 105%"),
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
 assert(mainSource.includes("contextLength") && runtimeConfigSource.includes("maxContext") &&
-  html.includes("OpenCoder GGUF metadata / model guidance"),
+  html.includes("Gemma 4 GGUF metadata / model guidance"),
   "Model-native context and memory-limited runtime context must be represented in the standalone app.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
@@ -140,20 +148,17 @@ const lfmLicense = await readFile(lfmLicensePath, "utf8");
 const lfmLicenseInfo = await stat(lfmLicensePath);
 assert(lfmLicenseInfo.size > 5_000, "The full LFM Open License was not packaged.");
 assert(lfmLicense.includes("LFM Open License v1.0"), "The packaged LFM license text is invalid.");
-const openCoderLicensePath = path.join(dist, "licenses/OpenCoder-INF-License.txt");
-const openCoderLicense = await readFile(openCoderLicensePath, "utf8");
-assert((await stat(openCoderLicensePath)).size > 1000 && /license/i.test(openCoderLicense),
-  "The packaged OpenCoder INF license text is invalid.");
-const qwenLicense = await readFile(path.join(dist, "licenses/Qwen-Apache-2.0-LICENSE.txt"), "utf8");
-assert(qwenLicense.includes("Apache License") && qwenLicense.includes("Version 2.0"),
-  "The packaged Qwen Apache 2.0 license text is invalid.");
+const apacheLicensePath = path.join(dist, "licenses/Apache-2.0-LICENSE.txt");
+const apacheLicense = await readFile(apacheLicensePath, "utf8");
+assert((await stat(apacheLicensePath)).size > 1000 &&
+  apacheLicense.includes("Apache License") && apacheLicense.includes("Version 2.0"),
+  "The packaged Apache 2.0 model license text is invalid.");
 
 for (const required of [
   "licenses/JIMMY-GPL-3.0.txt",
   "licenses/WLLAMA-MIT-LICENSE.txt",
   "licenses/LLAMA-CPP-MIT-LICENSE.txt",
-  "licenses/OpenCoder-INF-License.txt",
-  "licenses/Qwen-Apache-2.0-LICENSE.txt",
+  "licenses/Apache-2.0-LICENSE.txt",
   "licenses/THIRD-PARTY-NOTICES.txt",
 ]) {
   const info = await stat(path.join(dist, required));

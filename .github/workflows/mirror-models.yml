@@ -24,51 +24,31 @@ jobs:
     timeout-minutes: 90
 
     steps:
-      - name: Download pinned model files and license
+      - name: Download pinned model files and licenses
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p mirror
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --output mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf \
-            "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf?download=true"
-
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
             --output mirror/LFM2.5-350M-QAD-Q4_0.gguf \
             "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true"
-
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --output mirror/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf \
-            "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/bf1da6ca8f02b444067db175f02a14e74f49c5c0/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf?download=true"
-
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --output mirror/K2-Horizon-1B-Q4_K_M.gguf \
-            "https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/resolve/8055ef2dc1d1577663e03b64f0aaa06ac036d8ef/K2-Horizon-1B-Q4_K_M.gguf?download=true"
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
             --output mirror/MiniCPM5-1B-Q4_K_M.gguf \
             "https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true"
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --output mirror/OpenCoder-1.5B-Instruct.Q4_K_M.gguf \
-            "https://huggingface.co/mradermacher/OpenCoder-1.5B-Instruct-GGUF/resolve/2cf0715e00e81df32ee6c7ed57736e579f7c1f70/OpenCoder-1.5B-Instruct.Q4_K_M.gguf?download=true"
+            --output mirror/LFM2.5-1.2B-Thinking-Q4_K_M.gguf \
+            "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true"
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
             --output mirror/LFM-Open-License-v1.0.txt \
-            "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LICENSE?download=true"
+            "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LICENSE?download=true"
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --output mirror/OpenCoder-INF-License.txt \
-            "https://huggingface.co/infly/OpenCoder-1.5B-Instruct/resolve/d1d1fec467bb8cb9cb1b9bd8b5267fabac284df9/LICENSE?download=true"
-
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --output mirror/Qwen-Apache-2.0-LICENSE.txt \
-            "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct/resolve/d1d892d2c32f1b51e8615fc30dd0ff83e26d3711/LICENSE?download=true"
-
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            --output mirror/K2-Horizon-Apache-2.0-LICENSE.txt \
-            "https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/resolve/8055ef2dc1d1577663e03b64f0aaa06ac036d8ef/LICENSE?download=true"
+            --output mirror/Apache-2.0-LICENSE.txt \
+            "https://www.apache.org/licenses/LICENSE-2.0.txt"
 
           for model in mirror/*.gguf; do
             magic="$(head -c 4 "$model")"
@@ -78,36 +58,28 @@ jobs:
             fi
           done
 
-          size_1_2b="$(stat -c '%s' mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf)"
           size_350m="$(stat -c '%s' mirror/LFM2.5-350M-QAD-Q4_0.gguf)"
-          size_qwen="$(stat -c '%s' mirror/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf)"
-          size_k2="$(stat -c '%s' mirror/K2-Horizon-1B-Q4_K_M.gguf)"
           size_minicpm="$(stat -c '%s' mirror/MiniCPM5-1B-Q4_K_M.gguf)"
-          size_opencoder="$(stat -c '%s' mirror/OpenCoder-1.5B-Instruct.Q4_K_M.gguf)"
-          if [[ "$size_1_2b" -lt 650000000 || "$size_350m" -lt 180000000 || "$size_qwen" -lt 450000000 || "$size_k2" -lt 620000000 || "$size_minicpm" -lt 640000000 || "$size_opencoder" -lt 1300000000 ]]; then
+          size_thinking="$(stat -c '%s' mirror/LFM2.5-1.2B-Thinking-Q4_K_M.gguf)"
+          if [[ "$size_350m" -lt 180000000 || "$size_minicpm" -lt 640000000 || "$size_thinking" -lt 650000000 ]]; then
             echo "::error::A model download is unexpectedly small; refusing to publish incomplete files."
             exit 1
           fi
 
-          grep -qi "license" mirror/OpenCoder-INF-License.txt
-          grep -q "Apache License" mirror/Qwen-Apache-2.0-LICENSE.txt
-          grep -q "Apache License" mirror/K2-Horizon-Apache-2.0-LICENSE.txt
-          grep -q "Version 2.0" mirror/K2-Horizon-Apache-2.0-LICENSE.txt
+          grep -q "LFM Open License v1.0" mirror/LFM-Open-License-v1.0.txt
+          grep -q "Apache License" mirror/Apache-2.0-LICENSE.txt
+          grep -q "Version 2.0" mirror/Apache-2.0-LICENSE.txt
 
           cat > mirror/SHA256SUMS.txt <<'EOF'
           3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d  LFM2.5-350M-QAD-Q4_0.gguf
-          1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
-          b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5  LFM2.5-1.2B-Instruct-Q4_K_M.gguf
-          78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2  K2-Horizon-1B-Q4_K_M.gguf
           81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa  MiniCPM5-1B-Q4_K_M.gguf
-          c098347b4fdea9ff319fc54eacd57c271951737b4452f6d1b39f9818505c22ef  OpenCoder-1.5B-Instruct.Q4_K_M.gguf
+          4a1e1824f71091f368137b6966094461019f6af3a5aadd96033bee59fc9eaeea  LFM2.5-1.2B-Thinking-Q4_K_M.gguf
           EOF
 
           (
             cd mirror
             sha256sum --check --strict SHA256SUMS.txt
-            sha256sum K2-Horizon-Apache-2.0-LICENSE.txt >> SHA256SUMS.txt
-            sha256sum LFM-Open-License-v1.0.txt OpenCoder-INF-License.txt Qwen-Apache-2.0-LICENSE.txt >> SHA256SUMS.txt
+            sha256sum LFM-Open-License-v1.0.txt Apache-2.0-LICENSE.txt >> SHA256SUMS.txt
           )
 
           cat > mirror/README.txt <<'EOF'
@@ -120,22 +92,16 @@ jobs:
           Models (smallest to largest):
           - LFM2.5-350M-QAD-Q4_0.gguf — about 219 MB
             Source: https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF
-          - qwen2.5-coder-0.5b-instruct-q4_k_m.gguf — about 491 MB
-            Source: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF
-          - K2-Horizon-1B-Q4_K_M.gguf — about 666 MB (K2-Horizon-0.9B)
-            Source: https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF
           - MiniCPM5-1B-Q4_K_M.gguf — about 688 MB
             Source: https://huggingface.co/openbmb/MiniCPM5-1B-GGUF
-          - LFM2.5-1.2B-Instruct-Q4_K_M.gguf — about 731 MB
-            Source: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF
-          - OpenCoder-1.5B-Instruct.Q4_K_M.gguf — about 1.42 GB
-            Source: https://huggingface.co/mradermacher/OpenCoder-1.5B-Instruct-GGUF
+          - LFM2.5-1.2B-Thinking-Q4_K_M.gguf — about 731 MB
+            Source: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF
+
+          Gemma 4 12B IT Q4_0 (about 7.22 GB) is available from Hugging Face only.
 
           Model licenses:
           - Liquid AI models: LFM Open License v1.0
-          - OpenCoder: custom Infly INF license (copy included; retain when redistributing)
-          - Qwen2.5-Coder: Apache License 2.0
-          - K2-Horizon and MiniCPM5: Apache License 2.0 (copy included)
+          - MiniCPM5-1B and Gemma 4 12B: Apache License 2.0
 
           License copies and SHA-256 checksums are included in this release.
           Review the applicable license before using or redistributing a model.
@@ -158,17 +124,31 @@ jobs:
           fi
 
           release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.id')"
+
+          obsolete_assets=(
+            qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+            K2-Horizon-1B-Q4_K_M.gguf
+            LFM2.5-1.2B-Instruct-Q4_K_M.gguf
+            OpenCoder-1.5B-Instruct.Q4_K_M.gguf
+            OpenCoder-INF-License.txt
+            Qwen-Apache-2.0-LICENSE.txt
+            K2-Horizon-Apache-2.0-LICENSE.txt
+          )
+          for asset_name in "${obsolete_assets[@]}"; do
+            asset_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" \
+              --jq ".[] | select(.name == \"$asset_name\") | .id" | head -n 1 || true)"
+            if [[ -n "$asset_id" ]]; then
+              echo "Removing retired model mirror asset $asset_name"
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id"
+            fi
+          done
+
           assets=(
             mirror/LFM2.5-350M-QAD-Q4_0.gguf
-            mirror/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
-            mirror/K2-Horizon-1B-Q4_K_M.gguf
             mirror/MiniCPM5-1B-Q4_K_M.gguf
-            mirror/LFM2.5-1.2B-Instruct-Q4_K_M.gguf
-            mirror/OpenCoder-1.5B-Instruct.Q4_K_M.gguf
+            mirror/LFM2.5-1.2B-Thinking-Q4_K_M.gguf
             mirror/LFM-Open-License-v1.0.txt
-            mirror/OpenCoder-INF-License.txt
-            mirror/Qwen-Apache-2.0-LICENSE.txt
-            mirror/K2-Horizon-Apache-2.0-LICENSE.txt
+            mirror/Apache-2.0-LICENSE.txt
             mirror/SHA256SUMS.txt
             mirror/README.txt
           )

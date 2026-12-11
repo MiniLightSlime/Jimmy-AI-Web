@@ -61,21 +61,22 @@ const thirtyTwo = buildPerformanceConfig({ profile: "performance", cores: 16, me
 assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [65536, 512, 256, 16]);
 
 // Model file size must not impose a separate runtime cap.
-const largeOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256, modelSizeBytes: 1420000000 });
-const ordinaryOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256 });
+const largeOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256, modelSizeBytes: 7220000000 });
+const ordinaryOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256 });
 assert.deepEqual(largeOnFourGB.config, ordinaryOnFourGB.config);
-const largeOnEightGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256, modelSizeBytes: 1420000000 });
-assert.deepEqual(largeOnEightGB.config, { ...eight.config, n_ctx: 4096 });
-assert.equal(getModelMemoryWarning(1420000000, 32), null);
-assert.ok(getModelMemoryWarning(1420000000, 4)?.includes("approximate 4 GB"));
+const largeOnEightGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256, modelSizeBytes: 7220000000 });
+assert.deepEqual(largeOnEightGB.config, { ...eight.config, n_ctx: 8192 });
+assert.equal(getModelMemoryWarning(7220000000, 32), null);
+assert.ok(getModelMemoryWarning(7220000000, 16)?.includes("approximate 16 GB"));
+assert.ok(getModelMemoryWarning(7220000000, 4)?.includes("approximate 4 GB"));
 assert.equal(getModelMemoryWarning(350000000, 4), null);
-assert.ok(getModelMemoryWarning(1420000000, null)?.includes("does not provide a RAM estimate"));
+assert.ok(getModelMemoryWarning(7220000000, null)?.includes("does not provide a RAM estimate"));
 
-const bytes = makeGguf([["general.name", 8, "OpenCoder-1.5B-Instruct"], ["general.architecture", 8, "llama"], ["llama.context_length", 4, 4096]]);
+const bytes = makeGguf([["general.name", 8, "gemma-4-12B-it"], ["general.architecture", 8, "gemma4"], ["gemma4.context_length", 4, 262144]]);
 const meta = await inspectGgufMetadata(asFile(bytes));
-assert.match(meta.identity, /OpenCoder/i);
-assert.equal(meta.architecture, "llama");
-assert.equal(meta.contextLength, 4096);
+assert.match(meta.identity, /gemma-4-12B-it/i);
+assert.equal(meta.architecture, "gemma4");
+assert.equal(meta.contextLength, 262144);
 assert.equal(meta.truncated, false);
 assert.equal((await inspectGgufMetadata(asFile(bytes.slice(0, 30)))).truncated, true);
 

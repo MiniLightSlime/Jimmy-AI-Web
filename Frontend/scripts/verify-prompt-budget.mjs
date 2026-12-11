@@ -6,13 +6,13 @@ import { systemPrompt } from "../src/prompts.js";
 
 const tokenizeWords = async text => text.trim().split(/\s+/).filter(Boolean);
 const profiles = [
-  { name: "2 GB LFM uses all context remaining after the template reserve", memory: 2, native: 32768, expectedContext: 2048, expectedHeadroom: 1664 },
-  { name: "2 GB K2 uses all context remaining after the template reserve", memory: 2, native: 131072, expectedContext: 2048, expectedHeadroom: 1664 },
-  { name: "4 GB LFM uses all context remaining after the template reserve", memory: 4, native: 32768, expectedContext: 3072, expectedHeadroom: 2688 },
-  { name: "8 GB Qwen uses all context remaining after the template reserve", memory: 8, native: 32768, expectedContext: 8192, expectedHeadroom: 7808 },
-  { name: "8 GB K2 uses all context remaining after the template reserve", memory: 8, native: 131072, expectedContext: 8192, expectedHeadroom: 7808 },
+  { name: "2 GB LFM2.5-350M uses all context remaining after the template reserve", memory: 2, native: 32768, expectedContext: 2048, expectedHeadroom: 1664 },
+  { name: "4 GB MiniCPM5 uses all context remaining after the template reserve", memory: 4, native: 131072, expectedContext: 3072, expectedHeadroom: 2688 },
+  { name: "8 GB LFM2.5 Thinking uses all context remaining after the template reserve", memory: 8, native: 32768, expectedContext: 8192, expectedHeadroom: 7808 },
   { name: "8 GB MiniCPM5 uses all context remaining after the template reserve", memory: 8, native: 131072, expectedContext: 8192, expectedHeadroom: 7808 },
-  { name: "OpenCoder uses all context remaining after the template reserve", memory: 8, native: 4096, expectedContext: 4096, expectedHeadroom: 3712 }
+  { name: "16 GB Gemma 4 uses all context remaining after the template reserve", memory: 16, native: 262144, expectedContext: 32768, expectedHeadroom: 32384 },
+  { name: "32 GB Gemma 4 uses all context remaining after the template reserve", memory: 32, native: 262144, expectedContext: 65536, expectedHeadroom: 65152 },
+  { name: "32 GB Gemma 4 extended context uses all context remaining after the template reserve", memory: 32, native: 262144, extendedContext: true, expectedContext: 131072, expectedHeadroom: 130688 }
 ];
 
 for (const profile of profiles) {
@@ -21,7 +21,8 @@ for (const profile of profiles) {
     cores: 8,
     memory: profile.memory,
     multithreadingAvailable: true,
-    modelContextLength: profile.native
+    modelContextLength: profile.native,
+    extendedContext: profile.extendedContext === true
   });
   assert.equal(runtime.config.n_ctx, profile.expectedContext, profile.name + " context");
   const safeResponse = getPromptSafeResponseLimit(runtime.config.n_ctx, runtime.config.n_ctx, {

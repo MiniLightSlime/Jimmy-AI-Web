@@ -90,27 +90,35 @@ assert(runtime.includes("requestAdapter") &&
 assert(html.includes('for="gpu-acceleration"') &&
   html.includes("Use GPU (WebGPU)") && html.includes("Optional. Restart to apply."),
   "The GPU setting must explain that WebGPU may underperform CPU and is disabled by default.");
-const expectedModelOptions = [
-  "LFM2.5-350M QAD · 219 MB",
-  "Qwen2.5-Coder-0.5B · 491 MB",
-  "K2-Horizon-0.9B · 666 MB",
-  "MiniCPM5-1B · 688 MB",
-  "LFM2.5-1.2B · 731 MB",
-  "OpenCoder-1.5B · 1.42 GB"
-];
-for (const id of ["huggingface-model-download", "github-model-download"]) {
+const expectedModelOptions = new Map([
+  ["huggingface-model-download", [
+    "LFM2.5-350M QAD · 219 MB",
+    "MiniCPM5-1B · 688 MB",
+    "LFM2.5-1.2B Thinking · 731 MB",
+    "Gemma 4 12B IT · 7.22 GB · PC recommended"
+  ]],
+  ["github-model-download", [
+    "LFM2.5-350M QAD · 219 MB",
+    "MiniCPM5-1B · 688 MB",
+    "LFM2.5-1.2B Thinking · 731 MB"
+  ]]
+]);
+for (const [id, expected] of expectedModelOptions) {
   const start = html.indexOf(`<select class="model-download-select" id="${id}"`);
   const end = html.indexOf("</select>", start);
   const menu = html.slice(start, end);
-  const positions = expectedModelOptions.map(option => menu.indexOf(option));
+  const positions = expected.map(option => menu.indexOf(option));
   assert(start >= 0 && end > start && positions.every((position, index) =>
     position >= 0 && (index === 0 || position > positions[index - 1])),
-  id + " must list all six models from smallest to largest.");
+  id + " must list its supported models in ascending file-size order.");
 }
 assert(html.includes("data-model-download-source") &&
-  html.includes("OpenCoder-1.5B-Instruct.Q4_K_M.gguf") &&
-  html.includes("qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"),
-  "Hugging Face and GitHub model download menus are incomplete.");
+  html.includes("LFM2.5-1.2B-Thinking-Q4_K_M.gguf") &&
+  html.includes("gemma-4-12B-it-Q4_0.gguf") &&
+  !html.includes("OpenCoder-1.5B-Instruct") &&
+  !html.includes("qwen2.5-coder-0.5b-instruct") &&
+  !html.includes("K2-Horizon-1B-Q4_K_M.gguf"),
+  "The model menus must contain only the four selected models, with Gemma 4 Hugging Face only.");
 assert(runtime.includes("The active context is too small") &&
   runtime.includes("Model settings and reply length are automatic.") &&
   runtime.includes("Your message and Jimmy\u0027s instructions need approximately"),
@@ -128,7 +136,7 @@ assert(styles.includes(".code-block") && styles.includes("radial-gradient") && s
   "Code-block styling and the expanded crystal gradient are missing.");
 assert(runtime.includes("Context: ") &&
   runtime.includes("GGUF metadata") &&
-  runtime.includes("OpenCoder GGUF metadata / model guidance"),
+  runtime.includes("Gemma 4 GGUF metadata / model guidance"),
   "Model-native context and the separate device-memory runtime limit must be explained in the browser app.");
 assert(html.includes('aria-label="Jimmy color theme"') &&
   ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
@@ -140,18 +148,15 @@ assert(projectLicense.includes("GNU GENERAL PUBLIC LICENSE") && projectLicense.i
   "Jimmy's GPLv3 project license is missing from the PWA package.");
 const modelLicense = await readFile(path.join(dist, "licenses/LFM-OPEN-LICENSE.txt"), "utf8");
 assert(modelLicense.includes("LFM Open License v1.0"), "The LFM model license is missing.");
-const openCoderLicense = await readFile(path.join(dist, "licenses/OpenCoder-INF-License.txt"), "utf8");
-assert(openCoderLicense.length > 1000 && /license/i.test(openCoderLicense),
-  "The separate OpenCoder INF license is missing.");
-const qwenLicense = await readFile(path.join(dist, "licenses/Qwen-Apache-2.0-LICENSE.txt"), "utf8");
-assert(qwenLicense.includes("Apache License") && qwenLicense.includes("Version 2.0"),
-  "The separate Qwen Apache 2.0 license is missing.");
+const apacheLicense = await readFile(path.join(dist, "licenses/Apache-2.0-LICENSE.txt"), "utf8");
+assert(apacheLicense.includes("Apache License") && apacheLicense.includes("Version 2.0"),
+  "The Apache 2.0 model license is missing.");
 
 
 const root = await readdir(dist);
 assert(root.includes("index.html") && root.includes("sw.js"),
   "PWA deployment root is incomplete.");
-assert(!root.includes("models"), "PWA site must not bundle the 731 MB model file.");
+assert(!root.includes("models"), "PWA site must not bundle model weights.");
 
 const assets = [];
 async function walk(directory) {

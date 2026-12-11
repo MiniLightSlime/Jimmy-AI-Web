@@ -363,36 +363,31 @@ try {
 
   const sources = await page.evaluate(() => {
     const menus = [...document.querySelectorAll("[data-model-download-source]")];
-    const modelFiles = [
-      "LFM2.5-350M-QAD-Q4_0.gguf",
-      "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
-      "K2-Horizon-1B-Q4_K_M.gguf",
-      "MiniCPM5-1B-Q4_K_M.gguf",
-      "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
-      "OpenCoder-1.5B-Instruct.Q4_K_M.gguf"
-    ];
-    const hosts = name => menus
-      .map(menu => [...menu.options].find(option => option.value.includes(name))?.value || "")
-      .filter(Boolean)
-      .map(url => new URL(url).hostname);
+    const modelFiles = menus.map(menu => [...menu.options]
+      .filter(option => option.value)
+      .map(option => new URL(option.value).pathname.split("/").pop()));
     return {
       menuCount: menus.length,
-      modelHosts: modelFiles.map(hosts),
+      modelFiles,
       licenseLinks: [...document.querySelectorAll(".model-license")].map(link => link.href)
     };
   });
-  const bothSources = values => values.length === 2 && values.includes("huggingface.co") && values.includes("github.com");
-  const licenseNames = [
-    "LFM-Open-License-v1.0.txt",
-    "OpenCoder-INF-License.txt",
-    "Qwen-Apache-2.0-LICENSE.txt",
-    "K2-Horizon-Apache-2.0-LICENSE.txt",
-    "SHA256SUMS.txt"
+  const expectedHuggingFace = [
+    "LFM2.5-350M-QAD-Q4_0.gguf",
+    "MiniCPM5-1B-Q4_K_M.gguf",
+    "LFM2.5-1.2B-Thinking-Q4_K_M.gguf",
+    "gemma-4-12B-it-Q4_0.gguf"
   ];
-  assert(sources.menuCount === 2 && sources.modelHosts.every(bothSources) &&
+  const expectedGitHub = [
+    "LFM2.5-350M-QAD-Q4_0.gguf",
+    "MiniCPM5-1B-Q4_K_M.gguf",
+    "LFM2.5-1.2B-Thinking-Q4_K_M.gguf"
+  ];
+  const licenseNames = ["LFM-Open-License-v1.0.txt", "Apache-2.0-LICENSE.txt", "SHA256SUMS.txt"];
+  assert(sources.menuCount === 2 &&
+    JSON.stringify(sources.modelFiles) === JSON.stringify([expectedHuggingFace, expectedGitHub]) &&
     licenseNames.every(name => sources.licenseLinks.some(url => url.includes(name))),
-    "Both source dropdowns must contain all six model mirrors and all model license/checksum links.");
-
+    "Hugging Face must list all four models; GitHub must list only the three smaller mirrored models and current license/checksum links.");
   const themes = [
     { value: "quartz", name: "quartz", accent: "#aebbd0" },
     { value: "amethyst", name: "amethyst", accent: "#a987e8" },
@@ -501,7 +496,7 @@ try {
     "The diagnostics opt-in preference was not saved in the browser.");
 
   await page.locator("#model-picker").setInputFiles({
-    name: "K2-Horizon-1B-Q4_K_M.gguf",
+    name: "gemma-4-12B-it-Q4_0.gguf",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("GGUF")
   });

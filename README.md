@@ -11,13 +11,11 @@ Jimmy runs locally in a supported browser. Model weights are separate downloads;
 Available models, smallest to largest:
 
 - LFM2.5-350M QAD Q4_0 — about 219 MB
-- Qwen2.5-Coder-0.5B-Instruct Q4_K_M — about 491 MB
-- K2-Horizon-0.9B Q4_K_M — about 666 MB
 - MiniCPM5-1B Q4_K_M — about 688 MB
-- LFM2.5-1.2B-Instruct Q4_K_M — about 731 MB
-- OpenCoder-1.5B-Instruct Q4_K_M — about 1.42 GB
+- LFM2.5-1.2B-Thinking Q4_K_M — about 731 MB
+- Gemma 4 12B IT Q4_0 — about 7.22 GB (PC recommended; Hugging Face only)
 
-Hugging Face is the upstream source; GitHub Release assets are secondary mirrors. See Model/README.md for model revisions, checksums, and license information.
+Hugging Face is the upstream source. GitHub Release assets mirror the three smaller models; Gemma 4 12B is downloaded from Hugging Face only. See Model/README.md for pinned revisions, checksums, and license information.
 
 Gemstone themes are Quartz, Amethyst, Sapphire, Topaz, Emerald, and Ruby; they control appearance only and default to Amethyst. Each supported model automatically receives its own sampling preset, native context, and supported reasoning configuration. Reply length is calculated for every prompt from the remaining runtime context after prompt tokenization and a safety reserve; there is no fixed output-token cap. Device-memory limits can reduce the effective context and reply length. An opt-in experimental extended-context setting raises the context ceiling only on eligible devices.\n\nJimmy has separate Chat and Coding tabs with independent conversation histories. Coding uses a dedicated code-focused prompt, a separate creativity setting, optional continuation when the runtime reports an output-length stop or token counts show the response used its allowance, and an optional model-based review/repair pass. The review pass does not execute or test generated code. Opt-in local diagnostics can show prompt/output token counts, available reply allowance, context size, stop reason, and reasoning-token counts when the runtime reports them; diagnostic values stay in the page and are not sent automatically.
 
@@ -27,7 +25,7 @@ Jimmy applies context, batch, microbatch, and worker limits in all resource prof
 
 All models use an 8-bit Q8_0 key/value (KV) cache with Flash Attention enabled. Compared with the default F16 cache, Q8_0 uses approximately half the KV-cache memory, with a small precision trade-off. This is an in-memory optimization, not disk-backed inference: model weights, the WebAssembly runtime, prompt buffers, and other allocations still occupy RAM. The existing context and batch ceilings are unchanged.
 
-OpenCoder's native 4,096-token context is read from GGUF metadata when available. Its sampling settings are model-specific and independent of the selected gemstone appearance theme; reply length is automatically calculated from the available context, and the filename is only a fallback if metadata is unavailable.
+Gemma 4 12B's native 256K-token context is read from GGUF metadata when available. Jimmy applies the device-safe runtime context ceiling separately; its thinking mode and sampling settings are model-specific and independent of the selected gemstone appearance theme.
 
 WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimmy shuts down that attempt and retries in CPU-only mode. Multi-threaded WebAssembly requires cross-origin isolation and SharedArrayBuffer; the service worker supplies isolation headers for controlled navigation responses on GitHub Pages.
 
@@ -58,7 +56,7 @@ Run `npm test` from `Frontend` for the local prompt, model-preset, runtime-safet
 
 For a PWA build, install ImageMagick, then run `npm run generate:icons`, `npm run build`, `node scripts/create-pwa-site.mjs`, and `node scripts/verify-pwa-site.mjs` from `Frontend`. For the standalone package, run `npm run build`, `node scripts/make-standalone.mjs`, and `npm run verify:standalone`. Run the package workflows from a fresh build when producing each package.
 
-The runtime-safety tests cover memory ceilings, large-model warnings, GGUF metadata detection, stream cancellation, partial-response retention, and stream batching. Browser workflows verify the PWA and standalone packages. Real-model inference checks are available as a manual GitHub Actions workflow for all six models; they check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets the basic requirements. Code-quality shortfalls are reported as warnings because model capability varies; these smoke tests do not replace human review.
+The runtime-safety tests cover memory ceilings, large-model warnings, GGUF metadata detection, stream cancellation, partial-response retention, and stream batching. Browser workflows verify the PWA and standalone packages. Real-model inference checks are available as a manual GitHub Actions workflow for all four models; they check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets the basic requirements. Code-quality shortfalls are reported as warnings because model capability varies; these smoke tests do not replace human review.
 
 ## Build and publishing
 

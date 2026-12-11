@@ -10,11 +10,9 @@ on:
         default: "350m"
         options:
           - "350m"
-          - "qwen-0.5b"
-          - "k2-horizon-0.9b"
           - "minicpm5-1b"
-          - "1.2b"
-          - "opencoder-1.5b"
+          - "lfm-thinking-1.2b"
+          - "gemma4-12b"
           - "all"
 
 permissions:
@@ -55,25 +53,17 @@ jobs:
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/LFM2.5-350M-QAD-Q4_0.gguf "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true"
             echo "3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d  models/LFM2.5-350M-QAD-Q4_0.gguf" >> models/SHA256SUMS.txt
           fi
-          if [[ "$MODEL_SET" == "qwen-0.5b" || "$MODEL_SET" == "all" ]]; then
-            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/bf1da6ca8f02b444067db175f02a14e74f49c5c0/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf?download=true"
-            echo "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf" >> models/SHA256SUMS.txt
-          fi
-          if [[ "$MODEL_SET" == "k2-horizon-0.9b" || "$MODEL_SET" == "all" ]]; then
-            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/K2-Horizon-1B-Q4_K_M.gguf "https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/resolve/8055ef2dc1d1577663e03b64f0aaa06ac036d8ef/K2-Horizon-1B-Q4_K_M.gguf?download=true"
-            echo "78bff592aeba235c767c93a0bda5870d5a4a8dca21c2a2d502930dd3078c79f2  models/K2-Horizon-1B-Q4_K_M.gguf" >> models/SHA256SUMS.txt
-          fi
           if [[ "$MODEL_SET" == "minicpm5-1b" || "$MODEL_SET" == "all" ]]; then
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/MiniCPM5-1B-Q4_K_M.gguf "https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true"
             echo "81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa  models/MiniCPM5-1B-Q4_K_M.gguf" >> models/SHA256SUMS.txt
           fi
-          if [[ "$MODEL_SET" == "1.2b" || "$MODEL_SET" == "all" ]]; then
-            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf?download=true"
-            echo "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5  models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf" >> models/SHA256SUMS.txt
+          if [[ "$MODEL_SET" == "lfm-thinking-1.2b" || "$MODEL_SET" == "all" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/LFM2.5-1.2B-Thinking-Q4_K_M.gguf "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true"
+            echo "4a1e1824f71091f368137b6966094461019f6af3a5aadd96033bee59fc9eaeea  models/LFM2.5-1.2B-Thinking-Q4_K_M.gguf" >> models/SHA256SUMS.txt
           fi
-          if [[ "$MODEL_SET" == "opencoder-1.5b" || "$MODEL_SET" == "all" ]]; then
-            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf "https://huggingface.co/mradermacher/OpenCoder-1.5B-Instruct-GGUF/resolve/2cf0715e00e81df32ee6c7ed57736e579f7c1f70/OpenCoder-1.5B-Instruct.Q4_K_M.gguf?download=true"
-            echo "c098347b4fdea9ff319fc54eacd57c271951737b4452f6d1b39f9818505c22ef  models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" >> models/SHA256SUMS.txt
+          if [[ "$MODEL_SET" == "gemma4-12b" || "$MODEL_SET" == "all" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/gemma-4-12B-it-Q4_0.gguf "https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true"
+            echo "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70  models/gemma-4-12B-it-Q4_0.gguf" >> models/SHA256SUMS.txt
           fi
           sha256sum --check --strict models/SHA256SUMS.txt
       - name: Verify prompt-budget safety
@@ -100,13 +90,11 @@ jobs:
               JIMMY_DEVICE_MEMORY=4 JIMMY_HARDWARE_THREADS=2 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
               JIMMY_DEVICE_MEMORY=2 JIMMY_HARDWARE_THREADS=1 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
               ;;
-            qwen-0.5b) JIMMY_MODEL_PATHS="models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf" node scripts/verify-real-model-browser.mjs ;;
-            k2-horizon-0.9b) JIMMY_MODEL_PATHS="models/K2-Horizon-1B-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
             minicpm5-1b) JIMMY_MODEL_PATHS="models/MiniCPM5-1B-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
-            1.2b) JIMMY_MODEL_PATHS="models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
-            opencoder-1.5b) JIMMY_MODEL_PATHS="models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
+            lfm-thinking-1.2b) JIMMY_MODEL_PATHS="models/LFM2.5-1.2B-Thinking-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
+            gemma4-12b) JIMMY_DEVICE_MEMORY=16 JIMMY_HARDWARE_THREADS=8 JIMMY_MODEL_PATHS="models/gemma-4-12B-it-Q4_0.gguf" node scripts/verify-real-model-browser.mjs ;;
             all)
-              JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf:models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf:models/K2-Horizon-1B-Q4_K_M.gguf:models/MiniCPM5-1B-Q4_K_M.gguf:models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf:models/OpenCoder-1.5B-Instruct.Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs
+              JIMMY_DEVICE_MEMORY=16 JIMMY_HARDWARE_THREADS=8 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf:models/MiniCPM5-1B-Q4_K_M.gguf:models/LFM2.5-1.2B-Thinking-Q4_K_M.gguf:models/gemma-4-12B-it-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
               JIMMY_DEVICE_MEMORY=4 JIMMY_HARDWARE_THREADS=2 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
               JIMMY_DEVICE_MEMORY=2 JIMMY_HARDWARE_THREADS=1 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
               ;;
