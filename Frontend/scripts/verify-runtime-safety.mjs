@@ -46,7 +46,11 @@ assert.deepEqual(
 );
 
 const unknown = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch], [2048, 64]);
+assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch, unknown.config.n_threads], [2048, 64, 2]);
+const unknownPerformance = buildPerformanceConfig({ profile: "performance", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
+assert.equal(unknownPerformance.config.n_threads, 2);
+const unknownWithoutIsolation = buildPerformanceConfig({ profile: "performance", cores: 8, memory: null, multithreadingAvailable: false, modelContextLength: 131072 });
+assert.equal(unknownWithoutIsolation.config.n_threads, 1);
 const unknownExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072, extendedContext: true });
 assert.equal(unknownExtended.config.n_ctx, 2048);
 assert.equal(unknownExtended.memoryLimits.extendedContextApplied, false);
