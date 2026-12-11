@@ -134,10 +134,11 @@ assert(styles.includes(".app-info") && styles.includes(".info-link-list"),
   "The sidebar information section styling is missing.");
 assert(styles.includes(".code-block") && styles.includes("radial-gradient") && styles.includes("115% 105%"),
   "Code-block styling and the expanded crystal gradient are missing.");
-assert(runtime.includes("Context: ") &&
+assert(runtime.includes("Native context:") &&
+  runtime.includes("Jimmy runtime context:") &&
   runtime.includes("GGUF metadata") &&
   runtime.includes("Gemma 4 GGUF metadata / model guidance"),
-  "Model-native context and the separate device-memory runtime limit must be explained in the browser app.");
+  "Model-native context and the fixed runtime context must be explained in the browser app.");
 assert(html.includes('aria-label="Jimmy color theme"') &&
   ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
   html.includes('value="amethyst" selected') &&
