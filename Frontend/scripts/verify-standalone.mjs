@@ -12,6 +12,8 @@ function assert(condition, message) {
 const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
 const appVersion = "v" + (process.env.JIMMY_APP_VERSION || packageInfo.version);
 const html = await readFile(htmlPath, "utf8");
+const runtimeConfigSource = await readFile(path.resolve("src/runtime-config.js"), "utf8");
+const mainSource = await readFile(path.resolve("src/main.js"), "utf8");
 assert(html.includes('http-equiv="Content-Security-Policy"'), "Standalone HTML must retain its Content Security Policy.");
 const standaloneModule = html.match(/<script type="module" nonce="([^"]+)">([\s\S]*?)<\/script>/);
 const standaloneNonce = standaloneModule?.[1];
@@ -88,8 +90,8 @@ assert(html.includes("restart required to apply"), "Runtime restart handling for
 assert(html.includes('<option value="conservative">Conservative</option>') &&
   html.includes('<option value="balanced">Balanced</option>') &&
   html.includes('<option value="performance">Performance</option>'), "Distinct CPU resource profiles are missing.");
-assert(html.includes("navigator.deviceMemory") && html.includes("maxContext") && html.includes("maxThreads"), "Memory-aware CPU resource limits are missing.");
-assert(html.includes("n_ubatch") && html.includes("maxMicrobatch"), "Profile-specific microbatch limits are missing.");
+assert(mainSource.includes("navigator.deviceMemory") && runtimeConfigSource.includes("maxContext") && runtimeConfigSource.includes("maxThreads"), "Memory-aware CPU resource limits are missing.");
+assert(runtimeConfigSource.includes("n_ubatch") && runtimeConfigSource.includes("maxMicrobatch"), "Profile-specific microbatch limits are missing.");
 assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
 assert(html.includes("crossOriginIsolated") && html.includes("This launch does not expose cross-origin isolation and SharedArrayBuffer"),
   "Browser threading capability detection is missing.");
@@ -124,7 +126,7 @@ assert(html.includes("document.createTextNode") &&
   html.includes(".code-block") &&
   html.includes("115% 105%"),
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
-assert(html.includes("contextLength") && html.includes("maxContext") &&
+assert(mainSource.includes("contextLength") && runtimeConfigSource.includes("maxContext") &&
   html.includes("OpenCoder GGUF metadata / model guidance"),
   "Model-native context and memory-limited runtime context must be represented in the standalone app.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
