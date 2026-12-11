@@ -32,7 +32,11 @@ WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimm
 ## Privacy
 
 - Model inference and conversation processing happen in the browser; there is no hosted inference API.
-- Jimmy can read only the GGUF file explicitly selected by the user. It does not scan the filesystem or execute shell commands.
+- Jimmy can read the GGUF model selected by the user and files explicitly attached to a Chat or Coding message. Supported attachments include text and code files, CSV/TSV, JSON, XML, RTF, PDF, DOCX, and XLSX.
+- Attached files are processed locally in the browser and are not uploaded. Extracted contents stay in page memory and are cleared when the page reloads.
+- Jimmy cannot scan folders or access unattached files. Edited files are created as downloadable copies; the originals are never overwritten.
+- There is no attachment-size cutoff. Large files display a warning, but browser memory and the model's context still limit how much can be processed in one request.
+- PDF attachments need selectable text; scanned/image-only PDFs cannot be read because OCR is not included. PDF and DOCX exports rebuild document text and may not preserve the original layout or rich formatting. XLSX edits replace the first worksheet while retaining the other sheets.
 - Conversation content is kept in page memory and clears when the page is reloaded or closed.
 - Diagnostics are opt-in, remain local to the page, and are not sent automatically. Copying diagnostics requires a confirmation prompt. An explicit allowlist limits diagnostic fields; arbitrary error messages, runtime logger text, conversation text, prompts, model contents, browser identity, and device identifiers are excluded.
 - Downloading a model contacts the selected provider, which receives ordinary request metadata needed to deliver the file (such as IP address, request time, and requested model). Jimmy does not send the provider conversations or the selected local model.
@@ -52,7 +56,7 @@ npm run dev
 
 `npm run prepare:runtime` copies the Wllama WebAssembly files into `Frontend/public` and downloads the third-party license notices. It requires an internet connection. Run it again after reinstalling dependencies or when updating Wllama.
 
-Run `npm test` from `Frontend` for the local prompt, model-preset, runtime-safety, prompt-budget, and real-inference-script syntax checks. This does not load real model weights or run the manual inference benchmark. `npm run build` also runs the prompt, runtime-safety, and prompt-budget checks automatically.
+Run `npm test` from `Frontend` for prompt, model-preset, runtime-safety, prompt-budget, sandbox, file-attachment, and real-inference-script checks. This does not load real model weights or run the manual inference benchmark. `npm run build` also runs the safety, sandbox, and file-attachment checks automatically.
 
 For a PWA build, install ImageMagick, then run `npm run generate:icons`, `npm run build`, `node scripts/create-pwa-site.mjs`, and `node scripts/verify-pwa-site.mjs` from `Frontend`. For the standalone package, run `npm run build`, `node scripts/make-standalone.mjs`, and `npm run verify:standalone`. Run the package workflows from a fresh build when producing each package.
 
