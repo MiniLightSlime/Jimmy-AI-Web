@@ -1598,7 +1598,7 @@ copyDiagnosticsButton.addEventListener("click", async () => {
     runtimeDiagnosticsLog.textContent || ""
   ].join("\n");
   const approved = window.confirm(
-    "You are about to copy local startup/load stages, model metadata check results, relative timing, token counts, response limits, stop reasons, and error categories. Raw errors and logger text are excluded. No browser capability details, CPU thread counts, device identifiers, conversations, prompts, generated code, or model contents are included. Review the text before sharing it. Continue?"
+    "You are about to copy local startup/load stages, model metadata check results, runtime mode, relative timing, output statistics, token counts, response limits, stop reasons, and error categories. Raw errors and logger text are excluded. No browser capability details, CPU thread counts, device identifiers, conversations, prompts, generated code, or model contents are included. Review the text before sharing it. Continue?"
   );
   if (!approved) return;
   try {
