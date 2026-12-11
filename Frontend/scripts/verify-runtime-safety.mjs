@@ -56,9 +56,9 @@ assert.equal(unknownExtended.config.n_ctx, 2048);
 assert.equal(unknownExtended.memoryLimits.extendedContextApplied, false);
 
 const sixteen = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 16, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([sixteen.config.n_ctx, sixteen.config.n_batch, sixteen.config.n_ubatch, sixteen.config.n_threads], [16384, 512, 256, 16]);
+assert.deepEqual([sixteen.config.n_ctx, sixteen.config.n_batch, sixteen.config.n_ubatch, sixteen.config.n_threads], [32768, 512, 256, 16]);
 const thirtyTwo = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 32, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [32768, 512, 256, 16]);
+assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [65536, 512, 256, 16]);
 
 // Model file size must not impose a separate runtime cap.
 const largeOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256, modelSizeBytes: 1420000000 });
