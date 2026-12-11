@@ -1219,16 +1219,16 @@ function looksLikeCode(text) {
 async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal) {
   const priorContext = conversationHistory
     .filter(message => message && (message.role === "user" || message.role === "assistant"))
-    .slice(-MAX_HISTORY_MESSAGES)
-    .map(message => message.role.toUpperCase() + ":\n" + message.content)
-    .join("\n\n");
+    .slice(-MAX_HISTORY_MESSAGES);
+  if (priorContext.at(-1)?.role === "user" && priorContext.at(-1).content === originalRequest) {
+    priorContext.pop();
+  }
   const reviewPrompt =
-    "Recent Coding conversation context (preserve existing requirements and decisions):\n" + priorContext +
-    "\n\nLatest user request:\n" + originalRequest +
+    "Latest user request:\n" + originalRequest +
     "\n\nGenerated response to review:\n" + generatedReply +
-    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the conversation context as requirements. Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
+    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements. Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
   return generateWithContinuations({
-    messages: [codingSystemPrompt, { role: "user", content: reviewPrompt }],
+    messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
     mode: "coding",
     signal: signal,
     onChunk: () => {},
