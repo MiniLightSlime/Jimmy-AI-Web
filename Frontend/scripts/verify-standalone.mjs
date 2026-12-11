@@ -85,7 +85,9 @@ assert(html.includes('id="gpu-acceleration" type="checkbox"') &&
 assert(html.includes("requestAdapter()"), "WebGPU adapter detection is missing from the standalone build.");
 assert(html.includes("n_gpu_layers"), "CPU-only mode must explicitly disable GPU layers in the runtime configuration.");
 assert(html.includes("restart required to apply"), "Runtime restart handling for GPU/context/batch changes is missing.");
-assert(html.includes("cpuShare") && html.includes("0.25") && html.includes("0.5"), "Distinct CPU resource profiles are missing.");
+assert(html.includes('<option value="conservative">Conservative</option>') &&
+  html.includes('<option value="balanced">Balanced</option>') &&
+  html.includes('<option value="performance">Performance</option>'), "Distinct CPU resource profiles are missing.");
 assert(html.includes("navigator.deviceMemory") && html.includes("maxContext") && html.includes("maxThreads"), "Memory-aware CPU resource limits are missing.");
 assert(html.includes("n_ubatch") && html.includes("maxMicrobatch"), "Profile-specific microbatch limits are missing.");
 assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
