@@ -79,12 +79,13 @@ assert(runtime.includes("penalty_repeat"),
   "Repeat penalty must use Wllama's penalty_repeat sampling option.");
 assert(runtime.includes("top_p"),
   "Model-specific Top-p sampling must be included in Wllama generation options.");
-assert(runtime.includes("performanceSettings.useGPU && navigator.gpu") &&
-  runtime.includes('"cpu-fallback"') &&
+assert(runtime.includes("requestAdapter") &&
+  runtime.includes("cpu-fallback") &&
   runtime.includes("Runtime mode:") &&
-  !runtime.includes('addDiagnostic("Environment"') &&
-  !runtime.includes('addDiagnostic("WebGPU adapter"'),
-  "GPU policy must avoid unused adapter requests, retain CPU fallback, and keep device capability details out of diagnostics.");
+  !runtime.includes("Startup environment") &&
+  !runtime.includes("Performance profile and runtime configuration") &&
+  !runtime.includes("WebGPU adapter:"),
+  "GPU policy must retain CPU fallback and backend reporting without exposing device capability details in diagnostics.");
 assert(html.includes('for="gpu-acceleration"') &&
   html.includes("Use GPU (WebGPU)") && html.includes("Optional. Restart to apply."),
   "The GPU setting must explain that WebGPU may underperform CPU and is disabled by default.");
