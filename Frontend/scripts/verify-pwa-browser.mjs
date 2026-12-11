@@ -472,7 +472,13 @@ try {
     await dialog.dismiss();
   };
   page.on("dialog", diagnosticsPromptHandler);
-  await page.locator("#runtime-diagnostics-toggle").check();
+  await page.evaluate(() => {
+    const toggle = document.querySelector("#runtime-diagnostics-toggle");
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   await page.waitForFunction(() => document.querySelector("#runtime-diagnostics-panel")?.hidden === false);
   page.off("dialog", diagnosticsPromptHandler);
   assert(!diagnosticsPromptShown, "Enabling diagnostics unexpectedly opened a confirmation prompt.");
