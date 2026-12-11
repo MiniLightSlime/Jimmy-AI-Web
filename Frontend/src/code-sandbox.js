@@ -19,7 +19,7 @@ function extractHtmlDocument(source) {
   return htmlPattern.test(text) ? text : null;
 }
 function buildSandboxDocument(html, nonce) {
-  const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\';\">";
+  const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'; navigate-to \'none\';\">";
   const bridge = [
     "<script>",
     "(() => {",
@@ -31,6 +31,11 @@ function buildSandboxDocument(html, nonce) {
     "    errors.push(message);",
     "    send(\"error\", { message, line: event.lineno || null });",
     "  });",
+    "  addEventListener(\"click\", event => {",
+    "    const link = event.target?.closest?.(\"a[href]\");",
+    "    if (link) event.preventDefault();",
+    "  }, true);",
+    "  addEventListener(\"submit\", event => event.preventDefault(), true);",
     "  addEventListener(\"unhandledrejection\", event => {",
     "    const message = String(event.reason?.stack || event.reason?.message || event.reason || \"Unhandled promise rejection\");",
     "    errors.push(message);",
@@ -41,13 +46,14 @@ function buildSandboxDocument(html, nonce) {
     "})();",
     "<" + "/script>"
   ].join("\n");
-  if (/<head\b[^>]*>/i.test(html)) {
-    return html.replace(/<head\b[^>]*>/i, match => match + csp + bridge);
+  const withoutRefresh = String(html).replace(/<meta\b(?=[^>]*\bhttp-equiv\s*=\s*["']?refresh["']?)[^>]*>/gi, "");
+  if (/<head\b[^>]*>/i.test(withoutRefresh)) {
+    return withoutRefresh.replace(/<head\b[^>]*>/i, match => match + csp + bridge);
   }
   const head = "<head>" + csp + bridge + "</head>";
-  if (/<html\b[^>]*>/i.test(html)) return html.replace(/<html\b[^>]*>/i, match => match + head);
-  const doctype = (html.match(/^\s*<!doctype[^>]*>/i) || [""])[0];
-  return doctype + "<html>" + head + html.slice(doctype.length) + "</html>";
+  if (/<html\b[^>]*>/i.test(withoutRefresh)) return withoutRefresh.replace(/<html\b[^>]*>/i, match => match + head);
+  const doctype = (withoutRefresh.match(/^\s*<!doctype[^>]*>/i) || [""])[0];
+  return doctype + "<html>" + head + withoutRefresh.slice(doctype.length) + "</html>";
 }
 export function extractRunnableHtml(source) {
   return extractHtmlDocument(String(source || ""));
@@ -91,6 +97,7 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
     const timer = setTimeout(() => finish({ status: "timeout", reason: "Execution exceeded the sandbox time limit." }), Math.max(1000, timeoutMs));
     addEventListener("message", onMessage);
     iframe.setAttribute("sandbox", "allow-scripts");
+    iframe.referrerPolicy = "no-referrer";
     iframe.setAttribute("aria-hidden", "true");
     iframe.tabIndex = -1;
     iframe.style.cssText = "position:fixed;width:1px;height:1px;left:-10000px;top:0;border:0";
