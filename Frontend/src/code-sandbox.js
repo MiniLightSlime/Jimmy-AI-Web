@@ -1,12 +1,23 @@
 const SANDBOX_TIMEOUT_MS = 5000;
 
 function extractHtmlDocument(source) {
-  const fenced = source.match(/```(?:html|htm)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1] : source;
-  if (!/<(?:!doctype\s+html|html\b)/i.test(candidate)) return null;
-  return candidate;
+  const text = String(source || "");
+  const htmlPattern = /<(?:!doctype\s+html|html\b)/i;
+  const fence = String.fromCharCode(96).repeat(3);
+  let cursor = 0;
+  while (true) {
+    const blockStart = text.indexOf(fence, cursor);
+    if (blockStart < 0) break;
+    const lineEnd = text.indexOf("\n", blockStart + fence.length);
+    if (lineEnd < 0) break;
+    const blockEnd = text.indexOf(fence, lineEnd + 1);
+    if (blockEnd < 0) break;
+    const block = text.slice(lineEnd + 1, blockEnd);
+    if (htmlPattern.test(block)) return block;
+    cursor = blockEnd + fence.length;
+  }
+  return htmlPattern.test(text) ? text : null;
 }
-
 function buildSandboxDocument(html, nonce) {
   const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\';\">";
   const bridge = [
