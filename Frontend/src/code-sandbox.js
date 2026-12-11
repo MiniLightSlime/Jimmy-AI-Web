@@ -8,35 +8,49 @@ function extractHtmlDocument(source) {
 }
 
 function buildSandboxDocument(html, nonce) {
-  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\';">';
-  const bridge = `<script>
-(() => {
-  const nonce = ${JSON.stringify(nonce)};
-  const errors = [];
-  const send = (type, detail = {}) => parent.postMessage({ channel: "jimmy-sandbox", nonce, type, ...detail }, "*");
-  addEventListener("error", event => {
-    errors.push(String(event.message || "Script error"));
-    send("error", { message: String(event.message || "Script error"), line: event.lineno || null });
-  });
-  addEventListener("unhandledrejection", event => {
-    const message = String(event.reason?.stack || event.reason?.message || event.reason || "Unhandled promise rejection");
-    errors.push(message);
-    send("error", { message });
-  });
-  addEventListener("load", () => setTimeout(() => send("complete", { errors }), 100));
-  send("ready");
-})();
-</script>`;
-  let document = html.replace(/<head\b[^>]*>/i, match => match + csp);
-  if (!/<head\b/i.test(document)) document = csp + document;
-  if (/<\/body>/i.test(document)) return document.replace(/<\/body>/i, bridge + "</body>");
-  return document + bridge;
+  const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\';\">";
+  const bridge = [
+    "<script>",
+    "(() => {",
+    "  const nonce = " + JSON.stringify(nonce) + ";",
+    "  const errors = [];",
+    "  const send = (type, detail = {}) => parent.postMessage({ channel: \"jimmy-sandbox\", nonce, type, ...detail }, \"*\");",
+    "  addEventListener(\"error\", event => {",
+    "    const message = String(event.message || \"Script error\");",
+    "    errors.push(message);",
+    "    send(\"error\", { message, line: event.lineno || null });",
+    "  });",
+    "  addEventListener(\"unhandledrejection\", event => {",
+    "    const message = String(event.reason?.stack || event.reason?.message || event.reason || \"Unhandled promise rejection\");",
+    "    errors.push(message);",
+    "    send(\"error\", { message });",
+    "  });",
+    "  addEventListener(\"load\", () => setTimeout(() => send(\"complete\", { errors }), 100));",
+    "  send(\"ready\");",
+    "})();",
+    "</script>"
+  ].join("\n");
+  if (/<head\\b[^>]*>/i.test(html)) {
+    return html.replace(/<head\\b[^>]*>/i, match => match + csp + bridge);
+  }
+  const head = "<head>" + csp + bridge + "</head>";
+  if (/<html\\b[^>]*>/i.test(html)) return html.replace(/<html\\b[^>]*>/i, match => match + head);
+  const doctype = (html.match(/^\\s*<!doctype[^>]*>/i) || [""])[0];
+  return doctype + "<html>" + head + html.slice(doctype.length) + "</html>";
 }
-
 export function extractRunnableHtml(source) {
   return extractHtmlDocument(String(source || ""));
 }
 
+export function findStaticCodeFindings(source) {
+  const code = String(source || "");
+  const findings = [];
+  if (/\\b(?:textContent|innerText)\\s*\\+=\\s*1\\b/.test(code) ||
+      /\\b(?:textContent|innerText)\\s*=\\s*[^;\\n]*\\b(?:textContent|innerText)\\b[^;\\n]*\\+\\s*1\\b/.test(code)) {
+    findings.push("Potential counter bug: adding 1 directly to textContent or innerText can concatenate text instead of incrementing a number. Update a numeric variable, then assign its value to the element.");
+  }
+  return findings;
+}
 export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
   const html = extractHtmlDocument(String(source || ""));
   if (!html) return Promise.resolve({ status: "skipped", reason: "No complete HTML document was found." });
@@ -45,7 +59,7 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
     const iframe = document.createElement("iframe");
     const nonce = crypto.randomUUID();
     let settled = false;
-    const errors = [];
+    const errors = findStaticCodeFindings(html).map(message => ({ message, line: null }));
     const finish = result => {
       if (settled) return;
       settled = true;
