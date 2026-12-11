@@ -204,12 +204,19 @@ function createSandboxFrame(title) {
 }
 
 function startSandboxFrame(frame, html, token) {
+  const shell = [
+    "<!doctype html><html lang=\"en\"><head><meta charset=\"UTF-8\">",
+    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'; prefetch-src 'none\">",
+    "</head><body><script>",
+    "window.addEventListener('message', event => { if (event.source !== parent || event.data?.type !== 'jimmy-sandbox-load' || typeof event.data.html !== 'string') return; document.open(); document.write(event.data.html); document.close(); });",
+    "</script></body></html>"
+  ].join("");
   frame.addEventListener("load", () => {
     try {
       frame.contentWindow.postMessage({ type: SANDBOX_LOAD_MESSAGE, token, html }, "*");
     } catch {}
   }, { once: true });
-  frame.src = new URL("./sandbox.html", document.baseURI).href;
+  frame.src = "data:text/html;charset=utf-8," + encodeURIComponent(shell);
 }
 
 export function inspectHtmlInSandbox(source, options = {}) {

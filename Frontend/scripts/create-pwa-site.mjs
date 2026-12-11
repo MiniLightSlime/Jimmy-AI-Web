@@ -23,7 +23,7 @@ const files = allFiles
   .sort();
 
 for (const required of ["index.html", "manifest.webmanifest", "jimmy-icon.svg", "jimmy-icon-192.png", "jimmy-icon-512.png",
-  "wllama/wasm/wllama.wasm", "wllama-compat/wasm/wllama.wasm", "sandbox.html"]) {
+  "wllama/wasm/wllama.wasm", "wllama-compat/wasm/wllama.wasm"]) {
   if (!files.includes(required)) throw new Error("PWA build is missing required file: " + required);
 }
 

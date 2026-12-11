@@ -314,7 +314,7 @@ try {
       sandbox: preview.getAttribute("sandbox"),
       allow: preview.getAttribute("allow"),
       title: preview.title,
-      sandboxShell: new URL(preview.src).pathname.endsWith("/sandbox.html")
+      dataSandbox: preview.src.startsWith("data:text/html;charset=utf-8,")
     };
     preview.remove();
     return { result, previewInfo };
@@ -331,7 +331,7 @@ try {
   assert(sandboxSafety.previewInfo.sandbox === "allow-scripts" &&
     sandboxSafety.previewInfo.allow.includes("camera 'none'") &&
     sandboxSafety.previewInfo.title === "Jimmy HTML preview" &&
-    sandboxSafety.previewInfo.sandboxShell,
+    sandboxSafety.previewInfo.dataSandbox,
     "HTML previews must use the restricted iframe sandbox and dedicated shell.");
   assert(!(await page.evaluate(() => window.crossOriginIsolated)),
     "The test server supplied isolation headers; first-visit isolation must come from the service worker.");
@@ -643,7 +643,14 @@ try {
     };
     window.addEventListener("message", listener);
     frame.addEventListener("load", () => frame.contentWindow.postMessage({ type: "jimmy-sandbox-load", token, html }, "*"), { once: true });
-    frame.src = new URL("./sandbox.html", location.href).href;
+    const shell = [
+      "<!doctype html><html><head><meta charset=\"UTF-8\">",
+      "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'; prefetch-src 'none\">",
+      "</head><body><script>",
+      "window.addEventListener('message', event => { if (event.source !== parent || event.data?.type !== 'jimmy-sandbox-load' || typeof event.data.html !== 'string') return; document.open(); document.write(event.data.html); document.close(); });",
+      "</script></body></html>"
+    ].join("");
+    frame.src = "data:text/html;charset=utf-8," + encodeURIComponent(shell);
     document.body.append(frame);
   }), offlineSandboxDocument);
   assert(offlineSandbox.probe?.text.includes("1") && offlineSandbox.errors.length === 0,

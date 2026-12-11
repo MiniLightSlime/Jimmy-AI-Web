@@ -61,7 +61,14 @@ try {
     };
     window.addEventListener("message", listener);
     frame.addEventListener("load", () => frame.contentWindow.postMessage({ type: "jimmy-sandbox-load", token, html }, "*"), { once: true });
-    frame.src = new URL("./sandbox.html", location.href).href;
+    const shell = [
+      "<!doctype html><html><head><meta charset=\"UTF-8\">",
+      "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'; prefetch-src 'none\">",
+      "</head><body><script>",
+      "window.addEventListener('message', event => { if (event.source !== parent || event.data?.type !== 'jimmy-sandbox-load' || typeof event.data.html !== 'string') return; document.open(); document.write(event.data.html); document.close(); });",
+      "</script></body></html>"
+    ].join("");
+    frame.src = "data:text/html;charset=utf-8," + encodeURIComponent(shell);
     document.body.append(frame);
   }), sandboxDocument);
   assert(sandboxResult.probe?.text.includes("1") &&

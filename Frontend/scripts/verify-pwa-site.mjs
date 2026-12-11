@@ -40,6 +40,7 @@ assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   html.includes("SHA-256 checksums") &&
   html.includes("Download a GGUF, then select it below."),
   "Model source guidance, licenses/checksums, and file-loading instructions must live in the sidebar information section.");
+assert(html.includes("frame-src 'self' file: data:"), "PWA must allow its offline data-URL execution sandbox.");
 assert(runtime.includes("JIMMY_WASM_DEFAULT") && runtime.includes("JIMMY_WASM_COMPAT"),
   "WebAssembly runtime URLs are not configured in the application bundle.");
 
@@ -61,7 +62,7 @@ assert(worker.includes("Cross-Origin-Opener-Policy") && worker.includes("Cross-O
 assert(worker.includes("cache.addAll") && worker.includes('request.mode === "navigate"'),
   "Service worker does not precache and serve the offline app shell.");
 assert(worker.includes("cache.put(request, response.clone())") && worker.includes("caches.match(request, { ignoreSearch: true })"),
-  "Service worker must cache and restore standalone HTML documents such as the execution sandbox while offline.");
+  "Service worker must cache and restore requested HTML navigation documents while offline.");
 assert(worker.includes("wllama/wasm/wllama.wasm") && worker.includes("wllama-compat/wasm/wllama.wasm"),
   "Service worker does not precache both WebAssembly runtimes.");
 assert(html.includes("model-picker"), "Local GGUF file selection is missing.");

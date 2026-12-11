@@ -12,7 +12,6 @@ function assert(condition, message) {
 const packageInfo = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
 const appVersion = "v" + (process.env.JIMMY_APP_VERSION || packageInfo.version);
 const html = await readFile(htmlPath, "utf8");
-const sandboxShell = await readFile(path.join(dist, "sandbox.html"), "utf8");
 const runtimeConfigSource = await readFile(path.resolve("src/runtime-config.js"), "utf8");
 const mainSource = await readFile(path.resolve("src/main.js"), "utf8");
 assert(html.includes('http-equiv="Content-Security-Policy"'), "Standalone HTML must retain its Content Security Policy.");
@@ -167,9 +166,9 @@ for (const required of [
 }
 
 const rootFiles = await readdir(dist);
-assert(sandboxShell.includes("connect-src 'none'") && sandboxShell.includes("jimmy-sandbox-load") && html.includes("frame-src 'self' file:"),
-  "The standalone package must include the isolated HTML execution sandbox.");
-assert(rootFiles.includes("index.html") && rootFiles.includes("sandbox.html") && rootFiles.includes("licenses"),
+assert(html.includes("frame-src 'self' file: data:"),
+  "The standalone app must allow its offline data-URL execution sandbox.");
+assert(rootFiles.includes("index.html") && rootFiles.includes("licenses"),
   "Standalone package is missing required top-level entries.");
 assert(!rootFiles.includes("models"), "Model weights must remain separate downloads.");
 console.log("Standalone package verification passed.");
