@@ -50,8 +50,8 @@ assert(html.includes("Startup and model-loading diagnostics") &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Jimmy startup") &&
-  html.includes("Startup environment") &&
-  html.includes("Startup runtime configuration") &&
+  !html.includes("Startup environment") &&
+  !html.includes("Startup runtime configuration") &&
   html.includes("jimmyRuntimeDiagnosticsEnabled"),
   "Startup, model-loading, and generation diagnostics must share one disclosed and persistent Settings control.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
