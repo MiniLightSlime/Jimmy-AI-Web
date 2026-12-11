@@ -1106,6 +1106,12 @@ function renderPendingAttachments(mode) {
     item.append(remove);
     ui.attachmentList.append(item);
   }
+  if (pendingAttachments[mode].length) {
+    const privacyNote = document.createElement("p");
+    privacyNote.className = "attachment-disclosure";
+    privacyNote.textContent = "Files stay on this device.";
+    ui.attachmentList.append(privacyNote);
+  }
   ui.attachmentList.hidden = pendingAttachments[mode].length === 0;
 }
 async function addFilesToWorkspace(mode, files) {
