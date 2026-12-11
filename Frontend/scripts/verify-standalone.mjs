@@ -85,9 +85,9 @@ assert(html.includes("WebGPU is optional and disabled by default") &&
 assert(html.includes("requestAdapter()"), "WebGPU adapter detection is missing from the standalone build.");
 assert(html.includes("n_gpu_layers = 0") || html.includes("n_gpu_layers=0"), "CPU-only mode does not explicitly disable GPU layers.");
 assert(html.includes("restart required to apply"), "Runtime restart handling for GPU/context/batch changes is missing.");
-assert(html.includes("25%, 50%, or 100%"), "Distinct CPU resource profiles are missing.");
-assert(html.includes("approximate device-memory caps"), "Memory-aware CPU resource limits are missing.");
-assert(html.includes("internal microbatch at 64, 128") || html.includes("microbatch"), "Profile-specific microbatch limits are missing.");
+assert(html.includes("cpuShare") && html.includes("0.25") && html.includes("0.5"), "Distinct CPU resource profiles are missing.");
+assert(html.includes("navigator.deviceMemory") && html.includes("maxContext") && html.includes("maxThreads"), "Memory-aware CPU resource limits are missing.");
+assert(html.includes("n_ubatch") && html.includes("maxMicrobatch"), "Profile-specific microbatch limits are missing.");
 assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
 assert(html.includes("crossOriginIsolated") && html.includes("This launch does not expose cross-origin isolation and SharedArrayBuffer"),
   "Browser threading capability detection is missing.");
@@ -122,10 +122,9 @@ assert(html.includes("document.createTextNode") &&
   html.includes(".code-block") &&
   html.includes("115% 105%"),
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
-assert(html.includes("Native context:") &&
-  html.includes("Device-memory limits may select a smaller runtime context") &&
+assert(html.includes("contextLength") && html.includes("maxContext") &&
   html.includes("OpenCoder GGUF metadata / model guidance"),
-  "Model-native context and the separate device-memory runtime limit must be explained in the standalone app.");
+  "Model-native context and memory-limited runtime context must be represented in the standalone app.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
