@@ -319,6 +319,7 @@ try {
     preview.remove();
     return { result, previewInfo };
   });
+  console.log("Sandbox runtime diagnostics:", JSON.stringify(sandboxSafety));
   assert(sandboxSafety.result.status === "executed" &&
     sandboxSafety.result.errors.length === 0 &&
     sandboxSafety.result.probe?.text.includes("1") &&
