@@ -103,7 +103,7 @@ assert.match(await rtfOutput.blob.text(), /Revised memo/);
 const rtfInput = new File(["{\\rtf1\\ansi R\\u233?sum\\u233? \\u937?}"], "unicode.rtf", { type: "application/rtf" });
 const rtfRead = await prepareFileAttachment(rtfInput);
 assert.match(rtfRead.content, /Résumé Ω/);
-const unicodeRtf = await createEditedFile(rtfAttachment, "Résumé Ω");
+const unicodeRtf = await createEditedFile(rtfAttachment, "Résumé Ω\nNext line");
 assert.match(await unicodeRtf.blob.text(), /\\u233\?/);
 assert.match(await unicodeRtf.blob.text(), /\\u937\?/);
 assert.match(await unicodeRtf.blob.text(), /\\par/);
