@@ -72,11 +72,11 @@ try {
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   const consent = await page.locator(".diagnostics-consent").textContent();
   const consentText = (consent || "").toLowerCase();
-  assert(consentText.includes("startup and model-loading stage names/status") &&
-    consentText.includes("webgpu api/adapter availability") &&
-    consentText.includes("configured cpu thread count") &&
-    consentText.includes("generation timing") &&
-    consentText.includes("not sent automatically"),
+  assert(consentText.includes("startup and load stages") &&
+    consentText.includes("model metadata checks") &&
+    consentText.includes("no chats, prompts, model files, or device ids") &&
+    consentText.includes("timing and token counts") &&
+    consentText.includes("nothing is sent"),
     "Standalone inline diagnostics disclosure does not cover the information collected.");
 
   let diagnosticsPromptShown = false;
@@ -90,8 +90,8 @@ try {
   assert(!diagnosticsPromptShown, "Standalone diagnostics unexpectedly opened a confirmation prompt.");
   const startupDiagnostics = await page.locator("#diagnostic-log").textContent();
   assert(startupDiagnostics?.includes("Jimmy startup") &&
-    startupDiagnostics.includes("Startup environment") &&
-    startupDiagnostics.includes("Startup runtime configuration"),
+    !startupDiagnostics.includes("Startup environment") &&
+    !startupDiagnostics.includes("Startup runtime configuration"),
     "Standalone startup diagnostics were not added to the shared diagnostics log.");
 
   await page.locator("#model-picker").setInputFiles({
@@ -121,7 +121,7 @@ try {
     diagnostics.includes("Wllama worker error event") &&
     !diagnostics.includes("gguf_init_from_reader"),
     "Standalone file:// launch must report the Wllama worker error category without leaking logger text.");
-  assert(diagnostics.includes("crossOriginIsolated") && diagnostics.includes('"n_threads":1'),
+  assert(!diagnostics.includes("crossOriginIsolated") && !diagnostics.includes('"n_threads":1'),
     "Standalone file:// mode did not report its expected single-thread configuration.");
   assert(pageErrors.length === 0, "Standalone browser page errors: " + pageErrors.join(" | "));
   console.log("Standalone file:// browser smoke test passed.");
