@@ -347,9 +347,7 @@ function updatePerformanceUI() {
   extendedContextToggle.disabled = runtimeSettingsBusy || !canUseExtendedContext;
   extendedContextNote.textContent = !canUseExtendedContext
     ? "Unavailable on low/unknown memory."
-    : selectedModel?.size >= 1_000_000_000
-      ? "Unavailable for this model."
-      : selected.memoryLimits.extendedContextApplied
+    : selected.memoryLimits.extendedContextApplied
       ? "Extended context on · up to " + selected.memoryLimits.maxContext.toLocaleString() + " tokens; watch for browser memory pressure."
       : "Off. Uses more memory.";
   updateReasoningControl();
@@ -1491,7 +1489,7 @@ gpuAcceleration.addEventListener("change", () => {
 });
 extendedContextToggle.addEventListener("change", () => {
   const next = extendedContextToggle.checked;
-  if (next && !window.confirm("Extended context increases memory use and may cause the browser to run out of memory. Low-memory devices and large models remain on their conservative limits. Enable it for the next model load?")) {
+  if (next && !window.confirm("Extended context increases memory use and may cause the browser to run out of memory. Enable it for the next model load?")) {
     extendedContextToggle.checked = false;
     return;
   }
