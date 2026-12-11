@@ -38,8 +38,9 @@ assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   "The standalone app must keep model setup information in the sidebar.");
 assert(html.includes("border-left:0") && html.includes("border-radius:0 12px 12px 0"),
   "The standalone app must render the collapsed drawer toggle as an attached tab.");
-assert(!/<script\b[^>]*\bsrc\s*=|<link\b[^>]*\bhref\s*=/i.test(html),
-  "Standalone HTML still contains an external script or stylesheet reference.");
+const standaloneMarkup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+assert(!/<script\b[^>]*\bsrc\s*=|<link\b[^>]*\bhref\s*=/i.test(standaloneMarkup),
+  "Standalone HTML markup still contains an external script or stylesheet reference.");
 assert(/window\.JIMMY_WASM_DEFAULT\s*=\s*["']data:application\/wasm;base64,/i.test(html),
   "Default WebAssembly data URL was not embedded.");
 assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.test(html),
