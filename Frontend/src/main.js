@@ -88,8 +88,6 @@ const settingsDrawer = document.querySelector("#settings-drawer");
 const settingsToggle = document.querySelector("#settings-toggle");
 const settingsPanel = document.querySelector("#performance-panel");
 const gpuAcceleration = document.querySelector("#gpu-acceleration");
-const extendedContextToggle = document.querySelector("#extended-context-toggle");
-const extendedContextNote = document.querySelector("#extended-context-note");
 const modelProfileSummary = document.querySelector("#model-profile-summary");
 const generationReasoning = document.querySelector("#generation-reasoning");
 const codingForm = document.querySelector("#coding-form");
@@ -181,14 +179,13 @@ function updateCrystalTheme() {
 }
 
 function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false, extendedContext: false, memoryOverrideEnabled: false, memoryOverrideGB: 32 };
+  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32 };
   try {
     const saved = JSON.parse(localStorage.getItem(PERFORMANCE_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
     return {
       mode: ["conservative", "balanced", "performance"].includes(saved.mode) ? saved.mode : defaults.mode,
       useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
-      extendedContext: saved.extendedContext === true,
       memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
       memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB)
     };
@@ -267,7 +264,11 @@ function getSelectedModelContextNote() {
   const context = getModelNativeContextLimit();
   const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
   const source = selectedModelMetadata?.contextLength ? "GGUF metadata" : (preset?.contextSource || "model guidance");
-  return context ? " Context: " + context.toLocaleString() + " tokens." : "";
+  const runtimeContext = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
+  const nativeNote = context
+    ? " Native context: " + context.toLocaleString() + " tokens (" + source + ")."
+    : " Native context: unknown.";
+  return nativeNote + " Jimmy runtime context: " + runtimeContext.toLocaleString() + " tokens.";
 }
 let activePerformanceConfig = null;
 let activeRuntimeBackend = null;
@@ -332,8 +333,7 @@ function getPerformanceConfig() {
     memory: detected.memory,
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
-    recommendedBatch: preset?.recommendedBatch || null,
-    extendedContext: performanceSettings.extendedContext
+    recommendedBatch: preset?.recommendedBatch || null
   });
 }
 function updatePerformanceUI() {
@@ -350,16 +350,7 @@ function updatePerformanceUI() {
   memoryOverrideEnabled.disabled = runtimeSettingsBusy;
   memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
   memoryOverrideGB.disabled = runtimeSettingsBusy || !performanceSettings.memoryOverrideEnabled;
-  extendedContextToggle.checked = performanceSettings.extendedContext;
   gpuAcceleration.disabled = runtimeSettingsBusy;
-  const canUseExtendedContext = Boolean(selected.hardware.memory && selected.hardware.memory > 2);
-  extendedContextToggle.checked = performanceSettings.extendedContext;
-  extendedContextToggle.disabled = runtimeSettingsBusy || !canUseExtendedContext;
-  extendedContextNote.textContent = !canUseExtendedContext
-    ? "Unavailable on low/unknown memory."
-    : selected.memoryLimits.extendedContextApplied
-      ? "Extended context on · up to " + selected.memoryLimits.maxContext.toLocaleString() + " tokens; watch for browser memory pressure."
-      : "Off. Uses more memory.";
   updateReasoningControl();
   updateModelProfileUI();
   performanceMode.disabled = runtimeSettingsBusy;
@@ -434,7 +425,7 @@ function updateModelProfileUI() {
       (selectedRuntime !== activeRuntime ? " · next-load context " + selectedRuntime.toLocaleString() : "")
     : "Runtime context on next load " + selectedRuntime.toLocaleString();
   const reasoning = preset.reasoningConfig ? "model-specific reasoning controls available" : "model-default reasoning";
-  modelProfileSummary.textContent = preset.label + " · Context " + (native ? native.toLocaleString() : "unknown") + " · " + runtimeText;
+  modelProfileSummary.textContent = preset.label + " · Native context " + (native ? native.toLocaleString() : "unknown") + " · " + runtimeText;
 }
 function updateGenerationControls() {
   generationTemperature.value = String(generationSettings.temperature);
@@ -861,7 +852,7 @@ async function loadModel() {
 
     if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
     engine = loadResult.engine;
-    activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU, extendedContext: performanceSettings.extendedContext };
+    activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU };
     activeRuntimeBackend = loadResult.backend;
 
     attemptEngine = null;
@@ -1734,14 +1725,6 @@ gpuAcceleration.addEventListener("change", () => {
   performanceSettings.useGPU = gpuAcceleration.checked;
   savePerformanceSettings();
   updatePerformanceUI();
-});
-extendedContextToggle.addEventListener("change", () => {
-  const next = extendedContextToggle.checked;
-  if (next && !window.confirm("Extended context increases memory use and may cause the browser to run out of memory. Enable it for the next model load?")) {
-    extendedContextToggle.checked = false;
-    return;
-  }
-  updatePerformanceSetting("extendedContext", next);
 });
 generationReasoning.addEventListener("change", () => updateGenerationSetting("reasoningMode", generationReasoning.value));
 codingTemperature.addEventListener("input", () => {
