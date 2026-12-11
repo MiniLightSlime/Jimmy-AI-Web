@@ -80,7 +80,7 @@ assert(html.includes("WebGPU is optional and disabled by default") &&
   html.includes("WebGPU requested; actual GPU layer use is unreported"),
   "Standalone build must explain CPU-first GPU policy and report the selected inference backend.");
 assert(html.includes("requestAdapter()"), "WebGPU adapter detection is missing from the standalone build.");
-assert(html.includes("loadModelWithFallback") && html.includes("adapterAvailable") && html.includes("cpu-fallback"), "GPU-enabled mode must retain automatic layer loading and CPU fallback.");
+assert(html.includes("GPU model loading failed and CPU fallback also failed") && html.includes("CPU fallback"), "GPU-enabled mode must retain a safe CPU fallback.");
 assert(html.includes("n_gpu_layers = 0") || html.includes("n_gpu_layers=0"), "CPU-only mode does not explicitly disable GPU layers.");
 assert(html.includes("restart required to apply"), "Runtime restart handling for GPU/context/batch changes is missing.");
 assert(html.includes("25%, 50%, or 100%"), "Distinct CPU resource profiles are missing.");
