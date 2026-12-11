@@ -37,12 +37,15 @@ export function getMemorySafetyLimits(memoryGB, { extendedContext = false } = {}
 
 export function buildPerformanceConfig({
   profile = "balanced", cores = 2, memory = null, multithreadingAvailable = false,
-  modelContextLength = null, recommendedBatch = 256, extendedContext = false
+  modelContextLength = null, recommendedBatch = null, extendedContext = false
 } = {}) {
   const mode = ["conservative", "balanced", "performance"].includes(profile) ? profile : "balanced";
   const cpuCores = Math.max(1, Number(cores) || 2);
   const memoryLimits = getMemorySafetyLimits(memory, { extendedContext });
-  const requested = getModelRuntimeConfig(modelContextLength, recommendedBatch);
+  const adaptiveBatch = Number.isFinite(Number(recommendedBatch)) && Number(recommendedBatch) >= 32
+    ? Number(recommendedBatch)
+    : (memoryLimits.memoryClass === "high" || memoryLimits.memoryClass === "very-high" ? 512 : 256);
+  const requested = getModelRuntimeConfig(modelContextLength, adaptiveBatch);
   const profileLimits = {
     conservative: { context: 4096, batch: 128, microbatch: 64, cpuShare: 0.25 },
     balanced: { context: Infinity, batch: requested.n_batch, microbatch: 128, cpuShare: 0.5 },

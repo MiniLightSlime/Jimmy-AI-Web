@@ -323,7 +323,7 @@ function getPerformanceConfig() {
     memory: detected.memory,
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
-    recommendedBatch: preset?.recommendedBatch || 256,
+    recommendedBatch: preset?.recommendedBatch || null,
     extendedContext: performanceSettings.extendedContext
   });
 }
