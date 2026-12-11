@@ -85,7 +85,7 @@ export function getModelLoadBlockReason(model, performance = {}) {
     : [model?.name, model?.identity, model?.architecture]
       .filter(value => typeof value === "string")
       .join(" ");
-  if (!/gemma[\\s._-]*4[\\s._-]*12b/i.test(identity)) return null;
+  if (!/gemma[\s._-]*4[\s._-]*12b/i.test(identity)) return null;
 
   const runtimeConfig = performance.config || performance;
   const configuredThreads = Number(runtimeConfig?.n_threads);
