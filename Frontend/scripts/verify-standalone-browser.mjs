@@ -94,11 +94,25 @@ try {
     !startupDiagnostics.includes("Startup runtime configuration"),
     "Standalone startup diagnostics were not added to the shared diagnostics log.");
 
-  await page.locator("#coding-tab").click();\n  assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",\n    "Standalone Coding composer prompt is incorrect.");\n  assert(await page.locator("#coding-auto-review").isChecked(),\n    "Standalone automatic Coding review must be enabled by default.");\n  await page.evaluate(() => {\n    window.__jimmyCodingSubmitEvents = 0;\n    document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);\n  });\n  await page.evaluate(() => {
+  await page.locator("#coding-tab").click();
+  assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
+    "Standalone Coding composer prompt is incorrect.");
+  assert(await page.locator("#coding-auto-review").isChecked(),
+    "Standalone automatic Coding review must be enabled by default.");
+  await page.evaluate(() => {
+    window.__jimmyCodingSubmitEvents = 0;
+    document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);
+  });
+  await page.evaluate(() => {
     document.querySelector("#coding-input").disabled = false;
     document.querySelector("#coding-send-button").disabled = false;
   });
-  await page.locator("#coding-input").fill("Enter key smoke test");\n  await page.locator("#coding-input").press("Enter");\n  assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),\n    "Standalone Coding composer must submit when Enter is pressed.");\n  await page.locator("#chat-tab").click();\n  await page.locator("#model-picker").setInputFiles({
+  await page.locator("#coding-input").fill("Enter key smoke test");
+  await page.locator("#coding-input").press("Enter");
+  assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),
+    "Standalone Coding composer must submit when Enter is pressed.");
+  await page.locator("#chat-tab").click();
+  await page.locator("#model-picker").setInputFiles({
     name: "standalone-worker-smoke-test.gguf",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("GGUF")
