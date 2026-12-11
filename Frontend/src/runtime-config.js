@@ -19,14 +19,14 @@ export function getMemorySafetyLimits(memoryGB, { extendedContext = false } = {}
   else if (memory <= 2) limits = { memoryClass: "low", maxContext: 2048, maxBatch: 64, maxMicrobatch: 32, maxThreads: 1 };
   else if (memory <= 4) limits = { memoryClass: "moderate", maxContext: 3072, maxBatch: 64, maxMicrobatch: 32, maxThreads: 2 };
   else if (memory <= 8) limits = { memoryClass: "higher", maxContext: 8192, maxBatch: 256, maxMicrobatch: 128, maxThreads: 8 };
-  else if (memory <= 16) limits = { memoryClass: "high", maxContext: 16384, maxBatch: 512, maxMicrobatch: 256, maxThreads: 16 };
-  else limits = { memoryClass: "very-high", maxContext: 32768, maxBatch: 512, maxMicrobatch: 256, maxThreads: 32 };
+  else if (memory <= 16) limits = { memoryClass: "high", maxContext: 32768, maxBatch: 512, maxMicrobatch: 256, maxThreads: 16 };
+  else limits = { memoryClass: "very-high", maxContext: 65536, maxBatch: 512, maxMicrobatch: 256, maxThreads: 32 };
 
   if (extendedContext) {
     if (limits.memoryClass === "moderate") limits.maxContext = 4096;
     if (limits.memoryClass === "higher") limits.maxContext = 12288;
-    if (limits.memoryClass === "high") limits.maxContext = 24576;
-    if (limits.memoryClass === "very-high") limits.maxContext = 49152;
+    if (limits.memoryClass === "high") limits.maxContext = 65536;
+    if (limits.memoryClass === "very-high") limits.maxContext = 131072;
   }
   return {
     ...limits,
