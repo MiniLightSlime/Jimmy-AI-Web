@@ -459,8 +459,8 @@ try {
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
   const disclosureText = (consentDisclosure || "").toLowerCase();
   assert(disclosureText.includes("startup and load stages") &&
-    disclosureText.includes("model metadata checks") &&
-    disclosureText.includes("runtime mode, timing, output stats, and token counts") &&
+    disclosureText.includes("model metadata and generation settings") &&
+    disclosureText.includes("runtime mode, cache settings, timing, output stats, and token counts") &&
     disclosureText.includes("continuation counts. no generated text") &&
     disclosureText.includes("no chats, prompts, model files, or device ids") &&
     disclosureText.includes("nothing is sent"),
