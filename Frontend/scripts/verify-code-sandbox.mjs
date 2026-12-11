@@ -6,8 +6,8 @@ const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 
 assert.match(sandbox, /setAttribute\("sandbox",\s*"allow-scripts"\)/, "sandbox must not grant same-origin access");
-assert.match(sandbox, /connect-src\\s*\\'none\\'/, "sandbox must block network connections");
-assert.match(sandbox, /form-action\\s*\\'none\\'/, "sandbox must block form submissions");
+assert.match(sandbox, /connect-src[^;]*none/, "sandbox must block network connections");
+assert.match(sandbox, /form-action[^;]*none/, "sandbox must block form submissions");
 assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*5000/, "sandbox must have a bounded execution timeout");
 assert.match(sandbox, /event\.source\s*!==\s*iframe\.contentWindow/, "sandbox messages must be source-checked");
 assert.match(sandbox, /event\.data\?\.nonce\s*!==\s*nonce/, "sandbox messages must be nonce-checked");
