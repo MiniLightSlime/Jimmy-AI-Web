@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { findStaticCodeFindings, extractRunnableHtml, runHtmlInSandbox } from "../src/code-sandbox.js";
+import { buildSandboxDocument, findStaticCodeFindings, extractRunnableHtml, runHtmlInSandbox } from "../src/code-sandbox.js";
 
 const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
@@ -8,6 +8,9 @@ const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 assert.match(sandbox, /setAttribute\("sandbox",\s*"allow-scripts"\)/, "sandbox must not grant same-origin access");
 assert.match(sandbox, /connect-src[^;]*none/, "sandbox must block network connections");
 assert.match(sandbox, /form-action[^;]*none/, "sandbox must block form submissions");
+assert.match(sandbox, /navigate-to[^;]*none/, "sandbox must request navigation blocking where supported.");
+assert.match(sandbox, /referrerPolicy = "no-referrer"/, "Sandbox navigations must not disclose the parent page as a referrer.");
+assert.match(sandbox, /event\.preventDefault\(\)/, "Sandbox link activation and form submission must be blocked.");
 assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*5000/, "sandbox must have a bounded execution timeout");
 assert.match(sandbox, /event\.source\s*!==\s*iframe\.contentWindow/, "sandbox messages must be source-checked");
 assert.match(sandbox, /event\.data\?\.nonce\s*!==\s*nonce/, "sandbox messages must be nonce-checked");
@@ -22,6 +25,12 @@ assert.match(main, /correctionFailed/, "Corrections with runtime or static findi
 assert.match(main, /originalWasRunnable && correctedSandbox\.status !== "passed"/, "Corrected runnable HTML must pass before replacing the original");
 assert.match(main, /Sandbox execution passed\. Feature correctness is not guaranteed\./, "A sandbox pass must not be described as proof of feature correctness");
 
+const strippedRefresh = buildSandboxDocument(
+  "<!doctype html><html><head><meta http-equiv=\"refresh\" content=\"0;url=https://example.invalid\"></head><body>ok</body></html>",
+  "test-nonce"
+);
+assert.doesNotMatch(strippedRefresh, /http-equiv=\"refresh\"/i, "Meta refresh navigation must be stripped before sandbox execution.");
+assert.match(strippedRefresh, /navigate-to \'none\'/, "The sandbox document must carry the navigation CSP directive.");
 assert.equal(extractRunnableHtml("<!doctype html><html><body>ok</body></html>") !== null, true);
 const fence = String.fromCharCode(96).repeat(3);
 const mixedBlocks = "Notes first.\n" + fence + "js\nconsole.log(1);\n" + fence + "\n" + fence + "html\n<!doctype html><html><body>ok</body></html>\n" + fence;
