@@ -1,7 +1,7 @@
 const TEXT_EXTENSIONS = new Set(["txt", "md", "csv", "tsv", "json", "xml", "html", "htm", "css", "js", "mjs", "ts", "tsx", "jsx", "py", "java", "c", "cpp", "h", "rs", "go", "sh", "sql", "yaml", "yml", "toml", "ini", "log", "svg", "srt", "vtt", "tex"]);
 const UTF8 = new TextEncoder();
 const DECODER = new TextDecoder("utf-8");
-const LARGE_FILE_WARNING_BYTES = 10 * 1024 * 1024;
+export const LARGE_FILE_WARNING_BYTES = 10 * 1024 * 1024;
 
 function extensionOf(name) {
   return String(name || "").toLowerCase().split(".").pop();
