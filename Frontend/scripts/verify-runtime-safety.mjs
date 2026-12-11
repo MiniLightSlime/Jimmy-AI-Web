@@ -178,7 +178,7 @@ assert.ok(appHtml.includes("Downloads share your IP and selected model with the 
   appHtml.includes('class="model-download-disclosure"'), "External model-download privacy must be disclosed beside the download controls");
 
 const realModelScript = await readFile(new URL("./verify-real-model-browser.mjs", import.meta.url), "utf8");
-assert.ok(realModelScript.includes('throw new Error("Functional code-generation benchmark failed'), "Real-model code-generation failures must fail the inference workflow.");
+assert.ok(realModelScript.includes("throw new Error(") && realModelScript.includes("Functional code-generation benchmark failed ("), "Real-model code-generation failures must fail the inference workflow.");
 assert.ok(!realModelScript.includes("::warning::Code-generation quality benchmark incomplete"), "Real-model code-generation failures must not be downgraded to warnings.");
 
 console.log("Runtime safety tests passed.");
