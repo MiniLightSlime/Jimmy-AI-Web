@@ -112,9 +112,9 @@ const xlsxReopened = await prepareFileAttachment(new File([xlsxEdited.blob], xls
 assert.match(xlsxReopened.content, /Name,Score\n,\nAda,0012/, "XLSX export must preserve blank rows and leading-zero values.");
 
 const emptyXlsxFile = new File([makeStoredZip({
-  "xl/workbook.xml": "<workbook xmlns:r=\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\\"><sheets><sheet name=\\"Empty\\" sheetId=\\"1\\" r:id=\\"rId1\\"/></sheets></workbook>",
-  "xl/_rels/workbook.xml.rels": "<Relationships><Relationship Id=\\"rId1\\" Target=\\"worksheets/sheet1.xml\\" Type=\\"worksheet\\"/></Relationships>",
-  "xl/worksheets/sheet1.xml": "<worksheet><dimension ref=\\"A1\\"/><sheetData/></worksheet>"
+  "xl/workbook.xml": "<workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Empty\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+  "xl/_rels/workbook.xml.rels": "<Relationships><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\" Type=\"worksheet\"/></Relationships>",
+  "xl/worksheets/sheet1.xml": "<worksheet><dimension ref=\"A1\"/><sheetData/></worksheet>"
 })], "empty.xlsx");
 const emptyXlsxAttachment = await prepareFileAttachment(emptyXlsxFile);
 const emptyXlsxEdited = await createEditedFile(emptyXlsxAttachment, "```empty.xlsx csv\nName,Value\nAda,1\n```");
