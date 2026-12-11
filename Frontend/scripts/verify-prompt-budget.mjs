@@ -89,7 +89,7 @@ const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 assert.ok(!main.includes("maxTokens") && !main.includes("maxOutputTokens"), "The app must not apply a fixed output-token target");
 assert.ok(main.includes("getPromptSafeResponseLimit"), "The app must calculate the automatic context-based reply ceiling");
-assert.ok(main.includes("automatic reply budget"), "The UI must explain automatic per-prompt output budgeting");
+assert.ok(main.includes("Model settings and reply length are automatic."), "The UI must explain automatic per-prompt output budgeting");
 const presets = await readFile(new URL("../src/model-generation-presets.js", import.meta.url), "utf8");
 assert.ok(!presets.includes("maxOutputTokens") && !presets.includes("outputTokensSource"), "Model presets must not impose output caps");
 assert.equal(getPromptSafeResponseLimit(2048, 2048, { reserveTokens: 384, minimumResponseTokens: 128 }), 1664);
