@@ -69,7 +69,7 @@ const cmapPdf = "%PDF-1.4\n1 0 obj\n<< /Type /Font /ToUnicode 2 0 R >>\nendobj\n
 const unicodePdf = await prepareFileAttachment(new File([cmapPdf], "unicode.pdf", { type: "application/pdf" }));
 assert.match(unicodePdf.content, /Hi/, "PDF text extraction must use embedded ToUnicode character maps.");
 const literalPdfText = "BT (The words endobj and endstream are part of this sentence.) Tj ET";
-const literalPdf = "%PDF-1.4\\n1 0 obj\\n<< /Length " + literalPdfText.length + " >>\\nstream\\n" + literalPdfText + "\\nendstream\\nendobj\\n%%EOF";
+const literalPdf = "%PDF-1.4\n1 0 obj\n<< /Length " + literalPdfText.length + " >>\nstream\n" + literalPdfText + "\nendstream\nendobj\n%%EOF";
 const literalPdfAttachment = await prepareFileAttachment(new File([literalPdf], "literal.pdf", { type: "application/pdf" }));
 assert.match(literalPdfAttachment.content, /endobj and endstream are part of this sentence/);
 
