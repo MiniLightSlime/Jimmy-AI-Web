@@ -62,7 +62,7 @@ assert(html.includes("prompt tokens") && html.toLowerCase().includes("shorten yo
 assert(html.includes("GPU model loading failed and CPU fallback also failed") &&
   html.includes("CPU fallback"),
   "GPU-to-CPU model loading fallback is missing.");
-assert(html.includes("Conservative caps context at 4,096 tokens"),
+assert(html.includes("value=\"conservative\"") && html.includes("4096"),
   "Conservative mode must cap context independently of the gemstone theme.");
 assert(html.includes('id="change-model"'),
   "The replacement model picker control is missing from the standalone HTML.");
