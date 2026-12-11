@@ -194,21 +194,114 @@ function replaceWorksheet(original, csv) {
   xml = xml.replace(/<dimension\b[^>]*\/?\s*>/, "<dimension ref=\"A1:" + colName(lastCol - 1) + Math.max(1, rows.length) + "\"/>");
   return xml;
 }
-function pdfString(token) {
+function parsePdfCMap(source) {
+  const map = new Map();
+  let codeLength = 2;
+  for (const block of source.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+    for (const pair of block[1].matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>/gi)) {
+      codeLength = Math.max(codeLength, pair[1].length / 2);
+      const target = Uint8Array.from({ length: pair[2].length / 2 }, (_, index) => parseInt(pair[2].slice(index * 2, index * 2 + 2), 16));
+      let value = "";
+      for (let index = 0; index + 1 < target.length; index += 2) value += String.fromCharCode((target[index] << 8) | target[index + 1]);
+      map.set(pair[1].toUpperCase(), value);
+    }
+  }
+  for (const block of source.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    for (const range of block[1].matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(?:<([0-9a-f]+)>|\[([^\]]*)\])/gi)) {
+      const start = parseInt(range[1], 16), end = parseInt(range[2], 16);
+      codeLength = Math.max(codeLength, range[1].length / 2);
+      if (range[4]) {
+        const values = [...range[4].matchAll(/<([0-9a-f]+)>/gi)];
+        for (let offset = 0; offset <= end - start && offset < values.length; offset += 1) {
+          const key = (start + offset).toString(16).toUpperCase().padStart(range[1].length, "0");
+          const target = Uint8Array.from({ length: values[offset][1].length / 2 }, (_, index) => parseInt(values[offset][1].slice(index * 2, index * 2 + 2), 16));
+          let value = "";
+          for (let index = 0; index + 1 < target.length; index += 2) value += String.fromCharCode((target[index] << 8) | target[index + 1]);
+          map.set(key, value);
+        }
+      } else if (range[3]) {
+        const first = parseInt(range[3], 16);
+        for (let value = start; value <= end && value - start < 4096; value += 1) {
+          const key = value.toString(16).toUpperCase().padStart(range[1].length, "0");
+          const target = (first + value - start).toString(16).toUpperCase().padStart(range[3].length, "0");
+          const bytes = Uint8Array.from({ length: target.length / 2 }, (_, index) => parseInt(target.slice(index * 2, index * 2 + 2), 16));
+          let decoded = "";
+          for (let index = 0; index + 1 < bytes.length; index += 2) decoded += String.fromCharCode((bytes[index] << 8) | bytes[index + 1]);
+          map.set(key, decoded);
+        }
+      }
+    }
+  }
+  return map.size ? { map, codeLength } : null;
+}
+function decodePdfBytes(bytes, cmaps) {
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    let value = "";
+    for (let index = 2; index + 1 < bytes.length; index += 2) value += String.fromCharCode((bytes[index] << 8) | bytes[index + 1]);
+    return value;
+  }
+  let best = "";
+  for (const cmap of cmaps) {
+    if (!cmap.codeLength || bytes.length % cmap.codeLength !== 0) continue;
+    let value = "";
+    for (let offset = 0; offset < bytes.length; offset += cmap.codeLength) {
+      const key = [...bytes.subarray(offset, offset + cmap.codeLength)].map(byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+      value += cmap.map.get(key) || "";
+    }
+    if (value.length > best.length) best = value;
+  }
+  return best || new TextDecoder("windows-1252").decode(bytes);
+}
+function pdfString(token, cmaps) {
   if (token[0] === "<") {
     const hex = token.slice(1, -1).replace(/\s/g, ""), bytes = Uint8Array.from({ length: Math.ceil(hex.length / 2) }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16));
-    if (bytes[0] === 0xfe && bytes[1] === 0xff) { let out = ""; for (let i = 2; i + 1 < bytes.length; i += 2) out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]); return out; }
-    return new TextDecoder("windows-1252").decode(bytes);
+    return decodePdfBytes(bytes, cmaps);
   }
-  const body = token.slice(1, -1).replace(/\\([nrtbf()\\])/g, (_, c) => ({ n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" }[c] ?? c));
-  return new TextDecoder("windows-1252").decode(bytesFromLatin1(body));
+  const body = token.slice(1, -1);
+  const bytes = [];
+  for (let index = 0; index < body.length; index += 1) {
+    let character = body[index];
+    if (character === "\\" && index + 1 < body.length) {
+      const next = body[++index];
+      if (next === "n") character = "\n";
+      else if (next === "r") character = "\r";
+      else if (next === "t") character = "\t";
+      else if (next === "b") character = "\b";
+      else if (next === "f") character = "\f";
+      else if (/[0-7]/.test(next)) {
+        let octal = next;
+        for (let count = 0; count < 2 && /[0-7]/.test(body[index + 1] || ""); count += 1) octal += body[++index];
+        bytes.push(parseInt(octal, 8) & 255);
+        continue;
+      } else character = next;
+    }
+    bytes.push(character.charCodeAt(0) & 255);
+  }
+  return decodePdfBytes(new Uint8Array(bytes), cmaps);
 }
 async function extractPdf(file) {
   const bytes = new Uint8Array(await file.arrayBuffer()), binary = latin1(bytes);
-  const streams = /\d+\s+\d+\s+obj\b([\s\S]*?)stream\r?\n/g, pieces = [];
+  const cmapReferences = [...binary.matchAll(/\/ToUnicode\s+(\d+)\s+\d+\s+R/g)].map(match => Number(match[1]));
+  const streams = /(\d+)\s+\d+\s+obj\b([\s\S]*?)stream\r?\n/g, cmaps = [], pieces = [];
   let match;
   while ((match = streams.exec(binary)) !== null) {
-    const header = match[1], start = streams.lastIndex, end = binary.indexOf("endstream", start);
+    const objectId = Number(match[1]), header = match[2], start = streams.lastIndex, end = binary.indexOf("endstream", start);
+    if (end < 0) break;
+    let stop = end; while (stop > start && /[\r\n]/.test(binary[stop - 1])) stop -= 1;
+    let data = bytesFromLatin1(binary.slice(start, stop)); streams.lastIndex = end + 9;
+    try {
+      if (/\/FlateDecode\b/.test(header)) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+      else if (/\/ASCIIHexDecode\b/.test(header)) { const hex = latin1(data).replace(/[\s>]/g, ""); data = Uint8Array.from({ length: Math.floor(hex.length / 2) }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16)); }
+      else if (/\/ASCII85Decode\b/.test(header)) continue;
+      if (cmapReferences.includes(objectId)) {
+        const cmap = parsePdfCMap(latin1(data));
+        if (cmap) cmaps.push(cmap);
+      }
+    } catch { /* Unsupported font-map streams are ignored. */ }
+  }
+  streams.lastIndex = 0;
+  while ((match = streams.exec(binary)) !== null) {
+    const header = match[2], start = streams.lastIndex, end = binary.indexOf("endstream", start);
     if (end < 0) break;
     let stop = end; while (stop > start && /[\r\n]/.test(binary[stop - 1])) stop -= 1;
     let data = bytesFromLatin1(binary.slice(start, stop)); streams.lastIndex = end + 9;
@@ -221,8 +314,8 @@ async function extractPdf(file) {
         const ops = /(<[\da-f\s]+>|\((?:\\.|[^\\)])*\))\s*Tj|\[((?:.|\r|\n)*?)\]\s*TJ|[-+\d.]+\s+[-+\d.]+\s+Td|\bT\*/gi;
         let op;
         while ((op = ops.exec(block[1])) !== null) {
-          if (op[1]) pieces.push(pdfString(op[1]));
-          else if (op[2] !== undefined) for (const item of op[2].matchAll(/<[\da-f\s]+>|\((?:\\.|[^\\)])*\)/gi)) pieces.push(pdfString(item[0]));
+          if (op[1]) pieces.push(pdfString(op[1], cmaps));
+          else if (op[2] !== undefined) for (const item of op[2].matchAll(/<[\da-f\s]+>|\((?:\\.|[^\\)])*\)/gi)) pieces.push(pdfString(item[0], cmaps));
           else pieces.push("\n");
         }
       }
