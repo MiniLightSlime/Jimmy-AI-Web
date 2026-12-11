@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { findStaticCodeFindings, extractRunnableHtml } from "../src/code-sandbox.js";
 
 const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
@@ -13,5 +14,14 @@ assert.match(sandbox, /event\.data\?\.nonce\s*!==\s*nonce/, "sandbox messages mu
 assert.match(main, /runHtmlInSandbox\(originalReply\)/, "coding review must execute full HTML in the sandbox");
 assert.match(main, /sandboxResult\.status\s*===\s*"failed"/, "runtime failures must trigger AI review");
 assert.match(main, /Automated check findings/, "AI review must receive automated findings");
+assert.match(sandbox, /match => match \+ csp \+ bridge/, "The error bridge must be installed in the document head before generated scripts run");
+assert.match(sandbox, /Potential counter bug/, "The sandbox must flag direct numeric additions to textContent and innerText");
+assert.match(main, /const correctedSandbox = await runHtmlInSandbox\(review\.reply\)/, "Corrected HTML must be sandboxed before it replaces the original");
+assert.match(main, /correctedSandbox\.status === "failed" \|\| correctedSandbox\.status === "timeout"/, "Failed corrected code must not replace the original response");
+assert.match(main, /Sandbox execution passed\. Feature correctness is not guaranteed\./, "A sandbox pass must not be described as proof of feature correctness");
+
+assert.equal(extractRunnableHtml("<!doctype html><html><body>ok</body></html>") !== null, true);
+assert.match(findStaticCodeFindings("counter.textContent += 1;")[0], /concatenate text/);
+assert.deepEqual(findStaticCodeFindings("count += 1; counter.textContent = count;"), []);
 
 console.log("Code sandbox safety and integration checks passed.");
