@@ -11,6 +11,8 @@ assert.match(sandbox, /form-action[^;]*none/, "sandbox must block form submissio
 assert.match(sandbox, /navigate-to[^;]*none/, "sandbox must request navigation blocking where supported.");
 assert.match(sandbox, /referrerPolicy = "no-referrer"/, "Sandbox navigations must not disclose the parent page as a referrer.");
 assert.match(sandbox, /event\.preventDefault\(\)/, "Sandbox link activation and form submission must be blocked.");
+assert.match(sandbox, /beforeunload/, "Sandbox self-navigation must be cancelled where the browser permits.");
+assert.match(sandbox, /navigation-blocked/, "Sandbox navigation attempts must be reported to the review process.");
 assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*5000/, "sandbox must have a bounded execution timeout");
 assert.match(sandbox, /event\.source\s*!==\s*iframe\.contentWindow/, "sandbox messages must be source-checked");
 assert.match(sandbox, /event\.data\?\.nonce\s*!==\s*nonce/, "sandbox messages must be nonce-checked");
