@@ -1402,7 +1402,7 @@ async function submitWorkspaceMessage(event, mode) {
     ui.scroll.scrollToBottom("auto");
     setStatus("Ready", "connected");
   } catch (error) {
-    if (generationController.signal.aborted || error.name === "AbortError") {
+    if (generationController.signal.aborted || error?.name === "AbortError") {
       const partialReply = reply.trim();
       if (partialReply) {
         workspaceConversation.push({ role: "assistant", content: partialReply });
