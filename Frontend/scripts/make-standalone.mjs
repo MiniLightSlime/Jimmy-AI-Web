@@ -47,8 +47,10 @@ html = html.replace(/<link[^>]*rel="manifest"[^>]*>/g, "");
 html = html.replace(/<link[^>]*rel="icon"[^>]*>/g, "");
 
 const markupWithoutInlineScripts = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
-if (/<script\b[^>]*\bsrc\s*=|<link\b[^>]*\bhref\s*=/i.test(markupWithoutInlineScripts)) {
-  throw new Error("Standalone HTML still references an external script or stylesheet.");
+const remainingReferences = [...markupWithoutInlineScripts.matchAll(/<script\b[^>]*\bsrc\s*=|<link\b[^>]*\bhref\s*=/gi)].map(match => match[0]);
+if (remainingReferences.length) {
+  throw new Error("Standalone HTML still references external assets: " + remainingReferences.join(" | "));
+}
 }
 if (!html.includes(`nonce="${nonce}"`) || !html.includes(`'nonce-${nonce}'`)) {
   throw new Error("Standalone inline application script is not authorized by its CSP nonce.");
