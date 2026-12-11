@@ -143,6 +143,8 @@ assert.ok(source.includes('debug: () => addDiagnostic("Wllama debug event")'), "
 assert.ok(source.includes('window.addEventListener("error", () => addDiagnostic("Browser error", "Details withheld"))'), "Browser error text must not enter diagnostics");
 assert.ok(!source.includes("Select a lower response tier"), "Prompt-budget guidance must not reference removed response tiers");
 const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
+assert.ok(appHtml.includes("memory-override-enabled") && appHtml.includes("memory-override-gb"), "Manual installed-RAM override controls are missing.");
+assert.ok(source.includes("memoryOverrideEnabled") && source.includes("memoryOverrideGB"), "Manual installed-RAM override is not connected to runtime detection.");
 assert.ok(appHtml.includes('http-equiv="Content-Security-Policy"'), "The app must ship a Content Security Policy");
 assert.ok(appHtml.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   appHtml.includes('class="model-download-disclosure"'), "External model-download privacy must be disclosed beside the download controls");
