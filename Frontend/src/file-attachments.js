@@ -1,6 +1,7 @@
-const TEXT_EXTENSIONS = new Set(["txt", "md", "csv", "tsv", "json", "xml", "html", "htm", "css", "js", "mjs", "ts", "tsx", "jsx", "py", "java", "c", "cpp", "h", "rs", "go", "sh", "sql", "yaml", "yml", "toml", "ini", "log", "svg", "srt", "vtt", "tex"]);
+const TEXT_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "tsv", "json", "xml", "html", "htm", "css", "js", "mjs", "ts", "tsx", "jsx", "py", "java", "c", "cpp", "h", "rs", "go", "sh", "sql", "yaml", "yml", "toml", "ini", "log", "svg", "srt", "vtt", "tex"]);
 const UTF8 = new TextEncoder();
 const DECODER = new TextDecoder("utf-8");
+const WINDOWS_1252 = new TextDecoder("windows-1252");
 export const LARGE_FILE_WARNING_BYTES = 10 * 1024 * 1024;
 
 function extensionOf(name) {
@@ -161,10 +162,13 @@ function worksheetCsv(xml, strings) {
       else value = xmlDecode((body.match(/<v>([\s\S]*?)<\/v>/) || [])[1] || "");
       cells[index] = value;
     }
-    rows.push(cells);
+    const rowNumber = Number(attr(row[0], "r"));
+    const rowIndex = Number.isInteger(rowNumber) && rowNumber > 0 ? rowNumber - 1 : rows.length;
+    rows[rowIndex] = cells;
   }
-  const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
-  return rows.map(row => Array.from({ length: width }, (_, index) => csvEscape(row[index] || "")).join(",")).join("\n");
+  const normalizedRows = Array.from({ length: rows.length }, (_, index) => rows[index] || []);
+  const width = normalizedRows.reduce((max, row) => Math.max(max, row.length), 0);
+  return normalizedRows.map(row => Array.from({ length: width }, (_, index) => csvEscape(row[index] || "")).join(",")).join("\n");
 }
 function parseCsv(source) {
   const rows = []; let row = [], field = "", quoted = false;
@@ -179,18 +183,23 @@ function parseCsv(source) {
     else if (c === ",") { row.push(field); field = ""; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i += 1;
-      row.push(field); if (row.some(value => value) || !rows.length) rows.push(row);
+      row.push(field);
+      rows.push(row);
       row = []; field = "";
     } else field += c;
   }
-  row.push(field); if (row.some(value => value) || !rows.length) rows.push(row);
+  if (row.length || field !== "" || !rows.length) {
+    row.push(field);
+    rows.push(row);
+  }
   return rows;
 }
 function replaceWorksheet(original, csv) {
   const rows = parseCsv(csv);
   const xmlRows = rows.map((row, rowIndex) => "<row r=\"" + (rowIndex + 1) + "\">" + row.map((value, columnIndex) => {
-    const ref = colName(columnIndex) + (rowIndex + 1), number = value.trim() ? Number(value) : NaN;
-    return Number.isFinite(number) && value.trim() ? "<c r=\"" + ref + "\"><v>" + number + "</v></c>" :
+    const ref = colName(columnIndex) + (rowIndex + 1), trimmed = value.trim();
+    const numeric = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(trimmed) && Number.isFinite(Number(trimmed));
+    return numeric ? "<c r=\"" + ref + "\"><v>" + Number(trimmed) + "</v></c>" :
       "<c r=\"" + ref + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + xmlEscape(value) + "</t></is></c>";
   }).join("") + "</row>").join("");
   let xml = String(original).replace(/<sheetData\b([^>]*)>[\s\S]*?<\/sheetData>/, "<sheetData$1>" + xmlRows + "</sheetData>");
@@ -369,7 +378,7 @@ async function extractPdf(file) {
 }
 function stripRtf(source) {
   return String(source).replace(/\\par[d]?/g, "\n").replace(/\\tab/g, "\t")
-    .replace(/\\'[0-9a-f]{2}/gi, match => String.fromCharCode(parseInt(match.slice(2), 16)))
+    .replace(/\\'[0-9a-f]{2}/gi, match => WINDOWS_1252.decode(Uint8Array.of(parseInt(match.slice(2), 16))))
     .replace(/\\u(-?\d+)\??/g, (_, code) => String.fromCharCode(Number(code) < 0 ? Number(code) + 65536 : Number(code)))
     .replace(/\\[a-z]+-?\d* ?/gi, "").replace(/\\([{}\\])/g, "$1")
     .replace(/[{}]/g, "").replace(/\n{3,}/g, "\n\n").trim();
@@ -382,7 +391,15 @@ function makeRtf(text) {
   return "{\\rtf1\\ansi\\deff0 " + value + "}";
 }
 function makePdf(text) {
-  const safe = String(text).replace(/\r\n?/g, "\n").replace(/[“”]/g, "\"").replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/[^\x20-\xff\n]/g, "?");
+  const winAnsi = new Map([
+    ["€", 0x80], ["‚", 0x82], ["ƒ", 0x83], ["„", 0x84], ["…", 0x85], ["†", 0x86], ["‡", 0x87],
+    ["ˆ", 0x88], ["‰", 0x89], ["Š", 0x8a], ["‹", 0x8b], ["Œ", 0x8c], ["Ž", 0x8e],
+    ["‘", 0x91], ["’", 0x92], ["“", 0x93], ["”", 0x94], ["•", 0x95], ["–", 0x96],
+    ["—", 0x97], ["˜", 0x98], ["™", 0x99], ["š", 0x9a], ["›", 0x9b], ["œ", 0x9c],
+    ["ž", 0x9e], ["Ÿ", 0x9f]
+  ]);
+  const safe = String(text).replace(/\r\n?/g, "\n").replace(/[^\x20-\x7e\xa0-\xff\n]/g,
+    character => String.fromCharCode(winAnsi.get(character) ?? 63));
   const lines = [];
   for (const source of safe.split("\n")) {
     let line = source;
@@ -509,7 +526,7 @@ export async function prepareFileAttachment(file) {
     const strings = sharedStrings(zipText(entries, "xl/sharedStrings.xml")), sheets = workbookSheets(entries);
     if (!sheets.length) throw new Error("No readable worksheet was found in this XLSX file.");
     content = sheets.map(sheet => "Worksheet: " + sheet.name + "\nCSV:\n" + worksheetCsv(zipText(entries, sheet.path), strings)).join("\n\n");
-  } else throw new Error("Unsupported file type. Jimmy supports text/code files, CSV, JSON, PDF, RTF, DOCX, and XLSX.");
+  } else throw new Error("Unsupported file type. Jimmy supports text/code, Markdown, CSV/TSV, JSON, XML, PDF, RTF, DOCX, and XLSX.");
   if (!content.trim()) content = "[This file is empty.]";
   const textWarning = content.length > 100000 ? "The extracted text is very large (" + content.length.toLocaleString() + " characters); it may not fit in one model prompt." : "";
   const formatNote = kind === "pdf"
