@@ -184,8 +184,10 @@ assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id=
   workspaceHtml.includes('id="chat-workspace"') && workspaceHtml.includes('id="coding-workspace"'),
   "Separate Chat and Coding workspaces are missing.");
 assert.ok(workspaceHtml.includes('id="coding-auto-continue"') && workspaceHtml.includes('id="coding-auto-review"') &&
-  workspaceHtml.includes('id="generation-reasoning"') && workspaceHtml.includes('id="extended-context-toggle"'),
-  "Coding automation, reasoning, or extended-context controls are missing.");
+  workspaceHtml.includes('id="generation-reasoning"') &&
+  workspaceHtml.includes("Fixed at 4,096 tokens for consistent model testing.") &&
+  !workspaceHtml.includes('id="extended-context-toggle"'),
+  "Coding automation, reasoning, or the fixed testing context is missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
   mainSource.includes("finishReason") && mainSource.includes("codingSettings.autoContinue") &&
   mainSource.includes("inferred_length") && mainSource.includes("request.generatedTokens >="),
