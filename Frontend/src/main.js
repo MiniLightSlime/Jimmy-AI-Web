@@ -1373,6 +1373,7 @@ async function submitWorkspaceMessage(event, mode) {
   }
   const sentAttachments = pendingAttachments[mode].filter(item => item.state === "ready");
   const messageContent = buildAttachmentPrompt(text, sentAttachments);
+  for (const attachment of sentAttachments) attachment.content = "";
   const visibleText = text + (sentAttachments.length
     ? "\n\nAttached: " + sentAttachments.map(item => item.name).join(", ")
     : "");
