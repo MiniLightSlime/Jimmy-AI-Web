@@ -1131,13 +1131,16 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady)
 async function generateWithContinuations(options) {
   const mode = options.mode;
   const signal = options.signal;
-  const maxContinuations = options.maxContinuations || 0;
+  const maxContinuations = Number.isFinite(options.maxContinuations)
+    ? Math.max(0, options.maxContinuations)
+    : Infinity;
   const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
     ? activePerformanceConfig.n_ctx
     : getPerformanceConfig().config.n_ctx;
   const stats = createTokenStats(contextSize);
   let reply = "";
   let currentMessages = options.messages;
+  let consecutiveEmptyContinuations = 0;
   for (let attempt = 0; attempt <= maxContinuations; attempt++) {
     let request;
     try {
@@ -1150,10 +1153,21 @@ async function generateWithContinuations(options) {
       }
       throw error;
     }
+    const previousLength = reply.length;
     reply += request.streamResult.reply;
     addRequestTokenStats(stats, request);
     if (signal.aborted || request.streamResult.stopped) break;
     if (!isLengthFinishReason(stats.finishReason)) break;
+    if (reply.length === previousLength) {
+      consecutiveEmptyContinuations += 1;
+      if (consecutiveEmptyContinuations >= 2) {
+        stats.continuationFailed = true;
+        stats.truncated = true;
+        break;
+      }
+    } else {
+      consecutiveEmptyContinuations = 0;
+    }
     if (attempt === maxContinuations) {
       stats.truncated = true;
       break;
@@ -1188,7 +1202,7 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     mode: "coding",
     signal: signal,
     onChunk: () => {},
-    maxContinuations: codingSettings.autoContinue ? 1 : 0,
+    maxContinuations: codingSettings.autoContinue ? null : 0,
     originalRequest: originalRequest
   });
 }
@@ -1261,7 +1275,7 @@ async function submitWorkspaceMessage(event, mode) {
         }
         streamBatcher.push(piece);
       },
-      maxContinuations: mode === "coding" && codingSettings.autoContinue ? 2 : 0,
+      maxContinuations: mode === "coding" && codingSettings.autoContinue ? null : 0,
       originalRequest: text
     });
     reply = generation.reply;
