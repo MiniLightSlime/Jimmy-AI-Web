@@ -85,7 +85,8 @@ try {
     await dialog.dismiss();
   };
   page.on("dialog", diagnosticsPromptHandler);
-  await page.locator(".diagnostics-toggle").click();
+  await page.locator("#runtime-diagnostics-toggle").check();
+  await page.waitForFunction(() => document.querySelector("#runtime-diagnostics-panel")?.hidden === false);
   page.off("dialog", diagnosticsPromptHandler);
   assert(!diagnosticsPromptShown, "Standalone diagnostics unexpectedly opened a confirmation prompt.");
   const startupDiagnostics = await page.locator("#diagnostic-log").textContent();
