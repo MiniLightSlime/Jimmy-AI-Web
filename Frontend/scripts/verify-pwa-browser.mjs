@@ -309,7 +309,12 @@ try {
 
   await page.locator("#coding-tab").click();
   const attachmentRequests = [];
-  page.on("request", request => attachmentRequests.push({ method: request.method(), url: request.url() }));
+  page.on("request", request => {
+    const method = request.method(), url = request.url();
+    if (method !== "GET" || url.includes("jimmy-attachment-smoke") || url.includes("jimmy-chat-attachment")) {
+      attachmentRequests.push({ method, url });
+    }
+  });
   assert(await page.locator("#coding-attach-button").isVisible(),
     "Coding must expose a local file attachment control.");
   assert(await page.locator("#coding-file-picker").getAttribute("multiple") !== null,
