@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
-  <title>Jimmy v0.5.2</title>
-  <script type="module" crossorigin src="./assets/index-CnJmT12L.js"></script>
+  <title>Jimmy v0.6.0</title>
+  <script type="module" crossorigin src="./assets/index-CIbsHJFU.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-DeKlh3-b.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.5.2</span></h1><p>Private AI</p></div>
+        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.6.0</span></h1><p>Private AI</p></div>
       </div>
       <div class="header-actions">
         <span class="status" id="status" role="status">Not loaded</span>
@@ -44,6 +44,11 @@
                   Use GPU (WebGPU)
                 </label>
                 <p class="performance-note">Optional. Restart to apply.</p>
+                <label class="gpu-setting" for="memory-override-enabled"><input id="memory-override-enabled" type="checkbox"> Manually set installed RAM</label>
+                <label class="reasoning-setting" for="memory-override-gb">Installed RAM (GB)
+                  <input id="memory-override-gb" type="number" min="1" max="256" step="1" value="32" disabled>
+                </label>
+                <p class="performance-note">Use this if the browser reports less RAM than your computer has. This is installed RAM, not currently free RAM.</p>
                 <label class="gpu-setting" for="extended-context-toggle"><input id="extended-context-toggle" type="checkbox"> Extended context (experimental)</label>
                 <p class="performance-note" id="extended-context-note">Uses more memory. May be unstable.</p>
                 <p class="performance-note" id="performance-note"></p>
