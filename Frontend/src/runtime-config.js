@@ -25,11 +25,21 @@ export function getMemorySafetyLimits(memoryGB, modelSizeBytes = 0, { extendedCo
   let limits;
   const isLargeModel = Number(modelSizeBytes) >= 1_000_000_000;
 
-  // deviceMemory is a rounded estimate of total device RAM, not free memory.
-  // Unknown values therefore use the same conservative class as low-memory devices.
-  if (!hasMemoryEstimate || reportedMemory <= 2) {
+  // Firefox does not expose navigator.deviceMemory. Keep context and batch
+  // conservative when RAM is unknown, but allow two CPU threads when the browser
+  // has confirmed SharedArrayBuffer support. This avoids forcing Firefox desktop
+  // into single-threaded inference solely because its RAM estimate is unavailable.
+  if (!hasMemoryEstimate) {
     limits = {
-      memoryClass: hasMemoryEstimate ? "low" : "unknown",
+      memoryClass: "unknown",
+      maxContext: 2048,
+      maxBatch: 64,
+      maxMicrobatch: 32,
+      maxThreads: 2
+    };
+  } else if (reportedMemory <= 2) {
+    limits = {
+      memoryClass: "low",
       maxContext: 2048,
       maxBatch: 64,
       maxMicrobatch: 32,
