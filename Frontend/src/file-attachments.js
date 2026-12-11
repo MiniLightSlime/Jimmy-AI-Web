@@ -332,7 +332,10 @@ function stripRtf(source) {
     .replace(/[{}]/g, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 function makeRtf(text) {
-  const value = String(text).replace(/[\\{}]/g, "\\$&").replace(/\r\n?/g, "\n").replace(/\n/g, "\\par\n");
+  const value = String(text).replace(/[\\{}]/g, "\\$&")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n/g, "\\par\n")
+    .replace(/[^\x20-\x7e]/g, character => "\\u" + (character.charCodeAt(0) > 32767 ? character.charCodeAt(0) - 65536 : character.charCodeAt(0)) + "?");
   return "{\\rtf1\\ansi\\deff0 " + value + "}";
 }
 function makePdf(text) {
