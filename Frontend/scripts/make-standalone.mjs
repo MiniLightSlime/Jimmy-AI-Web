@@ -35,7 +35,7 @@ const scriptHash = createHash("sha256").update(scriptText).digest("base64");
 const cspPattern = /(<meta http-equiv="Content-Security-Policy" content="[^"]*script-src )/;
 if (!cspPattern.test(html)) throw new Error("The standalone package is missing its Content Security Policy.");
 html = html.replace(cspPattern, `$1'nonce-${nonce}' 'sha256-${scriptHash}' `);
-html = html.replace(scriptMatch[0], `<script type="module" nonce="${nonce}">${scriptText}</script>`);
+html = html.replace(scriptMatch[0], () => `<script type="module" nonce="${nonce}">${scriptText}</script>`);
 
 const cssMatches = [...html.matchAll(/<link([^>]*?)href="([^"]+\.css)"([^>]*)>/g)];
 for (const match of cssMatches) {
