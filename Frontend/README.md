@@ -24,7 +24,7 @@ npm run dev
 
 `npm run prepare:runtime` copies the Wllama WebAssembly files into `public` and downloads the third-party license notices. It requires an internet connection and should be rerun after reinstalling dependencies or updating Wllama.
 
-Run `npm test` for the prompt, model-preset, runtime-safety, and prompt-budget checks plus a syntax check of the manual real-model inference script. It does not run real model inference or verify a generated standalone package. `npm run build` runs prompt, runtime-safety, and prompt-budget checks automatically.
+Run `npm test` for prompt, model-preset, runtime-safety, prompt-budget, browser-sandbox, and local file-attachment checks plus a syntax check of the manual real-model inference script. It does not run real model inference or verify a generated standalone package. `npm run build` runs the prompt, runtime-safety, sandbox, and file-attachment checks automatically.
 
 To build and verify a standalone package after building the app, run:
 
