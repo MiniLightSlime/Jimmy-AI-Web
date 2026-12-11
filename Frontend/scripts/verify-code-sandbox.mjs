@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { findStaticCodeFindings, extractRunnableHtml } from "../src/code-sandbox.js";
+import { findStaticCodeFindings, extractRunnableHtml, runHtmlInSandbox } from "../src/code-sandbox.js";
 
 const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
@@ -24,5 +24,8 @@ assert.match(main, /Sandbox execution passed\. Feature correctness is not guaran
 assert.equal(extractRunnableHtml("<!doctype html><html><body>ok</body></html>") !== null, true);
 assert.match(findStaticCodeFindings("counter.textContent += 1;")[0], /concatenate text/);
 assert.deepEqual(findStaticCodeFindings("count += 1; counter.textContent = count;"), []);
+const skippedCheck = await runHtmlInSandbox("counter.textContent += 1;");
+assert.equal(skippedCheck.status, "skipped");
+assert.match(skippedCheck.errors[0].message, /concatenate text/);
 
 console.log("Code sandbox safety and integration checks passed.");
