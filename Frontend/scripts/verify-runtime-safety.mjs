@@ -57,6 +57,7 @@ assert.equal(gemmaBalancedOneThread.config.n_threads, 1);
 assert.match(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaBalancedOneThread), /Performance mode/);
 const gemmaWithoutIsolation = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: false, modelContextLength: 262144 });
 assert.match(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaWithoutIsolation), /[Cc]ross-origin isolation and SharedArrayBuffer/);
+assert.match(getModelLoadBlockReason({ name: "renamed-model.gguf", identity: "gemma-4-12B-it", architecture: "gemma4" }, gemmaWithoutIsolation), /Gemma 4 12B requires WebAssembly multi-threading/);
 const gemmaReady = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 262144 });
 assert.ok(gemmaReady.config.n_threads > 1);
 assert.equal(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaReady), null);
