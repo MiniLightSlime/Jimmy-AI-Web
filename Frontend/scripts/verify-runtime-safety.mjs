@@ -115,7 +115,7 @@ batcher.clear();
 assert.deepEqual(batches, ["abc", "d"]);
 
 const source = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
-assert.ok(source.includes('setStatus(engine ? "Local model ready · generation error" : "Model unavailable", engine ? "connected" : "offline")'));
+assert.ok(source.includes('setStatus(engine ? "Ready · generation error" : "Model unavailable", engine ? "connected" : "offline")'));
 assert.ok(source.includes("collectChatStream") && source.includes("createStreamBatcher"));
 assert.ok(source.includes("applyModelGenerationPreset(selectedModel);"));
 assert.ok(source.indexOf("applyModelGenerationPreset(selectedModel);") < source.indexOf("const performance = getPerformanceConfig();"));
@@ -130,7 +130,7 @@ assert.ok(source.includes('window.addEventListener("error", () => addDiagnostic(
 assert.ok(!source.includes("Select a lower response tier"), "Prompt-budget guidance must not reference removed response tiers");
 const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 assert.ok(appHtml.includes('http-equiv="Content-Security-Policy"'), "The app must ship a Content Security Policy");
-assert.ok(appHtml.includes("Download providers receive the normal request metadata") &&
+assert.ok(appHtml.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   appHtml.includes('class="model-download-disclosure"'), "External model-download privacy must be disclosed beside the download controls");
 
 console.log("Runtime safety tests passed.");
