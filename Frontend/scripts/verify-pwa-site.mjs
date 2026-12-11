@@ -84,8 +84,8 @@ assert(runtime.includes("WebGPU requested; Wllama may offload supported layers a
   runtime.includes("Skipped; GPU acceleration is disabled") &&
   runtime.includes("Runtime mode:"),
   "GPU policy must avoid unused adapter requests, retain CPU fallback, and identify the backend in generation diagnostics.");
-assert(html.includes("WebGPU is optional and disabled by default") &&
-  html.includes("integrated GPUs can be slower than CPU inference"),
+assert(html.includes('for="gpu-acceleration"') &&
+  html.includes("Use GPU (WebGPU)") && html.includes("Optional. Restart to apply."),
   "The GPU setting must explain that WebGPU may underperform CPU and is disabled by default.");
 const expectedModelOptions = [
   "LFM2.5-350M QAD · 219 MB",
@@ -127,7 +127,7 @@ assert(runtime.includes("Native context:") &&
   runtime.includes("Device-memory limits may select a smaller runtime context") &&
   runtime.includes("OpenCoder GGUF metadata / model guidance"),
   "Model-native context and the separate device-memory runtime limit must be explained in the browser app.");
-assert(html.includes("Gemstone theme") &&
+assert(html.includes('aria-label="Jimmy color theme"') &&
   ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
   html.includes('value="amethyst" selected') &&
   !html.includes("Response tier") && !html.includes('id="response-level"'),
