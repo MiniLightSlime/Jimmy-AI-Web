@@ -281,21 +281,33 @@ function pdfString(token, cmaps) {
 }
 function readPdfStreams(binary) {
   const streams = [];
-  const objects = /(\d+)\s+\d+\s+obj\b([\s\S]*?)endobj/g;
-  for (const match of binary.matchAll(objects)) {
-    const body = match[2];
-    const marker = /stream\r?\n/.exec(body);
-    if (!marker) continue;
-    const dataStart = marker.index + marker[0].length;
-    const header = body.slice(0, marker.index);
+  const objects = /(\d+)\s+\d+\s+obj\b/g;
+  let match;
+  while ((match = objects.exec(binary)) !== null) {
+    const objectId = Number(match[1]);
+    const bodyStart = objects.lastIndex;
+    const nextEndObject = binary.indexOf("endobj", bodyStart);
+    const marker = /stream\r?\n/.exec(binary.slice(bodyStart, nextEndObject < 0 ? binary.length : nextEndObject));
+    if (!marker) {
+      if (nextEndObject >= 0) objects.lastIndex = nextEndObject + 6;
+      continue;
+    }
+    const markerStart = bodyStart + marker.index;
+    const dataStart = markerStart + marker[0].length;
+    const header = binary.slice(bodyStart, markerStart);
     const declaredLength = Number((header.match(/\/Length\s+(\d+)\b/) || [])[1]);
-    const streamEnd = body.indexOf("endstream", dataStart);
-    if (streamEnd < 0) continue;
+    const streamEnd = binary.indexOf("endstream", dataStart);
+    if (streamEnd < 0) {
+      if (nextEndObject >= 0) objects.lastIndex = nextEndObject + 6;
+      continue;
+    }
     let dataEnd = Number.isFinite(declaredLength) && declaredLength >= 0 && dataStart + declaredLength <= streamEnd
       ? dataStart + declaredLength
       : streamEnd;
-    if (dataEnd === streamEnd) while (dataEnd > dataStart && /[\r\n]/.test(body[dataEnd - 1])) dataEnd -= 1;
-    streams.push({ objectId: Number(match[1]), header, bytes: bytesFromLatin1(body.slice(dataStart, dataEnd)) });
+    if (dataEnd === streamEnd) while (dataEnd > dataStart && /[\r\n]/.test(binary[dataEnd - 1])) dataEnd -= 1;
+    streams.push({ objectId, header, bytes: bytesFromLatin1(binary.slice(dataStart, dataEnd)) });
+    const endObject = binary.indexOf("endobj", dataEnd);
+    objects.lastIndex = endObject >= 0 ? endObject + 6 : dataEnd;
   }
   return streams;
 }
