@@ -4,7 +4,8 @@ import { deflateRawSync } from "node:zlib";
 import {
   prepareFileAttachment,
   buildAttachmentPrompt,
-  createEditedFile
+  createEditedFile,
+  hasEditedFilePayload
 } from "../src/file-attachments.js";
 
 function crc32(bytes) {
@@ -58,13 +59,16 @@ assert.match(await edited.blob.text(), /let count = 1/);
 
 const pdfSource = new File(["placeholder"], "notes.pdf", { type: "application/pdf" });
 const pdfAttachment = { id: "pdf-test", file: pdfSource, name: "notes.pdf", extension: "pdf", kind: "pdf", size: pdfSource.size, content: "Original text" };
-const pdfOutput = await createEditedFile(pdfAttachment, "Updated PDF text\nSecond line");
+assert.equal(hasEditedFilePayload("A summary only.", pdfAttachment, 1), false);
+await assert.rejects(createEditedFile(pdfAttachment, "A summary only."), /clearly labelled replacement block/);
+const pdfOutput = await createEditedFile(pdfAttachment, "```notes.pdf\nUpdated PDF text\nSecond line\n```");
 const pdfBytes = new Uint8Array(await pdfOutput.blob.arrayBuffer());
 assert.equal(new TextDecoder().decode(pdfBytes.slice(0, 8)), "%PDF-1.4");
 assert.match(new TextDecoder("windows-1252").decode(pdfBytes), /Updated PDF text/);
 const reopenedPdf = await prepareFileAttachment(new File([pdfOutput.blob], "notes-edited.pdf", { type: "application/pdf" }));
 assert.match(reopenedPdf.content, /Updated PDF text/);
 assert.match(reopenedPdf.formatNote, /page layout/);
+assert.match(reopenedPdf.formatNote, /Unicode/);
 const cmap = "1 beginbfchar\n<0001> <0048>\n<0002> <0069>\nendbfchar";
 const pdfText = "BT <00010002> Tj ET";
 const cmapPdf = "%PDF-1.4\n1 0 obj\n<< /Type /Font /ToUnicode 2 0 R >>\nendobj\n2 0 obj\n<< /Length " + cmap.length + " >>\nstream\n" + cmap + "\nendstream\nendobj\n3 0 obj\n<< /Length " + pdfText.length + " >>\nstream\n" + pdfText + "\nendstream\nendobj\n%%EOF";
@@ -77,7 +81,7 @@ assert.match(literalPdfAttachment.content, /endobj and endstream are part of thi
 
 const docxFile = new File([makeStoredZip({
   "[Content_Types].xml": "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>",
-  "word/document.xml": "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>Original document</w:t></w:r></w:p></w:body></w:document>"
+  "word/document.xml": "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body><w:p><w:r><w:t>Original document</w:t></w:r></w:p><w:sectPr><w:headerReference r:id=\"rIdHeader\"/></w:sectPr></w:body></w:document>"
 })], "notes.docx");
 const docxAttachment = await prepareFileAttachment(docxFile);
 assert.match(docxAttachment.content, /Original document/);
@@ -85,6 +89,9 @@ assert.match(docxAttachment.formatNote, /formatting may change/);
 const docxEdited = await createEditedFile(docxAttachment, "```notes.docx\nRevised document\n```");
 const docxReopened = await prepareFileAttachment(new File([docxEdited.blob], docxEdited.filename));
 assert.match(docxReopened.content, /Revised document/);
+const docxExportBytes = await docxEdited.blob.text();
+assert.match(docxExportBytes, /xmlns:r=\"http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships\"/);
+assert.match(docxExportBytes, /r:id=\"rIdHeader\"/, "DOCX export must preserve relationship namespaces used by section settings.");
 
 const xlsxFile = new File([makeStoredZip({
   "xl/workbook.xml": "<workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Data\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
@@ -99,18 +106,31 @@ const xlsxReopened = await prepareFileAttachment(new File([xlsxEdited.blob], xls
 assert.match(xlsxReopened.content, /Ada,12/);
 
 const rtfAttachment = { id: "rtf-test", file: new File(["{\\rtf1\\ansi Original}"], "memo.rtf"), name: "memo.rtf", extension: "rtf", kind: "rtf", size: 20, content: "Original" };
-const rtfOutput = await createEditedFile(rtfAttachment, "Revised memo");
+const rtfOutput = await createEditedFile(rtfAttachment, "```memo.rtf\nRevised memo\n```");
 assert.match(await rtfOutput.blob.text(), /\\rtf1/);
 assert.match(await rtfOutput.blob.text(), /Revised memo/);
 const rtfInput = new File(["{\\rtf1\\ansi R\\u233?sum\\u233? \\u937?}"], "unicode.rtf", { type: "application/rtf" });
 const rtfRead = await prepareFileAttachment(rtfInput);
 assert.match(rtfRead.content, /Résumé Ω/);
 assert.match(rtfRead.formatNote, /plain text/);
-const unicodeRtf = await createEditedFile(rtfAttachment, "Résumé Ω\nNext line");
+const unicodeRtf = await createEditedFile(rtfAttachment, "```memo.rtf\nRésumé Ω\nNext line\n```");
 assert.match(await unicodeRtf.blob.text(), /\\u233\?/);
 assert.match(await unicodeRtf.blob.text(), /\\u937\?/);
 assert.match(await unicodeRtf.blob.text(), /\\par/);
 assert.doesNotMatch(await unicodeRtf.blob.text(), /\\u10\?/);
+
+const firstText = { name: "alpha.txt", extension: "txt", kind: "text", file: new File(["original alpha"], "alpha.txt", { type: "text/plain" }) };
+const secondText = { name: "beta.txt", extension: "txt", kind: "text", file: new File(["original beta"], "beta.txt", { type: "text/plain" }) };
+const multiFileReply = "```alpha.txt\nreplacement alpha\n```\n```beta.txt\nreplacement beta\n```";
+assert.equal(hasEditedFilePayload(multiFileReply, firstText, 2), true);
+assert.equal(hasEditedFilePayload(multiFileReply, secondText, 2), true);
+assert.equal(hasEditedFilePayload("```txt\nambiguous replacement\n```", firstText, 2), false,
+  "Multiple files with the same extension must require exact filename labels.");
+assert.match(await (await createEditedFile(firstText, multiFileReply, 2)).blob.text(), /replacement alpha/);
+assert.match(await (await createEditedFile(secondText, multiFileReply, 2)).blob.text(), /replacement beta/);
+assert.equal(hasEditedFilePayload("```javascript\nconst value = 1;\n```", attachment, 1), true,
+  "A single JavaScript attachment may use its matching language label.");
+assert.equal(hasEditedFilePayload("Here is what the file contains.", firstText, 2), false);
 
 const largeFile = new File(["x".repeat(10 * 1024 * 1024 + 1)], "large.txt", { type: "text/plain" });
 const largeAttachment = await prepareFileAttachment(largeFile);
