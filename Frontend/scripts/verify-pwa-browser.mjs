@@ -546,10 +546,12 @@ try {
     !diagnostics?.includes("hardwareConcurrency") && !diagnostics?.includes("deviceMemory") &&
     !diagnostics?.includes("modelName") && !diagnostics?.includes("modelBytes"),
     "Diagnostics exposed a model filename or raw device identifier.");
-  assert(diagnostics?.includes("WebGPU adapter") && diagnostics.includes("crossOriginIsolated") &&
-    diagnostics.includes("Performance profile and runtime configuration") &&
+  assert(diagnostics?.includes("WebGPU adapter: Skipped; GPU acceleration is disabled") &&
+    !diagnostics.includes("crossOriginIsolated") &&
+    !diagnostics.includes("Performance profile and runtime configuration") &&
+    !diagnostics.includes("n_threads") &&
     diagnostics.includes("Wllama constructor") && diagnostics.includes("Runtime handoff"),
-    "Loading diagnostics omitted useful runtime information. Captured log: " + diagnostics);
+    "Loading diagnostics must retain useful load stages without exposing browser or CPU configuration. Captured log: " + diagnostics);
   assert(diagnostics.includes("Wllama worker error event") &&
     !diagnostics.includes("gguf_init_from_reader") &&
     !diagnostics.includes("llama_model_load"),
