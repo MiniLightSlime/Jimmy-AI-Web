@@ -6,9 +6,9 @@ import { createConversationScrollController } from "./conversation-scroll.js";
 import { createSamplingOptions } from "./sampling-options.js";
 import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
-import { buildPerformanceConfig, getModelMemoryWarning } from "./runtime-config.js";
+import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
-import { collectChatStream } from "./stream-reader.js";
+import { collectChatStream, preservePartialReply } from "./stream-reader.js";
 import { createStreamBatcher } from "./stream-batcher.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import "./styles.css";
@@ -665,6 +665,12 @@ async function runPreflightChecks(deadlineAt) {
   addDiagnostic("GGUF header", "Valid");
   selectedModelMetadata = await withinDeadline(inspectGgufMetadata(selectedModel), "GGUF metadata inspection");
   addDiagnostic("GGUF model metadata", { architecture: selectedModelMetadata.architecture, contextLength: selectedModelMetadata.contextLength, metadataTruncated: selectedModelMetadata.truncated });
+  const metadataLoadBlockReason = getModelLoadBlockReason({
+    name: selectedModel?.name,
+    identity: selectedModelMetadata.identity,
+    architecture: selectedModelMetadata.architecture
+  }, getPerformanceConfig());
+  if (metadataLoadBlockReason) throw new Error(metadataLoadBlockReason);
   updatePerformanceUI();
 
   setLoadStage("Testing browser worker support…");
@@ -746,6 +752,26 @@ async function loadModel() {
   if (engine || isLoadingModel || runtimeCleanupFailed) return;
   if (!selectedModel) {
     modelPicker.click();
+    return;
+  }
+
+  const loadBlockReason = getModelLoadBlockReason(selectedModel, getPerformanceConfig());
+  if (loadBlockReason) {
+    modelNote.hidden = false;
+    modelNote.textContent = loadBlockReason;
+    codingModelNote.textContent = loadBlockReason;
+    loadProgress.hidden = true;
+    loadWarning.hidden = true;
+    loadButton.disabled = false;
+    loadButton.textContent = "Load selected model";
+    changeModelButton.hidden = false;
+    changeModelButton.disabled = false;
+    input.disabled = true;
+    sendButton.disabled = true;
+    codingInput.disabled = true;
+    codingSendButton.disabled = true;
+    codingLoadModel.hidden = false;
+    setStatus("Multi-threading required", "offline");
     return;
   }
 
@@ -983,6 +1009,14 @@ modelPicker.addEventListener("change", async () => {
     return;
   }
 
+  const loadBlockReason = getModelLoadBlockReason(file, getPerformanceConfig());
+  if (loadBlockReason && engine) {
+    modelNote.textContent = loadBlockReason + " Your currently loaded model remains active.";
+    codingModelNote.textContent = "Gemma 4 was not loaded. Your current model remains active.";
+    modelPicker.value = "";
+    return;
+  }
+
   selectedModel = file;
   selectedModelMetadata = null;
   applyModelGenerationPreset(file);
@@ -995,7 +1029,7 @@ modelPicker.addEventListener("change", async () => {
   }
 
   const selectionMemoryWarning = getModelMemoryWarning(file.size, getPerformanceConfig().hardware.memory);
-  modelNote.textContent = `${file.name} selected · ${(file.size / 1024 / 1024).toFixed(0)} MB.${getSelectedModelContextNote()}${selectionMemoryWarning ? " Memory warning: " + selectionMemoryWarning : ""} Select Load local AI model to start.`;
+  modelNote.textContent = `${file.name} selected · ${(file.size / 1024 / 1024).toFixed(0)} MB.${getSelectedModelContextNote()}${selectionMemoryWarning ? " Memory warning: " + selectionMemoryWarning : ""}${loadBlockReason ? " " + loadBlockReason : " Select Load local AI model to start."}`;
   loadButton.textContent = "Load selected model";
   loadButton.disabled = isLoadingModel || runtimeCleanupFailed;
   changeModelButton.hidden = false;
@@ -1151,6 +1185,8 @@ async function generateWithContinuations(options) {
     try {
       request = await requestGeneration(currentMessages, mode, signal, options.onChunk, options.onStreamReady);
     } catch (error) {
+      error = preservePartialReply(error, reply);
+      if (typeof error?.partialReply === "string") reply = error.partialReply;
       if (attempt > 0 && reply) {
         stats.continuationFailed = true;
         stats.truncated = true;
@@ -1364,13 +1400,15 @@ async function submitWorkspaceMessage(event, mode) {
         ? "Review complete. Code not tested."
         : reviewUnavailable
           ? "AI self-review could not be completed; the original generated response was kept."
-          : "The response reached its output limit and may be incomplete.";
+          : tokenStats.continuationFailed
+            ? "A continuation failed; the partial response was kept."
+            : "The response reached its output limit and may be incomplete.";
       output.append(note);
     }
     ui.scroll.scrollToBottom("auto");
     setStatus("Ready", "connected");
   } catch (error) {
-    if (generationController.signal.aborted || error.name === "AbortError") {
+    if (generationController.signal.aborted || error?.name === "AbortError") {
       const partialReply = reply.trim();
       if (partialReply) {
         workspaceConversation.push({ role: "assistant", content: partialReply });
@@ -1389,10 +1427,30 @@ async function submitWorkspaceMessage(event, mode) {
       addDiagnostic("Generation", "Stopped by user");
       setStatus("Stopped", "connected");
     } else {
-      workspaceConversation.pop();
-      setWorkspaceConversation(mode, workspaceConversation);
-      output.remove();
-      addMessage("Error: " + (error.message || error), "error", ui.messages, ui.scroll);
+      const partialReply = (reply.trim()
+        ? reply
+        : (typeof error?.partialReply === "string" ? error.partialReply : "")).trim();
+      streamBatcher.flush();
+      if (partialReply) {
+        const lastMessage = workspaceConversation.at(-1);
+        if (lastMessage?.role !== "assistant" || lastMessage.content !== partialReply) {
+          workspaceConversation.push({ role: "assistant", content: partialReply });
+        }
+        const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+        if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
+        setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
+        output.className = "message message--assistant";
+        renderAssistantMarkdown(output, partialReply);
+        const partialNote = document.createElement("span");
+        partialNote.className = "message-stopped-note";
+        partialNote.textContent = "Generation was interrupted by an error. The partial response was saved.";
+        output.append(partialNote);
+      } else {
+        workspaceConversation.pop();
+        setWorkspaceConversation(mode, workspaceConversation);
+        output.remove();
+      }
+      addMessage("Error: " + (error?.message || error), "error", ui.messages, ui.scroll);
       setStatus(engine ? "Ready · generation error" : "Model unavailable", engine ? "connected" : "offline");
     }
   } finally {

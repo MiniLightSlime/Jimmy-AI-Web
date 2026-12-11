@@ -77,3 +77,35 @@ export function getModelMemoryWarning(fileSizeBytes, memoryGB) {
   return "This model file is about " + gib.toFixed(2) + " GiB compared with the approximate " + memory +
     " GB installed-memory estimate. This is not free RAM: the operating system, browser, runtime, and context also need memory. Loading may fail if available memory is low.";
 }
+
+
+export function getModelLoadBlockReason(model, performance = {}) {
+  const identity = typeof model === "string"
+    ? model
+    : [model?.name, model?.identity, model?.architecture]
+      .filter(value => typeof value === "string")
+      .join(" ");
+  if (!/gemma[\s._-]*4[\s._-]*12b/i.test(identity)) return null;
+
+  const runtimeConfig = performance.config || performance;
+  const configuredThreads = Number(runtimeConfig?.n_threads);
+  if (Number.isFinite(configuredThreads) && configuredThreads > 1) return null;
+
+  const hardware = performance.hardware || {};
+  const memoryLimits = performance.memoryLimits || {};
+  let guidance;
+  if (hardware.multithreadingAvailable === false) {
+    guidance = "On GitHub Pages, let the service worker install and reload Jimmy. Cross-origin isolation and SharedArrayBuffer must be available; if they remain unavailable, this browser or host cannot load Gemma.";
+  } else if (Number(hardware.cores) > 1 && Number(memoryLimits.maxThreads ?? 2) > 1) {
+    guidance = "Switch Settings → Performance to Performance mode, then try again.";
+  } else if (Number(memoryLimits.maxThreads) === 1) {
+    guidance = "Jimmy's current memory safety limit allows only one CPU thread on this device. Use a device with more memory and multi-threading support.";
+  } else {
+    guidance = "This browser reports only one logical CPU thread, so this device cannot provide the required multi-threading.";
+  }
+
+  const threadCount = Number.isFinite(configuredThreads) && configuredThreads > 0 ? configuredThreads : 1;
+  const threadLabel = threadCount === 1 ? "thread" : "threads";
+  return "Gemma 4 12B requires WebAssembly multi-threading (at least 2 CPU threads). Jimmy currently has " +
+    threadCount + " CPU " + threadLabel + " configured. " + guidance + " The model was not loaded.";
+}

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildPerformanceConfig, getModelMemoryWarning, getModelRuntimeConfig, KV_CACHE_CONFIG } from "../src/runtime-config.js";
+import { buildPerformanceConfig, getModelMemoryWarning, getModelRuntimeConfig, getModelLoadBlockReason, KV_CACHE_CONFIG } from "../src/runtime-config.js";
 import { inspectGgufMetadata } from "../src/gguf-metadata.js";
-import { collectChatStream } from "../src/stream-reader.js";
+import { collectChatStream, preservePartialReply } from "../src/stream-reader.js";
 import { createStreamBatcher } from "../src/stream-batcher.js";
 
 function u32(n) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n, true); return b; }
@@ -51,6 +51,17 @@ const unknownPerformance = buildPerformanceConfig({ profile: "performance", core
 assert.equal(unknownPerformance.config.n_threads, 2);
 const unknownWithoutIsolation = buildPerformanceConfig({ profile: "performance", cores: 8, memory: null, multithreadingAvailable: false, modelContextLength: 131072 });
 assert.equal(unknownWithoutIsolation.config.n_threads, 1);
+
+const gemmaBalancedOneThread = buildPerformanceConfig({ profile: "balanced", cores: 2, memory: 8, multithreadingAvailable: true, modelContextLength: 262144 });
+assert.equal(gemmaBalancedOneThread.config.n_threads, 1);
+assert.match(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaBalancedOneThread), /Performance mode/);
+const gemmaWithoutIsolation = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: false, modelContextLength: 262144 });
+assert.match(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaWithoutIsolation), /[Cc]ross-origin isolation and SharedArrayBuffer/);
+assert.match(getModelLoadBlockReason({ name: "renamed-model.gguf", identity: "gemma-4-12B-it", architecture: "gemma4" }, gemmaWithoutIsolation), /Gemma 4 12B requires WebAssembly multi-threading/);
+const gemmaReady = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 262144 });
+assert.ok(gemmaReady.config.n_threads > 1);
+assert.equal(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaReady), null);
+assert.equal(getModelLoadBlockReason("MiniCPM5-1B-Q4_K_M.gguf", gemmaBalancedOneThread), null);
 const unknownExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072, extendedContext: true });
 assert.equal(unknownExtended.config.n_ctx, 2048);
 assert.equal(unknownExtended.memoryLimits.extendedContextApplied, false);
@@ -108,6 +119,21 @@ const partial = await pending;
 assert.equal(partial.reply, "partial output");
 assert.equal(partial.stopped, true);
 
+const brokenStream = (async function* () {
+  yield { choices: [{ delta: { content: "partial before failure" } }] };
+  throw new Error("worker disconnected");
+})();
+await assert.rejects(
+  collectChatStream(brokenStream),
+  error => error.partialReply === "partial before failure"
+);
+const continuationError = new Error("continuation worker disconnected");
+continuationError.partialReply = "second part";
+const preservedContinuationError = preservePartialReply(continuationError, "first part ");
+assert.equal(preservedContinuationError.partialReply, "first part second part");
+const errorWithoutStreamText = preservePartialReply(new Error("worker disconnected"), "already generated");
+assert.equal(errorWithoutStreamText.partialReply, "already generated");
+
 const batches = [];
 const batcher = createStreamBatcher({ onBatch: x => batches.push(x), characterLimit: 3, schedule: () => 1, cancel: () => {} });
 batcher.push("ab");
@@ -124,6 +150,8 @@ assert.deepEqual(batches, ["abc", "d"]);
 const source = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 assert.ok(source.includes('setStatus(engine ? "Ready · generation error" : "Model unavailable", engine ? "connected" : "offline")'));
 assert.ok(source.includes("collectChatStream") && source.includes("createStreamBatcher"));
+assert.ok(source.includes("getModelLoadBlockReason") && source.includes("Multi-threading required"), "Gemma must be blocked with a clear multi-threading explanation when only one CPU thread is configured.");
+assert.ok(source.includes("preservePartialReply") && source.includes("error?.partialReply"), "Unexpected stream failures must preserve generated partial text.");
 assert.ok(source.includes("applyModelGenerationPreset(selectedModel);"));
 assert.ok(source.indexOf("applyModelGenerationPreset(selectedModel);") < source.indexOf("const performance = getPerformanceConfig();"));
 assert.ok(!source.includes("responseLevel"), "Gemstone selection must not control response limits");
@@ -149,6 +177,10 @@ assert.ok(source.includes("memoryOverrideEnabled") && source.includes("memoryOve
 assert.ok(appHtml.includes('http-equiv="Content-Security-Policy"'), "The app must ship a Content Security Policy");
 assert.ok(appHtml.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   appHtml.includes('class="model-download-disclosure"'), "External model-download privacy must be disclosed beside the download controls");
+
+const realModelScript = await readFile(new URL("./verify-real-model-browser.mjs", import.meta.url), "utf8");
+assert.ok(realModelScript.includes("throw new Error(") && realModelScript.includes("Functional code-generation benchmark failed ("), "Real-model code-generation failures must fail the inference workflow.");
+assert.ok(!realModelScript.includes("::warning::Code-generation quality benchmark incomplete"), "Real-model code-generation failures must not be downgraded to warnings.");
 
 console.log("Runtime safety tests passed.");
 

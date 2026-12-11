@@ -128,7 +128,9 @@ jobs:
           service worker adds COOP/COEP headers to controlled navigation
           responses for SharedArrayBuffer and threaded WebAssembly where
           supported. On first visit, allow the service worker to install and
-          reload once. If crossOriginIsolated remains false, Jimmy uses one thread.
+          reload once. Gemma 4 12B requires at least two configured CPU threads;
+          Jimmy will explain if the browser or performance profile cannot provide
+          multi-threading. If crossOriginIsolated remains false, Jimmy uses one thread.
 
           Model weights are separate GGUF downloads. Users select the model
           through the browser's file picker; Jimmy does not upload it. Inference

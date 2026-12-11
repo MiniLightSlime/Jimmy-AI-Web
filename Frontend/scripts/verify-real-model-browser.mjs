@@ -177,11 +177,14 @@ try {
     }
     const functionallyAdds = /\b42\b/.test(functionalResult);
     if (missing.length || !functionallyAdds) {
-      console.log("::warning::Code-generation quality benchmark incomplete for " + modelName + "; missing structure: " + (missing.join(", ") || "none") + "; execution: " + (executionError || "expected result 42 was not displayed") + ".");
-    } else {
-      console.log("Functional code-generation benchmark passed: " + modelName + " (two number inputs, button interaction, displayed result 42).");
+      throw new Error(
+        "Functional code-generation benchmark failed (" + modelName + "): missing structure: " +
+        (missing.join(", ") || "none") + "; execution: " +
+        (executionError || "expected result 42 was not displayed") + "."
+      );
     }
-    console.log("Real-model behavior passed: " + modelName + " (instruction following, arithmetic, and code sample).");
+    console.log("Functional code-generation benchmark passed: " + modelName + " (two number inputs, button interaction, displayed result 42).");
+    console.log("Real-model behavior passed: " + modelName + " (instruction following, arithmetic, and functional code generation).");
   }
 
   if (pageErrors.length) {
