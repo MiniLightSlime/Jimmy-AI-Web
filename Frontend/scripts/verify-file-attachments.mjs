@@ -70,6 +70,7 @@ const docxFile = new File([makeStoredZip({
 })], "notes.docx");
 const docxAttachment = await prepareFileAttachment(docxFile);
 assert.match(docxAttachment.content, /Original document/);
+assert.match(docxAttachment.formatNote, /formatting may change/);
 const docxEdited = await createEditedFile(docxAttachment, "```notes.docx\nRevised document\n```");
 const docxReopened = await prepareFileAttachment(new File([docxEdited.blob], docxEdited.filename));
 assert.match(docxReopened.content, /Revised document/);
@@ -81,6 +82,7 @@ const xlsxFile = new File([makeStoredZip({
 })], "scores.xlsx");
 const xlsxAttachment = await prepareFileAttachment(xlsxFile);
 assert.match(xlsxAttachment.content, /Ada/);
+assert.match(xlsxAttachment.formatNote, /first worksheet/);
 const xlsxEdited = await createEditedFile(xlsxAttachment, "```scores.xlsx csv\nName,Score\nAda,12\n```");
 const xlsxReopened = await prepareFileAttachment(new File([xlsxEdited.blob], xlsxEdited.filename));
 assert.match(xlsxReopened.content, /Ada,12/);
