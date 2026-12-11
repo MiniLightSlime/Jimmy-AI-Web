@@ -117,7 +117,8 @@ await assert.rejects(
 );
 
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
-assert.match(implementation, /function parsePdfCMap/);\nassert.match(implementation, /function replaceDocx/);
+assert.match(implementation, /function parsePdfCMap/);
+assert.match(implementation, /function replaceDocx/);
 assert.match(implementation, /function replaceWorksheet/);
 assert.match(implementation, /DecompressionStream\("deflate-raw"\)/);
 assert.doesNotMatch(implementation, /fetch\s*\(/, "file processing must not upload or fetch file contents");
