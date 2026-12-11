@@ -92,8 +92,8 @@ const rtfOutput = await createEditedFile(rtfAttachment, "Revised memo");
 assert.match(await rtfOutput.blob.text(), /\\rtf1/);
 assert.match(await rtfOutput.blob.text(), /Revised memo/);
 const unicodeRtf = await createEditedFile(rtfAttachment, "Résumé Ω");
-assert.match(await unicodeRtf.blob.text(), /\\u233\\?/);
-assert.match(await unicodeRtf.blob.text(), /\\u937\\?/);
+assert.match(await unicodeRtf.blob.text(), /\\u233\?/);
+assert.match(await unicodeRtf.blob.text(), /\\u937\?/);
 
 const largeFile = new File(["x".repeat(10 * 1024 * 1024 + 1)], "large.txt", { type: "text/plain" });
 const largeAttachment = await prepareFileAttachment(largeFile);
