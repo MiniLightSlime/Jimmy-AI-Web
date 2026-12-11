@@ -1475,8 +1475,16 @@ async function submitWorkspaceMessage(event, mode) {
           mergeTokenStats(tokenStats, review.stats);
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
           if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
-            reply = review.reply;
-            reviewCompleted = true;
+            const correctedSandbox = await runHtmlInSandbox(review.reply);
+            if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+            if (correctedSandbox.status === "failed" || correctedSandbox.status === "timeout") {
+              reviewUnavailable = true;
+              reply = originalReply;
+            } else {
+              reply = review.reply;
+              reviewCompleted = true;
+              sandboxResult = correctedSandbox;
+            }
           } else {
             reviewUnavailable = true;
             reply = originalReply;
@@ -1539,7 +1547,9 @@ async function submitWorkspaceMessage(event, mode) {
       const note = document.createElement("span");
       note.className = "message-stopped-note";
       note.textContent = reviewCompleted
-        ? "Review complete. Code not tested."
+        ? sandboxResult?.status === "passed"
+          ? "Sandbox execution passed. Feature correctness is not guaranteed."
+          : "AI review complete. Code not executed."
         : reviewUnavailable
           ? "AI self-review could not be completed; the original generated response was kept."
           : tokenStats.continuationFailed
