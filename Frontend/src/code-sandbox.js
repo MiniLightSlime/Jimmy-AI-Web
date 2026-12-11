@@ -30,12 +30,12 @@ function buildSandboxDocument(html, nonce) {
     "})();",
     "</script>"
   ].join("\n");
-  if (/<head\\b[^>]*>/i.test(html)) {
-    return html.replace(/<head\\b[^>]*>/i, match => match + csp + bridge);
+  if (/<head\b[^>]*>/i.test(html)) {
+    return html.replace(/<head\b[^>]*>/i, match => match + csp + bridge);
   }
   const head = "<head>" + csp + bridge + "</head>";
-  if (/<html\\b[^>]*>/i.test(html)) return html.replace(/<html\\b[^>]*>/i, match => match + head);
-  const doctype = (html.match(/^\\s*<!doctype[^>]*>/i) || [""])[0];
+  if (/<html\b[^>]*>/i.test(html)) return html.replace(/<html\b[^>]*>/i, match => match + head);
+  const doctype = (html.match(/^\s*<!doctype[^>]*>/i) || [""])[0];
   return doctype + "<html>" + head + html.slice(doctype.length) + "</html>";
 }
 export function extractRunnableHtml(source) {
@@ -45,8 +45,8 @@ export function extractRunnableHtml(source) {
 export function findStaticCodeFindings(source) {
   const code = String(source || "");
   const findings = [];
-  if (/\\b(?:textContent|innerText)\\s*\\+=\\s*1\\b/.test(code) ||
-      /\\b(?:textContent|innerText)\\s*=\\s*[^;\\n]*\\b(?:textContent|innerText)\\b[^;\\n]*\\+\\s*1\\b/.test(code)) {
+  if (/\b(?:textContent|innerText)\s*\+=\s*1\b/.test(code) ||
+      /\b(?:textContent|innerText)\s*=\s*[^;\n]*\b(?:textContent|innerText)\b[^;\n]*\+\s*1\b/.test(code)) {
     findings.push("Potential counter bug: adding 1 directly to textContent or innerText can concatenate text instead of incrementing a number. Update a numeric variable, then assign its value to the element.");
   }
   return findings;
