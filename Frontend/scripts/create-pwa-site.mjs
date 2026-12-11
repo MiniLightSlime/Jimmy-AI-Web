@@ -1,10 +1,10 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createHash } from "node:crypto";
 
 const dist = path.resolve("dist");
 const packageJson = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
 const appVersion = process.env.JIMMY_APP_VERSION || packageJson.version;
-const cacheName = "jimmy-pwa-v" + appVersion + "-drawer-centered";
 
 async function walk(directory, prefix = "") {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -27,6 +27,14 @@ for (const required of ["index.html", "manifest.webmanifest", "jimmy-icon.svg", 
   if (!files.includes(required)) throw new Error("PWA build is missing required file: " + required);
 }
 
+// Fingerprint file contents so code updates replace the previous cache without a version bump.
+const buildHash = createHash("sha256");
+for (const file of files) {
+  buildHash.update(file);
+  buildHash.update(await readFile(path.join(dist, file)));
+}
+const buildId = buildHash.digest("hex").slice(0, 10);
+const cacheName = "jimmy-pwa-v" + appVersion + "-" + buildId;
 const urls = ["./", ...files.map(file => "./" + file)];
 const worker = `const CACHE_NAME = ${JSON.stringify(cacheName)};
 const PRECACHE_URLS = ${JSON.stringify(urls, null, 2)};
