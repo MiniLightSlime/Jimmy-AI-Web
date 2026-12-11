@@ -1081,19 +1081,19 @@ function renderPendingAttachments(mode) {
       attachment.state === "error" ? "Could not attach: " + attachment.error :
       formatAttachmentSize(attachment.size);
     details.append(name, status);
-    item.append(details);
     if (attachment.warning) {
       const warning = document.createElement("p");
       warning.className = "attachment-warning";
       warning.textContent = attachment.warning;
-      item.append(warning);
+      details.append(warning);
     }
     if (attachment.formatNote) {
       const note = document.createElement("p");
       note.className = "attachment-info";
       note.textContent = attachment.formatNote;
-      item.append(note);
+      details.append(note);
     }
+    item.append(details);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "attachment-remove";
