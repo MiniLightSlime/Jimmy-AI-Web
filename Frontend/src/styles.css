@@ -263,6 +263,7 @@ h1 { font-size: 19px; letter-spacing: .01em; }
 .attachment-name { color: #e2ebe3; font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
 .attachment-status { color: var(--muted); font-size: 10px; }
 .attachment-warning { margin-top: 5px; color: #e7c98c; font-size: 10px; line-height: 1.4; }
+.attachment-info { margin-top: 5px; color: #aab9ad; font-size: 10px; line-height: 1.4; }
 .attachment-remove {
   flex: 0 0 auto;
   padding: 5px 8px;
