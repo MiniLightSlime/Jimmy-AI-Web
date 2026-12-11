@@ -95,7 +95,7 @@ assert(runtimeConfigSource.includes("n_ubatch") && runtimeConfigSource.includes(
 assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
 assert(html.includes("crossOriginIsolated") && html.includes("This launch does not expose cross-origin isolation and SharedArrayBuffer"),
   "Browser threading capability detection is missing.");
-assert(html.includes("Gemstone theme") &&
+assert(html.includes('id="crystal-theme"') &&
   ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(theme => html.includes(">" + theme + "</option>")) &&
   html.includes('value="amethyst" selected') &&
   !html.includes("Response tier") && !html.includes('id="response-level"'),
