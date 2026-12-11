@@ -1,5 +1,21 @@
 # Jimmy AI Web — Changelog
 
+## [0.5.2] - 2026-12-10
+
+### Fixed
+- Apply smaller context, batch, microbatch, and CPU-thread limits to larger models on every device class, including 8 GB systems.
+- Warn when a model file is at least 10% of the browser's approximate total-memory estimate so larger models are not silently treated as low risk.
+- Fingerprint PWA cache contents so normal code updates remove stale cached assets even when the app version is unchanged.
+- Require standard major.minor.patch version strings and reject legacy `.patchN` suffixes.
+
+### Improved
+- Add regression coverage for 8 GB large-model settings and memory warnings.
+- Verify that service-worker activation removes the previous build cache.
+
+### Notes
+- Device memory and CPU capability values remain local runtime inputs for resource tuning; they are not added to diagnostics or transmitted.
+- Real GGUF inference still requires separate testing with downloaded model files and on target Chromebook hardware.
+
 ## [0.5.1] - 2026-12-10
 
 ### Improved
