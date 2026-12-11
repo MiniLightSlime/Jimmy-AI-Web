@@ -65,10 +65,10 @@ assert(html.includes("model-picker"), "Local GGUF file selection is missing.");
 assert(html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
-  html.includes("Enable local diagnostics") &&
-  html.includes("Startup and model-loading diagnostics") &&
-  html.includes("Your opt-in choice is saved in this browser") &&
-  html.includes("not sent automatically"),
+  html.includes("Enable diagnostics") &&
+  html.includes("Startup and load stages.") &&
+  html.includes("Your choice is saved here.") &&
+  html.includes("Nothing is sent."),
   "Startup, loading, and generation diagnostics must share one clearly disclosed Settings control.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
   "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
