@@ -458,14 +458,13 @@ try {
   await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
   const disclosureText = (consentDisclosure || "").toLowerCase();
-  assert(disclosureText.includes("startup and model-loading stage names/status") &&
-    disclosureText.includes("webgpu api/adapter availability") &&
-    disclosureText.includes("configured cpu thread count") &&
-    disclosureText.includes("embedded architecture and context-length metadata") &&
-    disclosureText.includes("whether that metadata was truncated") &&
-    disclosureText.includes("generation timing") &&
-    disclosureText.includes("not sent automatically"),
-    "The inline diagnostics disclosure does not describe the information collected.");
+  assert(disclosureText.includes("startup and load stages") &&
+    disclosureText.includes("model metadata checks") &&
+    disclosureText.includes("timing and token counts") &&
+    disclosureText.includes("continuation counts. no generated text") &&
+    disclosureText.includes("no chats, prompts, model files, or device ids") &&
+    disclosureText.includes("nothing is sent"),
+    "The inline diagnostics disclosure does not describe the limited information collected.");
 
   let diagnosticsPromptShown = false;
   const diagnosticsPromptHandler = async dialog => {
