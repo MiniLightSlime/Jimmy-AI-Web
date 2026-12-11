@@ -100,7 +100,7 @@ const rtfAttachment = { id: "rtf-test", file: new File(["{\\rtf1\\ansi Original}
 const rtfOutput = await createEditedFile(rtfAttachment, "Revised memo");
 assert.match(await rtfOutput.blob.text(), /\\rtf1/);
 assert.match(await rtfOutput.blob.text(), /Revised memo/);
-const rtfInput = new File(["{\\\\rtf1\\\\ansi R\\\\u233?sum\\\\u233? \\\\u937?}"], "unicode.rtf", { type: "application/rtf" });
+const rtfInput = new File(["{\\rtf1\\ansi R\\u233?sum\\u233? \\u937?}"], "unicode.rtf", { type: "application/rtf" });
 const rtfRead = await prepareFileAttachment(rtfInput);
 assert.match(rtfRead.content, /Résumé Ω/);
 const unicodeRtf = await createEditedFile(rtfAttachment, "Résumé Ω");
