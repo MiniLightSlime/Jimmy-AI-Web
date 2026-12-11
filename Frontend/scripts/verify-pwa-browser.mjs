@@ -307,11 +307,25 @@ try {
   assert(!(await page.locator("#gpu-acceleration").isChecked()),
     "The browser test did not return to CPU-only mode after checking that GPU opt-in persists.");
 
-  await page.locator("#coding-tab").click();\n  assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",\n    "Coding composer must use the same concise prompt instruction as the current interface.");\n  assert(await page.locator("#coding-auto-review").isChecked(),\n    "Automatic Coding review must be enabled by default.");\n  await page.evaluate(() => {\n    window.__jimmyCodingSubmitEvents = 0;\n    document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);\n  });\n  await page.evaluate(() => {
+  await page.locator("#coding-tab").click();
+  assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
+    "Coding composer must use the same concise prompt instruction as the current interface.");
+  assert(await page.locator("#coding-auto-review").isChecked(),
+    "Automatic Coding review must be enabled by default.");
+  await page.evaluate(() => {
+    window.__jimmyCodingSubmitEvents = 0;
+    document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);
+  });
+  await page.evaluate(() => {
     document.querySelector("#coding-input").disabled = false;
     document.querySelector("#coding-send-button").disabled = false;
   });
-  await page.locator("#coding-input").fill("Enter key smoke test");\n  await page.locator("#coding-input").press("Enter");\n  assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),\n    "Pressing Enter in the Coding composer must submit its form.");\n  await page.locator("#chat-tab").click();\n  const versionLabel = (await page.locator("#app-version").textContent())?.trim();
+  await page.locator("#coding-input").fill("Enter key smoke test");
+  await page.locator("#coding-input").press("Enter");
+  assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),
+    "Pressing Enter in the Coding composer must submit its form.");
+  await page.locator("#chat-tab").click();
+  const versionLabel = (await page.locator("#app-version").textContent())?.trim();
   assert(versionLabel === appVersion && (await page.title()) === `Jimmy ${appVersion}`,
     "The visible Jimmy version and browser tab title must match the built app version.");
   const infoSection = await page.locator("#app-info").evaluate(element => ({
