@@ -549,14 +549,10 @@ const SAFE_DIAGNOSTIC_KEYS = new Set([
 
 const SAFE_DIAGNOSTIC_TEXT = new Set([
   "Default settings applied",
-  "Passed; generic browser capability only, not an end-to-end Wllama worker test",
-  "Valid", "Not supported by this browser", "Unavailable",
+  "Valid",
   "Passed; validation will be reused for this page session",
   "Reusing cached validation from this page session",
-  "Skipped; GPU acceleration is disabled", "Available",
-  "No compatible adapter returned", "Failed",
-  "WebGPU API unavailable in this browser or launch context",
-  "Enabled; Wllama may offload supported layers if an adapter is available",
+  "Skipped; GPU acceleration is disabled", "Failed",
   "Disabled; CPU-only inference requested", "Completed",
   "Configured; Wllama selects the supported build",
   "Calling Wllama loadModel() with the selected runtime policy",
@@ -668,7 +664,6 @@ async function runPreflightChecks(deadlineAt) {
 
   setLoadStage("Testing browser worker support…");
   await withinDeadline(testBlobWorker(), "browser worker checks");
-  addDiagnostic("Blob Classic Worker test", "Passed; generic browser capability only, not an end-to-end Wllama worker test");
 
   setLoadStage("Checking WebAssembly builds…");
   if (!wasmPreflightPromise) {
@@ -682,14 +677,12 @@ async function runPreflightChecks(deadlineAt) {
             if (!response.ok) throw new Error("Fetch failed with status " + response.status);
             const bytes = await response.arrayBuffer();
             const valid = WebAssembly.validate(bytes);
-            addDiagnostic(label, valid ? "Valid" : "Not supported by this browser", bytes.byteLength + " bytes");
             return { valid };
           } finally {
             window.clearTimeout(timer);
           }
         } catch (error) {
           if (remaining() <= 0) throw new Error("Model loading exceeded the 10-minute overall limit during WebAssembly checks.");
-          addDiagnostic(label, "Unavailable", error);
           return { valid: false };
         }
       }
@@ -719,13 +712,10 @@ async function runPreflightChecks(deadlineAt) {
     try {
       const adapter = await withinDeadline(navigator.gpu.requestAdapter(), "WebGPU adapter check");
       webGPUAdapterAvailable = Boolean(adapter);
-      addDiagnostic("WebGPU adapter", webGPUAdapterAvailable ? "Available" : "No compatible adapter returned");
     } catch (error) {
       if (performance.now() >= deadlineAt) throw new Error("Model loading exceeded the 10-minute overall limit during WebGPU adapter check.");
-      addDiagnostic("WebGPU adapter check", "Failed", error);
     }
   } else {
-    addDiagnostic("WebGPU adapter", "WebGPU API unavailable in this browser or launch context");
   }
   addDiagnostic("GPU setting", performanceSettings.useGPU ? "Enabled; Wllama may offload supported layers if an adapter is available" : "Disabled; CPU-only inference requested");
 }
@@ -818,9 +808,6 @@ async function loadModel() {
     };
 
     setLoadStage("Starting model runtime…", "Starting local WebAssembly runtime…");
-    addDiagnostic("GPU policy", performanceSettings.useGPU
-      ? (webGPUAdapterAvailable ? "WebGPU requested; Wllama manages supported layer offload, but actual GPU layer use is not reported" : "WebGPU requested, but no adapter is available; CPU-only mode will be used")
-      : "Disabled; CPU-only inference requested");
     addDiagnostic("Runtime handoff", "Calling Wllama loadModel() with the selected runtime policy");
     const loadResult = await loadModelWithFallback({
       createEngine: createAttemptEngine,
