@@ -29,10 +29,11 @@ const requiredRules = [
   ["untested code disclosure", /identify unexecuted code as untested/i],
   ["local model context", /run locally in the user's browser/i],
   ["selected model file distinction", /after a compatible model is loaded/i],
-  ["no arbitrary file access claims", /arbitrary files, or folders/i],
+  ["attached file access is explicit", /supported files explicitly attached by the user/i],
+  ["no unattached file access", /cannot scan folders, read unattached files, overwrite originals/i],
+  ["downloadable edited copies", /replacement content for a downloadable edited copy/i],
   ["no internet or computer control claims", /cannot browse the web, access online services, run commands or programs, control the computer/i],
-  ["no independent file operation claims", /independently create, edit, save, install, upload, or download files/i],
-  ["capabilities limited to current session", /Claim only capabilities available in this session/i],
+    ["capabilities limited to current session", /Claim only capabilities available in this session/i],
   ["honest action claims", /Never claim an action succeeded unless it actually happened and you have evidence/i],
   ["distinguish generated code from file changes", /Distinguish writing code or instructions from changing a file/i],
   ["failed or unknown actions disclosed", /unavailable, failed, or unconfirmed/i],
@@ -59,6 +60,7 @@ for (const [label, pattern] of [
   ["single-file HTML", /one complete HTML document/i],
   ["prefer complete implementations", /complete, small working implementation/i],
   ["review implementation requirements", /check the requested features against the implementation/i],
+  ["attached file editing format", /complete replacement in a fenced block labelled with the exact filename/i],
   ["honest execution claims", /Never claim that generated code was executed/i]
 ]) {
   if (!pattern.test(codingSystemPrompt.content)) throw new Error("Missing Coding prompt rule: " + label);
