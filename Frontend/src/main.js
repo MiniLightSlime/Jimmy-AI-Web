@@ -68,6 +68,8 @@ const runtimeDiagnosticsPanel = document.querySelector("#runtime-diagnostics-pan
 const runtimeDiagnosticsSummary = document.querySelector("#runtime-diagnostics-summary");
 const runtimeDiagnosticsLog = document.querySelector("#runtime-diagnostics-log");
 const performanceMode = document.querySelector("#performance-mode");
+const memoryOverrideEnabled = document.querySelector("#memory-override-enabled");
+const memoryOverrideGB = document.querySelector("#memory-override-gb");
 const performanceSummary = document.querySelector("#performance-summary");
 const performanceNote = document.querySelector("#performance-note");
 const generationTemperature = document.querySelector("#generation-temperature");
@@ -170,14 +172,16 @@ function updateCrystalTheme() {
 }
 
 function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false, extendedContext: false };
+  const defaults = { mode: "balanced", useGPU: false, extendedContext: false, memoryOverrideEnabled: false, memoryOverrideGB: 32 };
   try {
     const saved = JSON.parse(localStorage.getItem(PERFORMANCE_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
     return {
       mode: ["conservative", "balanced", "performance"].includes(saved.mode) ? saved.mode : defaults.mode,
       useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
-      extendedContext: saved.extendedContext === true
+      extendedContext: saved.extendedContext === true,
+      memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
+      memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB)
     };
   } catch {
     return defaults;
@@ -305,7 +309,7 @@ function detectHardwareProfile() {
   const multithreadingAvailable = Boolean(window.crossOriginIsolated && typeof SharedArrayBuffer === "function");
   return {
     cores,
-    memory: hasMemoryEstimate ? memory : null,
+    memory: performanceSettings.memoryOverrideEnabled ? performanceSettings.memoryOverrideGB : (hasMemoryEstimate ? memory : null),
     multithreadingAvailable
   };
 }
@@ -319,7 +323,6 @@ function getPerformanceConfig() {
     memory: detected.memory,
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
-    modelSizeBytes: selectedModel?.size || 0,
     recommendedBatch: preset?.recommendedBatch || 256,
     extendedContext: performanceSettings.extendedContext
   });
@@ -333,6 +336,9 @@ function updatePerformanceUI() {
   };
   performanceSummary.textContent = `${names[selected.profile]} · ${selected.config.n_threads} CPU threads · ${selected.config.n_ctx.toLocaleString()} context`;
   gpuAcceleration.checked = performanceSettings.useGPU;
+  memoryOverrideEnabled.checked = performanceSettings.memoryOverrideEnabled;
+  memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
+  memoryOverrideGB.disabled = runtimeSettingsBusy || !performanceSettings.memoryOverrideEnabled;
   extendedContextToggle.checked = performanceSettings.extendedContext;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.disabled = runtimeSettingsBusy;
@@ -352,13 +358,13 @@ function updatePerformanceUI() {
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
   const memoryText = selected.hardware.memory
-    ? `approximately ${selected.hardware.memory} GB memory reported`
+    ? `${selected.hardware.memory} GB ${performanceSettings.memoryOverrideEnabled ? "manual installed-RAM setting" : "browser RAM estimate"}`
     : "memory estimate unavailable";
   const threadingText = selected.hardware.multithreadingAvailable
     ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
     : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
   const limits = selected.memoryLimits;
-  performanceNote.textContent = `${selected.hardware.cores} CPU threads · ${memoryText}. ${threadingText} Limits: ${limits.maxContext.toLocaleString()} context, batch ${limits.maxBatch}, ${limits.maxThreads} worker threads. Larger models use stricter limits. Model settings and reply length are automatic. Themes only change colors.`;
+  performanceNote.textContent = `${selected.hardware.cores} CPU threads · ${memoryText}. ${threadingText} Limits: ${limits.maxContext.toLocaleString()} context, batch ${limits.maxBatch}, up to ${limits.maxThreads} CPU threads. Limits scale with the RAM estimate, not model file size. Model settings and reply length are automatic. Themes only change colors.`;
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -1463,6 +1469,20 @@ async function applyPerformanceSettings() {
 applyPerformanceButton.addEventListener("click", applyPerformanceSettings);
 
 performanceMode.value = performanceSettings.mode;
+memoryOverrideEnabled.checked = performanceSettings.memoryOverrideEnabled;
+memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
+memoryOverrideGB.disabled = !performanceSettings.memoryOverrideEnabled;
+memoryOverrideEnabled.addEventListener("change", () => {
+  performanceSettings.memoryOverrideEnabled = memoryOverrideEnabled.checked;
+  savePerformanceSettings();
+  updatePerformanceUI();
+});
+memoryOverrideGB.addEventListener("change", () => {
+  performanceSettings.memoryOverrideGB = clampInteger(memoryOverrideGB.value, 1, 256, 32);
+  memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
+  savePerformanceSettings();
+  updatePerformanceUI();
+});
 gpuAcceleration.checked = performanceSettings.useGPU;
 gpuAcceleration.addEventListener("change", () => {
   performanceSettings.useGPU = gpuAcceleration.checked;
