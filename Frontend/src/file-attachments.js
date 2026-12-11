@@ -336,7 +336,8 @@ export async function createEditedFile(attachment, reply, attachmentCount = 1) {
   } else if (attachment.kind === "xlsx") {
     const entries = await readZip(new Uint8Array(await attachment.file.arrayBuffer())), sheets = workbookSheets(entries);
     if (!sheets.length) throw new Error("The original XLSX workbook could not be reopened.");
-    const blocks = blocksIn(reply);\n    const csv = (blocks.find(block => block.label.includes(attachment.name.toLowerCase())) || (attachmentCount === 1 ? blocks.find(block => block.label.includes("csv")) : null))?.content || payload;
+    const blocks = blocksIn(reply);
+    const csv = (blocks.find(block => block.label.includes(attachment.name.toLowerCase())) || (attachmentCount === 1 ? blocks.find(block => block.label.includes("csv")) : null))?.content || payload;
     entries.set(sheets[0].path, UTF8.encode(replaceWorksheet(zipText(entries, sheets[0].path), csv)));
     blob = writeZip(entries); mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   } else blob = new Blob([payload], { type: mimeType });
