@@ -1469,7 +1469,7 @@ async function submitWorkspaceMessage(event, mode) {
           setStatus("Reviewing code…", "loading");
           const review = await reviewCodingOutput(
             messageContent, originalReply, recentMessages, generationController.signal,
-            sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing." :
+            sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing. Static findings: " + JSON.stringify(sandboxResult.errors || []) :
               "Browser sandbox findings: " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || [])
           );
           mergeTokenStats(tokenStats, review.stats);
@@ -1477,7 +1477,12 @@ async function submitWorkspaceMessage(event, mode) {
           if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
             const correctedSandbox = await runHtmlInSandbox(review.reply);
             if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-            if (correctedSandbox.status === "failed" || correctedSandbox.status === "timeout") {
+            const originalWasRunnable = sandboxResult.status === "failed" || sandboxResult.status === "timeout";
+            const correctionFailed = correctedSandbox.status === "failed" ||
+              correctedSandbox.status === "timeout" ||
+              (correctedSandbox.errors?.length || 0) > 0 ||
+              (originalWasRunnable && correctedSandbox.status !== "passed");
+            if (correctionFailed) {
               reviewUnavailable = true;
               reply = originalReply;
             } else {
