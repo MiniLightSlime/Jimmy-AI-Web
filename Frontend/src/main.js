@@ -10,6 +10,7 @@ import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason 
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
 import { createStreamBatcher } from "./stream-batcher.js";
+import { runHtmlInSandbox } from "./code-sandbox.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import "./styles.css";
 
@@ -1227,7 +1228,7 @@ function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
-async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal) {
+async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, findings = "Static review requested.") {
   const priorContext = conversationHistory
     .filter(message => message && (message.role === "user" || message.role === "assistant"))
     .slice(-MAX_HISTORY_MESSAGES);
@@ -1325,23 +1326,35 @@ async function submitWorkspaceMessage(event, mode) {
     if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
     if (!reply.trim()) throw new Error("The model returned an empty response.");
 
+    let sandboxResult = null;
     if (mode === "coding" && codingSettings.autoReview && !tokenStats.truncated && looksLikeCode(reply)) {
       const originalReply = reply;
       output.className = "message message--thinking";
-      output.textContent = "Reviewing code…";
-      setStatus("Reviewing code…", "loading");
+      output.textContent = "Checking code…";
+      setStatus("Checking code…", "loading");
       try {
-        const review = await reviewCodingOutput(
-          text, originalReply, recentMessages, generationController.signal
-        );
-        mergeTokenStats(tokenStats, review.stats);
+        sandboxResult = await runHtmlInSandbox(originalReply);
         if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-        if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
-          reply = review.reply;
-          reviewCompleted = true;
+        const needsModelReview = sandboxResult.status === "failed" || sandboxResult.status === "timeout" || sandboxResult.status === "skipped";
+        if (needsModelReview) {
+          output.textContent = "Reviewing code…";
+          setStatus("Reviewing code…", "loading");
+          const review = await reviewCodingOutput(
+            text, originalReply, recentMessages, generationController.signal,
+            sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing." :
+              "Browser sandbox findings: " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || [])
+          );
+          mergeTokenStats(tokenStats, review.stats);
+          if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+          if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
+            reply = review.reply;
+            reviewCompleted = true;
+          } else {
+            reviewUnavailable = true;
+            reply = originalReply;
+          }
         } else {
-          reviewUnavailable = true;
-          reply = originalReply;
+          reviewCompleted = true;
         }
       } catch (error) {
         if (generationController.signal.aborted || error.name === "AbortError") throw error;
