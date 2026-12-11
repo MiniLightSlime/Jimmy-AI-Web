@@ -18,7 +18,8 @@ assert.match(sandbox, /match => match \+ csp \+ bridge/, "The error bridge must 
 assert.doesNotMatch(sandbox, /<\/script>/i, "The bundled JavaScript must not contain a literal closing script tag");
 assert.match(sandbox, /Potential counter bug/, "The sandbox must flag direct numeric additions to textContent and innerText");
 assert.match(main, /const correctedSandbox = await runHtmlInSandbox\(review\.reply\)/, "Corrected HTML must be sandboxed before it replaces the original");
-assert.match(main, /correctedSandbox\.status === "failed" \|\| correctedSandbox\.status === "timeout"/, "Failed corrected code must not replace the original response");
+assert.match(main, /correctionFailed/, "Corrections with runtime or static findings must not replace the original response");
+assert.match(main, /originalWasRunnable && correctedSandbox\.status !== "passed"/, "Corrected runnable HTML must pass before replacing the original");
 assert.match(main, /Sandbox execution passed\. Feature correctness is not guaranteed\./, "A sandbox pass must not be described as proof of feature correctness");
 
 assert.equal(extractRunnableHtml("<!doctype html><html><body>ok</body></html>") !== null, true);
