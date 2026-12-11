@@ -23,9 +23,9 @@ assert(manifest.display === "standalone", "PWA manifest does not request standal
 assert(manifest.start_url === "./" && manifest.scope === "./", "PWA manifest scope/start URL is incorrect.");
 assert(html.includes('rel="manifest"'), "PWA manifest is not linked from index.html.");
 assert(html.includes('http-equiv="Content-Security-Policy"'), "PWA must ship a Content Security Policy.");
-assert(html.includes("Download providers receive the normal request metadata") &&
+assert(html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'), "Model-download privacy disclosure is missing beside the model controls.");
-assert(html.includes("Error events are recorded by category only"), "Diagnostics must disclose the reduced error-detail policy.");
+assert(html.includes("Runtime settings and error categories."), "Diagnostics must disclose the reduced error-detail policy.");
 assert(html.includes("jimmy-icon.svg") && html.includes("brand-mark"), "Jimmy brand mark is missing.");
 assert(html.includes('id="app-version"') && html.includes("Jimmy " + appVersion),
   "The app version must appear beside Jimmy's name and in the browser title.");
