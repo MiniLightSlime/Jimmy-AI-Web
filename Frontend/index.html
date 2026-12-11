@@ -211,7 +211,7 @@
       <form class="composer coding-composer" id="coding-form">
         <div class="composer-main">
           <label class="sr-only" for="coding-input">Coding prompt</label>
-          <textarea id="coding-input" rows="2" maxlength="5000" placeholder="What should Jimmy build or fix?" required disabled></textarea>
+          <input id="coding-input" type="text" maxlength="5000" placeholder="Describe what you want Jimmy to develop" required disabled autocomplete="off">
           <button id="coding-send-button" type="submit" disabled>Generate</button>
           <button id="coding-stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop code generation">Stop</button>
         </div>
