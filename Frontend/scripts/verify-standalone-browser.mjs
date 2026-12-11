@@ -154,6 +154,24 @@ try {
     "Standalone file:// launch must report the Wllama worker error category without leaking logger text.");
   assert(!diagnostics.includes("crossOriginIsolated") && !diagnostics.includes('"n_threads":1'),
     "Standalone file:// mode did not report its expected single-thread configuration.");
+
+  const handoffsBeforeGemma = (diagnostics.match(/Runtime handoff/g) || []).length;
+  await page.locator("#model-picker").setInputFiles({
+    name: "gemma-4-12B-it-Q4_0.gguf",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("GGUF")
+  });
+  await page.locator("#load-model").click();
+  const gemmaLoadNote = await page.locator("#model-note").textContent();
+  const gemmaDiagnostics = await page.locator("#diagnostic-log").textContent();
+  assert(gemmaLoadNote?.includes("Gemma 4 12B requires WebAssembly multi-threading") &&
+    gemmaLoadNote.includes("cross-origin isolation and SharedArrayBuffer") &&
+    gemmaLoadNote.includes("The model was not loaded."),
+    "Standalone Gemma loading must explain that multi-threading is unavailable.");
+  assert((gemmaDiagnostics.match(/Runtime handoff/g) || []).length === handoffsBeforeGemma,
+    "Gemma must be blocked before Wllama starts when standalone mode has only one thread.");
+  assert(await page.locator("#status").getAttribute("data-state") === "offline",
+    "Blocked Gemma loading must leave the model status offline.");
   assert(pageErrors.length === 0, "Standalone browser page errors: " + pageErrors.join(" | "));
   console.log("Standalone file:// browser smoke test passed.");
   console.log("Verified embedded WebAssembly, full-width drawer header, inline unified diagnostics, classic Blob Worker startup, and single-thread fallback.");
