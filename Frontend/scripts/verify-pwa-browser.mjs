@@ -322,7 +322,7 @@ try {
   await page.locator("#coding-attachments").waitFor({ state: "visible" });
   await page.waitForFunction(() => {
     const status = document.querySelector("#coding-attachments .attachment-status")?.textContent || "";
-    return /\\d+(?:\\.\\d+)?\\s*(?:B|KB|MB)$/.test(status);
+    return /\d+(?:\.\d+)?\s*(?:B|KB|MB)$/.test(status);
   });
   assert((await page.locator("#coding-attachments").innerText()).includes("jimmy-attachment-smoke.js"),
     "Coding did not display the attached local file.");
@@ -358,7 +358,7 @@ try {
   await page.locator("#chat-attachments").waitFor({ state: "visible" });
   await page.waitForFunction(() => {
     const status = document.querySelector("#chat-attachments .attachment-status")?.textContent || "";
-    return /\\d+(?:\\.\\d+)?\\s*(?:B|KB|MB)$/.test(status);
+    return /\d+(?:\.\d+)?\s*(?:B|KB|MB)$/.test(status);
   });
   assert((await page.locator("#chat-attachments").innerText()).includes("jimmy-chat-attachment.txt"),
     "Chat did not display the attached local file.");
