@@ -73,9 +73,9 @@ try {
   const consent = await page.locator(".diagnostics-consent").textContent();
   const consentText = (consent || "").toLowerCase();
   assert(consentText.includes("startup and load stages") &&
-    consentText.includes("model metadata checks") &&
+    consentText.includes("model metadata and generation settings") &&
     consentText.includes("no chats, prompts, model files, or device ids") &&
-    consentText.includes("runtime mode, timing, output stats, and token counts") &&
+    consentText.includes("runtime mode, cache settings, timing, output stats, and token counts") &&
     consentText.includes("nothing is sent"),
     "Standalone inline diagnostics disclosure does not cover the information collected.");
 
