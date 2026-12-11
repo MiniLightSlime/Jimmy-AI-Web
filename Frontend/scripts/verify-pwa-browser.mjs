@@ -330,6 +330,8 @@ try {
     return /\d+(?:\.\d+)?\s*(?:B|KB|MB)$/.test(status);
   });
   assert((await page.locator("#coding-attachments").innerText()).includes("jimmy-attachment-smoke.js"),
+  assert((await page.locator("#coding-attachments").innerText()).includes("Files stay on this device."),
+    "The attachment list must disclose that files stay local.");
     "Coding did not display the attached local file.");
   await page.locator("#coding-attachments .attachment-remove").click();
   assert(await page.locator("#coding-attachments").isHidden(),
