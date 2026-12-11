@@ -47,8 +47,7 @@
                   <input id="memory-override-gb" type="number" min="1" max="256" step="1" value="32" disabled>
                 </label>
                 <p class="performance-note">Use this if the browser reports less RAM than your computer has. This is installed RAM, not currently free RAM.</p>
-                <label class="gpu-setting" for="extended-context-toggle"><input id="extended-context-toggle" type="checkbox"> Extended context (experimental)</label>
-                <p class="performance-note" id="extended-context-note">Uses more memory. May be unstable.</p>
+                <p class="performance-note">Fixed at 4,096 tokens for consistent model testing. Memory mode still adjusts batch sizes and CPU threads.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply (restart Jimmy)</button>
                 <div class="generation-settings">
