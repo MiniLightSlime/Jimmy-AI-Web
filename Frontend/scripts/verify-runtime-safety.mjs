@@ -61,10 +61,10 @@ const thirtyTwo = buildPerformanceConfig({ profile: "performance", cores: 16, me
 assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [32768, 512, 256, 16]);
 
 // Model file size must not impose a separate runtime cap.
-const largeOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256 });
+const largeOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256, modelSizeBytes: 1420000000 });
 const ordinaryOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256 });
 assert.deepEqual(largeOnFourGB.config, ordinaryOnFourGB.config);
-const largeOnEightGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256 });
+const largeOnEightGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 4096, recommendedBatch: 256, modelSizeBytes: 1420000000 });
 assert.deepEqual(largeOnEightGB.config, { ...eight.config, n_ctx: 4096 });
 assert.equal(getModelMemoryWarning(1420000000, 32), null);
 assert.ok(getModelMemoryWarning(1420000000, 4)?.includes("approximate 4 GB"));
