@@ -479,7 +479,13 @@ try {
     toggle.checked = true;
     toggle.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await page.waitForFunction(() => document.querySelector("#runtime-diagnostics-panel")?.hidden === false);
+  const diagnosticsPanelState = await page.evaluate(() => ({
+    checked: document.querySelector("#runtime-diagnostics-toggle")?.checked,
+    panelHidden: document.querySelector("#runtime-diagnostics-panel")?.hidden,
+    logPresent: Boolean(document.querySelector("#diagnostic-log"))
+  }));
+  assert(diagnosticsPanelState.checked && diagnosticsPanelState.panelHidden === false,
+    "Diagnostics change handler did not open its panel: " + JSON.stringify({ diagnosticsPanelState, pageErrors }));
   page.off("dialog", diagnosticsPromptHandler);
   assert(!diagnosticsPromptShown, "Enabling diagnostics unexpectedly opened a confirmation prompt.");
   assert(await page.locator("#runtime-diagnostics-toggle").isChecked() &&
