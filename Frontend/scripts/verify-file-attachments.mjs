@@ -69,6 +69,9 @@ const reopenedPdf = await prepareFileAttachment(new File([pdfOutput.blob], "note
 assert.match(reopenedPdf.content, /Updated PDF text/);
 assert.match(reopenedPdf.formatNote, /page layout/);
 assert.match(reopenedPdf.formatNote, /Unicode/);
+const euroPdf = await createEditedFile(pdfAttachment, "```notes.pdf\nEuro € and café\n```");
+const reopenedEuroPdf = await prepareFileAttachment(new File([euroPdf.blob], "euro-edited.pdf", { type: "application/pdf" }));
+assert.match(reopenedEuroPdf.content, /Euro € and café/, "PDF export must preserve common Windows-1252 characters.");
 const cmap = "1 beginbfchar\n<0001> <0048>\n<0002> <0069>\nendbfchar";
 const pdfText = "BT <00010002> Tj ET";
 const cmapPdf = "%PDF-1.4\n1 0 obj\n<< /Type /Font /ToUnicode 2 0 R >>\nendobj\n2 0 obj\n<< /Length " + cmap.length + " >>\nstream\n" + cmap + "\nendstream\nendobj\n3 0 obj\n<< /Length " + pdfText.length + " >>\nstream\n" + pdfText + "\nendstream\nendobj\n%%EOF";
@@ -78,6 +81,9 @@ const literalPdfText = "BT (The words endobj and endstream are part of this sent
 const literalPdf = "%PDF-1.4\n1 0 obj\n<< /Length " + literalPdfText.length + " >>\nstream\n" + literalPdfText + "\nendstream\nendobj\n%%EOF";
 const literalPdfAttachment = await prepareFileAttachment(new File([literalPdf], "literal.pdf", { type: "application/pdf" }));
 assert.match(literalPdfAttachment.content, /endobj and endstream are part of this sentence/);
+
+const markdownFile = await prepareFileAttachment(new File(["# Markdown"], "notes.markdown", { type: "text/markdown" }));
+assert.match(markdownFile.content, /# Markdown/, ".markdown files advertised by the picker must be readable.");
 
 const docxFile = new File([makeStoredZip({
   "[Content_Types].xml": "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>",
@@ -96,19 +102,21 @@ assert.match(docxExportBytes, /r:id=\"rIdHeader\"/, "DOCX export must preserve r
 const xlsxFile = new File([makeStoredZip({
   "xl/workbook.xml": "<workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Data\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
   "xl/_rels/workbook.xml.rels": "<Relationships><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\" Type=\"worksheet\"/></Relationships>",
-  "xl/worksheets/sheet1.xml": "<worksheet><dimension ref=\"A1:B2\"/><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Name</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Score</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>Ada</t></is></c><c r=\"B2\"><v>10</v></c></row></sheetData></worksheet>"
+  "xl/worksheets/sheet1.xml": "<worksheet><dimension ref=\"A1:B3\"/><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Name</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Score</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Ada</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>0010</t></is></c></row></sheetData></worksheet>"
 })], "scores.xlsx");
 const xlsxAttachment = await prepareFileAttachment(xlsxFile);
-assert.match(xlsxAttachment.content, /Ada/);
+assert.match(xlsxAttachment.content, /Name,Score\n\nAda,0010/, "XLSX extraction must preserve sparse row positions and leading-zero text.");
 assert.match(xlsxAttachment.formatNote, /first worksheet/);
-const xlsxEdited = await createEditedFile(xlsxAttachment, "```scores.xlsx csv\nName,Score\nAda,12\n```");
+const xlsxEdited = await createEditedFile(xlsxAttachment, "```scores.xlsx csv\nName,Score\n\nAda,0012\n```");
 const xlsxReopened = await prepareFileAttachment(new File([xlsxEdited.blob], xlsxEdited.filename));
-assert.match(xlsxReopened.content, /Ada,12/);
+assert.match(xlsxReopened.content, /Name,Score\n\nAda,0012/, "XLSX export must preserve blank rows and leading-zero values.");
 
 const rtfAttachment = { id: "rtf-test", file: new File(["{\\rtf1\\ansi Original}"], "memo.rtf"), name: "memo.rtf", extension: "rtf", kind: "rtf", size: 20, content: "Original" };
 const rtfOutput = await createEditedFile(rtfAttachment, "```memo.rtf\nRevised memo\n```");
 assert.match(await rtfOutput.blob.text(), /\\rtf1/);
 assert.match(await rtfOutput.blob.text(), /Revised memo/);
+const ansiRtf = await prepareFileAttachment(new File(["{\\rtf1\\ansi Euro \\'80}"], "ansi.rtf", { type: "application/rtf" }));
+assert.match(ansiRtf.content, /Euro €/);
 const rtfInput = new File(["{\\rtf1\\ansi R\\u233?sum\\u233? \\u937?}"], "unicode.rtf", { type: "application/rtf" });
 const rtfRead = await prepareFileAttachment(rtfInput);
 assert.match(rtfRead.content, /Résumé Ω/);
@@ -151,5 +159,8 @@ assert.match(implementation, /DecompressionStream\("deflate-raw"\)/);
 assert.doesNotMatch(implementation, /fetch\s*\(/, "file processing must not upload or fetch file contents");
 assert.match(main, /file\.size > LARGE_FILE_WARNING_BYTES/, "Large files must be warned about without being rejected");
 assert.match(main, /There is no size cutoff/, "The attachment warning must not imply a hard size limit");
+assert.match(implementation, /"markdown"/, "The .markdown extension must be supported.");
+assert.match(main, /hasEditedFilePayload/);
+assert.match(main, /editableAttachments = sentAttachments\.filter/);
 
 console.log("Local file attachment, PDF export, large-file warning, and document-format checks passed.");
