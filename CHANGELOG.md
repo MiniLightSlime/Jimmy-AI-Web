@@ -1,5 +1,20 @@
 # Jimmy AI Web — Changelog
 
+## [0.6.1] - 2026-12-11
+
+### Added
+- Replace the previous model choices with LFM2.5-350M QAD, MiniCPM5-1B, LFM2.5-1.2B-Thinking, and Gemma 4 12B.
+- Add a pre-load multi-threading requirement check for Gemma 4 12B, with an explanation and setup guidance when the browser or performance profile only provides one CPU thread.
+
+### Fixed
+- Keep an already loaded model active when Gemma 4 12B cannot be loaded because multi-threading is unavailable.
+- Preserve partial assistant output when a generation stream or continuation fails, and show the runtime error separately.
+- Make the real-model code-generation benchmark fail when generated code does not function instead of treating it as a warning.
+
+### Notes
+- Gemma 4 12B is a 7.22 GB download and is available through the Hugging Face source. It requires WebAssembly multi-threading; standalone `file://` launches may not provide the required cross-origin isolation and SharedArrayBuffer support.
+- Actual GGUF inference and stability still require testing with the downloaded models on target hardware.
+
 ## [0.6.0] - 2026-12-11
 
 ### Improved
