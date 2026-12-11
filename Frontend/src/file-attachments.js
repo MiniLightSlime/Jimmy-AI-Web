@@ -366,6 +366,7 @@ async function extractPdf(file) {
 function stripRtf(source) {
   return String(source).replace(/\\par[d]?/g, "\n").replace(/\\tab/g, "\t")
     .replace(/\\'[0-9a-f]{2}/gi, match => String.fromCharCode(parseInt(match.slice(2), 16)))
+    .replace(/\\u(-?\d+)\??/g, (_, code) => String.fromCharCode(Number(code) < 0 ? Number(code) + 65536 : Number(code)))
     .replace(/\\[a-z]+-?\d* ?/gi, "").replace(/\\([{}\\])/g, "$1")
     .replace(/[{}]/g, "").replace(/\n{3,}/g, "\n\n").trim();
 }
