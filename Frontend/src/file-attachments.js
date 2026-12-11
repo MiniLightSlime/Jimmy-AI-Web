@@ -202,9 +202,23 @@ function replaceWorksheet(original, csv) {
     return numeric ? "<c r=\"" + ref + "\"><v>" + Number(trimmed) + "</v></c>" :
       "<c r=\"" + ref + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + xmlEscape(value) + "</t></is></c>";
   }).join("") + "</row>").join("");
-  let xml = String(original).replace(/<sheetData\b([^>]*)>[\s\S]*?<\/sheetData>/, "<sheetData$1>" + xmlRows + "</sheetData>");
+  let xml = String(original);
+  const pairedSheetData = /<sheetData\b([^>]*)>[\s\S]*?<\/sheetData>/;
+  const emptySheetData = /<sheetData\b([^>]*)\/>/;
+  if (pairedSheetData.test(xml)) {
+    xml = xml.replace(pairedSheetData, "<sheetData$1>" + xmlRows + "</sheetData>");
+  } else if (emptySheetData.test(xml)) {
+    xml = xml.replace(emptySheetData, match => {
+      const attributes = (match.match(/^<sheetData\b([^>]*)\/>$/) || [])[1] || "";
+      return "<sheetData" + attributes + ">" + xmlRows + "</sheetData>";
+    });
+  } else {
+    throw new Error("The first worksheet does not contain a readable sheetData element.");
+  }
   const lastCol = Math.max(1, rows.reduce((max, row) => Math.max(max, row.length), 0));
-  xml = xml.replace(/<dimension\b[^>]*\/?\s*>/, "<dimension ref=\"A1:" + colName(lastCol - 1) + Math.max(1, rows.length) + "\"/>");
+  const dimension = "<dimension ref=\"A1:" + colName(lastCol - 1) + Math.max(1, rows.length) + "\"/>";
+  if (/<dimension\b/.test(xml)) xml = xml.replace(/<dimension\b[^>]*\/?\s*>/, dimension);
+  else xml = xml.replace(/<worksheet\b[^>]*>/, match => match + dimension);
   return xml;
 }
 function parsePdfCMap(source) {
