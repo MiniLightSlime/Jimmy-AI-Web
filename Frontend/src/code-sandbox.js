@@ -151,7 +151,7 @@ function createBootstrap(token) {
     "      probe",
     "    };",
     "    Reflect.apply(nativePortPostMessage, resultPort, [{ type: " + JSON.stringify(SANDBOX_RESULT_MESSAGE) + ", token, result }]);",
-    "  });",
+    "  }, true);",
     "  parent.postMessage({ type: " + JSON.stringify(SANDBOX_READY_MESSAGE) + ", token }, \"*\");",
     "})();"
   ];

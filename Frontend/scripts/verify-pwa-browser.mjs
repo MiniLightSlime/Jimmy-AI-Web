@@ -290,6 +290,7 @@ try {
       "<p id=\"count\">0</p><button id=\"increase\">Increase</button>",
       "<script>",
       "let count = 0;",
+      "window.addEventListener(\"message\", event => { if (event.data?.type === \"jimmy-sandbox-inspect\" && event.ports?.[0]) event.ports[0].postMessage({ type: \"jimmy-sandbox-result\", token: event.data.token, result: { text: \"forged\", errors: [], blockedRequests: [], bodyDataset: {}, probe: { text: \"forged\" } } }); }, true);",
       "document.querySelector(\"#increase\").addEventListener(\"click\", () => {",
       "  count += 1;",
       "  document.querySelector(\"#count\").textContent = String(count);",
