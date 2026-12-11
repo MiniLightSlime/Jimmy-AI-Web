@@ -111,6 +111,16 @@ const xlsxEdited = await createEditedFile(xlsxAttachment, "```scores.xlsx csv\nN
 const xlsxReopened = await prepareFileAttachment(new File([xlsxEdited.blob], xlsxEdited.filename));
 assert.match(xlsxReopened.content, /Name,Score\n,\nAda,0012/, "XLSX export must preserve blank rows and leading-zero values.");
 
+const emptyXlsxFile = new File([makeStoredZip({
+  "xl/workbook.xml": "<workbook xmlns:r=\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\\"><sheets><sheet name=\\"Empty\\" sheetId=\\"1\\" r:id=\\"rId1\\"/></sheets></workbook>",
+  "xl/_rels/workbook.xml.rels": "<Relationships><Relationship Id=\\"rId1\\" Target=\\"worksheets/sheet1.xml\\" Type=\\"worksheet\\"/></Relationships>",
+  "xl/worksheets/sheet1.xml": "<worksheet><dimension ref=\\"A1\\"/><sheetData/></worksheet>"
+})], "empty.xlsx");
+const emptyXlsxAttachment = await prepareFileAttachment(emptyXlsxFile);
+const emptyXlsxEdited = await createEditedFile(emptyXlsxAttachment, "```empty.xlsx csv\nName,Value\nAda,1\n```");
+const reopenedEmptyXlsx = await prepareFileAttachment(new File([emptyXlsxEdited.blob], emptyXlsxEdited.filename));
+assert.match(reopenedEmptyXlsx.content, /Name,Value\nAda,1/, "Editing an empty worksheet must insert new rows instead of silently returning the original workbook.");
+
 const rtfAttachment = { id: "rtf-test", file: new File(["{\\rtf1\\ansi Original}"], "memo.rtf"), name: "memo.rtf", extension: "rtf", kind: "rtf", size: 20, content: "Original" };
 const rtfOutput = await createEditedFile(rtfAttachment, "```memo.rtf\nRevised memo\n```");
 assert.match(await rtfOutput.blob.text(), /\\rtf1/);
