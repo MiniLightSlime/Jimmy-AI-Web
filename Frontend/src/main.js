@@ -1433,17 +1433,7 @@ async function submitWorkspaceMessage(event, mode) {
 }
 form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
-function resizeCodingInput() {
-  codingInput.style.height = "auto";
-  codingInput.style.height = codingInput.scrollHeight + "px";
-}
-codingInput.addEventListener("input", resizeCodingInput);
-codingInput.addEventListener("keydown", event => {
-  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-    event.preventDefault();
-    codingForm.requestSubmit();
-  }
-});
+
 
 stopButton.addEventListener("click", stopGeneration);
 codingStopButton.addEventListener("click", stopGeneration);
