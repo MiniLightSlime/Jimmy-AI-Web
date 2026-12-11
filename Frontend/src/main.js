@@ -254,7 +254,7 @@ function getSelectedModelContextNote() {
   const context = getModelNativeContextLimit();
   const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
   const source = selectedModelMetadata?.contextLength ? "GGUF metadata" : (preset?.contextSource || "model guidance");
-  return context ? " Native context: " + context.toLocaleString() + " tokens (" + source + "). Device-memory limits may select a smaller runtime context; Jimmy adapts the reply allowance to the actual prompt size while reserving chat-template overhead and at least " + MINIMUM_RESPONSE_TOKENS.toLocaleString() + " reply tokens." : "";
+  return context ? " Context: " + context.toLocaleString() + " tokens." : "";
 }
 let activePerformanceConfig = null;
 let activeRuntimeBackend = null;
@@ -331,7 +331,7 @@ function updatePerformanceUI() {
     balanced: "Balanced",
     performance: "Performance"
   };
-  performanceSummary.textContent = `${names[selected.profile]} · up to ${selected.config.n_threads} CPU thread(s) · context ${selected.config.n_ctx.toLocaleString()} · batch ${selected.config.n_batch} · microbatch ${selected.config.n_ubatch} · Q8_0 KV cache (~50% less cache memory than F16).`;
+  performanceSummary.textContent = `${names[selected.profile]} · ${selected.config.n_threads} CPU threads · ${selected.config.n_ctx.toLocaleString()} context`;
   gpuAcceleration.checked = performanceSettings.useGPU;
   extendedContextToggle.checked = performanceSettings.extendedContext;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
@@ -358,7 +358,7 @@ function updatePerformanceUI() {
     ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
     : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
   const limits = selected.memoryLimits;
-  performanceNote.textContent = `Detected ${selected.hardware.cores} logical CPU thread(s); ${memoryText}. ${threadingText} Profiles target 25%, 50%, or 100% of logical CPUs, with approximate device-memory caps applied in every profile. Conservative caps context at 4,096 tokens and batch at 128; Balanced and Performance also obey the detected memory ceiling instead of requesting unrestricted context. The current safety ceiling is ${limits.maxContext.toLocaleString()} context tokens, batch ${limits.maxBatch}, microbatch ${limits.maxMicrobatch}, and up to ${limits.maxThreads} worker thread(s). Unknown memory estimates use conservative defaults. Large model files receive stricter limits and a pre-load warning. Jimmy uses an 8-bit Q8_0 key/value cache with Flash Attention enabled, which uses roughly half the KV-cache memory of F16 with a small precision trade-off. This reduces KV-cache memory only; model weights, WebAssembly, and other runtime buffers still occupy RAM. Extended context is opt-in and remains unavailable to low-memory devices and large model files. Gemstone choices now change appearance only. Each supported model supplies its sampling preset and native context. Reply length is automatically calculated from the tokenized prompt and remaining runtime context; device-memory safety limits can reduce that allowance. GPU acceleration is configured separately.`;
+  performanceNote.textContent = `${selected.hardware.cores} CPU threads · ${memoryText}. ${threadingText} Limits: ${limits.maxContext.toLocaleString()} context, batch ${limits.maxBatch}, ${limits.maxThreads} worker threads. Larger models use stricter limits. Model settings and reply length are automatic. Themes only change colors.`;
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -420,9 +420,7 @@ function updateModelProfileUI() {
       (selectedRuntime !== activeRuntime ? " · next-load context " + selectedRuntime.toLocaleString() : "")
     : "Runtime context on next load " + selectedRuntime.toLocaleString();
   const reasoning = preset.reasoningConfig ? "model-specific reasoning controls available" : "model-default reasoning";
-  modelProfileSummary.textContent = preset.label + " · Native context " +
-    (native ? native.toLocaleString() : "unknown") + " · " + runtimeText + " · " + reasoning +
-    " · Output allowance uses the safe context remaining after prompt tokenization; no fixed output cap.";
+  modelProfileSummary.textContent = preset.label + " · Context " + (native ? native.toLocaleString() : "unknown") + " · " + runtimeText;
 }
 function updateGenerationControls() {
   generationTemperature.value = String(generationSettings.temperature);
@@ -430,10 +428,7 @@ function updateGenerationControls() {
   generationTopP.value = String(generationSettings.topP);
   generationRepeat.value = String(generationSettings.repeatPenalty);
   document.querySelector("#temperature-value").textContent = generationSettings.temperature.toFixed(1);
-  generationSummary.textContent = "Next reply: temperature " + generationSettings.temperature.toFixed(1) +
-    ", top-k " + generationSettings.topK + ", top-p " + generationSettings.topP.toFixed(2) +
-    ", repeat penalty " + generationSettings.repeatPenalty.toFixed(2) +
-    ", automatic reply budget up to " + getEffectiveResponseLimit().toLocaleString() + " tokens before prompt adjustment.";
+  generationSummary.textContent = "Next reply · Temp " + generationSettings.temperature.toFixed(1) + " · Top-k " + generationSettings.topK + " · Top-p " + generationSettings.topP.toFixed(2) + " · Repeat " + generationSettings.repeatPenalty.toFixed(2);
   updateModelProfileUI();
 }
 function saveGenerationSettings() {
@@ -484,9 +479,7 @@ function applyModelGenerationPreset(modelFile) {
     return false;
   }
   const templateNote = preset.reasoningConfig ? " Its reasoning mode can be adjusted separately." : "";
-  generationPresetNote.textContent = "Automatically applied " + preset.label + " sampling and native-context settings from " + preset.source + "." +
-    " Reply length is calculated from the tokenized prompt and remaining runtime context; device-memory limits can reduce the active context." +
-    " Sampling and supported reasoning controls remain adjustable." + templateNote;
+  generationPresetNote.textContent = "Using " + preset.label + " defaults. You can adjust sampling settings." + templateNote;
   addDiagnostic("Generation preset applied", preset.label, {
     ...preset.settings,
     contextLength: preset.contextLength
@@ -889,16 +882,16 @@ async function loadModel() {
     codingInput.disabled = false;
     codingSendButton.disabled = false;
     codingLoadModel.hidden = true;
-    codingModelNote.textContent = "Using the shared local model. Coding history and instructions remain separate from Chat.";
+    codingModelNote.textContent = "Using the same model. Separate coding chat.";
     input.placeholder = "Message Jimmy…";
     loadButton.hidden = true;
     modelNote.textContent = (activeRuntimeBackend === "webgpu-requested"
-      ? "WebGPU was requested. Wllama manages supported layer offloading, but Jimmy cannot confirm whether or how many layers actually ran on the GPU."
+      ? "WebGPU requested. GPU use may vary."
       : activeRuntimeBackend === "cpu-fallback"
-        ? "GPU initialization failed, so Jimmy retried successfully in CPU-only mode. You can disable GPU acceleration in Settings to avoid another GPU attempt."
+        ? "GPU unavailable. Using CPU."
         : performanceSettings.useGPU
-          ? "Model loaded locally in CPU-only mode because no compatible WebGPU adapter was available."
-          : "Model loaded locally in CPU-only mode.") + getSelectedModelContextNote();
+          ? "No compatible GPU. Using CPU."
+          : "Using CPU.") + getSelectedModelContextNote();
     setStatus(activeRuntimeBackend === "webgpu-requested"
       ? "Ready · WebGPU requested"
       : activeRuntimeBackend === "cpu-fallback"
