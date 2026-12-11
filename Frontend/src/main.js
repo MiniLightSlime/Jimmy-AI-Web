@@ -553,7 +553,7 @@ const SAFE_DIAGNOSTIC_TEXT = new Set([
   "Passed; validation will be reused for this page session",
   "Reusing cached validation from this page session",
   "Skipped; GPU acceleration is disabled", "Failed",
-  "Disabled; CPU-only inference requested", "Completed",
+  "Completed",
   "Configured; Wllama selects the supported build",
   "Calling Wllama loadModel() with the selected runtime policy",
   "Wllama loadModel() completed", "Promise resolved",
@@ -717,7 +717,6 @@ async function runPreflightChecks(deadlineAt) {
     }
   } else {
   }
-  addDiagnostic("GPU setting", performanceSettings.useGPU ? "Enabled; Wllama may offload supported layers if an adapter is available" : "Disabled; CPU-only inference requested");
 }
 
 function installRuntimeDiagnostics() {
