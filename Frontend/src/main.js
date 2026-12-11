@@ -288,9 +288,7 @@ function updateResponseUI() {
     ? (hasPendingRuntimeChanges() ? " · restart required to apply" : " · active")
     : " · used on next load";
   responseNote.hidden = false;
-  responseNote.textContent = "Context " + activeContext.toLocaleString() +
-    " · automatic reply budget · maximum reply headroom " + effectiveLimit.toLocaleString() +
-    " tokens before prompt adjustment (384-token chat-template reserve; at least 128 reply tokens)" + state + ".";
+  responseNote.textContent = "Context " + activeContext.toLocaleString() + " · reply limit " + effectiveLimit.toLocaleString() + state + ".";
 }
 function savePerformanceSettings() {
   try {
@@ -342,12 +340,12 @@ function updatePerformanceUI() {
   extendedContextToggle.checked = performanceSettings.extendedContext;
   extendedContextToggle.disabled = runtimeSettingsBusy || !canUseExtendedContext;
   extendedContextNote.textContent = !canUseExtendedContext
-    ? "Unavailable for unknown/low-memory devices. Their conservative context limits remain in place."
+    ? "Unavailable on low/unknown memory."
     : selectedModel?.size >= 1_000_000_000
-      ? "This large model keeps its stricter memory limit; extended context will not apply until a smaller model is selected."
+      ? "Unavailable for this model."
       : selected.memoryLimits.extendedContextApplied
-      ? "Experimental extended context is active. The current memory class allows up to " + selected.memoryLimits.maxContext.toLocaleString() + " tokens; watch for browser memory pressure."
-      : "Off. When enabled, the context ceiling can rise to 4,096 tokens on 4 GB devices or 12,288 tokens above 4 GB.";
+      ? "Extended context on · up to " + selected.memoryLimits.maxContext.toLocaleString() + " tokens; watch for browser memory pressure."
+      : "Off. Uses more memory.";
   updateReasoningControl();
   updateModelProfileUI();
   performanceMode.disabled = runtimeSettingsBusy;
@@ -411,7 +409,7 @@ function updateReasoningControl() {
 function updateModelProfileUI() {
   const preset = getSelectedModelPreset();
   if (!preset) {
-    modelProfileSummary.textContent = "Select a supported model to view its generation profile. Unknown models use conservative general-purpose sampling defaults.";
+    modelProfileSummary.textContent = "Default model settings.";
     return;
   }
   const native = getModelNativeContextLimit();
@@ -481,8 +479,8 @@ function applyModelGenerationPreset(modelFile) {
   updateGenerationControls();
   updateReasoningControl();
   if (!preset) {
-    generationPresetNote.textContent = "No verified preset is registered for this GGUF. Jimmy is using conservative general-purpose defaults.";
-    addDiagnostic("Generation preset", "No matching model preset; conservative fallback applied");
+    generationPresetNote.textContent = "Using default settings for this model.";
+    addDiagnostic("Generation preset", "Default settings applied");
     return false;
   }
   const templateNote = preset.reasoningConfig ? " Its reasoning mode can be adjusted separately." : "";
@@ -514,7 +512,7 @@ function stopGeneration() {
   const activeStopButton = activeGenerationUI?.stopButton || stopButton;
   activeStopButton.disabled = true;
   activeStopButton.textContent = "Stopping…";
-  setStatus("Stopping generation…", "loading");
+  setStatus("Stopping…", "loading");
 }
 
 function updateProgress(percent, label) {
@@ -561,7 +559,7 @@ const SAFE_DIAGNOSTIC_KEYS = new Set([
 ]);
 
 const SAFE_DIAGNOSTIC_TEXT = new Set([
-  "No matching model preset; conservative fallback applied",
+  "Default settings applied",
   "Passed; generic browser capability only, not an end-to-end Wllama worker test",
   "Valid", "Not supported by this browser", "Unavailable",
   "Passed; validation will be reused for this page session",
@@ -902,10 +900,10 @@ async function loadModel() {
           ? "Model loaded locally in CPU-only mode because no compatible WebGPU adapter was available."
           : "Model loaded locally in CPU-only mode.") + getSelectedModelContextNote();
     setStatus(activeRuntimeBackend === "webgpu-requested"
-      ? "Local model ready · WebGPU requested"
+      ? "Ready · WebGPU requested"
       : activeRuntimeBackend === "cpu-fallback"
-        ? "Local model ready · CPU fallback"
-        : "Local model ready · CPU", "connected");
+        ? "Ready · CPU fallback"
+        : "Ready · CPU", "connected");
     addDiagnostic("Ready", "Model loaded successfully");
     input.focus();
   } catch (error) {
@@ -1289,7 +1287,7 @@ async function submitWorkspaceMessage(event, mode) {
   });
 
   try {
-    setStatus(mode === "coding" ? "Jimmy is writing code…" : "Jimmy is thinking…", "loading");
+    setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
     const recentMessages = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
     if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
     const generation = await generateWithContinuations({
@@ -1305,7 +1303,7 @@ async function submitWorkspaceMessage(event, mode) {
         if (output.classList.contains("message--thinking")) {
           output.className = "message message--assistant";
           output.replaceChildren();
-          setStatus(mode === "coding" ? "Jimmy is generating code…" : "Jimmy is replying…", "loading");
+          setStatus(mode === "coding" ? "Generating code…" : "Replying…", "loading");
         }
         streamBatcher.push(piece);
       },
@@ -1321,8 +1319,8 @@ async function submitWorkspaceMessage(event, mode) {
     if (mode === "coding" && codingSettings.autoReview && looksLikeCode(reply)) {
       const originalReply = reply;
       output.className = "message message--thinking";
-      output.textContent = "Reviewing generated code with the local model…";
-      setStatus("Jimmy is reviewing the code…", "loading");
+      output.textContent = "Reviewing code…";
+      setStatus("Reviewing code…", "loading");
       try {
         const review = await reviewCodingOutput(text, originalReply, generationController.signal);
         mergeTokenStats(tokenStats, review.stats);
@@ -1388,14 +1386,14 @@ async function submitWorkspaceMessage(event, mode) {
       const note = document.createElement("span");
       note.className = "message-stopped-note";
       note.textContent = reviewCompleted
-        ? "AI self-review completed. The code was not executed or tested."
+        ? "Review complete. Code not tested."
         : reviewUnavailable
           ? "AI self-review could not be completed; the original generated response was kept."
           : "The response reached its output limit and may be incomplete.";
       output.append(note);
     }
     ui.scroll.scrollToBottom("auto");
-    setStatus("Local model ready", "connected");
+    setStatus("Ready", "connected");
   } catch (error) {
     if (generationController.signal.aborted || error.name === "AbortError") {
       const partialReply = reply.trim();
@@ -1408,19 +1406,19 @@ async function submitWorkspaceMessage(event, mode) {
         renderAssistantMarkdown(output, partialReply);
         const stoppedNote = document.createElement("span");
         stoppedNote.className = "message-stopped-note";
-        stoppedNote.textContent = "Generation stopped";
+        stoppedNote.textContent = "Stopped";
         output.append(stoppedNote);
       } else {
         output.remove();
       }
       addDiagnostic("Generation", "Stopped by user");
-      setStatus("Generation stopped", "connected");
+      setStatus("Stopped", "connected");
     } else {
       workspaceConversation.pop();
       setWorkspaceConversation(mode, workspaceConversation);
       output.remove();
-      addMessage("Generation failed: " + (error.message || error), "error", ui.messages, ui.scroll);
-      setStatus(engine ? "Local model ready · generation error" : "Model unavailable", engine ? "connected" : "offline");
+      addMessage("Error: " + (error.message || error), "error", ui.messages, ui.scroll);
+      setStatus(engine ? "Ready · generation error" : "Model unavailable", engine ? "connected" : "offline");
     }
   } finally {
     streamBatcher.clear();
@@ -1702,4 +1700,4 @@ copyDiagnosticsButton.addEventListener("click", async () => {
 });
 
 
-setStatus("Embedded browser runtime ready · model not selected", "loading");
+setStatus("Ready · No model", "loading");
