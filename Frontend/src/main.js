@@ -543,7 +543,8 @@ function sanitizeDiagnosticText(value) {
 const SAFE_DIAGNOSTIC_KEYS = new Set([
   "architecture", "contextLength", "metadataTruncated",
   "temperature", "topK", "topP", "repeatPenalty",
-  "contextSize", "promptTokens", "outputAllowance", "generatedTokens", "reasoningTokens", "attempts", "continuations", "finishReason"
+  "contextSize", "promptTokens", "outputAllowance", "generatedTokens", "reasoningTokens", "attempts", "continuations", "finishReason",
+  "cache_type_k", "cache_type_v", "flash_attn"
 ]);
 
 const SAFE_DIAGNOSTIC_TEXT = new Set([
