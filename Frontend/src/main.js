@@ -11,7 +11,7 @@ import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
 import { createStreamBatcher } from "./stream-batcher.js";
 import { runHtmlInSandbox } from "./code-sandbox.js";
-import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
+import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import "./styles.css";
 
@@ -1146,7 +1146,7 @@ function addEditedFileActions(output, attachments, reply) {
         document.body.append(link);
         link.click();
         link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
         button.textContent = "Download again: " + attachment.name;
       } catch (error) {
         button.textContent = "Export failed";
@@ -1546,7 +1546,10 @@ async function submitWorkspaceMessage(event, mode) {
     setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
     output.className = "message message--assistant";
     renderAssistantMarkdown(output, completedReply);
-    if (sentAttachments.length) addEditedFileActions(output, sentAttachments, completedReply);
+    const editableAttachments = sentAttachments.filter(attachment =>
+      hasEditedFilePayload(completedReply, attachment, sentAttachments.length)
+    );
+    if (editableAttachments.length) addEditedFileActions(output, editableAttachments, completedReply);
     if (reviewCompleted || reviewUnavailable || tokenStats.truncated) {
       const note = document.createElement("span");
       note.className = "message-stopped-note";
