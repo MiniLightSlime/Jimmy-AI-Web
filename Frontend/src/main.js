@@ -68,6 +68,8 @@ const runtimeDiagnosticsPanel = document.querySelector("#runtime-diagnostics-pan
 const runtimeDiagnosticsSummary = document.querySelector("#runtime-diagnostics-summary");
 const runtimeDiagnosticsLog = document.querySelector("#runtime-diagnostics-log");
 const performanceMode = document.querySelector("#performance-mode");
+const memoryOverrideEnabled = document.querySelector("#memory-override-enabled");
+const memoryOverrideGB = document.querySelector("#memory-override-gb");
 const performanceSummary = document.querySelector("#performance-summary");
 const performanceNote = document.querySelector("#performance-note");
 const generationTemperature = document.querySelector("#generation-temperature");
@@ -170,14 +172,16 @@ function updateCrystalTheme() {
 }
 
 function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false, extendedContext: false };
+  const defaults = { mode: "balanced", useGPU: false, extendedContext: false, memoryOverrideEnabled: false, memoryOverrideGB: 32 };
   try {
     const saved = JSON.parse(localStorage.getItem(PERFORMANCE_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
     return {
       mode: ["conservative", "balanced", "performance"].includes(saved.mode) ? saved.mode : defaults.mode,
       useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
-      extendedContext: saved.extendedContext === true
+      extendedContext: saved.extendedContext === true,
+      memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
+      memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB)
     };
   } catch {
     return defaults;
@@ -305,7 +309,7 @@ function detectHardwareProfile() {
   const multithreadingAvailable = Boolean(window.crossOriginIsolated && typeof SharedArrayBuffer === "function");
   return {
     cores,
-    memory: hasMemoryEstimate ? memory : null,
+    memory: performanceSettings.memoryOverrideEnabled ? performanceSettings.memoryOverrideGB : (hasMemoryEstimate ? memory : null),
     multithreadingAvailable
   };
 }
@@ -319,7 +323,6 @@ function getPerformanceConfig() {
     memory: detected.memory,
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
-    modelSizeBytes: selectedModel?.size || 0,
     recommendedBatch: preset?.recommendedBatch || 256,
     extendedContext: performanceSettings.extendedContext
   });
@@ -332,18 +335,20 @@ function updatePerformanceUI() {
     performance: "Performance"
   };
   performanceSummary.textContent = `${names[selected.profile]} · ${selected.config.n_threads} CPU threads · ${selected.config.n_ctx.toLocaleString()} context`;
-  gpuAcceleration.checked = performanceSettings.useGPU;
-  extendedContextToggle.checked = performanceSettings.extendedContext;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
+  gpuAcceleration.checked = performanceSettings.useGPU;
+  memoryOverrideEnabled.checked = performanceSettings.memoryOverrideEnabled;
+  memoryOverrideEnabled.disabled = runtimeSettingsBusy;
+  memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
+  memoryOverrideGB.disabled = runtimeSettingsBusy || !performanceSettings.memoryOverrideEnabled;
+  extendedContextToggle.checked = performanceSettings.extendedContext;
   gpuAcceleration.disabled = runtimeSettingsBusy;
   const canUseExtendedContext = Boolean(selected.hardware.memory && selected.hardware.memory > 2);
   extendedContextToggle.checked = performanceSettings.extendedContext;
   extendedContextToggle.disabled = runtimeSettingsBusy || !canUseExtendedContext;
   extendedContextNote.textContent = !canUseExtendedContext
     ? "Unavailable on low/unknown memory."
-    : selectedModel?.size >= 1_000_000_000
-      ? "Unavailable for this model."
-      : selected.memoryLimits.extendedContextApplied
+    : selected.memoryLimits.extendedContextApplied
       ? "Extended context on · up to " + selected.memoryLimits.maxContext.toLocaleString() + " tokens; watch for browser memory pressure."
       : "Off. Uses more memory.";
   updateReasoningControl();
@@ -352,13 +357,13 @@ function updatePerformanceUI() {
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
   const memoryText = selected.hardware.memory
-    ? `approximately ${selected.hardware.memory} GB memory reported`
+    ? `${selected.hardware.memory} GB ${performanceSettings.memoryOverrideEnabled ? "manual installed-RAM setting" : "browser RAM estimate"}`
     : "memory estimate unavailable";
   const threadingText = selected.hardware.multithreadingAvailable
     ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
     : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
   const limits = selected.memoryLimits;
-  performanceNote.textContent = `${selected.hardware.cores} CPU threads · ${memoryText}. ${threadingText} Limits: ${limits.maxContext.toLocaleString()} context, batch ${limits.maxBatch}, ${limits.maxThreads} worker threads. Larger models use stricter limits. Model settings and reply length are automatic. Themes only change colors.`;
+  performanceNote.textContent = `${selected.hardware.cores} CPU threads · ${memoryText}. ${threadingText} Limits: ${limits.maxContext.toLocaleString()} context, batch ${limits.maxBatch}, up to ${limits.maxThreads} CPU threads. Limits scale with the RAM estimate, not model file size. Model settings and reply length are automatic. Themes only change colors.`;
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -744,7 +749,7 @@ async function loadModel() {
     return;
   }
 
-  const warning = getModelMemoryWarning(selectedModel.size, detectHardwareProfile().memory);
+  const warning = getModelMemoryWarning(selectedModel.size, getPerformanceConfig().hardware.memory);
   if (warning && !window.confirm(warning + "\n\nContinue loading this model?")) return;
 
   isLoadingModel = true;
@@ -989,7 +994,7 @@ modelPicker.addEventListener("change", async () => {
     return;
   }
 
-  const selectionMemoryWarning = getModelMemoryWarning(file.size, detectHardwareProfile().memory);
+  const selectionMemoryWarning = getModelMemoryWarning(file.size, getPerformanceConfig().hardware.memory);
   modelNote.textContent = `${file.name} selected · ${(file.size / 1024 / 1024).toFixed(0)} MB.${getSelectedModelContextNote()}${selectionMemoryWarning ? " Memory warning: " + selectionMemoryWarning : ""} Select Load local AI model to start.`;
   loadButton.textContent = "Load selected model";
   loadButton.disabled = isLoadingModel || runtimeCleanupFailed;
@@ -1131,13 +1136,16 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady)
 async function generateWithContinuations(options) {
   const mode = options.mode;
   const signal = options.signal;
-  const maxContinuations = options.maxContinuations || 0;
+  const maxContinuations = Number.isFinite(options.maxContinuations)
+    ? Math.max(0, options.maxContinuations)
+    : Infinity;
   const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
     ? activePerformanceConfig.n_ctx
     : getPerformanceConfig().config.n_ctx;
   const stats = createTokenStats(contextSize);
   let reply = "";
   let currentMessages = options.messages;
+  let consecutiveEmptyContinuations = 0;
   for (let attempt = 0; attempt <= maxContinuations; attempt++) {
     let request;
     try {
@@ -1150,10 +1158,21 @@ async function generateWithContinuations(options) {
       }
       throw error;
     }
+    const previousLength = reply.length;
     reply += request.streamResult.reply;
     addRequestTokenStats(stats, request);
     if (signal.aborted || request.streamResult.stopped) break;
     if (!isLengthFinishReason(stats.finishReason)) break;
+    if (reply.length === previousLength) {
+      consecutiveEmptyContinuations += 1;
+      if (consecutiveEmptyContinuations >= 2) {
+        stats.continuationFailed = true;
+        stats.truncated = true;
+        break;
+      }
+    } else {
+      consecutiveEmptyContinuations = 0;
+    }
     if (attempt === maxContinuations) {
       stats.truncated = true;
       break;
@@ -1188,7 +1207,7 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     mode: "coding",
     signal: signal,
     onChunk: () => {},
-    maxContinuations: codingSettings.autoContinue ? 1 : 0,
+    maxContinuations: codingSettings.autoContinue ? null : 0,
     originalRequest: originalRequest
   });
 }
@@ -1261,7 +1280,7 @@ async function submitWorkspaceMessage(event, mode) {
         }
         streamBatcher.push(piece);
       },
-      maxContinuations: mode === "coding" && codingSettings.autoContinue ? 2 : 0,
+      maxContinuations: mode === "coding" && codingSettings.autoContinue ? null : 0,
       originalRequest: text
     });
     reply = generation.reply;
@@ -1270,7 +1289,7 @@ async function submitWorkspaceMessage(event, mode) {
     if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
     if (!reply.trim()) throw new Error("The model returned an empty response.");
 
-    if (mode === "coding" && codingSettings.autoReview && looksLikeCode(reply)) {
+    if (mode === "coding" && codingSettings.autoReview && !tokenStats.truncated && looksLikeCode(reply)) {
       const originalReply = reply;
       output.className = "message message--thinking";
       output.textContent = "Reviewing code…";
@@ -1449,6 +1468,21 @@ async function applyPerformanceSettings() {
 applyPerformanceButton.addEventListener("click", applyPerformanceSettings);
 
 performanceMode.value = performanceSettings.mode;
+memoryOverrideEnabled.checked = performanceSettings.memoryOverrideEnabled;
+memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
+memoryOverrideEnabled.disabled = isLoadingModel || isGenerating || runtimeCleanupFailed;
+memoryOverrideGB.disabled = !performanceSettings.memoryOverrideEnabled || isLoadingModel || isGenerating || runtimeCleanupFailed;
+memoryOverrideEnabled.addEventListener("change", () => {
+  performanceSettings.memoryOverrideEnabled = memoryOverrideEnabled.checked;
+  savePerformanceSettings();
+  updatePerformanceUI();
+});
+memoryOverrideGB.addEventListener("change", () => {
+  performanceSettings.memoryOverrideGB = clampInteger(memoryOverrideGB.value, 1, 256, 32);
+  memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
+  savePerformanceSettings();
+  updatePerformanceUI();
+});
 gpuAcceleration.checked = performanceSettings.useGPU;
 gpuAcceleration.addEventListener("change", () => {
   performanceSettings.useGPU = gpuAcceleration.checked;
@@ -1457,7 +1491,7 @@ gpuAcceleration.addEventListener("change", () => {
 });
 extendedContextToggle.addEventListener("change", () => {
   const next = extendedContextToggle.checked;
-  if (next && !window.confirm("Extended context increases memory use and may cause the browser to run out of memory. Low-memory devices and large models remain on their conservative limits. Enable it for the next model load?")) {
+  if (next && !window.confirm("Extended context increases memory use and may cause the browser to run out of memory. Enable it for the next model load?")) {
     extendedContextToggle.checked = false;
     return;
   }
