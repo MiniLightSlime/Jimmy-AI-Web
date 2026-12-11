@@ -63,6 +63,11 @@ assert.equal(new TextDecoder().decode(pdfBytes.slice(0, 8)), "%PDF-1.4");
 assert.match(new TextDecoder("windows-1252").decode(pdfBytes), /Updated PDF text/);
 const reopenedPdf = await prepareFileAttachment(new File([pdfOutput.blob], "notes-edited.pdf", { type: "application/pdf" }));
 assert.match(reopenedPdf.content, /Updated PDF text/);
+const cmap = "1 beginbfchar\n<0001> <0048>\n<0002> <0069>\nendbfchar";
+const pdfText = "BT <00010002> Tj ET";
+const cmapPdf = "%PDF-1.4\\n1 0 obj\\n<< /Type /Font /ToUnicode 2 0 R >>\\nendobj\\n2 0 obj\\n<< /Length " + cmap.length + " >>\\nstream\\n" + cmap + "\\nendstream\\nendobj\\n3 0 obj\\n<< /Length " + pdfText.length + " >>\\nstream\\n" + pdfText + "\\nendstream\\nendobj\\n%%EOF";
+const unicodePdf = await prepareFileAttachment(new File([cmapPdf], "unicode.pdf", { type: "application/pdf" }));
+assert.match(unicodePdf.content, /Hi/, "PDF text extraction must use embedded ToUnicode character maps.");
 
 const docxFile = new File([makeStoredZip({
   "[Content_Types].xml": "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>",
