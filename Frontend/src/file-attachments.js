@@ -297,14 +297,13 @@ function readPdfStreams(binary) {
     const header = binary.slice(bodyStart, markerStart);
     const declaredLength = Number((header.match(/\/Length\s+(\d+)\b/) || [])[1]);
     const streamEnd = binary.indexOf("endstream", dataStart);
-    if (streamEnd < 0) {
+    const hasLength = Number.isFinite(declaredLength) && declaredLength >= 0 && dataStart + declaredLength <= binary.length;
+    if (!hasLength && streamEnd < 0) {
       if (nextEndObject >= 0) objects.lastIndex = nextEndObject + 6;
       continue;
     }
-    let dataEnd = Number.isFinite(declaredLength) && declaredLength >= 0 && dataStart + declaredLength <= streamEnd
-      ? dataStart + declaredLength
-      : streamEnd;
-    if (dataEnd === streamEnd) while (dataEnd > dataStart && /[\r\n]/.test(binary[dataEnd - 1])) dataEnd -= 1;
+    let dataEnd = hasLength ? dataStart + declaredLength : streamEnd;
+    if (!hasLength) while (dataEnd > dataStart && /[\r\n]/.test(binary[dataEnd - 1])) dataEnd -= 1;
     streams.push({ objectId, header, bytes: bytesFromLatin1(binary.slice(dataStart, dataEnd)) });
     const endObject = binary.indexOf("endobj", dataEnd);
     objects.lastIndex = endObject >= 0 ? endObject + 6 : dataEnd;
