@@ -1088,6 +1088,12 @@ function renderPendingAttachments(mode) {
       warning.textContent = attachment.warning;
       item.append(warning);
     }
+    if (attachment.formatNote) {
+      const note = document.createElement("p");
+      note.className = "attachment-info";
+      note.textContent = attachment.formatNote;
+      item.append(note);
+    }
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "attachment-remove";
