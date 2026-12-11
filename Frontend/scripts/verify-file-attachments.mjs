@@ -105,11 +105,11 @@ const xlsxFile = new File([makeStoredZip({
   "xl/worksheets/sheet1.xml": "<worksheet><dimension ref=\"A1:B3\"/><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Name</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Score</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Ada</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>0010</t></is></c></row></sheetData></worksheet>"
 })], "scores.xlsx");
 const xlsxAttachment = await prepareFileAttachment(xlsxFile);
-assert.match(xlsxAttachment.content, /Name,Score\n\nAda,0010/, "XLSX extraction must preserve sparse row positions and leading-zero text.");
+assert.match(xlsxAttachment.content, /Name,Score\n,\nAda,0010/, "XLSX extraction must preserve sparse row positions and leading-zero text.");
 assert.match(xlsxAttachment.formatNote, /first worksheet/);
-const xlsxEdited = await createEditedFile(xlsxAttachment, "```scores.xlsx csv\nName,Score\n\nAda,0012\n```");
+const xlsxEdited = await createEditedFile(xlsxAttachment, "```scores.xlsx csv\nName,Score\n,\nAda,0012\n```");
 const xlsxReopened = await prepareFileAttachment(new File([xlsxEdited.blob], xlsxEdited.filename));
-assert.match(xlsxReopened.content, /Name,Score\n\nAda,0012/, "XLSX export must preserve blank rows and leading-zero values.");
+assert.match(xlsxReopened.content, /Name,Score\n,\nAda,0012/, "XLSX export must preserve blank rows and leading-zero values.");
 
 const rtfAttachment = { id: "rtf-test", file: new File(["{\\rtf1\\ansi Original}"], "memo.rtf"), name: "memo.rtf", extension: "rtf", kind: "rtf", size: 20, content: "Original" };
 const rtfOutput = await createEditedFile(rtfAttachment, "```memo.rtf\nRevised memo\n```");
