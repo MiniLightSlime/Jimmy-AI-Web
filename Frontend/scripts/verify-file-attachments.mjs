@@ -117,10 +117,13 @@ await assert.rejects(
 );
 
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
+const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 assert.match(implementation, /function parsePdfCMap/);
 assert.match(implementation, /function replaceDocx/);
 assert.match(implementation, /function replaceWorksheet/);
 assert.match(implementation, /DecompressionStream\("deflate-raw"\)/);
 assert.doesNotMatch(implementation, /fetch\s*\(/, "file processing must not upload or fetch file contents");
+assert.match(main, /file\.size > LARGE_FILE_WARNING_BYTES/, "Large files must be warned about without being rejected");
+assert.match(main, /There is no size cutoff/, "The attachment warning must not imply a hard size limit");
 
 console.log("Local file attachment, PDF export, large-file warning, and document-format checks passed.");
