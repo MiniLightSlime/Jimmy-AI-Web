@@ -31,6 +31,11 @@ export function buildSandboxDocument(html, nonce) {
     "    errors.push(message);",
     "    send(\"error\", { message, line: event.lineno || null });",
     "  });",
+    "  addEventListener(\"beforeunload\", event => {",
+    "    event.preventDefault();",
+    "    event.returnValue = \"\";",
+    "    send(\"navigation-blocked\");",
+    "  });",
     "  addEventListener(\"click\", event => {",
     "    const link = event.target?.closest?.(\"a[href]\");",
     "    if (link) event.preventDefault();",
@@ -92,6 +97,7 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
     const onMessage = event => {
       if (event.source !== iframe.contentWindow || event.data?.channel !== "jimmy-sandbox" || event.data?.nonce !== nonce) return;
       if (event.data.type === "error") errors.push({ message: event.data.message, line: event.data.line || null });
+      if (event.data.type === "navigation-blocked") errors.push({ message: "Generated HTML attempted to navigate away from the sandbox.", line: null });
       if (event.data.type === "complete") finish({ status: errors.length ? "failed" : "passed" });
     };
     const timer = setTimeout(() => finish({ status: "timeout", reason: "Execution exceeded the sandbox time limit." }), Math.max(1000, timeoutMs));
