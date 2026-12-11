@@ -80,7 +80,13 @@ jobs:
           can run offline.
 
           All resource profiles obey memory-based context and batch ceilings.
-          OpenCoder's native context is read from GGUF metadata when available.
+          Model native context is read from GGUF metadata when available.
+          Gemma 4 12B requires WebAssembly multi-threading (at least two CPU
+          threads). A file:// standalone launch normally does not provide
+          cross-origin isolation or SharedArrayBuffer, so Jimmy will explain
+          why Gemma cannot load in that mode. Use the GitHub Pages deployment
+          after the service worker installs and the page is reloaded for Gemma.
+          The three smaller models remain available in the standalone package.
           GPU acceleration is optional and can be disabled in Settings.
           EOF
           cd Frontend/dist
