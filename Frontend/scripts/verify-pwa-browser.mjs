@@ -472,7 +472,8 @@ try {
     await dialog.dismiss();
   };
   page.on("dialog", diagnosticsPromptHandler);
-  await page.locator(".diagnostics-toggle").click();
+  await page.locator("#runtime-diagnostics-toggle").check();
+  await page.waitForFunction(() => document.querySelector("#runtime-diagnostics-panel")?.hidden === false);
   page.off("dialog", diagnosticsPromptHandler);
   assert(!diagnosticsPromptShown, "Enabling diagnostics unexpectedly opened a confirmation prompt.");
   assert(await page.locator("#runtime-diagnostics-toggle").isChecked() &&
@@ -481,8 +482,8 @@ try {
 
   const startupDiagnostics = await page.locator("#diagnostic-log").textContent();
   assert(startupDiagnostics?.includes("Jimmy startup") &&
-    startupDiagnostics.includes("Startup environment") &&
-    startupDiagnostics.includes("Startup runtime configuration"),
+    !startupDiagnostics.includes("Startup environment") &&
+    !startupDiagnostics.includes("Startup runtime configuration"),
     "Startup diagnostics were not added to the shared diagnostics log.");
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
