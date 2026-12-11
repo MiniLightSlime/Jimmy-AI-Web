@@ -29,9 +29,10 @@ assert(html.includes("Error categories. No device settings."), "Diagnostics must
 assert(html.includes("jimmy-icon.svg") && html.includes("brand-mark"), "Jimmy brand mark is missing.");
 assert(html.includes('id="app-version"') && html.includes("Jimmy " + appVersion),
   "The app version must appear beside Jimmy's name and in the browser title.");
-const expectedCacheName = "jimmy-pwa-" + appVersion + "-drawer-centered";
-assert(worker.includes("const CACHE_NAME = " + JSON.stringify(expectedCacheName) + ";"),
-  "The PWA cache name must include the complete app version, including maintenance patches.");
+assert(new RegExp("const CACHE_NAME = \\\"jimmy-pwa-" + appVersion.slice(1).replaceAll(".", "\\\\.") + "-[a-f0-9]{10}\\\";").test(worker),
+  "The PWA cache name must include the app version and a content fingerprint.");
+assert(worker.includes("key !== CACHE_NAME") && worker.includes("caches.delete(key)"),
+  "Service worker activation must remove the previous Jimmy build cache.");
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
