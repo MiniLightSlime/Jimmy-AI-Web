@@ -51,7 +51,6 @@ const remainingReferences = [...markupWithoutInlineScripts.matchAll(/<script\b[^
 if (remainingReferences.length) {
   throw new Error("Standalone HTML still references external assets: " + remainingReferences.join(" | "));
 }
-}
 if (!html.includes(`nonce="${nonce}"`) || !html.includes(`'nonce-${nonce}'`)) {
   throw new Error("Standalone inline application script is not authorized by its CSP nonce.");
 }
