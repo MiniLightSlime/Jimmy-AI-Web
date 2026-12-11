@@ -8,9 +8,9 @@ The user selects a separate GGUF file through the browser's file picker. Jimmy d
 
 ## Memory safety and model metadata
 
-Jimmy reads GGUF header metadata before loading. It uses model identity and native context metadata when available, so model-family-specific native context and generation presets can be applied even if a filename changes. Gemstone themes are appearance-only and do not control output length. Filename matching is only a fallback when metadata is missing or incomplete.
+Jimmy reads GGUF header metadata before loading. It uses model identity and native context metadata when available, so model-family capabilities and generation presets can be identified even if a filename changes. For consistent model testing, the runtime context is currently fixed at 4,096 tokens across all supported models and performance modes, unless a model's native context is lower. Gemstone themes are appearance-only and do not control output length. Filename matching is only a fallback when metadata is missing or incomplete.
 
-All resource profiles apply memory-based ceilings to context size, batch size, microbatch size, and worker count. The browser's navigator.deviceMemory value is approximate total device memory, not free memory; when it is unavailable, Jimmy uses conservative defaults. On lower-memory devices, very large model files trigger a warning and stricter runtime limits. These safeguards reduce risk but cannot guarantee that a model will fit in the memory available to the browser.
+Memory profiles adjust batch size, microbatch size, and worker count, but do not change the fixed runtime context. The browser's navigator.deviceMemory value is approximate total device memory, not free memory; when it is unavailable, Jimmy uses conservative batch and thread defaults. On lower-memory devices, very large model files trigger a warning and stricter batch limits. These safeguards reduce risk but cannot guarantee that a model will fit in the memory available to the browser.
 
 ## Installable web app
 
