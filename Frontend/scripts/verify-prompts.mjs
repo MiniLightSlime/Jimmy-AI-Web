@@ -60,7 +60,7 @@ for (const [label, pattern] of [
   ["single-file HTML", /one complete HTML document/i],
   ["prefer complete implementations", /complete, small working implementation/i],
   ["review implementation requirements", /check the requested features against the implementation/i],
-  ["attached file editing format", /complete replacement in a fenced block labelled with the exact filename/i],
+  ["attached file editing format", /complete replacement content in a fenced block labelled with the exact filename/i],
   ["honest execution claims", /Never claim that generated code was executed/i]
 ]) {
   if (!pattern.test(codingSystemPrompt.content)) throw new Error("Missing Coding prompt rule: " + label);
