@@ -1289,7 +1289,7 @@ async function submitWorkspaceMessage(event, mode) {
     if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
     if (!reply.trim()) throw new Error("The model returned an empty response.");
 
-    if (mode === "coding" && codingSettings.autoReview && looksLikeCode(reply)) {
+    if (mode === "coding" && codingSettings.autoReview && !tokenStats.truncated && looksLikeCode(reply)) {
       const originalReply = reply;
       output.className = "message message--thinking";
       output.textContent = "Reviewing code…";
