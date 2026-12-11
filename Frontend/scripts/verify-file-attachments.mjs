@@ -68,6 +68,10 @@ const pdfText = "BT <00010002> Tj ET";
 const cmapPdf = "%PDF-1.4\n1 0 obj\n<< /Type /Font /ToUnicode 2 0 R >>\nendobj\n2 0 obj\n<< /Length " + cmap.length + " >>\nstream\n" + cmap + "\nendstream\nendobj\n3 0 obj\n<< /Length " + pdfText.length + " >>\nstream\n" + pdfText + "\nendstream\nendobj\n%%EOF";
 const unicodePdf = await prepareFileAttachment(new File([cmapPdf], "unicode.pdf", { type: "application/pdf" }));
 assert.match(unicodePdf.content, /Hi/, "PDF text extraction must use embedded ToUnicode character maps.");
+const literalPdfText = "BT (The words endobj and endstream are part of this sentence.) Tj ET";
+const literalPdf = "%PDF-1.4\\n1 0 obj\\n<< /Length " + literalPdfText.length + " >>\\nstream\\n" + literalPdfText + "\\nendstream\\nendobj\\n%%EOF";
+const literalPdfAttachment = await prepareFileAttachment(new File([literalPdf], "literal.pdf", { type: "application/pdf" }));
+assert.match(literalPdfAttachment.content, /endobj and endstream are part of this sentence/);
 
 const docxFile = new File([makeStoredZip({
   "[Content_Types].xml": "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>",
@@ -113,7 +117,7 @@ await assert.rejects(
 );
 
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
-assert.match(implementation, /function replaceDocx/);
+assert.match(implementation, /function parsePdfCMap/);\nassert.match(implementation, /function replaceDocx/);
 assert.match(implementation, /function replaceWorksheet/);
 assert.match(implementation, /DecompressionStream\("deflate-raw"\)/);
 assert.doesNotMatch(implementation, /fetch\s*\(/, "file processing must not upload or fetch file contents");
