@@ -460,7 +460,7 @@ try {
   const disclosureText = (consentDisclosure || "").toLowerCase();
   assert(disclosureText.includes("startup and load stages") &&
     disclosureText.includes("model metadata checks") &&
-    disclosureText.includes("timing and token counts") &&
+    disclosureText.includes("runtime mode, timing, output stats, and token counts") &&
     disclosureText.includes("continuation counts. no generated text") &&
     disclosureText.includes("no chats, prompts, model files, or device ids") &&
     disclosureText.includes("nothing is sent"),
