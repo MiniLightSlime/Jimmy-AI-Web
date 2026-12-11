@@ -1481,6 +1481,8 @@ async function submitWorkspaceMessage(event, mode) {
           mergeTokenStats(tokenStats, review.stats);
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
           if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
+            output.textContent = "Verifying correction…";
+            setStatus("Verifying correction…", "loading");
             const correctedSandbox = await runHtmlInSandbox(review.reply);
             if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
             const originalWasRunnable = sandboxResult.status === "failed" || sandboxResult.status === "timeout";
