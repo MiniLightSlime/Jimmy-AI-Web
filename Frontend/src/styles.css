@@ -547,8 +547,8 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .coding-toolbar h2 { margin-bottom:3px; color:#e5eee7; font-size:15px; }
 .coding-toolbar p { color:var(--muted); font-size:11px; line-height:1.4; }
 .coding-conversation { padding-top:18px; }
-#coding-input { flex:1 1 0; width:0; min-width:0; min-height:48px; padding:11px 14px; border:1px solid #46564a; border-radius:12px; background:#101612; color:#f2f5f1; font:inherit; line-height:1.45; overflow-y:hidden; resize:none; }
-#coding-input::placeholder { color:#7f8d81; }
+#message-input, #coding-input { flex:1 1 0; width:0; min-width:0; height:46px; padding:12px 15px; border:1px solid #46564a; border-radius:12px; background:#101612; color:#f2f5f1; font:inherit; overflow:hidden; white-space:nowrap; text-overflow:clip; }
+#message-input::placeholder, #coding-input::placeholder { color:#7f8d81; }
 .coding-options { gap:10px 18px; }
 .coding-creativity { display:flex; align-items:center; gap:7px; color:#d2ddd4; font-size:12px; }
 .coding-creativity output { color:var(--crystal-bright); font-variant-numeric:tabular-nums; }
