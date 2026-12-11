@@ -665,6 +665,12 @@ async function runPreflightChecks(deadlineAt) {
   addDiagnostic("GGUF header", "Valid");
   selectedModelMetadata = await withinDeadline(inspectGgufMetadata(selectedModel), "GGUF metadata inspection");
   addDiagnostic("GGUF model metadata", { architecture: selectedModelMetadata.architecture, contextLength: selectedModelMetadata.contextLength, metadataTruncated: selectedModelMetadata.truncated });
+  const metadataLoadBlockReason = getModelLoadBlockReason({
+    name: selectedModel?.name,
+    identity: selectedModelMetadata.identity,
+    architecture: selectedModelMetadata.architecture
+  }, getPerformanceConfig());
+  if (metadataLoadBlockReason) throw new Error(metadataLoadBlockReason);
   updatePerformanceUI();
 
   setLoadStage("Testing browser worker support…");
