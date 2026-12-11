@@ -145,8 +145,8 @@ try {
   const diagnostics = await page.locator("#diagnostic-log").textContent();
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
   assert(gpuAdapterRequests === 0 &&
-    diagnostics?.includes("WebGPU adapter: Skipped; GPU acceleration is disabled"),
-    "Standalone CPU-only default unexpectedly requested a WebGPU adapter.");
+    !diagnostics?.includes("WebGPU adapter"),
+    "Standalone CPU-only default unexpectedly requested a WebGPU adapter or recorded its availability.");
   assert(!unexpectedDialog, "Standalone loading asked for separate diagnostics consent.");
   assert(diagnostics?.includes("Wllama constructor") && diagnostics.includes("Runtime handoff") &&
     diagnostics.includes("Wllama worker error event") &&
