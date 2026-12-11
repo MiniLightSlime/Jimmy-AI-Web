@@ -173,9 +173,12 @@
       <label class="sr-only" for="message-input">Message Jimmy</label>
       <div class="composer-main">
         <input id="message-input" type="text" maxlength="2500" placeholder="Load the model to start chatting…" required disabled autocomplete="off">
+        <button id="chat-attach-button" class="attach-button" type="button" aria-label="Attach files to chat">Attach</button>
         <button id="send-button" type="submit" disabled>Send</button>
         <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
       </div>
+      <input id="chat-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+      <div class="attachment-list" id="chat-attachments" aria-live="polite" hidden></div>
       <div class="composer-options">
         <label class="response-label" for="crystal-theme">Theme</label>
         <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
@@ -209,9 +212,12 @@
         <div class="composer-main">
           <label class="sr-only" for="coding-input">Coding prompt</label>
           <input id="coding-input" type="text" maxlength="5000" placeholder="Describe what you want Jimmy to develop" required disabled autocomplete="off">
+          <button id="coding-attach-button" class="attach-button" type="button" aria-label="Attach files to Coding">Attach</button>
           <button id="coding-send-button" type="submit" disabled>Generate</button>
           <button id="coding-stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop code generation">Stop</button>
         </div>
+        <input id="coding-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+        <div class="attachment-list" id="coding-attachments" aria-live="polite" hidden></div>
         <div class="composer-options coding-options">
           <label class="coding-creativity" for="coding-temperature">Creativity <output id="coding-temperature-value">0.3</output>
             <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
