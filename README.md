@@ -34,6 +34,7 @@ WebGPU is optional and disabled by default. If WebGPU initialization fails, Jimm
 - Model inference and conversation processing happen in the browser; there is no hosted inference API.
 - Jimmy can read the GGUF model selected by the user and files explicitly attached to a Chat or Coding message. Supported attachments include text and code files, CSV/TSV, JSON, XML, RTF, PDF, DOCX, and XLSX.
 - Attached files are processed locally in the browser and are not uploaded. Extracted contents stay in page memory and are cleared when the page reloads.
+- Coding review can run complete HTML documents in a sandboxed iframe. It blocks external resource loads, connection requests, and form submissions, and reports runtime errors; a pass does not prove feature completeness. Non-HTML snippets are reviewed but not executed, and long synchronous loops can still affect browser responsiveness.
 - Jimmy cannot scan folders or access unattached files. Edited files are created as downloadable copies; the originals are never overwritten.
 - There is no attachment-size cutoff. Large files display a warning, but browser memory and the model's context still limit how much can be processed in one request.
 - PDF attachments need selectable text; scanned/image-only PDFs cannot be read because OCR is not included. PDF and DOCX exports rebuild document text and may not preserve the original layout or rich formatting; RTF exports rebuild plain text. XLSX edits rebuild the first worksheet from CSV, so its formulas and formatting may be lost; other sheets are retained.
