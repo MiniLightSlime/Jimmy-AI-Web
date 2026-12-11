@@ -1,5 +1,22 @@
 # Jimmy AI Web — Changelog
 
+## [0.6.0] - 2026-12-11
+
+### Improved
+- Replace fixed Coding continuation counts with continued generation until the model completes, the user stops, an error occurs, or two consecutive continuation attempts add no text.
+- Apply automatic code review only after the initial Coding response finishes without being marked truncated.
+- Remove extra runtime context, batch, microbatch, and CPU-thread caps based solely on model file size.
+- Expand adaptive memory profiles for systems with 16 GB and 32 GB installed RAM, including larger context ceilings.
+- Add a manual installed-RAM override for browsers that under-report physical memory.
+- Use the manual RAM override consistently for resource selection and model-loading warnings.
+- Allow extended context for larger model files when the detected or manually configured memory profile permits it.
+
+### Notes
+- Browser RAM estimates and manual RAM values represent installed-memory capacity, not currently free memory. Browsers do not expose reliable free physical RAM to local web applications.
+- Model-native context limits and the selected performance profile remain in effect; removing file-size penalties does not guarantee that every model/context combination will fit in memory.
+- Actual GGUF inference and memory stability still require testing on target hardware, including the 4 GB Chromebook and 32 GB PC.
+- No prompts, generated code, model contents, or device identifiers are added to diagnostics.
+
 ## [0.5.2] - 2026-12-10
 
 ### Fixed
