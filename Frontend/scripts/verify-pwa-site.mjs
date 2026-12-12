@@ -63,6 +63,9 @@ assert(worker.includes("cache.addAll") && worker.includes('request.mode === "nav
 assert(worker.includes("wllama/wasm/wllama.wasm") && worker.includes("wllama-compat/wasm/wllama.wasm"),
   "Service worker does not precache both WebAssembly runtimes.");
 assert(html.includes("model-picker"), "Local GGUF file selection is missing.");
+assert(html.includes('id="saved-chat-list"') && html.includes('id="chat-save-status"') &&
+  runtime.includes("jimmySavedChatsV1") && runtime.includes("restoreSavedChatWorkspaces"),
+  "The PWA must include local saved chat history controls and restore logic.");
 assert(html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
