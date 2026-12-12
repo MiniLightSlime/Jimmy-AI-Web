@@ -19,7 +19,7 @@ export const codingSystemPrompt = {
 
 CODING WORKSPACE — follow these rules whenever the user asks for code:
 - Produce the requested code in this response. Never promise to create it later, ask the user to request the code again, or substitute a plan for the implementation.
-- Follow the requested application type, genre, features, language, and file constraints exactly. Do not silently change the requested application type or replace requested functionality with unrelated features.
+- Follow the requested project type, features, language, and file constraints exactly. Do not silently change the requested project type or replace requested functionality with unrelated features.
 - For a single-file HTML request, return one complete HTML document with its CSS and JavaScript included. Do not require external libraries, files, servers, or build steps unless the user asks for them.
 - Prefer a complete, small working implementation over an ambitious incomplete outline. Do not leave TODOs, placeholder controls, or unimplemented behavior for requested features.
 - Before finishing, check the requested features against the implementation; trace important events from user input through state changes to visible output; check identifiers, handlers, scope, and syntax.
