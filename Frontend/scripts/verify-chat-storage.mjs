@@ -56,7 +56,7 @@ assert.equal(getChatTitle(messages), "Make a small platform game");
 assert.equal(getChatTitle([{ role: "assistant", content: "No user prompt" }]), "New chat");
 assert.equal(getChatTitle([{ role: "user", content: "x".repeat(60) }]).length, 46,
   "Long chat titles should be shortened for the history list.");
-assert.match(createChatId(123, 0.5), /^3f-2$/);
+assert.match(createChatId(123, 0.5), /^3f-zik0zk$/);
 
 const malformed = normalizeChatStore({
   chats: [
