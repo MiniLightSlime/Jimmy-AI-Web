@@ -1338,7 +1338,7 @@ function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
-async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, findings = "Static review requested.") {
+async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.") {
   const priorContext = conversationHistory
     .filter(message => message && (message.role === "user" || message.role === "assistant"))
     .slice(-MAX_HISTORY_MESSAGES);
@@ -1348,7 +1348,7 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
   const reviewPrompt =
     "Latest user request:\n" + originalRequest +
     "\n\nGenerated response to review:\n" + generatedReply +
-    "\n\nAutomated check findings:\n" + findings +
+    "\n\nAutomated review context:\n" + reviewContext +
     "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements. Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
   return generateWithContinuations({
     messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
@@ -1466,7 +1466,7 @@ async function submitWorkspaceMessage(event, mode) {
           setStatus("Reviewing code…", "loading");
           const review = await reviewCodingOutput(
             messageContent, originalReply, recentMessages, generationController.signal,
-            sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing. Static findings: " + JSON.stringify(sandboxResult.errors || []) :
+            sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing. Review the implementation against the user's requirements and inspect it for syntax, logic, and completeness issues. " + JSON.stringify(sandboxResult.errors || []) :
               "Browser sandbox findings: " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || [])
           );
           mergeTokenStats(tokenStats, review.stats);
