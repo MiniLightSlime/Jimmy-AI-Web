@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildSandboxDocument, findStaticCodeFindings, extractRunnableHtml, runHtmlInSandbox } from "../src/code-sandbox.js";
+import { buildSandboxDocument, extractRunnableHtml, runHtmlInSandbox } from "../src/code-sandbox.js";
 
 const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
@@ -21,7 +21,6 @@ assert.match(main, /sandboxResult\.status\s*===\s*"failed"/, "runtime failures m
 assert.match(main, /Automated check findings/, "AI review must receive automated findings");
 assert.match(sandbox, /match => match \+ csp \+ bridge/, "The error bridge must be installed in the document head before generated scripts run");
 assert.doesNotMatch(sandbox, /<\/script>/i, "The bundled JavaScript must not contain a literal closing script tag");
-assert.match(sandbox, /Potential counter bug/, "The sandbox must flag direct numeric additions to textContent and innerText");
 assert.match(main, /const correctedSandbox = await runHtmlInSandbox\(review\.reply\)/, "Corrected HTML must be sandboxed before it replaces the original");
 assert.match(main, /correctionFailed/, "Corrections with runtime or static findings must not replace the original response");
 assert.match(main, /originalWasRunnable && correctedSandbox\.status !== "passed"/, "Corrected runnable HTML must pass before replacing the original");
@@ -39,8 +38,8 @@ const mixedBlocks = "Notes first.\n" + fence + "js\nconsole.log(1);\n" + fence +
 assert.match(extractRunnableHtml(mixedBlocks), /<html>/i, "The sandbox must find HTML even when another code block appears first.");
 assert.match(findStaticCodeFindings("counter.textContent += 1;")[0], /concatenate text/);
 assert.deepEqual(findStaticCodeFindings("count += 1; counter.textContent = count;"), []);
-const skippedCheck = await runHtmlInSandbox("counter.textContent += 1;");
+const skippedCheck = await runHtmlInSandbox("const value = 1;");
 assert.equal(skippedCheck.status, "skipped");
-assert.match(skippedCheck.errors[0].message, /concatenate text/);
+assert.deepEqual(skippedCheck.errors, [], "A code snippet without a complete HTML document should report that browser execution was unavailable, not infer task-specific bugs.");
 
 console.log("Code sandbox safety and integration checks passed.");
