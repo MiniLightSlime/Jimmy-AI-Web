@@ -16,7 +16,7 @@ Memory profiles adjust batch size, microbatch size, and worker count, but do not
 
 The PWA build contains the frontend, Wllama runtime, WebAssembly files, app icons, manifest, service worker, and applicable notices. It excludes model weights.
 
-After the first successful online visit, the service worker caches the application shell and runtime for offline use. The user downloads and selects a model separately. Conversation content remains in page memory and clears when the page is reloaded or closed.
+After the first successful online visit, the service worker caches the application shell and runtime for offline use. The user downloads and selects a model separately. Chat and Coding transcripts are automatically saved in browser local storage and restored after reload; they are not uploaded by Jimmy. Attached file contents are not persisted, and clearing browser site data removes saved chats.
 
 GitHub Pages serves the root static app. The service worker restores COOP/COEP isolation headers on controlled navigation responses so supported browsers can use SharedArrayBuffer and threaded WebAssembly. On the first visit, allow the service worker to install and reload once; if cross-origin isolation is unavailable, Jimmy falls back to one CPU thread.
 
