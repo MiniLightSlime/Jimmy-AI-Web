@@ -1,7 +1,7 @@
 {
   "name": "jimmy-ai-frontend",
   "private": true,
-  "version": "0.6.1",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -16,11 +16,14 @@
     "prepare:runtime": "node scripts/prepare-runtime.mjs",
     "generate:icons": "node scripts/generate-app-icons.mjs",
     "verify:standalone-browser": "node scripts/verify-standalone-browser.mjs",
-    "prebuild": "node scripts/verify-prompts.mjs && node scripts/verify-runtime-safety.mjs && node scripts/verify-prompt-budget.mjs",
+    "prebuild": "node scripts/verify-prompts.mjs && node scripts/verify-runtime-safety.mjs && node scripts/verify-prompt-budget.mjs && npm run verify:chat-storage && npm run verify:code-sandbox && npm run verify:file-attachments",
     "verify:prompts": "node scripts/verify-prompts.mjs",
     "verify:prompt-budget": "node scripts/verify-prompt-budget.mjs",
-    "test": "npm run verify:prompts && npm run verify:model-presets && npm run verify:runtime-safety && npm run verify:prompt-budget && npm run verify:real-inference-script",
-    "verify:real-inference-script": "node --check scripts/verify-real-model-browser.mjs"
+    "test": "npm run verify:prompts && npm run verify:model-presets && npm run verify:runtime-safety && npm run verify:prompt-budget && npm run verify:chat-storage && npm run verify:real-inference-script && npm run verify:code-sandbox && npm run verify:file-attachments",
+    "verify:real-inference-script": "node --check scripts/verify-real-model-browser.mjs",
+    "verify:code-sandbox": "node scripts/verify-code-sandbox.mjs",
+    "verify:file-attachments": "node scripts/verify-file-attachments.mjs",
+    "verify:chat-storage": "node scripts/verify-chat-storage.mjs"
   },
   "dependencies": {
     "@wllama/wllama": "4.0.0",

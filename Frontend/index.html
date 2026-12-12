@@ -21,10 +21,15 @@
         <button class="clear-button" id="clear-chat" type="button">New chat</button>
       </div>
     </header>
-    <aside class="settings-drawer" id="settings-drawer" data-open="false" aria-label="Jimmy settings">
-      <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false" aria-controls="performance-panel" aria-label="Open settings">›</button>
+    <aside class="settings-drawer" id="settings-drawer" data-open="false" aria-label="Saved chats and Jimmy settings">
+      <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false" aria-controls="performance-panel" aria-label="Open chats and settings">›</button>
       <div class="settings-drawer-panel">
-                    <section class="advanced-settings" id="performance-panel" aria-label="Jimmy settings">
+                    <section class="advanced-settings" id="performance-panel" aria-label="Saved chats and Jimmy settings">
+              <section class="saved-chats" aria-labelledby="saved-chats-title">
+                <h2 class="saved-chats-title" id="saved-chats-title">Saved chats</h2>
+                <p class="chat-save-status" id="chat-save-status" role="status">Chats save on this device. Attached files are not stored.</p>
+                <ul class="saved-chat-list" id="saved-chat-list" aria-label="Saved conversations"></ul>
+              </section>
               <h2 class="settings-title">Settings</h2>
               <section class="performance-settings" aria-labelledby="performance-title">
                 <div class="performance-heading">
@@ -47,8 +52,7 @@
                   <input id="memory-override-gb" type="number" min="1" max="256" step="1" value="32" disabled>
                 </label>
                 <p class="performance-note">Use this if the browser reports less RAM than your computer has. This is installed RAM, not currently free RAM.</p>
-                <label class="gpu-setting" for="extended-context-toggle"><input id="extended-context-toggle" type="checkbox"> Extended context (experimental)</label>
-                <p class="performance-note" id="extended-context-note">Uses more memory. May be unstable.</p>
+                <p class="performance-note">Fixed at 4,096 tokens for consistent model testing. Memory mode still adjusts batch sizes and CPU threads.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply (restart Jimmy)</button>
                 <div class="generation-settings">
@@ -173,9 +177,12 @@
       <label class="sr-only" for="message-input">Message Jimmy</label>
       <div class="composer-main">
         <input id="message-input" type="text" maxlength="2500" placeholder="Load the model to start chatting…" required disabled autocomplete="off">
+        <button id="chat-attach-button" class="attach-button" type="button" aria-label="Attach files to chat">Attach</button>
         <button id="send-button" type="submit" disabled>Send</button>
         <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
       </div>
+      <input id="chat-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+      <div class="attachment-list" id="chat-attachments" aria-live="polite" hidden></div>
       <div class="composer-options">
         <label class="response-label" for="crystal-theme">Theme</label>
         <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
@@ -189,7 +196,7 @@
         <span id="response-note" class="response-note" hidden></span>
       </div>
     </form>
-    <p class="notice">Local AI · Chat clears on reload</p>
+    <p class="notice">Local AI · Chats save on this device</p>
     </section>
     <section class="workspace-panel coding-workspace" id="coding-workspace" role="tabpanel" aria-labelledby="coding-tab" hidden>
       <div class="coding-toolbar">
@@ -209,9 +216,12 @@
         <div class="composer-main">
           <label class="sr-only" for="coding-input">Coding prompt</label>
           <input id="coding-input" type="text" maxlength="5000" placeholder="Describe what you want Jimmy to develop" required disabled autocomplete="off">
+          <button id="coding-attach-button" class="attach-button" type="button" aria-label="Attach files to Coding">Attach</button>
           <button id="coding-send-button" type="submit" disabled>Generate</button>
           <button id="coding-stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop code generation">Stop</button>
         </div>
+        <input id="coding-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+        <div class="attachment-list" id="coding-attachments" aria-live="polite" hidden></div>
         <div class="composer-options coding-options">
           <label class="coding-creativity" for="coding-temperature">Creativity <output id="coding-temperature-value">0.3</output>
             <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
@@ -219,9 +229,9 @@
           <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Auto-continue</label>
           <label class="coding-option" for="coding-auto-review"><input id="coding-auto-review" type="checkbox" checked> Auto-review code</label>
         </div>
-        <p class="performance-note coding-disclosure">Auto-continue on output limit. AI review does not run or test code.</p>
+        <p class="performance-note coding-disclosure">Auto-review checks complete HTML during initial load in an isolated browser sandbox; snippets and other languages are reviewed but not executed.</p>
       </form>
-      <p class="notice">Local AI · Coding chat clears on reload</p>
+      <p class="notice">Local AI · Coding chats save on this device</p>
     </section>
     </div>
   </main>

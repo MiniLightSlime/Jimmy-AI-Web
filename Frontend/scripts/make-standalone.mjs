@@ -35,7 +35,7 @@ const scriptHash = createHash("sha256").update(scriptText).digest("base64");
 const cspPattern = /(<meta http-equiv="Content-Security-Policy" content="[^"]*script-src )/;
 if (!cspPattern.test(html)) throw new Error("The standalone package is missing its Content Security Policy.");
 html = html.replace(cspPattern, `$1'nonce-${nonce}' 'sha256-${scriptHash}' `);
-html = html.replace(scriptMatch[0], `<script type="module" nonce="${nonce}">${scriptText}</script>`);
+html = html.replace(scriptMatch[0], () => `<script type="module" nonce="${nonce}">${scriptText}</script>`);
 
 const cssMatches = [...html.matchAll(/<link([^>]*?)href="([^"]+\.css)"([^>]*)>/g)];
 for (const match of cssMatches) {
@@ -46,8 +46,10 @@ html = html.replace(/<link[^>]*rel="modulepreload"[^>]*>/g, "");
 html = html.replace(/<link[^>]*rel="manifest"[^>]*>/g, "");
 html = html.replace(/<link[^>]*rel="icon"[^>]*>/g, "");
 
-if (/<script[^>]+src=|<link[^>]+href=/.test(html)) {
-  throw new Error("Standalone HTML still references an external script or stylesheet.");
+const markupWithoutInlineScripts = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+const remainingReferences = [...markupWithoutInlineScripts.matchAll(/<script\b[^>]*\bsrc\s*=|<link\b[^>]*\bhref\s*=/gi)].map(match => match[0]);
+if (remainingReferences.length) {
+  throw new Error("Standalone HTML still references external assets: " + remainingReferences.join(" | "));
 }
 if (!html.includes(`nonce="${nonce}"`) || !html.includes(`'nonce-${nonce}'`)) {
   throw new Error("Standalone inline application script is not authorized by its CSP nonce.");

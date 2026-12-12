@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildPerformanceConfig, getModelMemoryWarning, getModelRuntimeConfig, getModelLoadBlockReason, KV_CACHE_CONFIG } from "../src/runtime-config.js";
+import { FIXED_CONTEXT_SIZE, buildPerformanceConfig, getModelMemoryWarning, getModelRuntimeConfig, getModelLoadBlockReason, KV_CACHE_CONFIG } from "../src/runtime-config.js";
 import { inspectGgufMetadata } from "../src/gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "../src/stream-reader.js";
 import { createStreamBatcher } from "../src/stream-batcher.js";
@@ -22,31 +22,27 @@ function makeGguf(entries) {
 }
 function asFile(bytes) { return { size: bytes.length, slice(a, b) { return new Blob([bytes.slice(a, b)]); } }; }
 
-assert.deepEqual(getModelRuntimeConfig(32768), { n_ctx: 32768, n_batch: 256 });
-assert.deepEqual(getModelRuntimeConfig(131072, 128), { n_ctx: 131072, n_batch: 128 });
+assert.equal(FIXED_CONTEXT_SIZE, 4096);
+assert.deepEqual(getModelRuntimeConfig(32768), { n_ctx: 4096, n_batch: 256 });
+assert.deepEqual(getModelRuntimeConfig(131072, 128), { n_ctx: 4096, n_batch: 128 });
+assert.deepEqual(getModelRuntimeConfig(2048), { n_ctx: 2048, n_batch: 256 });
 assert.deepEqual(getModelRuntimeConfig(null), { n_ctx: 4096, n_batch: 256 });
 assert.deepEqual(KV_CACHE_CONFIG, { cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
 
 const fourB = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768 });
 const fourP = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([fourB.config.n_ctx, fourB.config.n_batch, fourB.config.n_ubatch, fourB.config.n_threads], [3072, 64, 32, 2]);
-assert.deepEqual([fourP.config.n_ctx, fourP.config.n_batch, fourP.config.n_ubatch, fourP.config.n_threads], [3072, 64, 32, 2]);
-const fourExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768, extendedContext: true });
-assert.equal(fourExtended.config.n_ctx, 4096);
-assert.equal(fourExtended.memoryLimits.extendedContextApplied, true);
+assert.deepEqual([fourB.config.n_ctx, fourB.config.n_batch, fourB.config.n_ubatch, fourB.config.n_threads], [4096, 64, 32, 2]);
+assert.deepEqual([fourP.config.n_ctx, fourP.config.n_batch, fourP.config.n_ubatch, fourP.config.n_threads], [4096, 64, 32, 2]);
 
 const eight = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [8192, 256, 128, 8]);
-const eightExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072, extendedContext: true });
-assert.equal(eightExtended.config.n_ctx, 12288);
-assert.equal(eightExtended.memoryLimits.extendedContextApplied, true);
+assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [4096, 256, 128, 8]);
 assert.deepEqual(
   { cache_type_k: eight.config.cache_type_k, cache_type_v: eight.config.cache_type_v, flash_attn: eight.config.flash_attn },
   KV_CACHE_CONFIG
 );
 
 const unknown = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch, unknown.config.n_threads], [2048, 64, 2]);
+assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch, unknown.config.n_threads], [4096, 64, 2]);
 const unknownPerformance = buildPerformanceConfig({ profile: "performance", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.equal(unknownPerformance.config.n_threads, 2);
 const unknownWithoutIsolation = buildPerformanceConfig({ profile: "performance", cores: 8, memory: null, multithreadingAvailable: false, modelContextLength: 131072 });
@@ -62,21 +58,17 @@ const gemmaReady = buildPerformanceConfig({ profile: "performance", cores: 8, me
 assert.ok(gemmaReady.config.n_threads > 1);
 assert.equal(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaReady), null);
 assert.equal(getModelLoadBlockReason("MiniCPM5-1B-Q4_K_M.gguf", gemmaBalancedOneThread), null);
-const unknownExtended = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072, extendedContext: true });
-assert.equal(unknownExtended.config.n_ctx, 2048);
-assert.equal(unknownExtended.memoryLimits.extendedContextApplied, false);
-
 const sixteen = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 16, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([sixteen.config.n_ctx, sixteen.config.n_batch, sixteen.config.n_ubatch, sixteen.config.n_threads], [32768, 512, 256, 16]);
+assert.deepEqual([sixteen.config.n_ctx, sixteen.config.n_batch, sixteen.config.n_ubatch, sixteen.config.n_threads], [4096, 512, 256, 16]);
 const thirtyTwo = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 32, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [65536, 512, 256, 16]);
+assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [4096, 512, 256, 16]);
 
 // Model file size must not impose a separate runtime cap.
 const largeOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256, modelSizeBytes: 7220000000 });
 const ordinaryOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256 });
 assert.deepEqual(largeOnFourGB.config, ordinaryOnFourGB.config);
 const largeOnEightGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256, modelSizeBytes: 7220000000 });
-assert.deepEqual(largeOnEightGB.config, { ...eight.config, n_ctx: 8192 });
+assert.deepEqual(largeOnEightGB.config, eight.config);
 assert.equal(getModelMemoryWarning(7220000000, 32), null);
 assert.ok(getModelMemoryWarning(7220000000, 16)?.includes("approximate 16 GB"));
 assert.ok(getModelMemoryWarning(7220000000, 4)?.includes("approximate 4 GB"));
@@ -162,9 +154,17 @@ const diagnosticAllowlistEnd = source.indexOf("]);", diagnosticAllowlistStart);
 const diagnosticAllowlist = source.slice(diagnosticAllowlistStart, diagnosticAllowlistEnd);
 assert.ok(!/secureContext|crossOriginIsolated|sharedArrayBufferAvailable|webGPUApiAvailable|requestedCpuThreads|runtimeConfig|n_threads|deviceMemory|hardwareConcurrency/.test(diagnosticAllowlist), "Diagnostics must not collect browser capability or device/runtime configuration details");
 assert.ok(!source.includes('addDiagnostic("Environment"') && !source.includes('addDiagnostic("Performance profile and runtime configuration"'), "Startup diagnostics must not record device environment or CPU configuration");
-assert.ok(source.includes("async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal)"), "Automatic Coding review must receive prior conversation context");
+assert.ok(source.includes('async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.")'), "Automatic Coding review must receive prior conversation context");
 assert.ok(source.includes("messages: [codingSystemPrompt, ...priorContext, { role: \"user\", content: reviewPrompt }]"), "Automatic Coding review must keep prior turns separate so prompt budgeting can preserve recent context");
-assert.ok(source.includes("text, originalReply, recentMessages, generationController.signal"), "Automatic Coding review must include the active conversation history");
+assert.ok(source.includes("messageContent, originalReply, recentMessages, generationController.signal"), "Automatic Coding review must include the active conversation history");
+assert.ok(source.includes('getWorkspaceTranscript(mode).push({ role: "user", content: visibleText })') &&
+  source.includes('getWorkspaceTranscript(mode).push({ role: "assistant", content: completedReply })') &&
+  source.includes("saveWorkspaceTranscript(mode);") && source.includes("restoreSavedChatWorkspaces();"),
+  "Chat and Coding transcripts must save automatically and restore from local storage.");
+assert.ok(source.includes('"Latest user request:\\n" + originalRequest') &&
+  source.includes('"\\n\\nGenerated response to review:\\n" + generatedReply') &&
+  source.includes("missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders"),
+  "Automatic Coding review must judge the generated response against the actual request and general correctness criteria.");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_TEXT = new Set("), "Diagnostic status text must use an explicit safe-string allowlist");
 assert.ok(source.includes('if (typeof value === "number" || typeof value === "boolean")'), "Diagnostic strings must not be copied verbatim");
 assert.ok(source.includes('return "Error (details withheld)"'), "Diagnostic errors must not expose arbitrary error messages");
@@ -178,9 +178,6 @@ assert.ok(appHtml.includes('http-equiv="Content-Security-Policy"'), "The app mus
 assert.ok(appHtml.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   appHtml.includes('class="model-download-disclosure"'), "External model-download privacy must be disclosed beside the download controls");
 
-const realModelScript = await readFile(new URL("./verify-real-model-browser.mjs", import.meta.url), "utf8");
-assert.ok(realModelScript.includes("throw new Error(") && realModelScript.includes("Functional code-generation benchmark failed ("), "Real-model code-generation failures must fail the inference workflow.");
-assert.ok(!realModelScript.includes("::warning::Code-generation quality benchmark incomplete"), "Real-model code-generation failures must not be downgraded to warnings.");
 
 console.log("Runtime safety tests passed.");
 
@@ -192,8 +189,10 @@ assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id=
   workspaceHtml.includes('id="chat-workspace"') && workspaceHtml.includes('id="coding-workspace"'),
   "Separate Chat and Coding workspaces are missing.");
 assert.ok(workspaceHtml.includes('id="coding-auto-continue"') && workspaceHtml.includes('id="coding-auto-review"') &&
-  workspaceHtml.includes('id="generation-reasoning"') && workspaceHtml.includes('id="extended-context-toggle"'),
-  "Coding automation, reasoning, or extended-context controls are missing.");
+  workspaceHtml.includes('id="generation-reasoning"') &&
+  workspaceHtml.includes("Fixed at 4,096 tokens for consistent model testing.") &&
+  !workspaceHtml.includes('id="extended-context-toggle"'),
+  "Coding automation, reasoning, or the fixed testing context is missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
   mainSource.includes("finishReason") && mainSource.includes("codingSettings.autoContinue") &&
   mainSource.includes("inferred_length") && mainSource.includes("request.generatedTokens >="),

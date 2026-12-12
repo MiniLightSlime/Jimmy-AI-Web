@@ -10,7 +10,10 @@ import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason 
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
 import { createStreamBatcher } from "./stream-batcher.js";
+import { runHtmlInSandbox } from "./code-sandbox.js";
+import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
+import { loadChatStore, saveChatStore, createChatId, getChatTitle } from "./chat-storage.js";
 import "./styles.css";
 
 // Resolve bundled WebAssembly builds without inline script, keeping the app compatible with its Content Security Policy.
@@ -52,6 +55,8 @@ const statusElement = document.querySelector("#status");
 const sendButton = document.querySelector("#send-button");
 const stopButton = document.querySelector("#stop-button");
 const clearButton = document.querySelector("#clear-chat");
+const savedChatList = document.querySelector("#saved-chat-list");
+const chatSaveStatus = document.querySelector("#chat-save-status");
 const loadButton = document.querySelector("#load-model");
 const changeModelButton = document.querySelector("#change-model");
 const modelPicker = document.querySelector("#model-picker");
@@ -86,8 +91,6 @@ const settingsDrawer = document.querySelector("#settings-drawer");
 const settingsToggle = document.querySelector("#settings-toggle");
 const settingsPanel = document.querySelector("#performance-panel");
 const gpuAcceleration = document.querySelector("#gpu-acceleration");
-const extendedContextToggle = document.querySelector("#extended-context-toggle");
-const extendedContextNote = document.querySelector("#extended-context-note");
 const modelProfileSummary = document.querySelector("#model-profile-summary");
 const generationReasoning = document.querySelector("#generation-reasoning");
 const codingForm = document.querySelector("#coding-form");
@@ -107,6 +110,12 @@ const codingTemperature = document.querySelector("#coding-temperature");
 const codingTemperatureValue = document.querySelector("#coding-temperature-value");
 const codingAutoContinue = document.querySelector("#coding-auto-continue");
 const codingAutoReview = document.querySelector("#coding-auto-review");
+const chatAttachButton = document.querySelector("#chat-attach-button");
+const chatFilePicker = document.querySelector("#chat-file-picker");
+const chatAttachmentList = document.querySelector("#chat-attachments");
+const codingAttachButton = document.querySelector("#coding-attach-button");
+const codingFilePicker = document.querySelector("#coding-file-picker");
+const codingAttachmentList = document.querySelector("#coding-attachments");
 const renderRuntimeDiagnostics = createRuntimeDiagnostics(runtimeDiagnosticsSummary, runtimeDiagnosticsLog);
 for (const downloadSelect of document.querySelectorAll("[data-model-download-source]")) {
   downloadSelect.addEventListener("change", () => {
@@ -127,6 +136,10 @@ let elapsedInterval = null;
 let engine = null;
 let conversation = [systemPrompt];
 let codingConversation = [codingSystemPrompt];
+let chatTranscript = [];
+let codingTranscript = [];
+let savedChatStore = loadChatStore();
+let pendingAttachments = { chat: [], coding: [] };
 let activeGenerationUI = null;
 let isGenerating = false;
 let activeGenerationController = null;
@@ -172,14 +185,13 @@ function updateCrystalTheme() {
 }
 
 function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false, extendedContext: false, memoryOverrideEnabled: false, memoryOverrideGB: 32 };
+  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32 };
   try {
     const saved = JSON.parse(localStorage.getItem(PERFORMANCE_STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
     return {
       mode: ["conservative", "balanced", "performance"].includes(saved.mode) ? saved.mode : defaults.mode,
       useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
-      extendedContext: saved.extendedContext === true,
       memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
       memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB)
     };
@@ -258,7 +270,11 @@ function getSelectedModelContextNote() {
   const context = getModelNativeContextLimit();
   const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
   const source = selectedModelMetadata?.contextLength ? "GGUF metadata" : (preset?.contextSource || "model guidance");
-  return context ? " Context: " + context.toLocaleString() + " tokens." : "";
+  const runtimeContext = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
+  const nativeNote = context
+    ? " Native context: " + context.toLocaleString() + " tokens (" + source + ")."
+    : " Native context: unknown.";
+  return nativeNote + " Jimmy runtime context: " + runtimeContext.toLocaleString() + " tokens.";
 }
 let activePerformanceConfig = null;
 let activeRuntimeBackend = null;
@@ -323,8 +339,7 @@ function getPerformanceConfig() {
     memory: detected.memory,
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
-    recommendedBatch: preset?.recommendedBatch || null,
-    extendedContext: performanceSettings.extendedContext
+    recommendedBatch: preset?.recommendedBatch || null
   });
 }
 function updatePerformanceUI() {
@@ -341,16 +356,7 @@ function updatePerformanceUI() {
   memoryOverrideEnabled.disabled = runtimeSettingsBusy;
   memoryOverrideGB.value = String(performanceSettings.memoryOverrideGB);
   memoryOverrideGB.disabled = runtimeSettingsBusy || !performanceSettings.memoryOverrideEnabled;
-  extendedContextToggle.checked = performanceSettings.extendedContext;
   gpuAcceleration.disabled = runtimeSettingsBusy;
-  const canUseExtendedContext = Boolean(selected.hardware.memory && selected.hardware.memory > 2);
-  extendedContextToggle.checked = performanceSettings.extendedContext;
-  extendedContextToggle.disabled = runtimeSettingsBusy || !canUseExtendedContext;
-  extendedContextNote.textContent = !canUseExtendedContext
-    ? "Unavailable on low/unknown memory."
-    : selected.memoryLimits.extendedContextApplied
-      ? "Extended context on · up to " + selected.memoryLimits.maxContext.toLocaleString() + " tokens; watch for browser memory pressure."
-      : "Off. Uses more memory.";
   updateReasoningControl();
   updateModelProfileUI();
   performanceMode.disabled = runtimeSettingsBusy;
@@ -425,7 +431,7 @@ function updateModelProfileUI() {
       (selectedRuntime !== activeRuntime ? " · next-load context " + selectedRuntime.toLocaleString() : "")
     : "Runtime context on next load " + selectedRuntime.toLocaleString();
   const reasoning = preset.reasoningConfig ? "model-specific reasoning controls available" : "model-default reasoning";
-  modelProfileSummary.textContent = preset.label + " · Context " + (native ? native.toLocaleString() : "unknown") + " · " + runtimeText;
+  modelProfileSummary.textContent = preset.label + " · Native context " + (native ? native.toLocaleString() : "unknown") + " · " + runtimeText;
 }
 function updateGenerationControls() {
   generationTemperature.value = String(generationSettings.temperature);
@@ -852,7 +858,7 @@ async function loadModel() {
 
     if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
     engine = loadResult.engine;
-    activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU, extendedContext: performanceSettings.extendedContext };
+    activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU };
     activeRuntimeBackend = loadResult.backend;
 
     attemptEngine = null;
@@ -869,6 +875,8 @@ async function loadModel() {
     codingInput.disabled = false;
     codingSendButton.disabled = false;
     codingLoadModel.hidden = true;
+    if (chatTranscript.length) welcome.hidden = true;
+    if (codingTranscript.length) codingWelcome.hidden = true;
     codingModelNote.textContent = "Using the same model. Separate coding chat.";
     input.placeholder = "Message Jimmy…";
     loadButton.hidden = true;
@@ -1041,12 +1049,123 @@ function getWorkspaceUI(mode) {
   if (mode === "coding") return {
     form: codingForm, input: codingInput, messages: codingMessagesElement,
     sendButton: codingSendButton, stopButton: codingStopButton,
-    clearButton: codingClearButton, scroll: codingScroll, systemPrompt: codingSystemPrompt
+    clearButton: codingClearButton, scroll: codingScroll, systemPrompt: codingSystemPrompt,
+    attachButton: codingAttachButton, filePicker: codingFilePicker, attachmentList: codingAttachmentList
   };
   return {
     form, input, messages: messagesElement,
-    sendButton, stopButton, clearButton, scroll: conversationScroll, systemPrompt
+    sendButton, stopButton, clearButton, scroll: conversationScroll, systemPrompt,
+    attachButton: chatAttachButton, filePicker: chatFilePicker, attachmentList: chatAttachmentList
   };
+}
+function formatAttachmentSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+function renderPendingAttachments(mode) {
+  const ui = getWorkspaceUI(mode);
+  ui.attachmentList.replaceChildren();
+  for (const attachment of pendingAttachments[mode]) {
+    const item = document.createElement("div");
+    item.className = "attachment-item";
+    const details = document.createElement("div");
+    details.className = "attachment-details";
+    const name = document.createElement("span");
+    name.className = "attachment-name";
+    name.textContent = attachment.name;
+    const status = document.createElement("span");
+    status.className = "attachment-status";
+    status.textContent = attachment.state === "loading" ? "Reading…" :
+      attachment.state === "error" ? "Could not attach: " + attachment.error :
+      formatAttachmentSize(attachment.size);
+    details.append(name, status);
+    if (attachment.warning) {
+      const warning = document.createElement("p");
+      warning.className = "attachment-warning";
+      warning.textContent = attachment.warning;
+      details.append(warning);
+    }
+    if (attachment.formatNote) {
+      const note = document.createElement("p");
+      note.className = "attachment-info";
+      note.textContent = attachment.formatNote;
+      details.append(note);
+    }
+    item.append(details);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "attachment-remove";
+    remove.textContent = "Remove";
+    remove.disabled = isGenerating;
+    remove.addEventListener("click", () => {
+      pendingAttachments[mode] = pendingAttachments[mode].filter(entry => entry.id !== attachment.id);
+      renderPendingAttachments(mode);
+    });
+    item.append(remove);
+    ui.attachmentList.append(item);
+  }
+  if (pendingAttachments[mode].length) {
+    const privacyNote = document.createElement("p");
+    privacyNote.className = "attachment-disclosure";
+    privacyNote.textContent = "Files stay on this device.";
+    ui.attachmentList.append(privacyNote);
+  }
+  ui.attachmentList.hidden = pendingAttachments[mode].length === 0;
+}
+async function addFilesToWorkspace(mode, files) {
+  if (isGenerating) return;
+  for (const file of Array.from(files || [])) {
+    const pending = { id: crypto.randomUUID(), file, name: file.name, size: file.size, state: "loading", warning: file.size > LARGE_FILE_WARNING_BYTES ? "Large file (" + (file.size / 1048576).toFixed(1) + " MB). There is no size cutoff, but reading it uses extra memory and its contents may exceed the model context." : "" };
+    pendingAttachments[mode].push(pending);
+    renderPendingAttachments(mode);
+    try {
+      const prepared = await prepareFileAttachment(file);
+      Object.assign(pending, prepared, { state: "ready" });
+    } catch (error) {
+      pending.state = "error";
+      pending.error = error?.message || String(error);
+    }
+    renderPendingAttachments(mode);
+  }
+  if (engine && !isGenerating) setStatus("Ready", "connected");
+}
+function addEditedFileActions(output, attachments, reply) {
+  const actions = document.createElement("div");
+  actions.className = "message-file-actions";
+  const label = document.createElement("span");
+  label.textContent = "Edited copies";
+  actions.append(label);
+  for (const attachment of attachments) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "edited-file-button";
+    button.textContent = "Download " + attachment.name;
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "Preparing…";
+      try {
+        const result = await createEditedFile(attachment, reply, attachments.length);
+        const url = URL.createObjectURL(result.blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = result.filename;
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        button.textContent = "Download again: " + attachment.name;
+      } catch (error) {
+        button.textContent = "Export failed";
+        button.title = error?.message || String(error);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    actions.append(button);
+  }
+  output.append(actions);
 }
 function getWorkspaceConversation(mode) {
   return mode === "coding" ? codingConversation : conversation;
@@ -1066,6 +1185,158 @@ function setActiveWorkspace(mode) {
 }
 chatTabButton.addEventListener("click", () => setActiveWorkspace("chat"));
 codingTabButton.addEventListener("click", () => setActiveWorkspace("coding"));
+function getWorkspaceTranscript(mode) {
+  return mode === "coding" ? codingTranscript : chatTranscript;
+}
+function setWorkspaceTranscript(mode, messages) {
+  if (mode === "coding") codingTranscript = messages;
+  else chatTranscript = messages;
+}
+function updateWorkspaceModelContext(mode) {
+  const ui = getWorkspaceUI(mode);
+  const recent = getWorkspaceTranscript(mode).slice(-MAX_HISTORY_MESSAGES);
+  if (recent[0]?.role === "assistant") recent.shift();
+  setWorkspaceConversation(mode, [ui.systemPrompt, ...recent]);
+}
+function persistSavedChatStore() {
+  const saved = saveChatStore(savedChatStore);
+  chatSaveStatus.textContent = saved
+    ? "Chats save on this device. Attached files are not stored."
+    : "Could not save chats. Browser storage may be unavailable or full.";
+  chatSaveStatus.dataset.saveState = saved ? "saved" : "error";
+  renderSavedChatList();
+  return saved;
+}
+function renderSavedChatList() {
+  savedChatList.replaceChildren();
+  const chats = [...savedChatStore.chats].sort((a, b) => b.updatedAt - a.updatedAt);
+  if (!chats.length) {
+    const empty = document.createElement("li");
+    empty.className = "saved-chat-empty";
+    empty.textContent = "No saved chats yet.";
+    savedChatList.append(empty);
+    return;
+  }
+  for (const chat of chats) {
+    const item = document.createElement("li");
+    item.className = "saved-chat-item";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "saved-chat-open";
+    open.dataset.active = String(savedChatStore.activeChatIds[chat.mode] === chat.id);
+    const title = document.createElement("span");
+    title.className = "saved-chat-name";
+    title.textContent = chat.title;
+    const details = document.createElement("span");
+    details.className = "saved-chat-details";
+    const date = Number.isFinite(chat.updatedAt) && chat.updatedAt > 0
+      ? new Date(chat.updatedAt).toLocaleDateString()
+      : "";
+    details.textContent = (chat.mode === "coding" ? "Coding" : "Chat") + (date ? " · " + date : "");
+    open.append(title, details);
+    open.addEventListener("click", () => openSavedChat(chat.id));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "saved-chat-delete";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Delete " + chat.title);
+    remove.addEventListener("click", () => deleteSavedChat(chat.id));
+    item.append(open, remove);
+    savedChatList.append(item);
+  }
+}
+function saveWorkspaceTranscript(mode) {
+  const messages = getWorkspaceTranscript(mode);
+  if (!messages.length) return true;
+  const activeId = savedChatStore.activeChatIds[mode];
+  let chat = savedChatStore.chats.find(item => item.id === activeId && item.mode === mode);
+  const now = Date.now();
+  if (!chat) {
+    chat = {
+      id: createChatId(now),
+      mode,
+      title: "New chat",
+      createdAt: now,
+      updatedAt: now,
+      messages: []
+    };
+    savedChatStore.chats.push(chat);
+    savedChatStore.activeChatIds[mode] = chat.id;
+  }
+  chat.messages = messages.map(message => ({ role: message.role, content: message.content }));
+  chat.title = getChatTitle(chat.messages);
+  chat.updatedAt = now;
+  return persistSavedChatStore();
+}
+function renderWorkspaceTranscript(mode) {
+  const ui = getWorkspaceUI(mode);
+  const transcript = getWorkspaceTranscript(mode);
+  ui.messages.replaceChildren();
+  const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
+  workspaceWelcome.hidden = transcript.length > 0 && Boolean(engine);
+  for (const message of transcript) {
+    const element = addMessage(message.content, message.role, ui.messages, ui.scroll);
+    if (message.role === "assistant") renderAssistantMarkdown(element, message.content);
+  }
+  ui.scroll.scrollToBottom("auto");
+}
+function startNewChat(mode) {
+  if (isGenerating) return;
+  const ui = getWorkspaceUI(mode);
+  savedChatStore.activeChatIds[mode] = null;
+  setWorkspaceTranscript(mode, []);
+  setWorkspaceConversation(mode, [ui.systemPrompt]);
+  pendingAttachments[mode] = [];
+  renderPendingAttachments(mode);
+  renderWorkspaceTranscript(mode);
+  persistSavedChatStore();
+  ui.input.focus();
+}
+function openSavedChat(id) {
+  if (isGenerating) return;
+  const chat = savedChatStore.chats.find(item => item.id === id);
+  if (!chat) return;
+  savedChatStore.activeChatIds[chat.mode] = chat.id;
+  setWorkspaceTranscript(chat.mode, chat.messages.map(message => ({ ...message })));
+  updateWorkspaceModelContext(chat.mode);
+  pendingAttachments[chat.mode] = [];
+  renderPendingAttachments(chat.mode);
+  renderWorkspaceTranscript(chat.mode);
+  setActiveWorkspace(chat.mode);
+  persistSavedChatStore();
+  setSettingsOpen(false);
+  getWorkspaceUI(chat.mode).input.focus();
+}
+function deleteSavedChat(id) {
+  if (isGenerating) return;
+  const chat = savedChatStore.chats.find(item => item.id === id);
+  if (!chat || !window.confirm("Delete this saved chat?")) return;
+  savedChatStore.chats = savedChatStore.chats.filter(item => item.id !== id);
+  if (savedChatStore.activeChatIds[chat.mode] === id) {
+    savedChatStore.activeChatIds[chat.mode] = null;
+    setWorkspaceTranscript(chat.mode, []);
+    setWorkspaceConversation(chat.mode, [getWorkspaceUI(chat.mode).systemPrompt]);
+    pendingAttachments[chat.mode] = [];
+    renderPendingAttachments(chat.mode);
+    renderWorkspaceTranscript(chat.mode);
+  }
+  persistSavedChatStore();
+}
+function restoreSavedChatWorkspaces() {
+  for (const mode of ["chat", "coding"]) {
+    const id = savedChatStore.activeChatIds[mode];
+    const chat = savedChatStore.chats.find(item => item.id === id && item.mode === mode);
+    if (chat) {
+      setWorkspaceTranscript(mode, chat.messages.map(message => ({ ...message })));
+      updateWorkspaceModelContext(mode);
+      renderWorkspaceTranscript(mode);
+    } else {
+      savedChatStore.activeChatIds[mode] = null;
+    }
+  }
+}
+restoreSavedChatWorkspaces();
+renderSavedChatList();
 for (const tab of [chatTabButton, codingTabButton]) {
   tab.addEventListener("keydown", event => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -1227,7 +1498,7 @@ function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
-async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal) {
+async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.") {
   const priorContext = conversationHistory
     .filter(message => message && (message.role === "user" || message.role === "assistant"))
     .slice(-MAX_HISTORY_MESSAGES);
@@ -1237,6 +1508,7 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
   const reviewPrompt =
     "Latest user request:\n" + originalRequest +
     "\n\nGenerated response to review:\n" + generatedReply +
+    "\n\nAutomated review context:\n" + reviewContext +
     "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements. Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
   return generateWithContinuations({
     messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
@@ -1252,10 +1524,24 @@ async function submitWorkspaceMessage(event, mode) {
   const ui = getWorkspaceUI(mode);
   const text = ui.input.value.trim();
   if (!text || !engine || isGenerating) return;
+  if (pendingAttachments[mode].some(item => item.state === "loading")) {
+    setStatus("Still reading attached files…", "loading");
+    return;
+  }
+  const sentAttachments = pendingAttachments[mode].filter(item => item.state === "ready");
+  const messageContent = buildAttachmentPrompt(text, sentAttachments);
+  for (const attachment of sentAttachments) attachment.content = "";
+  const visibleText = text + (sentAttachments.length
+    ? "\n\nAttached: " + sentAttachments.map(item => item.name).join(", ")
+    : "");
   const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
   workspaceWelcome.hidden = true;
 
-  addMessage(text, "user", ui.messages, ui.scroll);
+  addMessage(visibleText, "user", ui.messages, ui.scroll);
+  getWorkspaceTranscript(mode).push({ role: "user", content: visibleText });
+  saveWorkspaceTranscript(mode);
+  pendingAttachments[mode] = pendingAttachments[mode].filter(item => item.state === "error");
+  renderPendingAttachments(mode);
   ui.input.value = "";
   isGenerating = true;
   activeGenerationUI = ui;
@@ -1267,15 +1553,17 @@ async function submitWorkspaceMessage(event, mode) {
   ui.stopButton.disabled = false;
   ui.stopButton.textContent = "Stop";
   ui.sendButton.disabled = true;
+  ui.attachButton.disabled = true;
   ui.clearButton.disabled = true;
   const otherUI = getWorkspaceUI(mode === "coding" ? "chat" : "coding");
   otherUI.sendButton.disabled = true;
+  otherUI.attachButton.disabled = true;
   otherUI.input.disabled = true;
   otherUI.clearButton.disabled = true;
 
   const output = addMessage("Thinking…", "thinking", ui.messages, ui.scroll);
   const workspaceConversation = getWorkspaceConversation(mode);
-  workspaceConversation.push({ role: "user", content: text });
+  workspaceConversation.push({ role: "user", content: messageContent });
   const generationStartedAt = runtimeDiagnosticsEnabled ? performance.now() : 0;
   let streamReadyAt = null;
   let firstTokenAt = null;
@@ -1317,7 +1605,7 @@ async function submitWorkspaceMessage(event, mode) {
         streamBatcher.push(piece);
       },
       maxContinuations: mode === "coding" && codingSettings.autoContinue ? null : 0,
-      originalRequest: text
+      originalRequest: messageContent
     });
     reply = generation.reply;
     tokenStats = generation.stats;
@@ -1325,23 +1613,50 @@ async function submitWorkspaceMessage(event, mode) {
     if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
     if (!reply.trim()) throw new Error("The model returned an empty response.");
 
+    let sandboxResult = null;
     if (mode === "coding" && codingSettings.autoReview && !tokenStats.truncated && looksLikeCode(reply)) {
       const originalReply = reply;
       output.className = "message message--thinking";
-      output.textContent = "Reviewing code…";
-      setStatus("Reviewing code…", "loading");
+      output.textContent = "Checking code…";
+      setStatus("Checking code…", "loading");
       try {
-        const review = await reviewCodingOutput(
-          text, originalReply, recentMessages, generationController.signal
-        );
-        mergeTokenStats(tokenStats, review.stats);
+        sandboxResult = await runHtmlInSandbox(originalReply);
         if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-        if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
-          reply = review.reply;
-          reviewCompleted = true;
+        const needsModelReview = sandboxResult.status === "failed" || sandboxResult.status === "timeout" || sandboxResult.status === "skipped";
+        if (needsModelReview) {
+          output.textContent = "Reviewing code…";
+          setStatus("Reviewing code…", "loading");
+          const review = await reviewCodingOutput(
+            messageContent, originalReply, recentMessages, generationController.signal,
+            sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing. Review the implementation against the user's requirements and inspect it for syntax, logic, and completeness issues. " + JSON.stringify(sandboxResult.errors || []) :
+              "Browser sandbox findings: " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || [])
+          );
+          mergeTokenStats(tokenStats, review.stats);
+          if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+          if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
+            output.textContent = "Verifying correction…";
+            setStatus("Verifying correction…", "loading");
+            const correctedSandbox = await runHtmlInSandbox(review.reply);
+            if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+            const originalWasRunnable = sandboxResult.status === "failed" || sandboxResult.status === "timeout";
+            const correctionFailed = correctedSandbox.status === "failed" ||
+              correctedSandbox.status === "timeout" ||
+              (correctedSandbox.errors?.length || 0) > 0 ||
+              (originalWasRunnable && correctedSandbox.status !== "passed");
+            if (correctionFailed) {
+              reviewUnavailable = true;
+              reply = originalReply;
+            } else {
+              reply = review.reply;
+              reviewCompleted = true;
+              sandboxResult = correctedSandbox;
+            }
+          } else {
+            reviewUnavailable = true;
+            reply = originalReply;
+          }
         } else {
-          reviewUnavailable = true;
-          reply = originalReply;
+          reviewCompleted = true;
         }
       } catch (error) {
         if (generationController.signal.aborted || error.name === "AbortError") throw error;
@@ -1388,16 +1703,24 @@ async function submitWorkspaceMessage(event, mode) {
     }
 
     workspaceConversation.push({ role: "assistant", content: completedReply });
+    getWorkspaceTranscript(mode).push({ role: "assistant", content: completedReply });
+    saveWorkspaceTranscript(mode);
     const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
     if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
     setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
     output.className = "message message--assistant";
     renderAssistantMarkdown(output, completedReply);
+    const editableAttachments = sentAttachments.filter(attachment =>
+      hasEditedFilePayload(completedReply, attachment, sentAttachments.length)
+    );
+    if (editableAttachments.length) addEditedFileActions(output, editableAttachments, completedReply);
     if (reviewCompleted || reviewUnavailable || tokenStats.truncated) {
       const note = document.createElement("span");
       note.className = "message-stopped-note";
       note.textContent = reviewCompleted
-        ? "Review complete. Code not tested."
+        ? sandboxResult?.status === "passed"
+          ? "Sandbox execution passed. Feature correctness is not guaranteed."
+          : "AI review complete. Code not executed."
         : reviewUnavailable
           ? "AI self-review could not be completed; the original generated response was kept."
           : tokenStats.continuationFailed
@@ -1412,6 +1735,8 @@ async function submitWorkspaceMessage(event, mode) {
       const partialReply = reply.trim();
       if (partialReply) {
         workspaceConversation.push({ role: "assistant", content: partialReply });
+        getWorkspaceTranscript(mode).push({ role: "assistant", content: partialReply });
+        saveWorkspaceTranscript(mode);
         const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
         if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
         setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
@@ -1435,6 +1760,11 @@ async function submitWorkspaceMessage(event, mode) {
         const lastMessage = workspaceConversation.at(-1);
         if (lastMessage?.role !== "assistant" || lastMessage.content !== partialReply) {
           workspaceConversation.push({ role: "assistant", content: partialReply });
+          const transcript = getWorkspaceTranscript(mode);
+          if (transcript.at(-1)?.role !== "assistant" || transcript.at(-1).content !== partialReply) {
+            transcript.push({ role: "assistant", content: partialReply });
+          }
+          saveWorkspaceTranscript(mode);
         }
         const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
         if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
@@ -1465,6 +1795,7 @@ async function submitWorkspaceMessage(event, mode) {
       workspace.stopButton.textContent = "Stop";
       workspace.input.disabled = !engine;
       workspace.sendButton.disabled = !engine;
+      workspace.attachButton.disabled = false;
       workspace.clearButton.disabled = false;
     }
     updatePerformanceUI();
@@ -1473,6 +1804,28 @@ async function submitWorkspaceMessage(event, mode) {
 }
 form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
+for (const mode of ["chat", "coding"]) {
+  const ui = getWorkspaceUI(mode);
+  ui.attachButton.addEventListener("click", () => ui.filePicker.click());
+  ui.filePicker.addEventListener("change", () => {
+    addFilesToWorkspace(mode, ui.filePicker.files);
+    ui.filePicker.value = "";
+  });
+  ui.form.addEventListener("dragover", event => {
+    if (!Array.from(event.dataTransfer?.types || []).includes("Files")) return;
+    event.preventDefault();
+    ui.form.classList.add("composer--drag-over");
+  });
+  ui.form.addEventListener("dragleave", event => {
+    if (!ui.form.contains(event.relatedTarget)) ui.form.classList.remove("composer--drag-over");
+  });
+  ui.form.addEventListener("drop", event => {
+    if (!event.dataTransfer?.files?.length) return;
+    event.preventDefault();
+    ui.form.classList.remove("composer--drag-over");
+    addFilesToWorkspace(mode, event.dataTransfer.files);
+  });
+}
 
 
 stopButton.addEventListener("click", stopGeneration);
@@ -1547,14 +1900,6 @@ gpuAcceleration.addEventListener("change", () => {
   savePerformanceSettings();
   updatePerformanceUI();
 });
-extendedContextToggle.addEventListener("change", () => {
-  const next = extendedContextToggle.checked;
-  if (next && !window.confirm("Extended context increases memory use and may cause the browser to run out of memory. Enable it for the next model load?")) {
-    extendedContextToggle.checked = false;
-    return;
-  }
-  updatePerformanceSetting("extendedContext", next);
-});
 generationReasoning.addEventListener("change", () => updateGenerationSetting("reasoningMode", generationReasoning.value));
 codingTemperature.addEventListener("input", () => {
   codingTemperatureValue.textContent = Number(codingTemperature.value).toFixed(2);
@@ -1577,13 +1922,7 @@ codingLoadModel.addEventListener("click", () => {
   if (!selectedModel) modelPicker.click();
   else if (!engine) loadModel();
 });
-codingClearButton.addEventListener("click", () => {
-  if (isGenerating) return;
-  codingConversation = [codingSystemPrompt];
-  codingMessagesElement.replaceChildren();
-  codingWelcome.hidden = false;
-  codingInput.focus();
-});
+codingClearButton.addEventListener("click", () => startNewChat("coding"));
 generationTemperature.value = String(generationSettings.temperature);
 generationTopK.value = String(generationSettings.topK);
 generationTopP.value = String(generationSettings.topP);
@@ -1608,20 +1947,13 @@ updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
 updatePerformanceUI();
 
-clearButton.addEventListener("click", () => {
-  if (isGenerating) return;
-  conversation = [systemPrompt];
-  messagesElement.replaceChildren();
-  // The model is already loaded; do not reopen the model-selection welcome screen.
-  welcome.hidden = false;
-  input.focus();
-});
+clearButton.addEventListener("click", () => startNewChat("chat"));
 
 function setSettingsOpen(open) {
   appElement.dataset.settingsOpen = String(open);
   settingsDrawer.dataset.open = String(open);
   settingsToggle.setAttribute("aria-expanded", String(open));
-  settingsToggle.setAttribute("aria-label", open ? "Close settings" : "Open settings");
+  settingsToggle.setAttribute("aria-label", open ? "Close chats and settings" : "Open chats and settings");
   settingsToggle.textContent = open ? "‹" : "›";
   settingsPanel.inert = !open;
   settingsPanel.setAttribute("aria-hidden", String(!open));

@@ -28,14 +28,14 @@ async function verifyRuntimeHelpers() {
   const words = async text => text.trim().split(/\s+/).filter(Boolean);
   const lowMemory = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 2, multithreadingAvailable: true });
   const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, lowMemory.config.n_ctx, { reserveTokens: 384, minimumResponseTokens: 128 });
-  assert(lowMemory.config.n_ctx === 2048 && lowMemoryResponse === 1664, "Low-memory automatic output budgets must use all context after the template reserve.");
+  assert(lowMemory.config.n_ctx === 4096 && lowMemoryResponse === 3712, "The fixed 4,096-token context must apply on low-memory profiles, with reply space calculated after the template reserve.");
   const fittedSystemPrompt = await fitPromptMessages([systemPrompt, { role: "user", content: "Hello Jimmy." }], {
     tokenize: words, contextSize: lowMemory.config.n_ctx, responseTokens: lowMemoryResponse, reserveTokens: 384, minimumResponseTokens: 128
   });
   assert(fittedSystemPrompt.promptTokens <= fittedSystemPrompt.promptBudget &&
     fittedSystemPrompt.responseTokens >= 128 &&
     fittedSystemPrompt.promptTokens + fittedSystemPrompt.responseTokens + 384 <= lowMemory.config.n_ctx,
-    "Jimmy must dynamically balance the full system prompt and reply within the conservative 2 GB context.");
+    "Jimmy must dynamically balance the full system prompt and reply within the fixed 4,096-token context on a 2 GB profile.");
   const fitted = await fitPromptMessages([
     { role: "system", content: "system ".repeat(8) },
     { role: "user", content: "old question ".repeat(20) },
@@ -308,6 +308,36 @@ try {
     "The browser test did not return to CPU-only mode after checking that GPU opt-in persists.");
 
   await page.locator("#coding-tab").click();
+  const attachmentRequests = [];
+  page.on("request", request => {
+    const method = request.method(), url = request.url();
+    if (method !== "GET" || url.includes("jimmy-attachment-smoke") || url.includes("jimmy-chat-attachment")) {
+      attachmentRequests.push({ method, url });
+    }
+  });
+  assert(await page.locator("#coding-attach-button").isVisible(),
+    "Coding must expose a local file attachment control.");
+  assert(await page.locator("#coding-file-picker").getAttribute("multiple") !== null,
+    "Coding must accept multiple files.");
+  await page.locator("#coding-file-picker").setInputFiles({
+    name: "jimmy-attachment-smoke.js",
+    mimeType: "text/javascript",
+    buffer: Buffer.from("let count = 0; count += 1;")
+  });
+  await page.locator("#coding-attachments").waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#coding-attachments .attachment-status")?.textContent || "";
+    return /\d+(?:\.\d+)?\s*(?:B|KB|MB)$/.test(status);
+  });
+  assert((await page.locator("#coding-attachments").innerText()).includes("jimmy-attachment-smoke.js"),
+    "Coding did not display the attached local file.");
+  assert((await page.locator("#coding-attachments").innerText()).includes("Files stay on this device."),
+    "The attachment list must disclose that files stay local.");
+  await page.locator("#coding-attachments .attachment-remove").click();
+  assert(await page.locator("#coding-attachments").isHidden(),
+    "Removing an attachment did not clear the Coding attachment list.");
+  assert(attachmentRequests.length === 0,
+    "Attaching a local file must not make a network request.");
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Coding composer must use the same concise prompt instruction as the current interface.");
   assert(await page.locator("#coding-auto-review").isChecked(),
@@ -325,6 +355,25 @@ try {
   assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),
     "Pressing Enter in the Coding composer must submit its form.");
   await page.locator("#chat-tab").click();
+  assert(await page.locator("#chat-attach-button").isVisible(),
+    "Chat must expose a local file attachment control.");
+  await page.locator("#chat-file-picker").setInputFiles({
+    name: "jimmy-chat-attachment.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("A locally attached note.")
+  });
+  await page.locator("#chat-attachments").waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#chat-attachments .attachment-status")?.textContent || "";
+    return /\d+(?:\.\d+)?\s*(?:B|KB|MB)$/.test(status);
+  });
+  assert((await page.locator("#chat-attachments").innerText()).includes("jimmy-chat-attachment.txt"),
+    "Chat did not display the attached local file.");
+  await page.locator("#chat-attachments .attachment-remove").click();
+  assert(await page.locator("#chat-attachments").isHidden(),
+    "Removing an attachment did not clear the Chat attachment list.");
+  assert(attachmentRequests.length === 0,
+    "Attaching files in either workspace must not upload them.");
   const versionLabel = (await page.locator("#app-version").textContent())?.trim();
   assert(versionLabel === appVersion && (await page.title()) === `Jimmy ${appVersion}`,
     "The visible Jimmy version and browser tab title must match the built app version.");
@@ -407,7 +456,81 @@ try {
   }
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.evaluate(() => {
+    const now = Date.now();
+    localStorage.setItem("jimmySavedChatsV1", JSON.stringify({
+      version: 1,
+      chats: [
+        {
+          id: "chat-history-smoke",
+          mode: "chat",
+          title: "Saved chat smoke test",
+          createdAt: now - 2000,
+          updatedAt: now - 1000,
+          messages: [
+            { role: "user", content: "Remember this Chat conversation?" },
+            { role: "assistant", content: "This Chat conversation was restored." }
+          ]
+        },
+        {
+          id: "coding-history-smoke",
+          mode: "coding",
+          title: "Saved coding smoke test",
+          createdAt: now - 1500,
+          updatedAt: now,
+          messages: [
+            { role: "user", content: "Review this saved function." },
+            { role: "assistant", content: "This Coding conversation was restored." }
+          ]
+        },
+        {
+          id: "delete-history-smoke",
+          mode: "chat",
+          title: "Delete this smoke test",
+          createdAt: now - 3000,
+          updatedAt: now - 2500,
+          messages: [{ role: "user", content: "This one should be deleted." }]
+        }
+      ],
+      activeChatIds: { chat: "chat-history-smoke", coding: "coding-history-smoke" }
+    }));
+  });
   await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() =>
+    (document.querySelector("#messages")?.textContent || "").includes("This Chat conversation was restored.") &&
+    (document.querySelector("#coding-messages")?.textContent || "").includes("This Coding conversation was restored.")
+  );
+  assert(await page.locator("#load-model").isVisible(),
+    "Restoring a saved Chat must not hide the controls needed to load its local model again.");
+  assert((await page.locator("#messages").innerText()).includes("Remember this Chat conversation?") &&
+    (await page.locator("#messages").innerText()).includes("This Chat conversation was restored."),
+    "The active Chat transcript was not restored after reload.");
+  await page.locator("#coding-tab").click();
+  assert((await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
+    "The active Coding transcript was not restored after reload.");
+  await page.locator("#chat-tab").click();
+  await page.locator("#settings-toggle").click();
+  assert(await page.locator("#saved-chat-list .saved-chat-open").count() === 3 &&
+    (await page.locator("#saved-chat-list").innerText()).includes("Saved chat smoke test") &&
+    (await page.locator("#saved-chat-list").innerText()).includes("Saved coding smoke test"),
+    "The saved chat list did not show Chat and Coding histories.");
+  await page.locator("#saved-chat-list .saved-chat-open").filter({ hasText: "Saved coding smoke test" }).click();
+  assert(!(await page.locator("#coding-workspace").isHidden()) &&
+    (await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
+    "Opening a saved Coding chat did not switch to and restore the correct workspace.");
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#coding-tab").click();
+  assert((await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
+    "Opening a saved chat did not persist its active selection.");
+  await page.locator("#settings-toggle").click();
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator('#saved-chat-list button[aria-label="Delete Delete this smoke test"]').click();
+  assert(await page.locator("#saved-chat-list .saved-chat-open").count() === 2 &&
+    !(await page.locator("#saved-chat-list").innerText()).includes("Delete this smoke test"),
+    "Deleting a saved chat did not remove it from local history.");
+  await page.locator("#chat-tab").click();
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const isolation = await page.evaluate(() => ({
     isolated: window.crossOriginIsolated,
@@ -507,12 +630,12 @@ try {
     "Changing gemstone colors must not change runtime context.");
   await page.locator("#performance-mode").selectOption("conservative");
   const conservative = await page.locator("#performance-summary").textContent();
-  assert((conservative || "").includes("4,096 context"), "Conservative mode did not reduce context memory.");
+  assert((conservative || "").includes("4,096 context"), "Conservative mode changed the fixed 4,096-token testing context.");
   await page.locator("#performance-mode").selectOption("performance");
   const performance = await page.locator("#performance-summary").textContent();
-  assert((performance || "").includes("8,192 context") &&
+  assert((performance || "").includes("4,096 context") &&
     /4 CPU threads/.test(performance || ""),
-    "Performance mode did not obey the 8 GB memory ceiling and four-thread cap.");
+    "Performance mode changed the fixed context or failed to use the expected four CPU threads.");
 
   await page.locator("#model-picker").setInputFiles({
     name: "worker-smoke-test.gguf", mimeType: "application/octet-stream", buffer: Buffer.from("GGUF")
@@ -575,7 +698,7 @@ try {
     "A saved diagnostics opt-in did not automatically collect startup diagnostics after reload.");
   assert(pageErrors.length === 0, "Browser page errors: " + pageErrors.join(" | "));
   console.log("PWA browser smoke test passed.");
-  console.log("Verified first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, gemstone themes, model-specific budgets, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
+  console.log("Verified local file attachments in Chat and Coding without network uploads, first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, gemstone themes, model-specific budgets, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
   console.log("The worker smoke test uses a truncated GGUF intentionally; model parsing is expected to fail.");
 } finally {
   if (browser) await browser.close();

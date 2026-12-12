@@ -1,47 +1,46 @@
+// Keep the runtime context identical while comparing models; resource profiles still tune batch and threads.
+export const FIXED_CONTEXT_SIZE = 4096;
+
 // Quantized KV cache reduces context memory compared with the default F16 cache.
 export const KV_CACHE_CONFIG = Object.freeze({ cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
 
 export function getModelRuntimeConfig(nativeContext = null, requestedBatch = 256) {
   const context = Number(nativeContext), batch = Number(requestedBatch);
   return {
-    n_ctx: Number.isFinite(context) && context > 0 ? Math.floor(context) : 4096,
+    n_ctx: Number.isFinite(context) && context > 0
+      ? Math.min(Math.floor(context), FIXED_CONTEXT_SIZE)
+      : FIXED_CONTEXT_SIZE,
     n_batch: Number.isFinite(batch) && batch >= 32 ? Math.floor(batch) : 256
   };
 }
 
 // RAM is installed-memory capacity, not currently free memory. Browsers do not
 // expose a reliable free-physical-RAM measurement to local web applications.
-export function getMemorySafetyLimits(memoryGB, { extendedContext = false } = {}) {
+export function getMemorySafetyLimits(memoryGB) {
   const memory = Number(memoryGB);
   const known = Number.isFinite(memory) && memory > 0;
   let limits;
-  if (!known) limits = { memoryClass: "unknown", maxContext: 2048, maxBatch: 64, maxMicrobatch: 32, maxThreads: 2 };
-  else if (memory <= 2) limits = { memoryClass: "low", maxContext: 2048, maxBatch: 64, maxMicrobatch: 32, maxThreads: 1 };
-  else if (memory <= 4) limits = { memoryClass: "moderate", maxContext: 3072, maxBatch: 64, maxMicrobatch: 32, maxThreads: 2 };
-  else if (memory <= 8) limits = { memoryClass: "higher", maxContext: 8192, maxBatch: 256, maxMicrobatch: 128, maxThreads: 8 };
-  else if (memory <= 16) limits = { memoryClass: "high", maxContext: 32768, maxBatch: 512, maxMicrobatch: 256, maxThreads: 16 };
-  else limits = { memoryClass: "very-high", maxContext: 65536, maxBatch: 512, maxMicrobatch: 256, maxThreads: 32 };
+  if (!known) limits = { memoryClass: "unknown", maxBatch: 64, maxMicrobatch: 32, maxThreads: 2 };
+  else if (memory <= 2) limits = { memoryClass: "low", maxBatch: 64, maxMicrobatch: 32, maxThreads: 1 };
+  else if (memory <= 4) limits = { memoryClass: "moderate", maxBatch: 64, maxMicrobatch: 32, maxThreads: 2 };
+  else if (memory <= 8) limits = { memoryClass: "higher", maxBatch: 256, maxMicrobatch: 128, maxThreads: 8 };
+  else if (memory <= 16) limits = { memoryClass: "high", maxBatch: 512, maxMicrobatch: 256, maxThreads: 16 };
+  else limits = { memoryClass: "very-high", maxBatch: 512, maxMicrobatch: 256, maxThreads: 32 };
 
-  if (extendedContext) {
-    if (limits.memoryClass === "moderate") limits.maxContext = 4096;
-    if (limits.memoryClass === "higher") limits.maxContext = 12288;
-    if (limits.memoryClass === "high") limits.maxContext = 65536;
-    if (limits.memoryClass === "very-high") limits.maxContext = 131072;
-  }
   return {
     ...limits,
-    extendedContextApplied: Boolean(extendedContext && !["low", "unknown"].includes(limits.memoryClass)),
+    maxContext: FIXED_CONTEXT_SIZE,
     reportedMemory: known ? memory : null
   };
 }
 
 export function buildPerformanceConfig({
   profile = "balanced", cores = 2, memory = null, multithreadingAvailable = false,
-  modelContextLength = null, recommendedBatch = null, extendedContext = false
+  modelContextLength = null, recommendedBatch = null
 } = {}) {
   const mode = ["conservative", "balanced", "performance"].includes(profile) ? profile : "balanced";
   const cpuCores = Math.max(1, Number(cores) || 2);
-  const memoryLimits = getMemorySafetyLimits(memory, { extendedContext });
+  const memoryLimits = getMemorySafetyLimits(memory);
   const adaptiveBatch = Number.isFinite(Number(recommendedBatch)) && Number(recommendedBatch) >= 32
     ? Number(recommendedBatch)
     : (memoryLimits.memoryClass === "high" || memoryLimits.memoryClass === "very-high" ? 512 : 256);

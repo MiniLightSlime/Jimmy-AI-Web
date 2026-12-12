@@ -8,15 +8,15 @@ The user selects a separate GGUF file through the browser's file picker. Jimmy d
 
 ## Memory safety and model metadata
 
-Jimmy reads GGUF header metadata before loading. It uses model identity and native context metadata when available, so model-family-specific native context and generation presets can be applied even if a filename changes. Gemstone themes are appearance-only and do not control output length. Filename matching is only a fallback when metadata is missing or incomplete.
+Jimmy reads GGUF header metadata before loading. It uses model identity and native context metadata when available, so model-family capabilities and generation presets can be identified even if a filename changes. For consistent model testing, the runtime context is currently fixed at 4,096 tokens across all supported models and performance modes, unless a model's native context is lower. Gemstone themes are appearance-only and do not control output length. Filename matching is only a fallback when metadata is missing or incomplete.
 
-All resource profiles apply memory-based ceilings to context size, batch size, microbatch size, and worker count. The browser's navigator.deviceMemory value is approximate total device memory, not free memory; when it is unavailable, Jimmy uses conservative defaults. On lower-memory devices, very large model files trigger a warning and stricter runtime limits. These safeguards reduce risk but cannot guarantee that a model will fit in the memory available to the browser.
+Memory profiles adjust batch size, microbatch size, and worker count, but do not change the fixed runtime context. The browser's navigator.deviceMemory value is approximate total device memory, not free memory; when it is unavailable, Jimmy uses conservative batch and thread defaults. On lower-memory devices, very large model files trigger a warning and stricter batch limits. These safeguards reduce risk but cannot guarantee that a model will fit in the memory available to the browser.
 
 ## Installable web app
 
 The PWA build contains the frontend, Wllama runtime, WebAssembly files, app icons, manifest, service worker, and applicable notices. It excludes model weights.
 
-After the first successful online visit, the service worker caches the application shell and runtime for offline use. The user downloads and selects a model separately. Conversation content remains in page memory and clears when the page is reloaded or closed.
+After the first successful online visit, the service worker caches the application shell and runtime for offline use. The user downloads and selects a model separately. Chat and Coding transcripts are automatically saved in browser local storage and restored after reload; they are not uploaded by Jimmy. Attached file contents are not persisted, and clearing browser site data removes saved chats.
 
 GitHub Pages serves the root static app. The service worker restores COOP/COEP isolation headers on controlled navigation responses so supported browsers can use SharedArrayBuffer and threaded WebAssembly. On the first visit, allow the service worker to install and reload once; if cross-origin isolation is unavailable, Jimmy falls back to one CPU thread.
 
