@@ -157,6 +157,10 @@ assert.ok(!source.includes('addDiagnostic("Environment"') && !source.includes('a
 assert.ok(source.includes('async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.")'), "Automatic Coding review must receive prior conversation context");
 assert.ok(source.includes("messages: [codingSystemPrompt, ...priorContext, { role: \"user\", content: reviewPrompt }]"), "Automatic Coding review must keep prior turns separate so prompt budgeting can preserve recent context");
 assert.ok(source.includes("messageContent, originalReply, recentMessages, generationController.signal"), "Automatic Coding review must include the active conversation history");
+assert.ok(source.includes('getWorkspaceTranscript(mode).push({ role: "user", content: visibleText })') &&
+  source.includes('getWorkspaceTranscript(mode).push({ role: "assistant", content: completedReply })') &&
+  source.includes("saveWorkspaceTranscript(mode);") && source.includes("restoreSavedChatWorkspaces();"),
+  "Chat and Coding transcripts must save automatically and restore from local storage.");
 assert.ok(source.includes('"Latest user request:\\n" + originalRequest') &&
   source.includes('"\\n\\nGenerated response to review:\\n" + generatedReply') &&
   source.includes("missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders"),
