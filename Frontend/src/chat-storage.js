@@ -65,19 +65,21 @@ export function normalizeChatStore(value) {
   return { version: 1, chats, activeChatIds };
 }
 
-export function loadChatStore(storage = globalThis.localStorage) {
+export function loadChatStore(storage = null) {
   try {
-    const raw = storage?.getItem(CHAT_STORAGE_KEY);
+    const targetStorage = storage ?? globalThis.localStorage;
+    const raw = targetStorage?.getItem(CHAT_STORAGE_KEY);
     return raw ? normalizeChatStore(JSON.parse(raw)) : createEmptyChatStore();
   } catch {
     return createEmptyChatStore();
   }
 }
 
-export function saveChatStore(store, storage = globalThis.localStorage) {
+export function saveChatStore(store, storage = null) {
   try {
-    if (!storage || typeof storage.setItem !== "function") return false;
-    storage.setItem(CHAT_STORAGE_KEY, JSON.stringify(normalizeChatStore(store)));
+    const targetStorage = storage ?? globalThis.localStorage;
+    if (!targetStorage || typeof targetStorage.setItem !== "function") return false;
+    targetStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(normalizeChatStore(store)));
     return true;
   } catch {
     return false;
