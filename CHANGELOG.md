@@ -1,3 +1,22 @@
+## [0.7.0] - 2026-12-11
+
+### Added
+- Automatically save separate Chat and Coding conversation histories in browser storage. Restore active conversations after reload, reopen saved chats, and delete conversations from the sidebar.
+- Add multi-file attachments to Chat and Coding, including drag-and-drop, removal, and local extraction for supported text/code, CSV/TSV, JSON, XML, RTF, PDF, DOCX, and XLSX files.
+- Allow Jimmy to provide edited copies of supported attachments without overwriting the originals.
+- Add isolated browser execution checks for complete HTML coding responses, including runtime-error capture and blocking network requests and form submissions. Re-test corrected HTML before accepting a repair.
+
+### Improved
+- Use a consistent 4,096-token runtime context across supported models and performance modes for repeatable testing, while retaining native model-context metadata and adaptive batch, microbatch, and CPU-thread limits.
+- Add a targeted warning for a known counter-update bug pattern and check corrected HTML again in the sandbox.
+- Keep attached file contents local to the browser; Jimmy does not upload them to a server.
+
+### Notes
+- Saved conversations remain in the current browser's local storage and are not cloud-synced. Clearing the site's browser data removes them. Attachment contents are not retained in saved-chat history.
+- Scanned/image-only PDFs are not readable because OCR is not included. PDF and DOCX edits rebuild document text and may not preserve original layout, images, or rich formatting. RTF exports rebuild plain text. XLSX edits rebuild the first worksheet from CSV, so its formulas and formatting may be lost; other sheets are retained.
+- Attachments are limited by available browser memory and the model's active context, even though Jimmy does not impose a fixed file-size cutoff.
+- A successful sandbox run confirms that the document loaded without reported runtime errors; it does not prove feature completeness or correctness. The iframe is not an OS-level sandbox.
+
 # Jimmy AI Web — Changelog
 
 ## [0.6.1] - 2026-12-11
