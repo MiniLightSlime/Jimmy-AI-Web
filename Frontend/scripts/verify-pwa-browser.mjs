@@ -500,6 +500,8 @@ try {
     (document.querySelector("#messages")?.textContent || "").includes("This Chat conversation was restored.") &&
     (document.querySelector("#coding-messages")?.textContent || "").includes("This Coding conversation was restored.")
   );
+  assert(await page.locator("#load-model").isVisible(),
+    "Restoring a saved Chat must not hide the controls needed to load its local model again.");
   assert((await page.locator("#messages").innerText()).includes("Remember this Chat conversation?") &&
     (await page.locator("#messages").innerText()).includes("This Chat conversation was restored."),
     "The active Chat transcript was not restored after reload.");
