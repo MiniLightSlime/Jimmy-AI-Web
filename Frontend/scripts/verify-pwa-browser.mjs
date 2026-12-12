@@ -456,7 +456,77 @@ try {
   }
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.evaluate(() => {
+    const now = Date.now();
+    localStorage.setItem("jimmySavedChatsV1", JSON.stringify({
+      version: 1,
+      chats: [
+        {
+          id: "chat-history-smoke",
+          mode: "chat",
+          title: "Saved chat smoke test",
+          createdAt: now - 2000,
+          updatedAt: now - 1000,
+          messages: [
+            { role: "user", content: "Remember this Chat conversation?" },
+            { role: "assistant", content: "This Chat conversation was restored." }
+          ]
+        },
+        {
+          id: "coding-history-smoke",
+          mode: "coding",
+          title: "Saved coding smoke test",
+          createdAt: now - 1500,
+          updatedAt: now,
+          messages: [
+            { role: "user", content: "Review this saved function." },
+            { role: "assistant", content: "This Coding conversation was restored." }
+          ]
+        },
+        {
+          id: "delete-history-smoke",
+          mode: "chat",
+          title: "Delete this smoke test",
+          createdAt: now - 3000,
+          updatedAt: now - 2500,
+          messages: [{ role: "user", content: "This one should be deleted." }]
+        }
+      ],
+      activeChatIds: { chat: "chat-history-smoke", coding: "coding-history-smoke" }
+    }));
+  });
   await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() =>
+    (document.querySelector("#messages")?.textContent || "").includes("This Chat conversation was restored.") &&
+    (document.querySelector("#coding-messages")?.textContent || "").includes("This Coding conversation was restored.")
+  );
+  assert((await page.locator("#messages").innerText()).includes("Remember this Chat conversation?") &&
+    (await page.locator("#messages").innerText()).includes("This Chat conversation was restored."),
+    "The active Chat transcript was not restored after reload.");
+  await page.locator("#coding-tab").click();
+  assert((await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
+    "The active Coding transcript was not restored after reload.");
+  await page.locator("#chat-tab").click();
+  await page.locator("#settings-toggle").click();
+  assert(await page.locator("#saved-chat-list .saved-chat-open").count() === 3 &&
+    (await page.locator("#saved-chat-list").innerText()).includes("Saved chat smoke test") &&
+    (await page.locator("#saved-chat-list").innerText()).includes("Saved coding smoke test"),
+    "The saved chat list did not show Chat and Coding histories.");
+  await page.locator("#saved-chat-list .saved-chat-open").filter({ hasText: "Saved coding smoke test" }).click();
+  assert(!(await page.locator("#coding-workspace").isHidden()) &&
+    (await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
+    "Opening a saved Coding chat did not switch to and restore the correct workspace.");
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#coding-tab").click();
+  assert((await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
+    "Opening a saved chat did not persist its active selection.");
+  await page.locator("#settings-toggle").click();
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator('#saved-chat-list button[aria-label="Delete Delete this smoke test"]').click();
+  assert(await page.locator("#saved-chat-list .saved-chat-open").count() === 2 &&
+    !(await page.locator("#saved-chat-list").innerText()).includes("Delete this smoke test"),
+    "Deleting a saved chat did not remove it from local history.");
+  await page.locator("#chat-tab").click();
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const isolation = await page.evaluate(() => ({
     isolated: window.crossOriginIsolated,
