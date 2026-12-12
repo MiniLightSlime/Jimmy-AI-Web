@@ -21,7 +21,7 @@ function normalizeMessages(messages) {
 export function getChatTitle(messages) {
   const firstUserMessage = normalizeMessages(messages).find(message => message.role === "user");
   const title = (firstUserMessage?.content || "")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   if (!title) return "New chat";
   return title.length > 48 ? title.slice(0, 45).trimEnd() + "…" : title;
