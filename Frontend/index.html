@@ -21,10 +21,15 @@
         <button class="clear-button" id="clear-chat" type="button">New chat</button>
       </div>
     </header>
-    <aside class="settings-drawer" id="settings-drawer" data-open="false" aria-label="Jimmy settings">
+    <aside class="settings-drawer" id="settings-drawer" data-open="false" aria-label="Saved chats and Jimmy settings">
       <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false" aria-controls="performance-panel" aria-label="Open settings">›</button>
       <div class="settings-drawer-panel">
-                    <section class="advanced-settings" id="performance-panel" aria-label="Jimmy settings">
+                    <section class="advanced-settings" id="performance-panel" aria-label="Saved chats and Jimmy settings">
+              <section class="saved-chats" aria-labelledby="saved-chats-title">
+                <h2 class="saved-chats-title" id="saved-chats-title">Saved chats</h2>
+                <p class="chat-save-status" id="chat-save-status" role="status">Chats save on this device. Attached files are not stored.</p>
+                <ul class="saved-chat-list" id="saved-chat-list" aria-label="Saved conversations"></ul>
+              </section>
               <h2 class="settings-title">Settings</h2>
               <section class="performance-settings" aria-labelledby="performance-title">
                 <div class="performance-heading">
@@ -191,7 +196,7 @@
         <span id="response-note" class="response-note" hidden></span>
       </div>
     </form>
-    <p class="notice">Local AI · Chat clears on reload</p>
+    <p class="notice">Local AI · Chats save on this device</p>
     </section>
     <section class="workspace-panel coding-workspace" id="coding-workspace" role="tabpanel" aria-labelledby="coding-tab" hidden>
       <div class="coding-toolbar">
@@ -226,7 +231,7 @@
         </div>
         <p class="performance-note coding-disclosure">Auto-review checks complete HTML during initial load in an isolated browser sandbox; snippets and other languages are reviewed but not executed.</p>
       </form>
-      <p class="notice">Local AI · Coding chat clears on reload</p>
+      <p class="notice">Local AI · Coding chats save on this device</p>
     </section>
     </div>
   </main>
