@@ -59,7 +59,7 @@ npm run dev
 
 `npm run prepare:runtime` copies the Wllama WebAssembly files into `Frontend/public` and downloads the third-party license notices. It requires an internet connection. Run it again after reinstalling dependencies or when updating Wllama.
 
-Run `npm test` from `Frontend` for prompt, model-preset, runtime-safety, prompt-budget, sandbox, file-attachment, and real-inference-script checks. This does not load real model weights or run the manual inference benchmark. `npm run build` also runs the safety, sandbox, and file-attachment checks automatically.
+Run `npm test` from `Frontend` for prompt, model-preset, runtime-safety, prompt-budget, chat-storage, sandbox, file-attachment, and real-inference-script checks. This does not load real model weights or run the manual inference benchmark. `npm run build` also runs the safety, sandbox, and file-attachment checks automatically.
 
 For a PWA build, install ImageMagick, then run `npm run generate:icons`, `npm run build`, `node scripts/create-pwa-site.mjs`, and `node scripts/verify-pwa-site.mjs` from `Frontend`. For the standalone package, run `npm run build`, `node scripts/make-standalone.mjs`, and `npm run verify:standalone`. Run the package workflows from a fresh build when producing each package.
 
