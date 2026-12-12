@@ -6,6 +6,7 @@ on:
     paths:
       - "Frontend/**"
       - "LICENSE"
+      - ".github/workflows/package-app-release.yml"
   workflow_dispatch:
     inputs:
       release_tag:
