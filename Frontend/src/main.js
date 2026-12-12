@@ -13,6 +13,7 @@ import { createStreamBatcher } from "./stream-batcher.js";
 import { runHtmlInSandbox } from "./code-sandbox.js";
 import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
+import { loadChatStore, saveChatStore, createChatId, getChatTitle } from "./chat-storage.js";
 import "./styles.css";
 
 // Resolve bundled WebAssembly builds without inline script, keeping the app compatible with its Content Security Policy.
@@ -54,6 +55,8 @@ const statusElement = document.querySelector("#status");
 const sendButton = document.querySelector("#send-button");
 const stopButton = document.querySelector("#stop-button");
 const clearButton = document.querySelector("#clear-chat");
+const savedChatList = document.querySelector("#saved-chat-list");
+const chatSaveStatus = document.querySelector("#chat-save-status");
 const loadButton = document.querySelector("#load-model");
 const changeModelButton = document.querySelector("#change-model");
 const modelPicker = document.querySelector("#model-picker");
@@ -133,6 +136,9 @@ let elapsedInterval = null;
 let engine = null;
 let conversation = [systemPrompt];
 let codingConversation = [codingSystemPrompt];
+let chatTranscript = [];
+let codingTranscript = [];
+let savedChatStore = loadChatStore();
 let pendingAttachments = { chat: [], coding: [] };
 let activeGenerationUI = null;
 let isGenerating = false;
@@ -1177,6 +1183,158 @@ function setActiveWorkspace(mode) {
 }
 chatTabButton.addEventListener("click", () => setActiveWorkspace("chat"));
 codingTabButton.addEventListener("click", () => setActiveWorkspace("coding"));
+function getWorkspaceTranscript(mode) {
+  return mode === "coding" ? codingTranscript : chatTranscript;
+}
+function setWorkspaceTranscript(mode, messages) {
+  if (mode === "coding") codingTranscript = messages;
+  else chatTranscript = messages;
+}
+function updateWorkspaceModelContext(mode) {
+  const ui = getWorkspaceUI(mode);
+  const recent = getWorkspaceTranscript(mode).slice(-MAX_HISTORY_MESSAGES);
+  if (recent[0]?.role === "assistant") recent.shift();
+  setWorkspaceConversation(mode, [ui.systemPrompt, ...recent]);
+}
+function persistSavedChatStore() {
+  const saved = saveChatStore(savedChatStore);
+  chatSaveStatus.textContent = saved
+    ? "Chats save on this device. Attached files are not stored."
+    : "Could not save chats. Browser storage may be unavailable or full.";
+  chatSaveStatus.dataset.saveState = saved ? "saved" : "error";
+  renderSavedChatList();
+  return saved;
+}
+function renderSavedChatList() {
+  savedChatList.replaceChildren();
+  const chats = [...savedChatStore.chats].sort((a, b) => b.updatedAt - a.updatedAt);
+  if (!chats.length) {
+    const empty = document.createElement("li");
+    empty.className = "saved-chat-empty";
+    empty.textContent = "No saved chats yet.";
+    savedChatList.append(empty);
+    return;
+  }
+  for (const chat of chats) {
+    const item = document.createElement("li");
+    item.className = "saved-chat-item";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "saved-chat-open";
+    open.dataset.active = String(savedChatStore.activeChatIds[chat.mode] === chat.id);
+    const title = document.createElement("span");
+    title.className = "saved-chat-name";
+    title.textContent = chat.title;
+    const details = document.createElement("span");
+    details.className = "saved-chat-details";
+    const date = Number.isFinite(chat.updatedAt) && chat.updatedAt > 0
+      ? new Date(chat.updatedAt).toLocaleDateString()
+      : "";
+    details.textContent = (chat.mode === "coding" ? "Coding" : "Chat") + (date ? " · " + date : "");
+    open.append(title, details);
+    open.addEventListener("click", () => openSavedChat(chat.id));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "saved-chat-delete";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Delete " + chat.title);
+    remove.addEventListener("click", () => deleteSavedChat(chat.id));
+    item.append(open, remove);
+    savedChatList.append(item);
+  }
+}
+function saveWorkspaceTranscript(mode) {
+  const messages = getWorkspaceTranscript(mode);
+  if (!messages.length) return true;
+  const activeId = savedChatStore.activeChatIds[mode];
+  let chat = savedChatStore.chats.find(item => item.id === activeId && item.mode === mode);
+  const now = Date.now();
+  if (!chat) {
+    chat = {
+      id: createChatId(now),
+      mode,
+      title: "New chat",
+      createdAt: now,
+      updatedAt: now,
+      messages: []
+    };
+    savedChatStore.chats.push(chat);
+    savedChatStore.activeChatIds[mode] = chat.id;
+  }
+  chat.messages = messages.map(message => ({ role: message.role, content: message.content }));
+  chat.title = getChatTitle(chat.messages);
+  chat.updatedAt = now;
+  return persistSavedChatStore();
+}
+function renderWorkspaceTranscript(mode) {
+  const ui = getWorkspaceUI(mode);
+  const transcript = getWorkspaceTranscript(mode);
+  ui.messages.replaceChildren();
+  const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
+  workspaceWelcome.hidden = transcript.length > 0;
+  for (const message of transcript) {
+    const element = addMessage(message.content, message.role, ui.messages, ui.scroll);
+    if (message.role === "assistant") renderAssistantMarkdown(element, message.content);
+  }
+  ui.scroll.scrollToBottom("auto");
+}
+function startNewChat(mode) {
+  if (isGenerating) return;
+  const ui = getWorkspaceUI(mode);
+  savedChatStore.activeChatIds[mode] = null;
+  setWorkspaceTranscript(mode, []);
+  setWorkspaceConversation(mode, [ui.systemPrompt]);
+  pendingAttachments[mode] = [];
+  renderPendingAttachments(mode);
+  renderWorkspaceTranscript(mode);
+  persistSavedChatStore();
+  ui.input.focus();
+}
+function openSavedChat(id) {
+  if (isGenerating) return;
+  const chat = savedChatStore.chats.find(item => item.id === id);
+  if (!chat) return;
+  savedChatStore.activeChatIds[chat.mode] = chat.id;
+  setWorkspaceTranscript(chat.mode, chat.messages.map(message => ({ ...message })));
+  updateWorkspaceModelContext(chat.mode);
+  pendingAttachments[chat.mode] = [];
+  renderPendingAttachments(chat.mode);
+  renderWorkspaceTranscript(chat.mode);
+  setActiveWorkspace(chat.mode);
+  persistSavedChatStore();
+  setSettingsOpen(false);
+  getWorkspaceUI(chat.mode).input.focus();
+}
+function deleteSavedChat(id) {
+  if (isGenerating) return;
+  const chat = savedChatStore.chats.find(item => item.id === id);
+  if (!chat || !window.confirm("Delete this saved chat?")) return;
+  savedChatStore.chats = savedChatStore.chats.filter(item => item.id !== id);
+  if (savedChatStore.activeChatIds[chat.mode] === id) {
+    savedChatStore.activeChatIds[chat.mode] = null;
+    setWorkspaceTranscript(chat.mode, []);
+    setWorkspaceConversation(chat.mode, [getWorkspaceUI(chat.mode).systemPrompt]);
+    pendingAttachments[chat.mode] = [];
+    renderPendingAttachments(chat.mode);
+    renderWorkspaceTranscript(chat.mode);
+  }
+  persistSavedChatStore();
+}
+function restoreSavedChatWorkspaces() {
+  for (const mode of ["chat", "coding"]) {
+    const id = savedChatStore.activeChatIds[mode];
+    const chat = savedChatStore.chats.find(item => item.id === id && item.mode === mode);
+    if (chat) {
+      setWorkspaceTranscript(mode, chat.messages.map(message => ({ ...message })));
+      updateWorkspaceModelContext(mode);
+      renderWorkspaceTranscript(mode);
+    } else {
+      savedChatStore.activeChatIds[mode] = null;
+    }
+  }
+}
+restoreSavedChatWorkspaces();
+renderSavedChatList();
 for (const tab of [chatTabButton, codingTabButton]) {
   tab.addEventListener("keydown", event => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -1378,6 +1536,8 @@ async function submitWorkspaceMessage(event, mode) {
   workspaceWelcome.hidden = true;
 
   addMessage(visibleText, "user", ui.messages, ui.scroll);
+  getWorkspaceTranscript(mode).push({ role: "user", content: visibleText });
+  saveWorkspaceTranscript(mode);
   pendingAttachments[mode] = pendingAttachments[mode].filter(item => item.state === "error");
   renderPendingAttachments(mode);
   ui.input.value = "";
@@ -1541,6 +1701,8 @@ async function submitWorkspaceMessage(event, mode) {
     }
 
     workspaceConversation.push({ role: "assistant", content: completedReply });
+    getWorkspaceTranscript(mode).push({ role: "assistant", content: completedReply });
+    saveWorkspaceTranscript(mode);
     const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
     if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
     setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
@@ -1571,6 +1733,8 @@ async function submitWorkspaceMessage(event, mode) {
       const partialReply = reply.trim();
       if (partialReply) {
         workspaceConversation.push({ role: "assistant", content: partialReply });
+        getWorkspaceTranscript(mode).push({ role: "assistant", content: partialReply });
+        saveWorkspaceTranscript(mode);
         const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
         if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
         setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
@@ -1594,6 +1758,11 @@ async function submitWorkspaceMessage(event, mode) {
         const lastMessage = workspaceConversation.at(-1);
         if (lastMessage?.role !== "assistant" || lastMessage.content !== partialReply) {
           workspaceConversation.push({ role: "assistant", content: partialReply });
+          const transcript = getWorkspaceTranscript(mode);
+          if (transcript.at(-1)?.role !== "assistant" || transcript.at(-1).content !== partialReply) {
+            transcript.push({ role: "assistant", content: partialReply });
+          }
+          saveWorkspaceTranscript(mode);
         }
         const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
         if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
@@ -1751,15 +1920,7 @@ codingLoadModel.addEventListener("click", () => {
   if (!selectedModel) modelPicker.click();
   else if (!engine) loadModel();
 });
-codingClearButton.addEventListener("click", () => {
-  if (isGenerating) return;
-  codingConversation = [codingSystemPrompt];
-  pendingAttachments.coding = [];
-  renderPendingAttachments("coding");
-  codingMessagesElement.replaceChildren();
-  codingWelcome.hidden = false;
-  codingInput.focus();
-});
+codingClearButton.addEventListener("click", () => startNewChat("coding"));
 generationTemperature.value = String(generationSettings.temperature);
 generationTopK.value = String(generationSettings.topK);
 generationTopP.value = String(generationSettings.topP);
@@ -1784,16 +1945,7 @@ updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
 updatePerformanceUI();
 
-clearButton.addEventListener("click", () => {
-  if (isGenerating) return;
-  conversation = [systemPrompt];
-  pendingAttachments.chat = [];
-  renderPendingAttachments("chat");
-  messagesElement.replaceChildren();
-  // The model is already loaded; do not reopen the model-selection welcome screen.
-  welcome.hidden = false;
-  input.focus();
-});
+clearButton.addEventListener("click", () => startNewChat("chat"));
 
 function setSettingsOpen(open) {
   appElement.dataset.settingsOpen = String(open);
