@@ -875,6 +875,8 @@ async function loadModel() {
     codingInput.disabled = false;
     codingSendButton.disabled = false;
     codingLoadModel.hidden = true;
+    if (chatTranscript.length) welcome.hidden = true;
+    if (codingTranscript.length) codingWelcome.hidden = true;
     codingModelNote.textContent = "Using the same model. Separate coding chat.";
     input.placeholder = "Message Jimmy…";
     loadButton.hidden = true;
@@ -1271,7 +1273,7 @@ function renderWorkspaceTranscript(mode) {
   const transcript = getWorkspaceTranscript(mode);
   ui.messages.replaceChildren();
   const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
-  workspaceWelcome.hidden = transcript.length > 0;
+  workspaceWelcome.hidden = transcript.length > 0 && Boolean(engine);
   for (const message of transcript) {
     const element = addMessage(message.content, message.role, ui.messages, ui.scroll);
     if (message.role === "assistant") renderAssistantMarkdown(element, message.content);
