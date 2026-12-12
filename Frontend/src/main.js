@@ -1951,7 +1951,7 @@ function setSettingsOpen(open) {
   appElement.dataset.settingsOpen = String(open);
   settingsDrawer.dataset.open = String(open);
   settingsToggle.setAttribute("aria-expanded", String(open));
-  settingsToggle.setAttribute("aria-label", open ? "Close settings" : "Open settings");
+  settingsToggle.setAttribute("aria-label", open ? "Close chats and settings" : "Open chats and settings");
   settingsToggle.textContent = open ? "‹" : "›";
   settingsPanel.inert = !open;
   settingsPanel.setAttribute("aria-hidden", String(!open));
