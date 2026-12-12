@@ -17,9 +17,8 @@ const requiredRules = [
   ["focused clarification", /ask one focused question only when an essential detail is missing/i],
   ["independent judgment", /Correct mistakes and challenge weak assumptions/i],
   ["honest uncertainty and sources", /Do not invent facts or sources/i],
-  ["complete coding implementations", /complete, coherent implementation that follows the requested features and mechanics/i],
+  ["complete coding implementations", /complete, coherent implementation that follows the requested features and behavior/i],
   ["learning requests remain teaching-focused", /If the user wants to learn, teach and guide/i],
-  ["idle-game mechanics", /passive income, visible currency or score, and a purchasable upgrade that changes income/i],
   ["code structure review", /element references, event handlers, function calls and arguments/i],
   ["timers and state review", /timers or loops, state updates/i],
   ["end-to-end interaction tracing", /Trace an important interaction from input through state change to visible output/i],
@@ -60,7 +59,7 @@ if (codingSystemPrompt.role !== "system" || codingSystemPrompt.content.length <=
 }
 for (const [label, pattern] of [
   ["produce code immediately", /Produce the requested code in this response/i],
-  ["preserve requested genre and features", /Follow the requested application type, genre, features/i],
+  ["preserve requested application and features", /Follow the requested application type, features/i],
   ["single-file HTML", /one complete HTML document/i],
   ["prefer complete implementations", /complete, small working implementation/i],
   ["review implementation requirements", /check the requested features against the implementation/i],
