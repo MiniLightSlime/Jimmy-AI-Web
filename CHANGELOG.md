@@ -1,3 +1,5 @@
+# Jimmy AI Web — Changelog
+
 ## [0.7.0] - 2026-12-11
 
 ### Added
@@ -16,8 +18,6 @@
 - Scanned/image-only PDFs are not readable because OCR is not included. PDF and DOCX edits rebuild document text and may not preserve original layout, images, or rich formatting. RTF exports rebuild plain text. XLSX edits rebuild the first worksheet from CSV, so its formulas and formatting may be lost; other sheets are retained.
 - Attachments are limited by available browser memory and the model's active context, even though Jimmy does not impose a fixed file-size cutoff.
 - A successful sandbox run confirms that the document loaded without reported runtime errors; it does not prove feature completeness or correctness. The iframe is not an OS-level sandbox.
-
-# Jimmy AI Web — Changelog
 
 ## [0.6.1] - 2026-12-11
 
