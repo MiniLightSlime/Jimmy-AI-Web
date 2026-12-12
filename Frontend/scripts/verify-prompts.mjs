@@ -59,7 +59,7 @@ if (codingSystemPrompt.role !== "system" || codingSystemPrompt.content.length <=
 }
 for (const [label, pattern] of [
   ["produce code immediately", /Produce the requested code in this response/i],
-  ["preserve requested application and features", /Follow the requested application type, features/i],
+  ["preserve requested project and features", /Follow the requested project type, features/i],
   ["single-file HTML", /one complete HTML document/i],
   ["prefer complete implementations", /complete, small working implementation/i],
   ["review implementation requirements", /check the requested features against the implementation/i],
