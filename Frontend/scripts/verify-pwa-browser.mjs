@@ -529,6 +529,8 @@ try {
     !(await page.locator("#saved-chat-list").innerText()).includes("Delete this smoke test"),
     "Deleting a saved chat did not remove it from local history.");
   await page.locator("#chat-tab").click();
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const isolation = await page.evaluate(() => ({
     isolated: window.crossOriginIsolated,
