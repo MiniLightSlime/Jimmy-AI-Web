@@ -64,28 +64,18 @@ export function extractRunnableHtml(source) {
   return extractHtmlDocument(String(source || ""));
 }
 
-export function findStaticCodeFindings(source) {
-  const code = String(source || "");
-  const findings = [];
-  if (/\b(?:textContent|innerText)\s*\+=\s*1\b/.test(code) ||
-      /\b(?:textContent|innerText)\s*=\s*[^;\n]*\b(?:textContent|innerText)\b[^;\n]*\+\s*1\b/.test(code)) {
-    findings.push("Potential counter bug: adding 1 directly to textContent or innerText can concatenate text instead of incrementing a number. Update a numeric variable, then assign its value to the element.");
-  }
-  return findings;
-}
 export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
   const input = String(source || "");
   const html = extractHtmlDocument(input);
   if (!html) {
-    const errors = findStaticCodeFindings(input).map(message => ({ message, line: null }));
-    return Promise.resolve({ status: "skipped", reason: "No complete HTML document was found.", errors });
+    return Promise.resolve({ status: "skipped", reason: "No complete HTML document was found.", errors: [] });
   }
 
   return new Promise(resolve => {
     const iframe = document.createElement("iframe");
     const nonce = crypto.randomUUID();
     let settled = false;
-    const errors = findStaticCodeFindings(html).map(message => ({ message, line: null }));
+    const errors = [];
     const finish = result => {
       if (settled) return;
       settled = true;
