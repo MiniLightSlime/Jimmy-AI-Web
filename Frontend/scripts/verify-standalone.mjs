@@ -76,8 +76,11 @@ assert(html.includes("Checking WebAssembly builds") && html.includes("Reusing ca
 assert(html.includes("classic-worker-ok"), "Classic Blob Worker test payload is missing.");
 assert(html.includes("active context can fit at most") &&
   html.includes("Shorten your message to continue.") &&
-  html.includes("Token context:") && html.includes("Prompt tokens (all attempts):"),
-  "Automatic prompt-aware output sizing and its token diagnostics are missing from the standalone build.");
+  html.includes("Context size per request:") &&
+  html.includes("Estimated prompt tokens combined:") &&
+  html.includes("Prompt history messages trimmed:") &&
+  html.includes("Maximum output tokens for this request:"),
+  "Automatic prompt-aware output sizing and per-request token diagnostics are missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration"'), "GPU acceleration toggle is missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration" type="checkbox"') &&
   !html.includes('id="gpu-acceleration" type="checkbox" checked') &&
