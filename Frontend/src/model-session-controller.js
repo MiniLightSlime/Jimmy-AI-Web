@@ -11,8 +11,8 @@ export function createModelSessionController(dependencies) {
     getLoadAttemptId, nextLoadAttemptId, getLoadStartedAt, setLoadStartedAt,
     getCurrentLoadStage, setCurrentLoadStage, getElapsedInterval, setElapsedInterval,
     getPerformanceConfig, getModelLoadBlockReason, getModelMemoryWarning, getModelGenerationPreset, getLoadErrorMessage,
-    modelPicker, modelNote, codingModelNote, loadProgress, loadWarning, loadElapsed, loadButton,
-    changeModelButton, input, sendButton, codingInput, codingSendButton, codingLoadModel,
+    modelPicker, modelNote, loadProgress, loadWarning, loadElapsed, loadButton,
+    changeModelButton, input, sendButton, codingInput, codingSendButton,
     clearButton, codingClearButton,
     setStatus, setLoadStage, applyModelGenerationPreset, addDiagnostic, updateProgress,
     runPreflightChecks, stopLoadTimer, getWorkspaceTranscript, welcome, codingWelcome,
@@ -30,7 +30,6 @@ export function createModelSessionController(dependencies) {
     if (loadBlockReason) {
       modelNote.hidden = false;
       modelNote.textContent = loadBlockReason;
-      codingModelNote.textContent = loadBlockReason;
       loadProgress.hidden = true;
       loadWarning.hidden = true;
       loadButton.disabled = false;
@@ -41,7 +40,6 @@ export function createModelSessionController(dependencies) {
       sendButton.disabled = true;
       codingInput.disabled = true;
       codingSendButton.disabled = true;
-      codingLoadModel.hidden = false;
       setStatus("Multi-threading required", "offline");
       return;
     }
@@ -138,10 +136,8 @@ export function createModelSessionController(dependencies) {
       sendButton.disabled = false;
       codingInput.disabled = false;
       codingSendButton.disabled = false;
-      codingLoadModel.hidden = true;
       if (getWorkspaceTranscript("chat").length) welcome.hidden = true;
       if (getWorkspaceTranscript("coding").length) codingWelcome.hidden = true;
-      codingModelNote.textContent = "Model ready.";
       input.placeholder = "Message Jimmy…";
       loadButton.hidden = true;
       modelNote.textContent = "Model ready.";
@@ -201,8 +197,6 @@ export function createModelSessionController(dependencies) {
         sendButton.disabled = true;
         codingInput.disabled = true;
         codingSendButton.disabled = true;
-        codingLoadModel.hidden = false;
-        codingModelNote.textContent = "No model is currently loaded. Choose one from the Chat tab or here.";
         setStatus("Model unavailable", "offline");
         addMessage("I couldn't load the local model: " + getLoadErrorMessage(error), "error");
       }
