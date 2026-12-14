@@ -3,7 +3,7 @@
 export function createModelSessionController(dependencies) {
   const {
     Wllama, loadModelWithFallback, MODEL_LOAD_TIMEOUT_MS,
-    getEngine, setEngine, getIsLoadingModel, setIsLoadingModel,
+    getEngine, setEngine, getIsLoadingModel, setIsLoadingModel, getIsGenerating,
     isRuntimeCleanupFailed, setRuntimeCleanupFailed,
     getSelectedModel, getSelectedModelMetadata, getGenerationSettings,
     getPerformanceSettings, getActivePerformanceConfig, setActivePerformanceConfig,
@@ -13,6 +13,7 @@ export function createModelSessionController(dependencies) {
     getPerformanceConfig, getModelLoadBlockReason, getModelMemoryWarning,
     modelPicker, modelNote, codingModelNote, loadProgress, loadWarning, loadButton,
     changeModelButton, input, sendButton, codingInput, codingSendButton, codingLoadModel,
+    clearButton, codingClearButton,
     setStatus, applyModelGenerationPreset, addDiagnostic, updateProgress,
     runPreflightChecks, stopLoadTimer, getWorkspaceTranscript, welcome, codingWelcome,
     getSelectedModelContextNote, updatePerformanceUI, withTimeout, addMessage
@@ -121,7 +122,7 @@ export function createModelSessionController(dependencies) {
     addDiagnostic("Model load", "Wllama loadModel() completed");
 
     if (attemptId !== getLoadAttemptId()) throw new Error("This model-load attempt was superseded.");
-    getEngine() = loadResult.getEngine();
+    getEngine() = loadResult.engine;
     setActivePerformanceConfig({ ...runtimeConfig, useGPU: getPerformanceSettings().useGPU });
     setActiveRuntimeBackend(loadResult.backend);
 
@@ -180,7 +181,7 @@ export function createModelSessionController(dependencies) {
         addDiagnostic("Cleanup", "Wllama shutdown completed");
       } catch (cleanupError) {
         cleanupSucceeded = false;
-        isRuntimeCleanupFailed() = true;
+        setRuntimeCleanupFailed(true);
         addDiagnostic("Cleanup failed", cleanupError);
       }
       attemptEngine = null;
@@ -214,18 +215,18 @@ export function createModelSessionController(dependencies) {
     }
   } finally {
     if (attemptId === getLoadAttemptId()) {
-      getIsLoadingModel() = false;
+      setIsLoadingModel(false);
       updatePerformanceUI();
     }
   }
 }
 async function switchLoadedModel(file) {
-  if (!getEngine() || isGenerating || getIsLoadingModel() || isRuntimeCleanupFailed()) return;
+  if (!getEngine() || getIsGenerating() || getIsLoadingModel() || isRuntimeCleanupFailed()) return;
 
   const previousEngine = getEngine();
-  getEngine() = null;
-  getActivePerformanceConfig() = null;
-  getActiveRuntimeBackend() = null;
+  setEngine(null);
+  setActivePerformanceConfig(null);
+  setActiveRuntimeBackend(null);
   input.disabled = true;
   sendButton.disabled = true;
   codingInput.disabled = true;
@@ -240,7 +241,7 @@ async function switchLoadedModel(file) {
     await withTimeout(previousEngine.exit(), 10000, "The current model runtime did not shut down within 10 seconds.");
     addDiagnostic("Model switch", "Previous model stopped cleanly; loading the replacement");
   } catch (error) {
-    isRuntimeCleanupFailed() = true;
+    setRuntimeCleanupFailed(true);
     addDiagnostic("Model switch cleanup failed", error);
     setStatus("Model switch failed · reload required", "offline");
     modelNote.textContent = "Jimmy could not confirm that the current runtime stopped safely. Reload this page before trying another model.";
