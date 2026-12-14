@@ -79,7 +79,7 @@
 ### Notes
 - Browser RAM estimates and manual RAM values represent installed-memory capacity, not currently free memory. Browsers do not expose reliable free physical RAM to local web applications.
 - Model-native context limits and the selected performance profile remain in effect; removing file-size penalties does not guarantee that every model/context combination will fit in memory.
-- Actual GGUF inference and memory stability still require testing on target hardware, including the 4 GB Chromebook and 32 GB PC.
+- Actual GGUF inference and memory stability still require testing on target hardware, across lower- and higher-memory systems.
 - No prompts, generated code, model contents, or device identifiers are added to diagnostics.
 
 ## [0.5.2] - 2026-12-10
@@ -96,7 +96,7 @@
 
 ### Notes
 - Device memory and CPU capability values remain local runtime inputs for resource tuning; they are not added to diagnostics or transmitted.
-- Real GGUF inference still requires separate testing with downloaded model files and on target Chromebook hardware.
+- Real GGUF inference still requires separate testing with downloaded model files and on representative lower-memory systems.
 
 ## [0.5.1] - 2026-12-10
 
@@ -291,7 +291,7 @@
 - Expand real-model tests to all six model choices; check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets basic requirements, independently of appearance themes.
 
 ### Notes
-- Model-card context windows are theoretical ceilings, not recommended Chromebook runtime settings. Actual context and response sizes remain constrained by device memory.
+- Model-card context windows are theoretical ceilings, not recommended low-memory runtime settings. Actual context and response sizes remain constrained by device memory.
 - OpenCoder-1.5B-Instruct has a 4K sequence length; Jimmy also reads GGUF metadata when available.
 ## [0.4.8] - 2026-12-04
 
