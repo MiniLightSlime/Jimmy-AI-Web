@@ -119,7 +119,7 @@ const codingWorkspacePanel = document.querySelector("#coding-workspace");
 const codingTemperature = document.querySelector("#coding-temperature");
 const codingTemperatureValue = document.querySelector("#coding-temperature-value");
 const codingAutoContinue = document.querySelector("#coding-auto-continue");
-const codingAutoReview = document.querySelector("#coding-auto-review");
+const codingFullReview = document.querySelector("#coding-full-review");
 const chatAttachButton = document.querySelector("#chat-attach-button");
 const chatFilePicker = document.querySelector("#chat-file-picker");
 const chatAttachmentList = document.querySelector("#chat-attachments");
@@ -372,7 +372,7 @@ function updateCodingSettingsUI() {
   codingTemperature.value = String(codingSettings.temperature);
   codingTemperatureValue.textContent = codingSettings.temperature.toFixed(2);
   codingAutoContinue.checked = codingSettings.autoContinue;
-  codingAutoReview.checked = codingSettings.autoReview;
+  codingFullReview.checked = codingSettings.fullReview;
 }
 
 function applyModelGenerationPreset(modelFile) {
@@ -1140,18 +1140,22 @@ function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
-async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.") {
+async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.", reviewMode = "full") {
   const priorContext = conversationHistory
     .filter(message => message && (message.role === "user" || message.role === "assistant"))
     .slice(-MAX_HISTORY_MESSAGES);
   if (priorContext.at(-1)?.role === "user" && priorContext.at(-1).content === originalRequest) {
     priorContext.pop();
   }
+  const reviewInstructions = reviewMode === "correction"
+    ? "This is a targeted sandbox-failure correction, not a full feature review. Focus on the reported browser runtime error(s). Fix only the concrete issue(s) needed to make the document load without errors while preserving the requested behavior. Avoid unrelated refactors or feature additions."
+    : "Perform a full AI review for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements.";
   const reviewPrompt =
     "Latest user request:\n" + originalRequest +
     "\n\nGenerated response to review:\n" + generatedReply +
     "\n\nAutomated review context:\n" + reviewContext +
-    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements. Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
+    "\n\n" + reviewInstructions +
+    " Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
   return generateWithContinuations({
     messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
     mode: "coding",
@@ -1311,8 +1315,8 @@ codingAutoContinue.addEventListener("change", () => {
   codingSettings.autoContinue = codingAutoContinue.checked;
   saveCodingSettings();
 });
-codingAutoReview.addEventListener("change", () => {
-  codingSettings.autoReview = codingAutoReview.checked;
+codingFullReview.addEventListener("change", () => {
+  codingSettings.fullReview = codingFullReview.checked;
   saveCodingSettings();
 });
 codingLoadModel.addEventListener("click", () => {

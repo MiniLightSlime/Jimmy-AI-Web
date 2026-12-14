@@ -63,13 +63,13 @@ export function saveGenerationSettingsByModel(settingsByModel) {
   }
 }
 export function readCodingSettings() {
-  const defaults = { temperature: 0.3, autoContinue: true, autoReview: true };
+  const defaults = { temperature: 0.3, autoContinue: true, fullReview: false };
   const saved = readStoredJson(CODING_SETTINGS_STORAGE_KEY);
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return defaults;
   return {
     temperature: clampNumber(saved.temperature, 0, 1, defaults.temperature),
     autoContinue: typeof saved.autoContinue === "boolean" ? saved.autoContinue : defaults.autoContinue,
-    autoReview: typeof saved.autoReview === "boolean" ? saved.autoReview : defaults.autoReview
+    fullReview: typeof saved.fullReview === "boolean" ? saved.fullReview : defaults.fullReview
   };
 }
 export function saveCodingSettings(settings) {

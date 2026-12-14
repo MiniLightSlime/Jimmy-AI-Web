@@ -48,14 +48,17 @@ assert.deepEqual(readGenerationSettingsByModel(), { modelA: { temperature: 0.4 }
 saveGenerationSettingsByModel({ modelB: { topK: 20 } });
 assert.deepEqual(JSON.parse(values.get("jimmyGenerationSettingsByModel")), { modelB: { topK: 20 } });
 
-assert.deepEqual(readCodingSettings(), { temperature: 0.3, autoContinue: true, autoReview: true });
+assert.deepEqual(readCodingSettings(), { temperature: 0.3, autoContinue: true, fullReview: false });
 values.set("jimmyCodingSettings", JSON.stringify({
   temperature: 3, autoContinue: false, autoReview: true
 }));
-assert.deepEqual(readCodingSettings(), { temperature: 1, autoContinue: false, autoReview: true });
-saveCodingSettings({ temperature: 0.2, autoContinue: true, autoReview: false });
+assert.deepEqual(readCodingSettings(), { temperature: 1, autoContinue: false, fullReview: false },
+  "Legacy autoReview preferences must not re-enable the slower full review by default.");
+values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, fullReview: true }));
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, fullReview: true });
+saveCodingSettings({ temperature: 0.2, autoContinue: true, fullReview: false });
 assert.deepEqual(JSON.parse(values.get("jimmyCodingSettings")), {
-  temperature: 0.2, autoContinue: true, autoReview: false
+  temperature: 0.2, autoContinue: true, fullReview: false
 });
 
 assert.equal(readDiagnosticsPreference(), false);
