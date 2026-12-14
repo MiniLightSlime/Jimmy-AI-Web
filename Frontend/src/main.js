@@ -888,9 +888,17 @@ function createTokenStats(contextSize) {
   return {
     contextSize: contextSize,
     promptTokens: 0,
+    promptTokensReported: 0,
+    promptTokensReportedKnown: false,
     outputAllowance: 0,
     generatedTokens: 0,
     generatedTokensKnown: true,
+    completionTokensReported: 0,
+    completionTokensReportedKnown: false,
+    outputTokensEstimated: 0,
+    outputTokensEstimatedKnown: false,
+    totalTokensReported: 0,
+    totalTokensReportedKnown: false,
     reasoningTokens: 0,
     reasoningTokensReported: false,
     finishReason: "not_reported",
@@ -947,7 +955,24 @@ function addRequestTokenStats(stats, request, requestMeta = {}) {
   stats.outputAllowance += request.fittedPrompt.responseTokens;
   if (Number.isFinite(request.generatedTokens)) stats.generatedTokens += request.generatedTokens;
   else stats.generatedTokensKnown = false;
-  const reasoning = request.streamResult.usage && request.streamResult.usage.reasoningTokens;
+  const usage = request.streamResult.usage || {};
+  if (Number.isFinite(usage.promptTokens)) {
+    stats.promptTokensReported += usage.promptTokens;
+    stats.promptTokensReportedKnown = true;
+  }
+  if (Number.isFinite(usage.completionTokens)) {
+    stats.completionTokensReported += usage.completionTokens;
+    stats.completionTokensReportedKnown = true;
+  }
+  if (Number.isFinite(usage.totalTokens)) {
+    stats.totalTokensReported += usage.totalTokens;
+    stats.totalTokensReportedKnown = true;
+  }
+  if (Number.isFinite(request.outputTokensEstimated)) {
+    stats.outputTokensEstimated += request.outputTokensEstimated;
+    stats.outputTokensEstimatedKnown = true;
+  }
+  const reasoning = usage.reasoningTokens;
   if (Number.isFinite(reasoning)) {
     stats.reasoningTokens += reasoning;
     stats.reasoningTokensReported = true;
@@ -969,10 +994,18 @@ function addRequestTokenStats(stats, request, requestMeta = {}) {
 }
 function mergeTokenStats(target, source) {
   target.contextSize = Math.max(target.contextSize || 0, source.contextSize || 0);
-  target.promptTokens += source.promptTokens;
-  target.outputAllowance += source.outputAllowance;
-  target.generatedTokens += source.generatedTokens;
-  target.generatedTokensKnown = target.generatedTokensKnown && source.generatedTokensKnown;
+  target.promptTokens += source.promptTokens || 0;
+  target.promptTokensReported += source.promptTokensReported || 0;
+  target.promptTokensReportedKnown = target.promptTokensReportedKnown || source.promptTokensReportedKnown === true;
+  target.outputAllowance += source.outputAllowance || 0;
+  target.generatedTokens += source.generatedTokens || 0;
+  target.generatedTokensKnown = target.generatedTokensKnown && source.generatedTokensKnown !== false;
+  target.completionTokensReported += source.completionTokensReported || 0;
+  target.completionTokensReportedKnown = target.completionTokensReportedKnown || source.completionTokensReportedKnown === true;
+  target.outputTokensEstimated += source.outputTokensEstimated || 0;
+  target.outputTokensEstimatedKnown = target.outputTokensEstimatedKnown || source.outputTokensEstimatedKnown === true;
+  target.totalTokensReported += source.totalTokensReported || 0;
+  target.totalTokensReportedKnown = target.totalTokensReportedKnown || source.totalTokensReportedKnown === true;
   if (source.reasoningTokensReported) {
     target.reasoningTokens += source.reasoningTokens;
     target.reasoningTokensReported = true;
@@ -1175,9 +1208,36 @@ async function generateWithContinuations(options) {
     } catch (error) {
       error = preservePartialReply(error, reply);
       if (typeof error?.partialReply === "string") reply = error.partialReply;
+      stats.attempts += 1;
       if (error?.requestDiagnostics) {
+        const failedRequest = error.requestDiagnostics;
+        if (Number.isFinite(failedRequest.promptTokensEstimate)) stats.promptTokens += failedRequest.promptTokensEstimate;
+        if (Number.isFinite(failedRequest.responseAllowance)) stats.outputAllowance += failedRequest.responseAllowance;
+        if (Number.isFinite(failedRequest.promptTokensReported)) {
+          stats.promptTokensReported += failedRequest.promptTokensReported;
+          stats.promptTokensReportedKnown = true;
+        }
+        if (Number.isFinite(failedRequest.completionTokensReported)) {
+          stats.completionTokensReported += failedRequest.completionTokensReported;
+          stats.completionTokensReportedKnown = true;
+          stats.generatedTokens += failedRequest.completionTokensReported;
+        } else if (Number.isFinite(failedRequest.outputTokensEstimated)) {
+          stats.outputTokensEstimated += failedRequest.outputTokensEstimated;
+          stats.outputTokensEstimatedKnown = true;
+          stats.generatedTokens += failedRequest.outputTokensEstimated;
+        } else {
+          stats.generatedTokensKnown = false;
+        }
+        if (Number.isFinite(failedRequest.totalTokensReported)) {
+          stats.totalTokensReported += failedRequest.totalTokensReported;
+          stats.totalTokensReportedKnown = true;
+        }
+        if (Number.isFinite(failedRequest.reasoningTokens)) {
+          stats.reasoningTokens += failedRequest.reasoningTokens;
+          stats.reasoningTokensReported = true;
+        }
         appendRequestDiagnostics(stats, {
-          ...error.requestDiagnostics,
+          ...failedRequest,
           stage,
           stageMode,
           attempt: attempt + 1,
