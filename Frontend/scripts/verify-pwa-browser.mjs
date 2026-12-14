@@ -28,14 +28,14 @@ async function verifyRuntimeHelpers() {
   const words = async text => text.trim().split(/\s+/).filter(Boolean);
   const lowMemory = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 2, multithreadingAvailable: true });
   const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, lowMemory.config.n_ctx, { reserveTokens: 384, minimumResponseTokens: 128 });
-  assert(lowMemory.config.n_ctx === 4096 && lowMemoryResponse === 3712, "The fixed 4,096-token context must apply on low-memory profiles, with reply space calculated after the template reserve.");
+  assert(lowMemory.config.n_ctx === 6144 && lowMemoryResponse === 5760, "The shared 6,144-token context must apply on low-memory profiles, with reply space calculated after the template reserve.");
   const fittedSystemPrompt = await fitPromptMessages([systemPrompt, { role: "user", content: "Hello Jimmy." }], {
     tokenize: words, contextSize: lowMemory.config.n_ctx, responseTokens: lowMemoryResponse, reserveTokens: 384, minimumResponseTokens: 128
   });
   assert(fittedSystemPrompt.promptTokens <= fittedSystemPrompt.promptBudget &&
     fittedSystemPrompt.responseTokens >= 128 &&
     fittedSystemPrompt.promptTokens + fittedSystemPrompt.responseTokens + 384 <= lowMemory.config.n_ctx,
-    "Jimmy must dynamically balance the full system prompt and reply within the fixed 4,096-token context on a 2 GB profile.");
+    "Jimmy must dynamically balance the full system prompt and reply within the shared 6,144-token context on a 2 GB profile.");
   const fitted = await fitPromptMessages([
     { role: "system", content: "system ".repeat(8) },
     { role: "user", content: "old question ".repeat(20) },
