@@ -19,14 +19,16 @@ assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*5000/, "sandbox must have a boun
 assert.match(sandbox, /event\.source\s*!==\s*iframe\.contentWindow/, "sandbox messages must be source-checked");
 assert.match(sandbox, /event\.data\?\.nonce\s*!==\s*nonce/, "sandbox messages must be nonce-checked");
 assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding review must execute full HTML in the sandbox");
-assert.match(app, /sandboxResult\.status\s*===\s*"failed"/, "runtime failures must trigger AI review");
+assert.match(app, /const reviewContext = sandboxResult\.status === "passed"/, "a successful page load must still trigger requirements review");
+assert.match(app, /Browser sandbox findings/, "runtime failures must be included in AI review context");
+assert.match(app, /reviewCodingOutput\(/, "AI review must run after the sandbox check regardless of its result");
 assert.match(app, /Automated review context/, "AI review must receive the general review context.");
 assert.match(sandbox, /match => match \+ csp \+ bridge/, "The error bridge must be installed in the document head before generated scripts run");
 assert.doesNotMatch(sandbox, /<\/script>/i, "The bundled JavaScript must not contain a literal closing script tag");
-assert.match(app, /const correctedSandbox = await runHtmlInSandbox\(review\.reply\)/, "Corrected HTML must be sandboxed before it replaces the original");
+assert.match(app, /const correctedSandbox = await runHtmlInSandbox\(reviewedReply\)/, "Reviewed code must be sandboxed before it replaces the original");
 assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original response");
 assert.match(app, /originalWasRunnable && correctedSandbox\.status !== "passed"/, "Corrected runnable HTML must pass before replacing the original");
-assert.match(app, /Sandbox execution passed\. Feature correctness is not guaranteed\./, "A sandbox pass must not be described as proof of feature correctness");
+assert.match(app, /AI review complete\. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed\./, "A sandbox pass must not be described as proof of feature correctness");
 
 const strippedRefresh = buildSandboxDocument(
   "<!doctype html><html><head><meta http-equiv=\"refresh\" content=\"0;url=https://example.invalid\"></head><body>ok</body></html>",
