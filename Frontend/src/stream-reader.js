@@ -128,6 +128,7 @@ export async function collectChatStream(stream, {
     }
     try {
       error.partialReply = reply;
+      error.streamUsage = { ...usage };
       if (collectMetrics) error.streamMetrics = buildMetrics();
     } catch {
       // Preserve the original stream error if it cannot accept diagnostic metadata.
