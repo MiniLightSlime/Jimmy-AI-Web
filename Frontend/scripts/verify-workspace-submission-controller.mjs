@@ -186,7 +186,7 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
   runHtmlInSandbox: async () => {
     sandboxCalls += 1;
     return sandboxCalls === 1
-      ? { status: "failed", errors: [{ message: "ReferenceError: score is not defined" }] }
+      ? { status: "failed", reason: "ReferenceError: score is not defined", errors: [] }
       : { status: "passed", errors: [] };
   },
   reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
@@ -200,6 +200,7 @@ await autoCorrected.submit({ preventDefault() {} }, "coding");
 assert.equal(reviewCalls, 1, "A sandbox runtime failure must trigger an AI correction.");
 assert.equal(correctionMode, "correction", "Sandbox failures should use the focused correction mode.");
 assert.match(correctionContext, /Browser sandbox findings/i);
+assert.match(correctionContext, /ReferenceError: score is not defined/, "An empty errors array must not hide the sandbox reason.");
 assert.equal(sandboxCalls, 2, "Corrected HTML must be sandbox-verified before replacing the original.");
 assert.equal(autoCorrected.state.conversations.coding.at(-1).content, correctedHtml);
 assert.ok(autoCorrected.state.codingProgress.includes("Fixing sandbox errors…"), "The Coding workspace should show when AI correction is running.");
