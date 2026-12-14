@@ -110,6 +110,7 @@ const codingSendButton = document.querySelector("#coding-send-button");
 const codingStopButton = document.querySelector("#coding-stop-button");
 const codingClearButton = document.querySelector("#coding-clear-chat");
 const codingWelcome = document.querySelector("#coding-welcome");
+const codingProgress = document.querySelector("#coding-progress");
 const codingLoadModel = document.querySelector("#coding-load-model");
 const codingModelNote = document.querySelector("#coding-model-note");
 const chatTabButton = document.querySelector("#chat-tab");
@@ -214,18 +215,8 @@ function hasPendingRuntimeChanges() {
 }
 
 function updateResponseUI() {
-  const selected = getPerformanceConfig().config;
-  const activeContext = activePerformanceConfig?.n_ctx ?? selected.n_ctx;
-  const effectiveLimit = getPromptSafeResponseLimit(
-    activeContext,
-    activeContext,
-    { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumResponseTokens: MINIMUM_RESPONSE_TOKENS }
-  );
-  const state = engine
-    ? (hasPendingRuntimeChanges() ? " · restart required to apply" : " · active")
-    : " · used on next load";
-  responseNote.hidden = false;
-  responseNote.textContent = "Context " + activeContext.toLocaleString() + " · reply limit " + effectiveLimit.toLocaleString() + state + ".";
+  responseNote.hidden = true;
+  responseNote.textContent = "";
 }
 function savePerformanceSettings() {
   persistPerformanceSettings(performanceSettings);
@@ -262,7 +253,7 @@ function updatePerformanceUI() {
     balanced: "Balanced",
     performance: "Performance"
   };
-  performanceSummary.textContent = `${names[selected.profile]} · ${selected.config.n_threads} CPU threads · ${selected.config.n_ctx.toLocaleString()} context`;
+  performanceSummary.textContent = `${names[selected.profile]} mode`;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.checked = performanceSettings.useGPU;
   memoryOverrideEnabled.checked = performanceSettings.memoryOverrideEnabled;
@@ -275,14 +266,7 @@ function updatePerformanceUI() {
   performanceMode.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
-  const memoryText = selected.hardware.memory
-    ? `${selected.hardware.memory} GB ${performanceSettings.memoryOverrideEnabled ? "manual installed-RAM setting" : "browser RAM estimate"}`
-    : "memory estimate unavailable";
-  const threadingText = selected.hardware.multithreadingAvailable
-    ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
-    : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
-  const limits = selected.memoryLimits;
-  performanceNote.textContent = `${selected.hardware.cores} CPU threads · ${memoryText}. ${threadingText} Limits: ${limits.maxContext.toLocaleString()} context, batch ${limits.maxBatch}, up to ${limits.maxThreads} CPU threads. Limits scale with the RAM estimate, not model file size. Model settings and reply length are automatic. Themes only change colors.`;
+  performanceNote.textContent = "Limits adjust automatically based on available memory.";
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -332,19 +316,7 @@ function updateReasoningControl() {
 }
 function updateModelProfileUI() {
   const preset = getSelectedModelPreset();
-  if (!preset) {
-    modelProfileSummary.textContent = "Default model settings.";
-    return;
-  }
-  const native = getModelNativeContextLimit();
-  const selectedRuntime = getPerformanceConfig().config.n_ctx;
-  const activeRuntime = activePerformanceConfig?.n_ctx;
-  const runtimeText = activeRuntime
-    ? "Active runtime context " + activeRuntime.toLocaleString() +
-      (selectedRuntime !== activeRuntime ? " · next-load context " + selectedRuntime.toLocaleString() : "")
-    : "Runtime context on next load " + selectedRuntime.toLocaleString();
-  const reasoning = preset.reasoningConfig ? "model-specific reasoning controls available" : "model-default reasoning";
-  modelProfileSummary.textContent = preset.label + " · Native context " + (native ? native.toLocaleString() : "unknown") + " · " + runtimeText;
+  modelProfileSummary.textContent = preset?.label || "Default model settings.";
 }
 function updateGenerationControls() {
   generationTemperature.value = String(generationSettings.temperature);
@@ -352,7 +324,7 @@ function updateGenerationControls() {
   generationTopP.value = String(generationSettings.topP);
   generationRepeat.value = String(generationSettings.repeatPenalty);
   document.querySelector("#temperature-value").textContent = generationSettings.temperature.toFixed(1);
-  generationSummary.textContent = "Next reply · Temp " + generationSettings.temperature.toFixed(1) + " · Top-k " + generationSettings.topK + " · Top-p " + generationSettings.topP.toFixed(2) + " · Repeat " + generationSettings.repeatPenalty.toFixed(2);
+  generationSummary.textContent = "";
   updateModelProfileUI();
 }
 function saveGenerationSettings() {
@@ -399,12 +371,11 @@ function applyModelGenerationPreset(modelFile) {
   updateGenerationControls();
   updateReasoningControl();
   if (!preset) {
-    generationPresetNote.textContent = "Using default settings for this model.";
+    generationPresetNote.textContent = "Default model settings applied.";
     addDiagnostic("Generation preset", "Default settings applied");
     return false;
   }
-  const templateNote = preset.reasoningConfig ? " Its reasoning mode can be adjusted separately." : "";
-  generationPresetNote.textContent = "Using " + preset.label + " defaults. You can adjust sampling settings." + templateNote;
+  generationPresetNote.textContent = "Model defaults applied.";
   addDiagnostic("Generation preset applied", preset.label, {
     ...preset.settings,
     contextLength: preset.contextLength
@@ -422,6 +393,10 @@ function updateGenerationSetting(key, value) {
 function setStatus(message, state = "loading") {
   statusElement.textContent = message;
   statusElement.dataset.state = state;
+}
+function setCodingProgress(message = "") {
+  codingProgress.textContent = message;
+  codingProgress.hidden = !message;
 }
 
 function stopGeneration() {
@@ -1174,6 +1149,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   setIsGenerating: value => { isGenerating = value; },
   getPendingAttachments: () => pendingAttachments,
   setStatus,
+  setCodingProgress,
   buildAttachmentPrompt,
   codingWelcome,
   welcome,

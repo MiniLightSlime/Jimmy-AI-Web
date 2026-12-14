@@ -114,6 +114,8 @@ try {
     "Standalone automatic correction after sandbox failures must be enabled by default.");
   assert(await page.locator("#coding-full-review").isChecked() === false,
     "Standalone full AI review must be disabled by default.");
+  assert.equal(await page.locator("#coding-progress").count(), 1,
+    "The Coding workspace should include a live review-status line.");
   await page.evaluate(() => {
     window.__jimmyCodingSubmitEvents = 0;
     document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);

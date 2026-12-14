@@ -8,6 +8,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     setIsGenerating,
     getPendingAttachments,
     setStatus,
+    setCodingProgress = () => {},
     buildAttachmentPrompt,
     codingWelcome,
     welcome,
@@ -144,8 +145,9 @@ export function createWorkspaceSubmissionController(dependencies) {
         const autoFixEnabled = codingSettings.autoFix !== false;
         const fullReviewEnabled = codingSettings.fullReview === true;
         output.className = "message message--thinking";
-        output.textContent = "Testing code…";
-        setStatus("Testing code…", "loading");
+        output.textContent = "Testing HTML…";
+        setStatus("Testing HTML…", "loading");
+        if (mode === "coding") setCodingProgress("Testing HTML…");
         try {
           try {
             sandboxResult = await runHtmlInSandbox(originalReply);
@@ -170,8 +172,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                 ? "The browser sandbox could not execute this response: " + (sandboxResult.reason || "No complete HTML document was available.") + " Review the implementation without claiming it was executed."
                 : "Browser sandbox findings (" + sandboxResult.status + "): " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || []);
 
-            output.textContent = fullReviewEnabled ? "Running full AI review…" : "Fixing sandbox errors…";
+            output.textContent = fullReviewEnabled ? "Full AI review…" : "Fixing sandbox errors…";
             setStatus(output.textContent, "loading");
+            if (mode === "coding") setCodingProgress(output.textContent);
             const review = await reviewCodingOutput(
               messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode
             );
@@ -194,8 +197,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                   reply = originalReply;
                 }
               } else {
-                output.textContent = "Verifying corrected code…";
-                setStatus("Verifying corrected code…", "loading");
+                output.textContent = "Rechecking HTML…";
+                setStatus("Rechecking HTML…", "loading");
+                if (mode === "coding") setCodingProgress("Rechecking HTML…");
                 const correctedSandbox = await runHtmlInSandbox(reviewedReply);
                 if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
@@ -368,6 +372,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       streamBatcher.clear();
       if (getActiveGenerationController() === generationController) setActiveGenerationController(null);
       setActiveGenerationUI(null);
+      if (mode === "coding") setCodingProgress("");
       setIsGenerating(false);
       for (const workspace of [getWorkspaceUI("chat"), getWorkspaceUI("coding")]) {
         workspace.sendButton.hidden = false;

@@ -27,6 +27,7 @@ function makeHarness(generate, overrides = {}) {
     generating: false,
     activeController: null,
     status: "",
+    codingProgress: [],
     conversations: {
       chat: [{ role: "system", content: "Chat prompt" }],
       coding: [{ role: "system", content: "Coding prompt" }]
@@ -55,6 +56,7 @@ function makeHarness(generate, overrides = {}) {
     setIsGenerating: value => { state.generating = value; },
     getPendingAttachments: () => pending,
     setStatus: value => { state.status = value; },
+    setCodingProgress: value => { state.codingProgress.push(value); },
     buildAttachmentPrompt: text => text,
     codingWelcome: new FakeElement(),
     welcome: new FakeElement(),
@@ -164,6 +166,8 @@ assert.equal(sandboxCalls, 1, "Generated HTML must be sandbox-tested automatical
 assert.equal(reviewCalls, 0, "A successful sandbox test must not trigger a second model generation by default.");
 assert.equal(fastPass.state.conversations.coding.at(-1).content, originalHtml,
   "The original response should be kept when the sandbox passes and full review is disabled.");
+assert.ok(fastPass.state.codingProgress.includes("Testing HTML…"), "The Coding workspace should show the sandbox-test step.");
+assert.equal(fastPass.state.codingProgress.at(-1), "", "The progress line should clear when testing finishes.");
 assert.match(thinkingOutput(fastPass).children.at(-1).textContent, /Sandbox test passed/i);
 
 let correctionContext = "";
@@ -195,6 +199,9 @@ assert.equal(correctionMode, "correction", "Sandbox failures should use the focu
 assert.match(correctionContext, /Browser sandbox findings/i);
 assert.equal(sandboxCalls, 2, "Corrected HTML must be sandbox-verified before replacing the original.");
 assert.equal(autoCorrected.state.conversations.coding.at(-1).content, correctedHtml);
+assert.ok(autoCorrected.state.codingProgress.includes("Fixing sandbox errors…"), "The Coding workspace should show when AI correction is running.");
+assert.ok(autoCorrected.state.codingProgress.includes("Rechecking HTML…"), "The Coding workspace should show when corrected HTML is being verified.");
+assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /corrected.*passed verification/i);
 
 let fullReviewMode = "";
@@ -220,6 +227,7 @@ const fullReview = makeHarness(() => async ({ onChunk }) => {
 await fullReview.submit({ preventDefault() {} }, "coding");
 assert.equal(reviewCalls, 1, "Enabling full AI review must run it even when the sandbox passes.");
 assert.equal(fullReviewMode, "full");
+assert.ok(fullReview.state.codingProgress.includes("Full AI review…"), "The Coding workspace should show when full AI review is running.");
 assert.equal(sandboxCalls, 2, "Changed output from a full review must be sandbox-verified.");
 assert.equal(fullReview.state.conversations.coding.at(-1).content, correctedHtml);
 assert.match(thinkingOutput(fullReview).children.at(-1).textContent, /Full AI review complete/i);

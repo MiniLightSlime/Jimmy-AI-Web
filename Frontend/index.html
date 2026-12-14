@@ -14,7 +14,7 @@
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy <span class="brand-version" id="app-version">v%APP_VERSION%</span></h1><p>Private AI</p></div>
+        <div><h1>Jimmy <span class="brand-version" id="app-version">v%APP_VERSION%</span></h1><p>Local AI</p></div>
       </div>
       <div class="header-actions">
         <span class="status" id="status" role="status">Not loaded</span>
@@ -27,7 +27,7 @@
                     <section class="advanced-settings" id="performance-panel" aria-label="Saved chats and Jimmy settings">
               <section class="saved-chats" aria-labelledby="saved-chats-title">
                 <h2 class="saved-chats-title" id="saved-chats-title">Saved chats</h2>
-                <p class="chat-save-status" id="chat-save-status" role="status">Chats save on this device. Attached files are not stored.</p>
+                <p class="chat-save-status" id="chat-save-status" role="status">Chats stay on this device. Files are not saved.</p>
                 <ul class="saved-chat-list" id="saved-chat-list" aria-label="Saved conversations"></ul>
               </section>
               <h2 class="settings-title">Settings</h2>
@@ -51,10 +51,10 @@
                 <label class="reasoning-setting" for="memory-override-gb">Installed RAM (GB)
                   <input id="memory-override-gb" type="number" min="1" max="256" step="1" value="32" disabled>
                 </label>
-                <p class="performance-note">Use this if the browser reports less RAM than your computer has. This is installed RAM, not currently free RAM.</p>
-                <p class="performance-note">Fixed at 4,096 tokens for consistent model testing. Memory mode still adjusts batch sizes and CPU threads.</p>
+                <p class="performance-note">Enter installed RAM, not free RAM.</p>
+                <p class="performance-note">Context stays fixed for consistent testing.</p>
                 <p class="performance-note" id="performance-note"></p>
-                <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply (restart Jimmy)</button>
+                <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
                 <div class="generation-settings">
                   <h3>Generation</h3>
                   <div class="generation-controls">
@@ -76,15 +76,8 @@
               <section class="runtime-diagnostics" aria-label="Diagnostics">
                 <h3>Diagnostics</h3>
                 <div class="diagnostics-consent">
-                  <p class="performance-note">Optional. Stored in this browser:</p>
-                  <ul class="diagnostics-data-list">
-                    <li>Startup and load stages.</li>
-                                        <li>Model metadata and generation settings.</li>
-                    <li>Error categories. No device settings.</li>
-                    <li>Runtime mode, cache settings, timing, output stats, and token counts.</li>
-                    <li>Continuation counts. No generated text.</li>
-                  </ul>
-                  <p class="performance-note">No chats, prompts, model files, or device IDs. Nothing is sent. Your choice is saved here.</p>
+                  <p class="performance-note">Optional. Stores local startup, model, timing, error, and token data.</p>
+                  <p class="performance-note">No chats, prompts, model files, or device IDs. Nothing is sent.</p>
                 </div>
                 <label class="diagnostics-toggle" for="runtime-diagnostics-toggle">
                   <input id="runtime-diagnostics-toggle" type="checkbox" role="switch" aria-controls="runtime-diagnostics-panel">
@@ -94,13 +87,13 @@
                 <div class="runtime-diagnostics-panel" id="runtime-diagnostics-panel" hidden>
                   <section class="generation-diagnostics">
                     <h3>Generation</h3>
-                    <p class="performance-note">Timing and token counts only. No chat or code.</p>
+                    <p class="performance-note">Timing and token counts only.</p>
                     <p class="performance-summary" id="runtime-diagnostics-summary">No data yet.</p>
                     <pre id="runtime-diagnostics-log" tabindex="0" aria-label="Generation timing diagnostics"></pre>
                   </section>
                   <section class="loading-diagnostics">
                     <h3>Startup</h3>
-                    <p class="performance-note">Startup and load stages only. Device details and raw errors are hidden.</p>
+                    <p class="performance-note">Startup steps only.</p>
                     <pre id="diagnostic-log" tabindex="0" aria-label="Jimmy startup and loading diagnostics">No data yet.</pre>
                     <button class="copy-diagnostics" id="copy-diagnostics" type="button">Copy diagnostics</button>
                   </section>
@@ -110,7 +103,7 @@
                 <h3 id="app-info-title">Info</h3>
                 <section class="info-block" aria-labelledby="model-download-info-title">
                   <h4 id="model-download-info-title">Model downloads</h4>
-                  <p>Choose a download source. GitHub mirrors the three smaller models. Gemma 4 12B (7.22 GB) is Hugging Face only; a PC is recommended. Chats stay private.</p>
+                  <p>Choose a source below. Gemma 4 12B (7.22 GB) is Hugging Face only; a PC is recommended.</p>
                 </section>
                 <section class="info-block" aria-labelledby="model-license-info-title">
                   <h4 id="model-license-info-title">Licenses</h4>
@@ -163,7 +156,7 @@
             </select>
           </label>
         </div>
-        <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
+        <p class="model-download-disclosure">The provider sees your IP and model download. Chats stay local.</p>
         <section class="load-progress" id="load-progress" aria-live="polite" hidden>
           <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
           <div class="progress-details"><span id="progress-text">Starting…</span><span id="load-elapsed">0:00</span></div>
@@ -196,11 +189,11 @@
         <span id="response-note" class="response-note" hidden></span>
       </div>
     </form>
-    <p class="notice">Local AI · Chats save on this device</p>
+    <p class="notice"></p>
     </section>
     <section class="workspace-panel coding-workspace" id="coding-workspace" role="tabpanel" aria-labelledby="coding-tab" hidden>
       <div class="coding-toolbar">
-        <div><h2>Coding</h2><p>Separate chat. Same model.</p></div>
+        <div><h2>Coding</h2><p class="coding-progress" id="coding-progress" role="status" aria-live="polite" hidden></p></div>
         <button class="clear-button" id="coding-clear-chat" type="button">New chat</button>
       </div>
       <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
@@ -208,7 +201,7 @@
           <h2>Build with Jimmy.</h2>
           <p>Describe what you want to build or fix.</p>
           <button class="load-button" id="coding-load-model" type="button">Load model</button>
-          <p class="model-note" id="coding-model-note" aria-live="polite">No model loaded. Load one above.</p>
+          <p class="model-note" id="coding-model-note" aria-live="polite">No model loaded.</p>
         </div>
         <div class="messages" id="coding-messages" aria-live="polite"></div>
       </section>
@@ -230,9 +223,9 @@
           <label class="coding-option" for="coding-auto-fix"><input id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox failures</label>
           <label class="coding-option" for="coding-full-review"><input id="coding-full-review" type="checkbox"> Full AI review</label>
         </div>
-        <p class="performance-note coding-disclosure">Jimmy automatically tests complete HTML in an isolated browser sandbox. Auto-fix sandbox failures is on by default; Full AI review checks feature completeness and logic and is off by default. Snippets and other languages are not executed in the browser.</p>
+        <p class="performance-note coding-disclosure">Complete HTML is tested in a sandbox. Auto-fix runs after failures; Full AI review is optional. Other languages are not run.</p>
       </form>
-      <p class="notice">Local AI · Coding chats save on this device</p>
+      <p class="notice"></p>
     </section>
     </div>
   </main>
