@@ -150,12 +150,22 @@ export function createWorkspaceSubmissionController(dependencies) {
         tokens: {
           contextSize: tokenStats.contextSize,
           promptTokensEstimate: tokenStats.promptTokens,
-          promptTokensReported: sumRequestField("promptTokensReported"),
+          promptTokensReported: tokenStats.promptTokensReportedKnown
+            ? tokenStats.promptTokensReported
+            : sumRequestField("promptTokensReported"),
           outputAllowance: tokenStats.outputAllowance,
-          completionTokensReported: sumRequestField("completionTokensReported"),
-          outputTokensEstimated: sumRequestField("outputTokensEstimated"),
-          totalTokensReported: sumRequestField("totalTokensReported"),
-          reasoningTokensReported: sumRequestField("reasoningTokens"),
+          completionTokensReported: tokenStats.completionTokensReportedKnown
+            ? tokenStats.completionTokensReported
+            : sumRequestField("completionTokensReported"),
+          outputTokensEstimated: tokenStats.outputTokensEstimatedKnown
+            ? tokenStats.outputTokensEstimated
+            : sumRequestField("outputTokensEstimated"),
+          totalTokensReported: tokenStats.totalTokensReportedKnown
+            ? tokenStats.totalTokensReported
+            : sumRequestField("totalTokensReported"),
+          reasoningTokensReported: tokenStats.reasoningTokensReported
+            ? tokenStats.reasoningTokens
+            : sumRequestField("reasoningTokens"),
           attempts: tokenStats.attempts || requests.length,
           continuations: tokenStats.continuations || 0,
           truncated: Boolean(tokenStats.truncated),
