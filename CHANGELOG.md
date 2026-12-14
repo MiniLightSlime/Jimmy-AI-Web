@@ -1,5 +1,18 @@
 # Jimmy AI Web — Changelog
 
+## [0.8.1] - 2026-12-14
+
+### Improved
+- Shorten Jimmy's base system prompt by about 60%, keeping its role, capability boundaries, and honesty requirements while removing preferences for implementation size and specific web technologies.
+- Simplify Coding workspace guidance so Jimmy follows the requested project, language, format, and features without steering toward smaller implementations.
+
+### Tests
+- Update prompt verification to enforce concise, general instructions and reject implementation-size or technology preferences.
+- Update release-package checks to verify the revised prompt is present in the production bundle.
+
+### Notes
+- Model presets, sampling settings, and benchmark prompts are unchanged. No idle-game-specific prompt tuning was added.
+
 ## [0.8.0] - 2026-12-14
 
 ### Improved
