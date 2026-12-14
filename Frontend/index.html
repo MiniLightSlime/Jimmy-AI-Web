@@ -136,29 +136,65 @@
         </div>
         <div class="model-toolbar-downloads">
           <details class="model-download-details">
-            <summary>Download a model</summary>
-            <div class="model-downloads" aria-label="Model download sources">
-          <label class="model-download-group" for="huggingface-model-download">
-            <span>Hugging Face</span>
-            <select class="model-download-select" id="huggingface-model-download" data-model-download-source aria-label="Download a model from Hugging Face">
-              <option value="">Choose model…</option>
-              <option value="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true">LFM2.5-350M QAD · 219 MB</option>
-              <option value="https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true">MiniCPM5-1B · 688 MB</option>
-              <option value="https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true">LFM2.5-1.2B Thinking · 731 MB</option>
-              <option value="https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true">Gemma 4 12B IT · 7.22 GB · PC recommended</option>
-            </select>
-          </label>
-          <label class="model-download-group" for="github-model-download">
-            <span>GitHub</span>
-            <select class="model-download-select" id="github-model-download" data-model-download-source aria-label="Download a model from the GitHub mirror">
-              <option value="">Choose model…</option>
-              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-350M-QAD-Q4_0.gguf">LFM2.5-350M QAD · 219 MB</option>
-              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/MiniCPM5-1B-Q4_K_M.gguf">MiniCPM5-1B · 688 MB</option>
-              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-1.2B-Thinking-Q4_K_M.gguf">LFM2.5-1.2B Thinking · 731 MB</option>
-            </select>
-          </label>
-        </div>
-            <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
+            <summary>
+              <span class="model-download-summary-icon" aria-hidden="true">↓</span>
+              <span class="model-download-summary-copy">
+                <strong>Download a model</strong>
+                <small>Choose a model and source</small>
+              </span>
+              <span class="model-download-summary-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="model-download-panel">
+              <div class="model-download-heading">
+                <div>
+                  <h3>Choose a download source</h3>
+                  <p>Pick a model, then start its download.</p>
+                </div>
+                <span class="model-download-count">4 models · 3 mirrors</span>
+              </div>
+              <div class="model-downloads" aria-label="Model download sources">
+                <section class="model-download-card" aria-label="Hugging Face downloads">
+                  <div class="model-download-provider">
+                    <span class="model-download-provider-mark" aria-hidden="true">HF</span>
+                    <span class="model-download-provider-copy">
+                      <strong>Hugging Face</strong>
+                      <small>Official model files</small>
+                    </span>
+                  </div>
+                  <label class="model-download-group" for="huggingface-model-download">
+                    <span>Model</span>
+                    <select class="model-download-select" id="huggingface-model-download" data-model-download-source aria-label="Choose a model from Hugging Face">
+                      <option value="">Choose model…</option>
+                      <option value="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true">LFM2.5-350M QAD · 219 MB</option>
+                      <option value="https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true">MiniCPM5-1B · 688 MB</option>
+                      <option value="https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true">LFM2.5-1.2B Thinking · 731 MB</option>
+                      <option value="https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true">Gemma 4 12B IT · 7.22 GB · PC recommended</option>
+                    </select>
+                  </label>
+                  <button class="model-download-button" type="button" data-model-download-button="huggingface-model-download" disabled>Download</button>
+                </section>
+                <section class="model-download-card" aria-label="GitHub mirror downloads">
+                  <div class="model-download-provider">
+                    <span class="model-download-provider-mark" aria-hidden="true">GH</span>
+                    <span class="model-download-provider-copy">
+                      <strong>GitHub mirror</strong>
+                      <small>Alternative download source</small>
+                    </span>
+                  </div>
+                  <label class="model-download-group" for="github-model-download">
+                    <span>Model</span>
+                    <select class="model-download-select" id="github-model-download" data-model-download-source aria-label="Choose a model from the GitHub mirror">
+                      <option value="">Choose model…</option>
+                      <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-350M-QAD-Q4_0.gguf">LFM2.5-350M QAD · 219 MB</option>
+                      <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/MiniCPM5-1B-Q4_K_M.gguf">MiniCPM5-1B · 688 MB</option>
+                      <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-1.2B-Thinking-Q4_K_M.gguf">LFM2.5-1.2B Thinking · 731 MB</option>
+                    </select>
+                  </label>
+                  <button class="model-download-button" type="button" data-model-download-button="github-model-download" disabled>Download</button>
+                </section>
+              </div>
+              <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
+            </div>
           </details>
         </div>
       </div>
