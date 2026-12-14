@@ -1614,8 +1614,3 @@ button[type="submit"]:hover:not(:disabled) {
   .conversation { padding-top: 8px; padding-bottom: 10px; }
   .welcome { margin-top: 20px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .workspace-tab,
-  .model-toolbar .load-button,
-  .settings-group > summary { transition: none; }
-}
