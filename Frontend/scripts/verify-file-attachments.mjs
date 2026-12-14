@@ -140,6 +140,14 @@ const literalPdfText = "BT (The words endobj and endstream are part of this sent
 const literalPdf = "%PDF-1.4\n1 0 obj\n<< /Length " + literalPdfText.length + " >>\nstream\n" + literalPdfText + "\nendstream\nendobj\n%%EOF";
 const literalPdfAttachment = await prepareFileAttachment(new File([literalPdf], "literal.pdf", { type: "application/pdf" }));
 assert.match(literalPdfAttachment.content, /endobj and endstream are part of this sentence/);
+const streamingPdfFile = new File([literalPdf], "streaming.pdf", { type: "application/pdf" });
+Object.defineProperty(streamingPdfFile, "arrayBuffer", {
+  value: async () => { throw new Error("PDF parser should use the file stream."); }
+});
+const streamingPdfAttachment = await prepareFileAttachment(streamingPdfFile);
+assert.match(streamingPdfAttachment.content, /endobj and endstream are part of this sentence/,
+  "PDF text extraction should work from streamed file chunks without a full-file ArrayBuffer copy.");
+
 
 const markdownFile = await prepareFileAttachment(new File(["# Markdown"], "notes.markdown", { type: "text/markdown" }));
 assert.match(markdownFile.content, /# Markdown/, ".markdown files advertised by the picker must be readable.");
