@@ -75,8 +75,10 @@ assert(html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Enable diagnostics") &&
-  html.includes("Stores local startup, model, timing, error, and token data.") &&
-  html.includes("Your choice is saved here.") &&
+  html.includes("per-request timing and token usage") &&
+  html.includes("Reasoning text is never stored.") &&
+  html.includes("browser capability details") &&
+  html.includes("device settings or IDs") &&
   html.includes("Nothing is sent."),
   "Startup, loading, and generation diagnostics must share one clearly disclosed Settings control.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
