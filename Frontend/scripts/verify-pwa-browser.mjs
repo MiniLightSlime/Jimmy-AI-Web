@@ -472,6 +472,40 @@ try {
     JSON.stringify(sources.modelFiles) === JSON.stringify([expectedHuggingFace, expectedGitHub]) &&
     licenseNames.every(name => sources.licenseLinks.some(url => url.includes(name))),
     "Hugging Face must list all four models; GitHub must list only the three smaller mirrored models and current license/checksum links.");
+  assert(await page.locator("[data-model-download-button]").count() === 2 &&
+    await page.locator("[data-model-download-button]").evaluateAll(buttons => buttons.every(button => button.disabled)),
+    "Download actions should be disabled until a model is selected.");
+  assert(await page.locator(".model-download-details").evaluate(element => !element.open),
+    "The model download panel should stay compact until requested.");
+  await page.locator(".model-download-details > summary").click();
+  assert(await page.locator(".model-download-panel").isVisible(),
+    "Opening model downloads should reveal the redesigned provider cards.");
+  const downloadFlow = await page.evaluate(() => {
+    const select = document.querySelector("#huggingface-model-download");
+    const button = document.querySelector('[data-model-download-button="huggingface-model-download"]');
+    const originalAnchorClick = HTMLAnchorElement.prototype.click;
+    let openedUrl = "";
+    let enabledAfterSelection = false;
+    try {
+      HTMLAnchorElement.prototype.click = function () { openedUrl = this.href; };
+      select.value = select.options[1].value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      enabledAfterSelection = !button.disabled;
+      button.click();
+    } finally {
+      HTMLAnchorElement.prototype.click = originalAnchorClick;
+    }
+    return {
+      enabledAfterSelection,
+      openedUrl,
+      selectionCleared: select.value === "",
+      buttonDisabled: button.disabled
+    };
+  });
+  assert(downloadFlow.enabledAfterSelection &&
+    downloadFlow.openedUrl.includes("huggingface.co/LiquidAI/LFM2.5-350M-GGUF") &&
+    downloadFlow.selectionCleared && downloadFlow.buttonDisabled,
+    "Selecting a model should enable an explicit download action and reset after it opens.");
   const themes = [
     { value: "quartz", name: "quartz", accent: "#aebbd0" },
     { value: "amethyst", name: "amethyst", accent: "#a987e8" },
@@ -588,18 +622,33 @@ try {
     const buttonRight = element.getBoundingClientRect().right;
     const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
     const button = element.getBoundingClientRect();
-    return { buttonRight, panelRight: panel.right, panelLeft: panel.left, buttonCenterY: button.top + button.height / 2, viewportCenterY: innerHeight / 2 };
+    const header = document.querySelector(".header").getBoundingClientRect();
+    return {
+      buttonRight,
+      panelRight: panel.right,
+      panelLeft: panel.left,
+      panelTop: panel.top,
+      panelBottom: panel.bottom,
+      headerBottom: header.bottom,
+      viewportHeight: innerHeight,
+      buttonCenterY: button.top + button.height / 2,
+      viewportCenterY: innerHeight / 2
+    };
   });
   assert(Math.abs(openToggle.buttonRight - openToggle.panelRight) < 1 && Math.abs(openToggle.panelLeft) < 1 &&
-    Math.abs(openToggle.buttonCenterY - openToggle.viewportCenterY) < 1,
-    "The expanded sidebar must finish sliding into place with its toggle attached to the drawer edge.");
-  const composerGeometry = await page.locator("#message-input").evaluate(element => {
+    Math.abs(openToggle.buttonCenterY - openToggle.viewportCenterY) < 1 &&
+    Math.abs(openToggle.panelTop - openToggle.headerBottom) < 1 &&
+    Math.abs(openToggle.panelBottom - openToggle.viewportHeight) < 1,
+    "The expanded sidebar must overlay below the header, fill the remaining height, and keep its toggle attached to the drawer edge.");
+  const composerGeometry = await page.locator("#chat-form").evaluate(element => {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, right: rect.right, width: rect.width, viewport: document.documentElement.clientWidth };
   });
-  assert(composerGeometry.width > 200 && composerGeometry.right <= composerGeometry.viewport &&
-    composerGeometry.left >= openToggle.panelRight - 1,
-    "The chat composer was clipped by the sidebar after it finished opening.");
+  assert(Math.abs(composerGeometry.left) < 1 &&
+    Math.abs(composerGeometry.right - composerGeometry.viewport) < 1 &&
+    Math.abs(composerGeometry.width - composerGeometry.viewport) < 1 &&
+    composerGeometry.left < openToggle.panelRight,
+    "The settings drawer should overlay the composer without pushing or shrinking the bottom section.");
   const headerGeometry = await page.locator(".header").evaluate(element => {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, width: rect.width, viewport: document.documentElement.clientWidth };
