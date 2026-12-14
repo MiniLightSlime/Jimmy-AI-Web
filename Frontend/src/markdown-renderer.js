@@ -1,23 +1,38 @@
 function appendInlineMarkdown(target, text) {
-  const pattern = /(`+)(.+?)\1|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*(?!\s)(.+?)(?<!\s)\*/g;
+  const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)|(\`+)(.+?)\3|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*(?!\s)(.+?)(?<!\s)\*/g;
   let cursor = 0;
   let match;
   while ((match = pattern.exec(text)) !== null) {
     if (match.index > cursor) target.append(document.createTextNode(text.slice(cursor, match.index)));
     let node;
     if (match[1]) {
+      let parsedUrl = null;
+      try { parsedUrl = new URL(match[2]); } catch {}
+      if (!parsedUrl || !["http:", "https:", "mailto:"].includes(parsedUrl.protocol)) {
+        target.append(document.createTextNode(match[0]));
+        cursor = pattern.lastIndex;
+        continue;
+      }
+      node = document.createElement("a");
+      node.href = parsedUrl.href;
+      node.textContent = match[1];
+      if (parsedUrl.protocol !== "mailto:") {
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+      }
+    } else if (match[3]) {
       node = document.createElement("code");
       node.className = "inline-code";
-      node.textContent = match[2];
-    } else if (match[3] || match[4]) {
+      node.textContent = match[4];
+    } else if (match[5] || match[6]) {
       node = document.createElement("strong");
-      node.textContent = match[3] || match[4];
-    } else if (match[5]) {
+      node.textContent = match[5] || match[6];
+    } else if (match[7]) {
       node = document.createElement("del");
-      node.textContent = match[5];
+      node.textContent = match[7];
     } else {
       node = document.createElement("em");
-      node.textContent = match[6];
+      node.textContent = match[8];
     }
     target.append(node);
     cursor = pattern.lastIndex;
@@ -25,12 +40,41 @@ function appendInlineMarkdown(target, text) {
   if (cursor < text.length) target.append(document.createTextNode(text.slice(cursor)));
 }
 
+function splitTableRow(line) {
+  const source = String(line).trim().replace(/^\|/, "").replace(/\|$/, "");
+  const cells = [];
+  let value = "";
+  let inCode = false;
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index];
+    if (character === "\\" && source[index + 1] === "|") {
+      value += "|";
+      index += 1;
+    } else if (character === "`") {
+      inCode = !inCode;
+      value += character;
+    } else if (character === "|" && !inCode) {
+      cells.push(value.trim());
+      value = "";
+    } else {
+      value += character;
+    }
+  }
+  cells.push(value.trim());
+  return cells;
+}
+
 export function renderAssistantMarkdown(message, markdown) {
   const lines = String(markdown ?? "").replace(/\r\n?/g, "\n").split("\n");
   message.replaceChildren();
   let index = 0;
 
-  const isBlockStart = (line) =>
+  const isTableStart = lineIndex =>
+    lineIndex + 1 < lines.length &&
+    lines[lineIndex].includes("|") &&
+    /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[lineIndex + 1]);
+  const isBlockStart = (line, lineIndex = index) =>
+    isTableStart(lineIndex) ||
     /^\s{0,3}(`{3,}|~{3,})/.test(line) ||
     /^\s{0,3}#{1,6}\s+/.test(line) ||
     /^\s{0,3}>/.test(line) ||
@@ -41,6 +85,36 @@ export function renderAssistantMarkdown(message, markdown) {
     const line = lines[index];
     if (!line.trim()) {
       index += 1;
+      continue;
+    }
+
+    if (isTableStart(index)) {
+      const headers = splitTableRow(lines[index]);
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      for (const value of headers) {
+        const cell = document.createElement("th");
+        appendInlineMarkdown(cell, value);
+        headerRow.append(cell);
+      }
+      thead.append(headerRow);
+      table.append(thead);
+      const tbody = document.createElement("tbody");
+      index += 2;
+      while (index < lines.length && lines[index].trim() && lines[index].includes("|")) {
+        const values = splitTableRow(lines[index]);
+        const row = document.createElement("tr");
+        for (let column = 0; column < headers.length; column += 1) {
+          const cell = document.createElement("td");
+          appendInlineMarkdown(cell, values[column] || "");
+          row.append(cell);
+        }
+        tbody.append(row);
+        index += 1;
+      }
+      table.append(tbody);
+      message.append(table);
       continue;
     }
 
@@ -154,7 +228,7 @@ export function renderAssistantMarkdown(message, markdown) {
     }
 
     const paragraphLines = [];
-    while (index < lines.length && lines[index].trim() && !isBlockStart(lines[index])) {
+    while (index < lines.length && lines[index].trim() && !isBlockStart(lines[index], index)) {
       paragraphLines.push(lines[index]);
       index += 1;
     }

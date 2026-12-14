@@ -239,6 +239,7 @@ try {
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") pageErrors.push(message.text()); });
   await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
   for (const viewport of [
     { width: 320, height: 640 },
@@ -269,7 +270,7 @@ try {
       geometry.composerLeft >= -1 && geometry.composerRight <= geometry.width + 1 &&
       geometry.headerLeft >= -1 && geometry.headerRight <= geometry.width + 1 &&
       geometry.composerTop >= -1 && geometry.composerBottom <= geometry.viewportHeight + 1,
-      "Responsive layout overflowed or clipped the composer/header at " + viewport.width + "x" + viewport.height + ".");
+      "Responsive layout overflowed or clipped the composer/header at " + viewport.width + "x" + viewport.height + ": " + JSON.stringify(geometry));
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   const markdownSafety = await page.evaluate(async () => {
@@ -306,6 +307,8 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   assert(!(await page.locator("#gpu-acceleration").isChecked()),
     "The browser test did not return to CPU-only mode after checking that GPU opt-in persists.");
+  assert(pageErrors.length === 0,
+    "Jimmy should initialize without uncaught browser or console errors: " + pageErrors.join("; "));
 
   await page.locator("#coding-tab").click();
   const attachmentRequests = [];
@@ -317,6 +320,14 @@ try {
   });
   assert(await page.locator("#coding-attach-button").isVisible(),
     "Coding must expose a local file attachment control.");
+  assert(await page.locator("#coding-attach-button").isEnabled(),
+    "Coding attachments should be available when no response is generating.");
+  await page.evaluate(() => {
+    window.__jimmyCodingPickerChangeEvents = 0;
+    document.querySelector("#coding-file-picker").addEventListener("change", () => {
+      window.__jimmyCodingPickerChangeEvents += 1;
+    });
+  });
   assert(await page.locator("#coding-file-picker").getAttribute("multiple") !== null,
     "Coding must accept multiple files.");
   await page.locator("#coding-file-picker").setInputFiles({
@@ -324,7 +335,18 @@ try {
     mimeType: "text/javascript",
     buffer: Buffer.from("let count = 0; count += 1;")
   });
-  await page.locator("#coding-attachments").waitFor({ state: "visible" });
+  try {
+    await page.locator("#coding-attachments").waitFor({ state: "visible", timeout: 5000 });
+  } catch (error) {
+    const diagnostics = await page.evaluate(() => ({
+      fileCount: document.querySelector("#coding-file-picker").files?.length || 0,
+      changeEvents: window.__jimmyCodingPickerChangeEvents || 0,
+      listHidden: document.querySelector("#coding-attachments").hidden,
+      codingWorkspaceHidden: document.querySelector("#coding-workspace").hidden
+    }));
+    throw new Error("Coding attachment selection did not render. Diagnostics: " +
+      JSON.stringify({ diagnostics, pageErrors }) + ". " + error.message);
+  }
   await page.waitForFunction(() => {
     const status = document.querySelector("#coding-attachments .attachment-status")?.textContent || "";
     return /\d+(?:\.\d+)?\s*(?:B|KB|MB)$/.test(status);

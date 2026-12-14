@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { deflateRawSync } from "node:zlib";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 import {
   prepareFileAttachment,
   buildAttachmentPrompt,
@@ -16,6 +16,61 @@ function crc32(bytes) {
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
+function readZipEntries(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let index = bytes.length - 22; index >= Math.max(0, bytes.length - 65557); index -= 1) {
+    if (view.getUint32(index, true) === 0x06054b50) { end = index; break; }
+  }
+  assert.ok(end >= 0, "The generated ZIP should contain an end-of-directory record.");
+  const count = view.getUint16(end + 10, true);
+  let cursor = view.getUint32(end + 16, true);
+  const entries = new Map();
+  for (let index = 0; index < count; index += 1) {
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const name = new TextDecoder().decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
+    const method = view.getUint16(cursor + 10, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const localOffset = view.getUint32(cursor + 42, true);
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = bytes.subarray(dataStart, dataStart + compressedSize);
+    const data = method === 8 ? new Uint8Array(inflateRawSync(compressed)) : new Uint8Array(compressed);
+    entries.set(name, { method, compressed: new Uint8Array(compressed), data });
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+async function setZipUncompressedSize(blob, filename, size) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let index = bytes.length - 22; index >= Math.max(0, bytes.length - 65557); index -= 1) {
+    if (view.getUint32(index, true) === 0x06054b50) { end = index; break; }
+  }
+  assert.ok(end >= 0);
+  const count = view.getUint16(end + 10, true);
+  let cursor = view.getUint32(end + 16, true);
+  let changed = false;
+  for (let index = 0; index < count; index += 1) {
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const name = new TextDecoder().decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
+    if (name === filename) {
+      view.setUint32(cursor + 24, size, true);
+      changed = true;
+      break;
+    }
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  assert.ok(changed, "The test ZIP should contain " + filename);
+  return new Blob([bytes]);
+}
+
 function makeStoredZip(files) {
   const encoder = new TextEncoder();
   const local = [], central = [];
@@ -85,23 +140,65 @@ const literalPdfText = "BT (The words endobj and endstream are part of this sent
 const literalPdf = "%PDF-1.4\n1 0 obj\n<< /Length " + literalPdfText.length + " >>\nstream\n" + literalPdfText + "\nendstream\nendobj\n%%EOF";
 const literalPdfAttachment = await prepareFileAttachment(new File([literalPdf], "literal.pdf", { type: "application/pdf" }));
 assert.match(literalPdfAttachment.content, /endobj and endstream are part of this sentence/);
+const streamingPdfFile = new File([literalPdf + "\n" + " ".repeat(300000)], "streaming.pdf", { type: "application/pdf" });
+let largestPdfRead = 0;
+const originalPdfSlice = streamingPdfFile.slice.bind(streamingPdfFile);
+Object.defineProperty(streamingPdfFile, "slice", {
+  value: (start, end) => {
+    largestPdfRead = Math.max(largestPdfRead, end - start);
+    return originalPdfSlice(start, end);
+  }
+});
+Object.defineProperty(streamingPdfFile, "arrayBuffer", {
+  value: async () => { throw new Error("PDF parser must not read the whole file into one ArrayBuffer."); }
+});
+const streamingPdfAttachment = await prepareFileAttachment(streamingPdfFile);
+assert.match(streamingPdfAttachment.content, /endobj and endstream are part of this sentence/,
+  "PDF text extraction should read selected content from bounded file ranges.");
+assert.ok(largestPdfRead < streamingPdfFile.size,
+  "PDF scanning should not read the entire uploaded file as a single range.");
+
 
 const markdownFile = await prepareFileAttachment(new File(["# Markdown"], "notes.markdown", { type: "text/markdown" }));
 assert.match(markdownFile.content, /# Markdown/, ".markdown files advertised by the picker must be readable.");
 
-const docxFile = new File([makeStoredZip({
+const docxArchive = makeStoredZip({
   "[Content_Types].xml": "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>",
-  "word/document.xml": "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body><w:p><w:r><w:t>Original document</w:t></w:r></w:p><w:sectPr><w:headerReference r:id=\"rIdHeader\"/></w:sectPr></w:body></w:document>"
-})], "notes.docx");
+  "word/document.xml": "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body><w:p><w:r><w:t>Original document</w:t></w:r></w:p><w:sectPr><w:headerReference r:id=\"rIdHeader\"/></w:sectPr></w:body></w:document>",
+  "word/media/image1.png": "unchanged compressed media payload"
+});
+const docxOriginalEntries = readZipEntries(new Uint8Array(await docxArchive.arrayBuffer()));
+const selectiveDocxArchive = await setZipUncompressedSize(docxArchive, "word/media/image1.png", 65 * 1024 * 1024);
+const docxFile = new File([selectiveDocxArchive], "notes.docx");
 const docxAttachment = await prepareFileAttachment(docxFile);
 assert.match(docxAttachment.content, /Original document/);
-assert.match(docxAttachment.formatNote, /formatting may change/);
+assert.match(docxAttachment.formatNote, /formatting.*tables.*images.*hyperlinks.*embedded objects/i,
+  "DOCX export must disclose the rich content it may discard.");
 const docxEdited = await createEditedFile(docxAttachment, "```notes.docx\nRevised document\n```");
 const docxReopened = await prepareFileAttachment(new File([docxEdited.blob], docxEdited.filename));
 assert.match(docxReopened.content, /Revised document/);
-const docxExportBytes = await docxEdited.blob.text();
-assert.match(docxExportBytes, /xmlns:r=\"http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships\"/);
-assert.match(docxExportBytes, /r:id=\"rIdHeader\"/, "DOCX export must preserve relationship namespaces used by section settings.");
+const docxExportEntries = readZipEntries(new Uint8Array(await docxEdited.blob.arrayBuffer()));
+const docxExportXml = new TextDecoder().decode(docxExportEntries.get("word/document.xml").data);
+assert.match(docxExportXml, /xmlns:r="http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships"/);
+assert.match(docxExportXml, /r:id="rIdHeader"/, "DOCX export must preserve relationship namespaces used by section settings.");
+assert.equal(docxExportEntries.get("word/media/image1.png").method, 8,
+  "Unchanged Office media should retain its compressed ZIP representation.");
+assert.equal(Buffer.compare(
+  Buffer.from(docxOriginalEntries.get("word/media/image1.png").compressed),
+  Buffer.from(docxExportEntries.get("word/media/image1.png").compressed)
+), 0, "Unchanged compressed media should be copied without decompression or recompression.");
+
+const expansionBomb = await setZipUncompressedSize(
+  makeStoredZip({ "word/document.xml": "<w:document/>" }),
+  "word/document.xml",
+  65 * 1024 * 1024
+);
+await assert.rejects(
+  prepareFileAttachment(new File([expansionBomb], "expanded.docx")),
+  /safe decompression budget/,
+  "An oversized expanded entry must be rejected before decompression."
+);
+
 
 const xlsxFile = new File([makeStoredZip({
   "xl/workbook.xml": "<workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Data\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
@@ -124,6 +221,27 @@ const emptyXlsxAttachment = await prepareFileAttachment(emptyXlsxFile);
 const emptyXlsxEdited = await createEditedFile(emptyXlsxAttachment, "```empty.xlsx csv\nName,Value\nAda,1\n```");
 const reopenedEmptyXlsx = await prepareFileAttachment(new File([emptyXlsxEdited.blob], emptyXlsxEdited.filename));
 assert.match(reopenedEmptyXlsx.content, /Name,Value\nAda,1/, "Editing an empty worksheet must insert new rows instead of silently returning the original workbook.");
+
+const makeXlsxFile = (worksheetXml, name) => new File([makeStoredZip({
+  "xl/workbook.xml": '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml" Type="worksheet"/></Relationships>',
+  "xl/worksheets/sheet1.xml": worksheetXml
+})], name);
+await assert.rejects(
+  prepareFileAttachment(makeXlsxFile('<worksheet><sheetData><row r="1000000000"><c r="A1000000000"><v>1</v></c></row></sheetData></worksheet>', "huge-row.xlsx")),
+  /safe spreadsheet structure budget/,
+  "A tiny XLSX with a huge row index must be rejected before sparse-array expansion."
+);
+await assert.rejects(
+  prepareFileAttachment(makeXlsxFile('<worksheet><sheetData><row r="1"><c r="XFE1"><v>1</v></c></row></sheetData></worksheet>', "huge-column.xlsx")),
+  /safe spreadsheet structure budget/,
+  "An XLSX cell beyond Excel's column range must be rejected before array allocation."
+);
+await assert.rejects(
+  prepareFileAttachment(makeXlsxFile('<worksheet><sheetData><row r="50000"><c r="XFD50000"><v>1</v></c></row></sheetData></worksheet>', "wide-sparse.xlsx")),
+  /safe spreadsheet structure budget/,
+  "A sparse cell whose rectangular CSV expansion exceeds the cell budget must be rejected."
+);
 
 const rtfAttachment = { id: "rtf-test", file: new File(["{\\rtf1\\ansi Original}"], "memo.rtf"), name: "memo.rtf", extension: "rtf", kind: "rtf", size: 20, content: "Original" };
 const rtfOutput = await createEditedFile(rtfAttachment, "```memo.rtf\nRevised memo\n```");
@@ -172,14 +290,23 @@ await assert.rejects(
 );
 
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
+const officeArchive = await readFile(new URL("../src/office-archive.js", import.meta.url), "utf8");
+const pdfExtractor = await readFile(new URL("../src/pdf-extractor.js", import.meta.url), "utf8");
+const decompression = await readFile(new URL("../src/decompression.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
 const app = main + "\\n" + submission;
 const attachmentController = await readFile(new URL("../src/attachment-controller.js", import.meta.url), "utf8");
-assert.match(implementation, /function parsePdfCMap/);
-assert.match(implementation, /function replaceDocx/);
-assert.match(implementation, /function replaceWorksheet/);
-assert.match(implementation, /DecompressionStream\("deflate-raw"\)/);
+assert.match(implementation, /extractPdfText/);
+assert.match(pdfExtractor, /function parsePdfCMap/);
+assert.ok(pdfExtractor.includes("file.slice(") && pdfExtractor.includes("PDF_SCAN_CHUNK_BYTES"), "PDF input should be scanned in bounded file ranges instead of copied into a full-file ArrayBuffer.");
+assert.match(officeArchive, /function replaceDocx/);
+assert.match(officeArchive, /function replaceWorksheet/);
+assert.ok(decompression.includes("new DecompressionStream(format)"));
+assert.match(officeArchive, /MAX_EXPANDED_ARCHIVE_BYTES/);
+assert.match(pdfExtractor, /MAX_PDF_EXPANDED_BYTES/);
+assert.ok(officeArchive.includes('await loadZipEntry(entries, "word/document.xml")'));
+assert.ok(officeArchive.includes("await loadZipEntry(entries, sheet.path, budget)"));
 assert.doesNotMatch(implementation, /fetch\s*\(/, "file processing must not upload or fetch file contents");
 assert.match(attachmentController, /file\.size > largeFileWarningBytes/, "Large files must be warned about without being rejected");
 assert.match(attachmentController, /There is no size cutoff/, "The attachment warning must not imply a hard size limit");

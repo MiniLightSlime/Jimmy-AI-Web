@@ -3,6 +3,8 @@
 export function createWorkspaceSubmissionController(dependencies) {
   const {
     getWorkspaceUI,
+    clearCompletionAnnouncement = () => {},
+    announceCompletion = () => {},
     getEngine,
     getIsGenerating,
     setIsGenerating,
@@ -27,6 +29,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     maxHistoryMessages,
     generateWithContinuations,
     getCodingSettings,
+    getGenerationSettings = () => ({}),
     runHtmlInSandbox,
     reviewCodingOutput,
     mergeTokenStats,
@@ -46,6 +49,12 @@ export function createWorkspaceSubmissionController(dependencies) {
     const ui = getWorkspaceUI(mode);
     const text = ui.input.value.trim();
     if (!text || !getEngine() || getIsGenerating()) return;
+    clearCompletionAnnouncement();
+    const settingsSnapshot = {
+      generation: { ...(getGenerationSettings() || {}) },
+      coding: { ...(getCodingSettings() || {}) }
+    };
+    const codingSettingsSnapshot = settingsSnapshot.coding;
     if (getPendingAttachments()[mode].some(item => item.state === "loading")) {
       setStatus("Still reading attached files…", "loading");
       return;
@@ -115,6 +124,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         messages: [ui.systemPrompt, ...recentMessages],
         mode: mode,
         signal: generationController.signal,
+        settingsSnapshot,
         onStreamReady: () => {
           if (isRuntimeDiagnosticsEnabled() && streamReadyAt === null) streamReadyAt = performance.now();
         },
@@ -128,7 +138,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           streamBatcher.push(piece);
         },
-        maxContinuations: mode === "coding" && getCodingSettings().autoContinue ? null : 0,
+        maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? null : 0,
         originalRequest: messageContent
       });
       reply = generation.reply;
@@ -141,7 +151,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       let sandboxChecked = false;
       if (mode === "coding" && !tokenStats.truncated && looksLikeCode(reply)) {
         const originalReply = reply;
-        const codingSettings = getCodingSettings();
+        const codingSettings = codingSettingsSnapshot;
         const autoFixEnabled = codingSettings.autoFix !== false;
         const fullReviewEnabled = codingSettings.fullReview === true;
         output.className = "message message--thinking";
@@ -170,13 +180,15 @@ export function createWorkspaceSubmissionController(dependencies) {
               ? "The HTML document loaded in the browser sandbox without reported runtime errors. This does not prove feature completeness or interaction correctness."
               : sandboxResult.status === "skipped"
                 ? "The browser sandbox could not execute this response: " + (sandboxResult.reason || "No complete HTML document was available.") + " Review the implementation without claiming it was executed."
-                : "Browser sandbox findings (" + sandboxResult.status + "): " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || []);
+                : "Browser sandbox findings (" + sandboxResult.status + "): " + JSON.stringify(
+                  sandboxResult.errors?.length ? sandboxResult.errors : sandboxResult.reason || []
+                );
 
             output.textContent = fullReviewEnabled ? "Full AI review…" : "Fixing sandbox errors…";
             setStatus(output.textContent, "loading");
             if (mode === "coding") setCodingProgress(output.textContent);
             const review = await reviewCodingOutput(
-              messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode
+              messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode, settingsSnapshot
             );
             if (review?.stats) mergeTokenStats(tokenStats, review.stats);
             if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
@@ -315,6 +327,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       }
       ui.scroll.scrollToBottom("auto");
       setStatus("Ready", "connected");
+      announceCompletion();
     } catch (error) {
       if (generationController.signal.aborted || error?.name === "AbortError") {
         const partialReply = reply.trim();

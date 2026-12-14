@@ -35,7 +35,9 @@ function makeHarness(generate, overrides = {}) {
     transcripts: { chat: [], coding: [] },
     saves: 0,
     diagnostics: [],
-    outputs: []
+    outputs: [],
+    completionAnnouncements: 0,
+    announcementClears: 0
   };
   const workspace = mode => ({
     input: Object.assign(new FakeElement(), { value: "test request" }),
@@ -51,6 +53,8 @@ function makeHarness(generate, overrides = {}) {
   const pending = { chat: [], coding: [] };
   const controller = createWorkspaceSubmissionController({
     getWorkspaceUI: mode => ui[mode],
+    clearCompletionAnnouncement: () => { state.announcementClears += 1; },
+    announceCompletion: () => { state.completionAnnouncements += 1; },
     getEngine: () => ({}),
     getIsGenerating: () => state.generating,
     setIsGenerating: value => { state.generating = value; },
@@ -81,6 +85,9 @@ function makeHarness(generate, overrides = {}) {
     maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
     getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoFix: true, fullReview: false },
+    getGenerationSettings: () => overrides.generationSettings || {
+      temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
+    },
     runHtmlInSandbox: overrides.runHtmlInSandbox || (async () => ({ status: "passed", errors: [] })),
     reviewCodingOutput: overrides.reviewCodingOutput || (async () => ({ reply: "", stats: {} })),
     mergeTokenStats: overrides.mergeTokenStats || (() => {}),
@@ -121,6 +128,8 @@ assert.equal(successful.state.transcripts.chat.at(-1).content, "A complete reply
 assert.equal(successful.state.generating, false, "Successful generation must release the workspace lock.");
 assert.equal(successful.state.activeController, null, "Successful generation must clear its abort controller.");
 assert.equal(successful.state.status, "Ready", "Successful generation should restore the ready state.");
+assert.equal(successful.state.completionAnnouncements, 1, "A completed response should trigger one concise accessibility announcement.");
+assert.equal(successful.state.announcementClears, 1, "A new response should clear the previous completion announcement.");
 assert.equal(successful.ui.chat.input.disabled, false);
 assert.equal(successful.ui.coding.input.disabled, false);
 
@@ -136,6 +145,7 @@ assert.equal(interrupted.state.conversations.coding.at(-1).content, "Partial res
 assert.equal(interrupted.state.transcripts.coding.at(-1).content, "Partial response",
   "A worker error must persist its partial response to the visible transcript.");
 assert.equal(interrupted.state.status, "Ready · generation error");
+assert.equal(interrupted.state.completionAnnouncements, 0, "An interrupted response must not be announced as complete.");
 assert.equal(interrupted.state.generating, false);
 assert.equal(interrupted.state.activeController, null);
 assert.ok(interrupted.state.saves >= 2, "User and partial assistant turns should both be persisted.");
@@ -183,7 +193,7 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
   runHtmlInSandbox: async () => {
     sandboxCalls += 1;
     return sandboxCalls === 1
-      ? { status: "failed", errors: [{ message: "ReferenceError: score is not defined" }] }
+      ? { status: "failed", reason: "ReferenceError: score is not defined", errors: [] }
       : { status: "passed", errors: [] };
   },
   reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
@@ -197,12 +207,48 @@ await autoCorrected.submit({ preventDefault() {} }, "coding");
 assert.equal(reviewCalls, 1, "A sandbox runtime failure must trigger an AI correction.");
 assert.equal(correctionMode, "correction", "Sandbox failures should use the focused correction mode.");
 assert.match(correctionContext, /Browser sandbox findings/i);
+assert.match(correctionContext, /ReferenceError: score is not defined/, "An empty errors array must not hide the sandbox reason.");
 assert.equal(sandboxCalls, 2, "Corrected HTML must be sandbox-verified before replacing the original.");
 assert.equal(autoCorrected.state.conversations.coding.at(-1).content, correctedHtml);
 assert.ok(autoCorrected.state.codingProgress.includes("Fixing sandbox errors…"), "The Coding workspace should show when AI correction is running.");
 assert.ok(autoCorrected.state.codingProgress.includes("Rechecking HTML…"), "The Coding workspace should show when corrected HTML is being verified.");
 assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /corrected.*passed verification/i);
+
+const mutableCodingSettings = { autoContinue: false, autoFix: false, fullReview: false };
+const mutableGenerationSettings = {
+  temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
+};
+let observedSnapshot = null;
+let observedContinuationLimit = null;
+let snapshotReviewCalls = 0;
+const settingsSnapshot = makeHarness(() => async options => {
+  observedSnapshot = options.settingsSnapshot;
+  observedContinuationLimit = options.maxContinuations;
+  mutableCodingSettings.autoContinue = true;
+  mutableCodingSettings.autoFix = true;
+  mutableCodingSettings.fullReview = true;
+  mutableGenerationSettings.temperature = 1.8;
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: mutableCodingSettings,
+  generationSettings: mutableGenerationSettings,
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "failed", reason: "The sandbox runtime was unavailable.", errors: [] }),
+  reviewCodingOutput: async () => {
+    snapshotReviewCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await settingsSnapshot.submit({ preventDefault() {} }, "coding");
+assert.equal(observedContinuationLimit, 0, "Continuation behavior must use the settings captured when submission starts.");
+assert.deepEqual(observedSnapshot.coding, {
+  autoContinue: false, autoFix: false, fullReview: false
+}, "Coding settings must be snapshotted before asynchronous generation.");
+assert.equal(observedSnapshot.generation.temperature, 0.2,
+  "Sampling settings must be snapshotted before asynchronous generation.");
+assert.equal(snapshotReviewCalls, 0,
+  "Changing auto-fix and full-review controls during generation must not alter the active response.");
 
 let fullReviewMode = "";
 sandboxCalls = 0;

@@ -1,3 +1,5 @@
+> **Historical snapshot:** This document records the audit branch's state at the time it was written. Its draft-PR, pending-verification, and browser-failure notes are historical and do not describe the current release. The current published baseline is **v0.8.2 on main (December 14, 2026)**. The current audit-repair work is tracked separately from this historical record.
+
 # Jimmy AI Web — Project Audit Follow-up
 
 **Branch:** `chore/codebase-organization-audit`  

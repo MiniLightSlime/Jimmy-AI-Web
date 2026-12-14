@@ -1,3 +1,5 @@
+> **Historical snapshot:** This audit describes an earlier revision and its then-current branch/verification status. Those progress notes are not the current repository status. The current published baseline is **v0.8.2 on main (December 14, 2026)**; subsequent repair work is tracked separately.
+
 # Jimmy Codebase Organization Audit
 
 **Audited revision:** `main` at `ca2393277f56e062b25cd70d8dbb2962a6be3ece`  
