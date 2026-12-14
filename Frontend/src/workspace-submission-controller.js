@@ -3,6 +3,8 @@
 export function createWorkspaceSubmissionController(dependencies) {
   const {
     getWorkspaceUI,
+    clearCompletionAnnouncement = () => {},
+    announceCompletion = () => {},
     getEngine,
     getIsGenerating,
     setIsGenerating,
@@ -47,6 +49,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     const ui = getWorkspaceUI(mode);
     const text = ui.input.value.trim();
     if (!text || !getEngine() || getIsGenerating()) return;
+    clearCompletionAnnouncement();
     const settingsSnapshot = {
       generation: { ...(getGenerationSettings() || {}) },
       coding: { ...(getCodingSettings() || {}) }
@@ -324,6 +327,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       }
       ui.scroll.scrollToBottom("auto");
       setStatus("Ready", "connected");
+      announceCompletion();
     } catch (error) {
       if (generationController.signal.aborted || error?.name === "AbortError") {
         const partialReply = reply.trim();
