@@ -40,7 +40,8 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
     sandbox_error: "sandbox could not complete",
     aborted: "stopped by user",
     generation_failed: "generation failed before Coding checks",
-    none: "no correction was needed"
+    none: "no changes were needed",
+    corrected: "correction passed verification"
   };
   const finishLabels = {
     stop: "natural stop",
@@ -208,7 +209,7 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
 
     lines.push(
       "",
-      "Privacy: no prompts, conversation text, generated code, reasoning text, file contents, device IDs, or raw error messages are included."
+      "Privacy: no prompts, conversation text, generated code, file contents, device IDs, or raw error messages are included. Reasoning text is never stored or copied; only field names and character counts may appear."
     );
     logElement.textContent = lines.join("\n");
   };
