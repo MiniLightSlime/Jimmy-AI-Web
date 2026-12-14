@@ -105,7 +105,7 @@ export async function collectChatStream(stream, {
           reasoningCharacters += reasoningPiece.length;
           if (firstReasoningAt === null) firstReasoningAt = now();
         }
-        if (Array.isArray(delta.reasoning_details)) reasoningFields.add("reasoning_details");
+        if (delta.reasoning_details && typeof delta.reasoning_details === "object") reasoningFields.add("reasoning_details");
       }
 
       if (typeof choice?.finish_reason === "string" && choice.finish_reason) {
