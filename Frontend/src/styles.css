@@ -722,3 +722,41 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 }
 .saved-chat-delete:hover { border-color: #a95b62; color: #ffd1d4; }
 .saved-chat-empty { padding: 8px 2px; color: var(--muted); font-size: 11px; }
+
+
+.message--assistant a {
+  color: var(--crystal-bright);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+.message--assistant table {
+  display: block;
+  max-width: 100%;
+  margin: 12px 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  border: 1px solid var(--line);
+}
+.message--assistant th, .message--assistant td {
+  min-width: 72px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.message--assistant th {
+  background: rgba(255, 255, 255, .055);
+  color: var(--crystal-bright);
+}
+@media (max-width: 700px) {
+  .model-toolbar { padding: 8px 12px; }
+  .model-toolbar-main { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .model-toolbar-actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .model-toolbar .model-downloads { grid-template-columns: minmax(0, 1fr); }
+}
