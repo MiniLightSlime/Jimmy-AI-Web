@@ -307,6 +307,8 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   assert(!(await page.locator("#gpu-acceleration").isChecked()),
     "The browser test did not return to CPU-only mode after checking that GPU opt-in persists.");
+  assert.equal(pageErrors.length, 0,
+    "Jimmy should initialize without uncaught browser or console errors: " + pageErrors.join("; "));
 
   await page.locator("#coding-tab").click();
   const attachmentRequests = [];
