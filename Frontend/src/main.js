@@ -712,6 +712,7 @@ const { loadModel, switchLoadedModel } = createModelSessionController({
   clearButton,
   codingClearButton,
   setStatus,
+  setLoadStage,
   applyModelGenerationPreset,
   addDiagnostic,
   updateProgress,
