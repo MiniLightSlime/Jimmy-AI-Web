@@ -135,10 +135,10 @@ assert(html.includes("document.createTextNode") &&
   html.includes(".code-block") &&
   html.includes("115% 105%"),
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
-assert(mainSource.includes("contextLength") && mainSource.includes("Native context:") &&
-  mainSource.includes("Jimmy runtime context:") && runtimeConfigSource.includes("FIXED_CONTEXT_SIZE") &&
+assert(mainSource.includes("contextLength") && mainSource.includes("contextSize") &&
+  mainSource.includes("outputAllowance") && runtimeConfigSource.includes("FIXED_CONTEXT_SIZE") &&
   html.includes("Gemma 4 GGUF metadata / model guidance"),
-  "Model-native context and the fixed 4,096-token runtime context must be represented in the standalone app.");
+  "Detailed context and token information must remain available in Diagnostics.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
