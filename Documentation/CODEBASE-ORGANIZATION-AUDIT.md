@@ -2,7 +2,7 @@
 
 **Audited revision:** `main` at `ca2393277f56e062b25cd70d8dbb2962a6be3ece`  
 **Scope:** Frontend source layout, module boundaries, maintainability, and low-risk efficiency opportunities.  
-**Status:** Initial structural refactor implemented on the audit branch; CI verification is in progress. No prompt or inference behavior changes are intended.
+**Status:** Two low-risk organization passes are implemented on the audit branch; browser integration verification remains in progress. No prompt, sampling, context, or inference behavior changes are intended.
 
 ## Executive summary
 
@@ -75,6 +75,20 @@ The UI has distinct chat and coding workspaces, but both workflows are orchestra
 
 **Recommendation:** Give each workspace a controller while sharing only genuinely common helpers (generation, stream reading, attachment parsing, Markdown rendering). Keep the coding system prompt and its general coding behavior intact; do not add task-specific prompt tuning.
 
+### 7. Streaming batch helper is compressed into a single line — low priority
+
+`stream-batcher.js` was functionally small but compressed into one line, making its timer lifecycle and flush behavior unnecessarily difficult to inspect.
+
+**Change:** Reformat it into conventional multi-line code and add `verify-stream-batcher.mjs` coverage for scheduled flushes, character-limit flushes, manual flush, cancellation, clearing, invalid input, and missing callbacks. This is a readability/testability improvement; the batching defaults and runtime behavior remain unchanged.
+
+### 8. Chat and coding submission orchestration is still a large shared procedure — high priority
+
+`submitWorkspaceMessage()` currently handles both workspaces and owns transcript persistence, attachment prompt assembly, UI lockout, generation, streaming, sandbox execution, AI review, partial-response recovery, diagnostics, and cleanup.
+
+**Impact:** This is the next major maintainability risk. A change to one stage can accidentally affect the other workspace or bypass cleanup on an error path.
+
+**Recommendation:** Do not split it mechanically. First extract pure helpers for request preparation, history normalization, and response finalization; then move the shared generation lifecycle into a controller with explicit workspace adapters. Keep chat and coding differences explicit, especially coding-only continuation and review. Add focused tests around cancellation, partial replies, attachment preservation, and review fallback before moving the full orchestration.
+
 ### 6. Build output and source are both present in the repository — verify before changing
 
 The repository contains source under `Frontend/src` and generated assets under the root `assets/` directory, alongside root and frontend HTML entry points. This may be intentional for GitHub Pages deployment and packaging.
@@ -104,6 +118,10 @@ The first low-risk extraction pass has been applied:
 - `main.js` delegates to those modules while retaining workspace and model lifecycle orchestration.
 - `verify-settings.mjs` and `verify-workspace-state.mjs` cover the extracted modules; both are included in the normal test and pre-build checks.
 - The prompt-budget verification now reads the Amethyst default from `theme.js`, reflecting the new module boundary rather than assuming theme data lives in `main.js`.
+- Reformat `stream-batcher.js` without changing its 70 ms batching delay or 14-character flush threshold, and add deterministic unit tests for its timer and flush lifecycle.
+- Update the browser test to select one model and expect automatic loading rather than selecting a second model and manually clicking Load.
+- Prevent a second model selection from replacing `selectedModel` while a load attempt is active; this avoids a race between the selected file and the in-progress preflight/runtime load.
+
 
 The entry point has been reduced by roughly 10 KB and close to 200 lines through extraction. This is an initial step, not the end state: model-session and chat/coding controller extraction remain separate follow-up work because they have broader lifecycle and UI dependencies.
 
