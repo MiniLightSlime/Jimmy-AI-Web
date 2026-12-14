@@ -210,7 +210,7 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
 
     lines.push(
       "",
-      "Privacy: no prompts, conversation text, generated code, file contents, device IDs, or raw error messages are included. Reasoning text is never stored or copied; only field names and character counts may appear."
+      "Privacy: no prompts, conversation text, generated code, file contents, browser capability details, CPU thread counts, device settings or IDs, or raw error messages are included. Reasoning text is never stored or copied; only field names and character counts may appear."
     );
     logElement.textContent = lines.join("\n");
   };
