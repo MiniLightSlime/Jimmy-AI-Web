@@ -63,6 +63,7 @@ const codingConversationElement = document.querySelector("#coding-conversation")
 const codingScroll = createConversationScrollController(codingConversationElement);
 const welcome = document.querySelector("#welcome");
 const statusElement = document.querySelector("#status");
+const responseAnnouncement = document.querySelector("#response-announcement");
 const sendButton = document.querySelector("#send-button");
 const stopButton = document.querySelector("#stop-button");
 const clearButton = document.querySelector("#clear-chat");
@@ -1056,6 +1057,8 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
 }
 const submitWorkspaceMessage = createWorkspaceSubmissionController({
   getWorkspaceUI,
+  clearCompletionAnnouncement: () => { responseAnnouncement.textContent = ""; },
+  announceCompletion: () => { responseAnnouncement.textContent = "Jimmy finished responding."; },
   getEngine: () => engine,
   getIsGenerating: () => isGenerating,
   setIsGenerating: value => { isGenerating = value; },
@@ -1101,8 +1104,9 @@ for (const mode of ["chat", "coding"]) {
   const ui = getWorkspaceUI(mode);
   ui.attachButton.addEventListener("click", () => ui.filePicker.click());
   ui.filePicker.addEventListener("change", () => {
-    addFilesToWorkspace(mode, ui.filePicker.files);
+    const files = Array.from(ui.filePicker.files || []);
     ui.filePicker.value = "";
+    if (files.length) void addFilesToWorkspace(mode, files);
   });
   ui.form.addEventListener("dragover", event => {
     if (!Array.from(event.dataTransfer?.types || []).includes("Files")) return;
@@ -1215,7 +1219,6 @@ codingFullReview.addEventListener("change", () => {
   saveCodingSettings();
 });
 codingLoadModel.addEventListener("click", () => {
-  setActiveWorkspace("chat");
   if (!selectedModel) modelPicker.click();
   else if (!engine) loadModel();
 });
