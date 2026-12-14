@@ -1,5 +1,23 @@
 # Jimmy AI Web — Changelog
 
+## [0.8.0] - 2026-12-14
+
+### Improved
+- Organize frontend settings, themes, workspace state, attachments, model sessions, and message submission into focused modules with clearer responsibilities.
+- Reduce repeated scans when restoring active conversations by indexing saved chats, improving normalization for large conversation histories.
+- Reformat stream batching and GGUF metadata parsing for maintainability while preserving their runtime behavior.
+
+### Fixed
+- Initialize saved per-model generation settings before model selection so loading can enter its normal preflight and recovery lifecycle.
+- Make model-loading cleanup and standalone browser verification wait for terminal states before proceeding to another model check.
+
+### Tests
+- Expand regression coverage for model loading, chat and coding submissions, attachment handling, stream batching, runtime metadata safety, and large saved-chat histories.
+- Verify both the installable PWA and standalone file package in browser smoke tests.
+
+### Notes
+- No model prompts, model presets, inference settings, or benchmark-specific behavior were changed. Model comparisons remain on the same settings.
+
 ## [0.7.0] - 2026-12-11
 
 ### Added
