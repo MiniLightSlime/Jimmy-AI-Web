@@ -6,6 +6,7 @@ export function createSavedChatController(dependencies) {
     saveChatStore,
     createChatId,
     getWorkspaceUI,
+    getWorkspaceWelcome,
     getWorkspaceTranscript,
     setWorkspaceTranscript,
     setWorkspaceConversation,
@@ -148,7 +149,7 @@ export function createSavedChatController(dependencies) {
     const ui = getWorkspaceUI(mode);
     const transcript = getWorkspaceTranscript(mode);
     ui.messages.replaceChildren();
-    const workspaceWelcome = mode === "coding" ? ui.welcome : ui.welcome;
+    const workspaceWelcome = getWorkspaceWelcome(mode);
     workspaceWelcome.hidden = transcript.length > 0 && Boolean(getEngine());
     for (const message of transcript) {
       const element = addMessage(message.content, message.role, ui.messages, ui.scroll, false);
