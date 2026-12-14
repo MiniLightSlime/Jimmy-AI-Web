@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createModelSessionController } from "../src/model-session-controller.js";
 
+globalThis.window = { performance };
+
 function makeElement() {
   return {
     hidden: false,
