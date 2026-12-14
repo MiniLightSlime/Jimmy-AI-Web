@@ -4,6 +4,9 @@ const UTF8 = new TextEncoder();
 const DECODER = new TextDecoder("utf-8");
 const MAX_EXPANDED_ENTRY_BYTES = 64 * 1024 * 1024;
 const MAX_EXPANDED_ARCHIVE_BYTES = 128 * 1024 * 1024;
+const MAX_XLSX_ROWS = 100_000;
+const MAX_XLSX_COLUMNS = 16_384;
+const MAX_XLSX_CELLS = 250_000;
 
 function xmlDecode(value) {
   return String(value || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/&#([0-9]+);/g, (_, n) => String.fromCodePoint(Number(n)));
@@ -218,9 +221,15 @@ function replaceDocx(original, text) {
 }
 function colIndex(reference) {
   const letters = (String(reference).match(/^[A-Z]+/i) || [""])[0].toUpperCase();
+  if (!letters) throw new Error("The XLSX worksheet contains an invalid cell reference.");
   let result = 0;
-  for (const char of letters) result = result * 26 + char.charCodeAt(0) - 64;
-  return Math.max(0, result - 1);
+  for (const char of letters) {
+    result = result * 26 + char.charCodeAt(0) - 64;
+    if (result > MAX_XLSX_COLUMNS) {
+      throw new Error("The XLSX worksheet exceeds the safe spreadsheet structure budget.");
+    }
+  }
+  return result - 1;
 }
 function colName(index) {
   let n = index + 1, out = "";
@@ -253,23 +262,50 @@ function csvEscape(value) {
 }
 function worksheetCsv(xml, strings) {
   const rows = [];
-  for (const row of String(xml).matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  let parsedCells = 0;
+  for (const row of String(xml).matchAll(/<row\\b[^>]*>([\\s\\S]*?)<\\/row>/g)) {
+    const rowNumberText = attr(row[0], "r");
+    let rowNumber = rowNumberText ? Number(rowNumberText) : null;
+    if (rowNumber !== null && (!Number.isSafeInteger(rowNumber) || rowNumber < 1 || rowNumber > MAX_XLSX_ROWS)) {
+      throw new Error("The XLSX worksheet exceeds the safe spreadsheet structure budget.");
+    }
     const cells = [];
-    for (const cell of row[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const ref = attr(cell[1], "r"), type = attr(cell[1], "t"), body = cell[2] || "", index = colIndex(ref);
+    for (const cell of row[1].matchAll(/<c\\b([^>]*?)(?:\\/>|>([\\s\\S]*?)<\\/c>)/g)) {
+      const ref = attr(cell[1], "r");
+      const reference = String(ref).match(/^([A-Z]+)(\\d+)$/i);
+      if (!reference) throw new Error("The XLSX worksheet contains an invalid cell reference.");
+      const cellRowNumber = Number(reference[2]);
+      if (!Number.isSafeInteger(cellRowNumber) || cellRowNumber < 1 || cellRowNumber > MAX_XLSX_ROWS) {
+        throw new Error("The XLSX worksheet exceeds the safe spreadsheet structure budget.");
+      }
+      if (rowNumber === null) rowNumber = cellRowNumber;
+      if (cellRowNumber !== rowNumber) {
+        throw new Error("The XLSX worksheet contains a cell outside its declared row.");
+      }
+      const index = colIndex(reference[1]);
+      parsedCells += 1;
+      if (parsedCells > MAX_XLSX_CELLS || rowNumber * (index + 1) > MAX_XLSX_CELLS) {
+        throw new Error("The XLSX worksheet exceeds the safe spreadsheet structure budget.");
+      }
+      const type = attr(cell[1], "t"), body = cell[2] || "";
       let value = "";
-      if (type === "s") value = strings[Number((body.match(/<v>([\s\S]*?)<\/v>/) || [])[1])] || "";
-      else if (type === "inlineStr") value = [...body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(x => xmlDecode(x[1])).join("");
-      else value = xmlDecode((body.match(/<v>([\s\S]*?)<\/v>/) || [])[1] || "");
+      if (type === "s") value = strings[Number((body.match(/<v>([\\s\\S]*?)<\\/v>/) || [])[1])] || "";
+      else if (type === "inlineStr") value = [...body.matchAll(/<t\\b[^>]*>([\\s\\S]*?)<\\/t>/g)].map(x => xmlDecode(x[1])).join("");
+      else value = xmlDecode((body.match(/<v>([\\s\\S]*?)<\\/v>/) || [])[1] || "");
       cells[index] = value;
     }
-    const rowNumber = Number(attr(row[0], "r"));
-    const rowIndex = Number.isInteger(rowNumber) && rowNumber > 0 ? rowNumber - 1 : rows.length;
-    rows[rowIndex] = cells;
+    if (rowNumber === null) rowNumber = rows.length + 1;
+    if (!Number.isSafeInteger(rowNumber) || rowNumber < 1 || rowNumber > MAX_XLSX_ROWS) {
+      throw new Error("The XLSX worksheet exceeds the safe spreadsheet structure budget.");
+    }
+    rows[rowNumber - 1] = cells;
   }
   const normalizedRows = Array.from({ length: rows.length }, (_, index) => rows[index] || []);
   const width = normalizedRows.reduce((max, row) => Math.max(max, row.length), 0);
-  return normalizedRows.map(row => Array.from({ length: width }, (_, index) => csvEscape(row[index] || "")).join(",")).join("\n");
+  if (normalizedRows.length * width > MAX_XLSX_CELLS) {
+    throw new Error("The XLSX worksheet exceeds the safe spreadsheet structure budget.");
+  }
+  return normalizedRows.map(row => Array.from({ length: width }, (_, index) => csvEscape(row[index] || "")).join(",")).join("\\n");
 }
 function parseCsv(source) {
   const rows = []; let row = [], field = "", quoted = false;
