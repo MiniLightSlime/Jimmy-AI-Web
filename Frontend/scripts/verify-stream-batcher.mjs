@@ -36,7 +36,7 @@ batcher.flush();
 assert.deepEqual(batches, ["abcde", "later", "pending"]);
 assert.equal(scheduled.has(pendingTimer), false, "Manual flush should cancel the scheduled callback.");
 
-batcher.push("discard");
+batcher.push("abc");
 const discardTimer = [...scheduled.keys()][0];
 batcher.clear();
 assert.equal(scheduled.has(discardTimer), false, "Clear should cancel a pending timer.");
