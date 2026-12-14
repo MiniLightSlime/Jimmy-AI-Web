@@ -695,6 +695,8 @@ const { loadModel, switchLoadedModel } = createModelSessionController({
   getPerformanceConfig,
   getModelLoadBlockReason,
   getModelMemoryWarning,
+  getModelGenerationPreset,
+  getLoadErrorMessage,
   modelPicker,
   modelNote,
   codingModelNote,
