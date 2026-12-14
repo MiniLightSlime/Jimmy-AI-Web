@@ -1131,7 +1131,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
   } catch (error) {
     if (diagnosticsEnabled) {
       const metrics = streamResult?.metrics || error?.streamMetrics || null;
-      const usage = streamResult?.usage || {};
+      const usage = streamResult?.usage || error?.streamUsage || {};
       const streamBaseMs = streamReadyAt === null ? null : streamReadyAt - requestStartedAt;
       const requestDiagnostics = {
         stage: requestMeta.stage || "generation",
