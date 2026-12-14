@@ -19,6 +19,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     setActiveGenerationUI,
     getActiveGenerationController,
     setActiveGenerationController,
+    setActiveGenerationController,
     createTokenStats,
     getActivePerformanceConfig,
     createStreamBatcher,
@@ -106,7 +107,7 @@ export function createWorkspaceSubmissionController(dependencies) {
 
   try {
     setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
-    const recentMessages = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+    const recentMessages = workspaceConversation.slice(1).slice(-maxHistoryMessages);
     if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
     const generation = await generateWithContinuations({
       messages: [ui.systemPrompt, ...recentMessages],
@@ -226,7 +227,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     workspaceConversation.push({ role: "assistant", content: completedReply });
     getWorkspaceTranscript(mode).push({ role: "assistant", content: completedReply });
     saveWorkspaceTranscript(mode);
-    const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+    const recentHistory = workspaceConversation.slice(1).slice(-maxHistoryMessages);
     if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
     setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
     output.className = "message message--assistant";
@@ -258,7 +259,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         workspaceConversation.push({ role: "assistant", content: partialReply });
         getWorkspaceTranscript(mode).push({ role: "assistant", content: partialReply });
         saveWorkspaceTranscript(mode);
-        const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+        const recentHistory = workspaceConversation.slice(1).slice(-maxHistoryMessages);
         if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
         setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
         output.className = "message message--assistant";
@@ -287,7 +288,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           saveWorkspaceTranscript(mode);
         }
-        const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
+        const recentHistory = workspaceConversation.slice(1).slice(-maxHistoryMessages);
         if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
         setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
         output.className = "message message--assistant";
@@ -306,8 +307,8 @@ export function createWorkspaceSubmissionController(dependencies) {
     }
   } finally {
     streamBatcher.clear();
-    if (getActiveGenerationController() === generationController) getActiveGenerationController() = null;
-    setActiveGenerationUI = null;
+    if (getActiveGenerationController() === generationController) setActiveGenerationController(null);
+    setActiveGenerationUI(null);
     setIsGenerating(false);
     for (const workspace of [getWorkspaceUI("chat"), getWorkspaceUI("coding")]) {
       workspace.sendButton.hidden = false;
