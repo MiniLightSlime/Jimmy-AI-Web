@@ -251,16 +251,19 @@ await assert.rejects(
 
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
 const officeArchive = await readFile(new URL("../src/office-archive.js", import.meta.url), "utf8");
+const pdfExtractor = await readFile(new URL("../src/pdf-extractor.js", import.meta.url), "utf8");
+const decompression = await readFile(new URL("../src/decompression.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
 const app = main + "\\n" + submission;
 const attachmentController = await readFile(new URL("../src/attachment-controller.js", import.meta.url), "utf8");
-assert.match(implementation, /function parsePdfCMap/);
+assert.match(implementation, /extractPdfText/);
+assert.match(pdfExtractor, /function parsePdfCMap/);
 assert.match(officeArchive, /function replaceDocx/);
 assert.match(officeArchive, /function replaceWorksheet/);
-assert.match(officeArchive, /new DecompressionStream\\(format\\)/);
+assert.match(decompression, /new DecompressionStream\\(format\\)/);
 assert.match(officeArchive, /MAX_EXPANDED_ARCHIVE_BYTES/);
-assert.match(implementation, /MAX_PDF_EXPANDED_BYTES/);
+assert.match(pdfExtractor, /MAX_PDF_EXPANDED_BYTES/);
 assert.match(officeArchive, /await loadZipEntry\\(entries, "word\\/document\\.xml"\\)/);
 assert.match(officeArchive, /await loadZipEntry\\(entries, sheet\\.path, budget\\)/);
 assert.doesNotMatch(implementation, /fetch\s*\(/, "file processing must not upload or fetch file contents");
