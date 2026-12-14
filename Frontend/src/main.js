@@ -4,6 +4,7 @@ import { loadModelWithFallback } from "./model-loader.js";
 import { fitPromptMessages, getPromptSafeResponseLimit } from "./prompt-budget.js";
 import { createConversationScrollController } from "./conversation-scroll.js";
 import { createWorkspaceState } from "./workspace-state.js";
+import { createSavedChatController } from "./saved-chat-controller.js";
 import { createAttachmentController } from "./attachment-controller.js";
 import { createWorkspaceSubmissionController } from "./workspace-submission-controller.js";
 import { createModelSessionController } from "./model-session-controller.js";
@@ -825,192 +826,38 @@ function updateWorkspaceModelContext(mode) {
   if (recent[0]?.role === "assistant") recent.shift();
   setWorkspaceConversation(mode, [ui.systemPrompt, ...recent]);
 }
-function persistSavedChatStore({
-  changedChatId = null,
-  changedMessageIndex = null,
-  removedChatIds = [],
-  renderList = true
-} = {}) {
-  const saved = saveChatStore(savedChatStore, null, {
-    normalized: true,
-    writeAll: false,
-    changedChatId,
-    changedMessageIndex,
-    removedChatIds
-  });
-  chatSaveStatus.textContent = saved
-    ? "Chats stay on this device. Attachments aren't saved."
-    : "Could not save chats. Browser storage may be unavailable or full.";
-  chatSaveStatus.dataset.saveState = saved ? "saved" : "error";
-  if (renderList) renderSavedChatList();
-  else if (changedChatId) {
-    const changedChat = savedChatStore.chats.find(chat => chat.id === changedChatId);
-    if (changedChat) upsertSavedChatListItem(changedChat);
-  }
-  return saved;
-}
-function createSavedChatListItem(chat) {
-  const item = document.createElement("li");
-  item.className = "saved-chat-item";
-  item.dataset.chatId = chat.id;
-  item.dataset.updatedAt = String(chat.updatedAt || 0);
-  const open = document.createElement("button");
-  open.type = "button";
-  open.className = "saved-chat-open";
-  open.dataset.active = String(savedChatStore.activeChatIds[chat.mode] === chat.id);
-  const title = document.createElement("span");
-  title.className = "saved-chat-name";
-  title.textContent = chat.title;
-  const details = document.createElement("span");
-  details.className = "saved-chat-details";
-  const date = Number.isFinite(chat.updatedAt) && chat.updatedAt > 0
-    ? new Date(chat.updatedAt).toLocaleDateString()
-    : "";
-  details.textContent = (chat.mode === "coding" ? "Coding" : "Chat") + (date ? " · " + date : "");
-  open.append(title, details);
-  open.addEventListener("click", () => openSavedChat(chat.id));
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.className = "saved-chat-delete";
-  remove.textContent = "×";
-  remove.setAttribute("aria-label", "Delete " + chat.title);
-  remove.addEventListener("click", () => deleteSavedChat(chat.id));
-  item.append(open, remove);
-  return item;
-}
-function upsertSavedChatListItem(chat) {
-  const existing = [...savedChatList.children].find(item => item.dataset.chatId === chat.id);
-  existing?.remove();
-  const empty = savedChatList.querySelector(".saved-chat-empty");
-  empty?.remove();
-  const item = createSavedChatListItem(chat);
-  const nextOlder = [...savedChatList.children].find(child =>
-    child.classList.contains("saved-chat-item") &&
-    Number(child.dataset.updatedAt || 0) < Number(chat.updatedAt || 0)
-  );
-  savedChatList.insertBefore(item, nextOlder || null);
-}
-function renderSavedChatList() {
-  savedChatList.replaceChildren();
-  const chats = [...savedChatStore.chats].sort((a, b) => b.updatedAt - a.updatedAt);
-  if (!chats.length) {
-    const empty = document.createElement("li");
-    empty.className = "saved-chat-empty";
-    empty.textContent = "No saved chats yet.";
-    savedChatList.append(empty);
-    return;
-  }
-  for (const chat of chats) savedChatList.append(createSavedChatListItem(chat));
-}
-function saveWorkspaceTranscript(mode) {
-  const messages = getWorkspaceTranscript(mode);
-  if (!messages.length) return true;
-  const activeId = savedChatStore.activeChatIds[mode];
-  let chat = savedChatStore.chats.find(item => item.id === activeId && item.mode === mode);
-  const now = Date.now();
-  if (!chat) {
-    chat = {
-      id: createChatId(now),
-      mode,
-      title: "New chat",
-      createdAt: now,
-      updatedAt: now,
-      messages: []
-    };
-    savedChatStore.chats.push(chat);
-    savedChatStore.activeChatIds[mode] = chat.id;
-  }
-
-  const latest = messages[messages.length - 1];
-  let changedMessageIndex = null;
-  if (messages.length === chat.messages.length + 1) {
-    chat.messages.push({ role: latest.role, content: latest.content });
-    changedMessageIndex = chat.messages.length - 1;
-  } else if (messages.length === chat.messages.length && messages.length > 0) {
-    const lastIndex = messages.length - 1;
-    const previous = chat.messages[lastIndex];
-    if (previous?.role !== latest.role || previous?.content !== latest.content) {
-      chat.messages[lastIndex] = { role: latest.role, content: latest.content };
-      changedMessageIndex = lastIndex;
-    }
-  } else {
-    chat.messages = messages.map(message => ({ role: message.role, content: message.content }));
-  }
-  if (chat.title === "New chat") chat.title = getChatTitle(chat.messages);
-  chat.updatedAt = now;
-  return persistSavedChatStore({
-    changedChatId: chat.id,
-    changedMessageIndex,
-    renderList: false
-  });
-}
-function renderWorkspaceTranscript(mode) {
-  const ui = getWorkspaceUI(mode);
-  const transcript = getWorkspaceTranscript(mode);
-  ui.messages.replaceChildren();
-  const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
-  workspaceWelcome.hidden = transcript.length > 0 && Boolean(engine);
-  for (const message of transcript) {
-    const element = addMessage(message.content, message.role, ui.messages, ui.scroll, false);
-    if (message.role === "assistant") renderAssistantMarkdown(element, message.content);
-  }
-  ui.scroll.scrollToBottom("auto");
-}
-function startNewChat(mode) {
-  if (isGenerating) return;
-  const ui = getWorkspaceUI(mode);
-  savedChatStore.activeChatIds[mode] = null;
-  setWorkspaceTranscript(mode, []);
-  setWorkspaceConversation(mode, [ui.systemPrompt]);
-  pendingAttachments[mode] = [];
-  renderPendingAttachments(mode);
-  renderWorkspaceTranscript(mode);
-  persistSavedChatStore();
-  ui.input.focus();
-}
-function openSavedChat(id) {
-  if (isGenerating) return;
-  const chat = savedChatStore.chats.find(item => item.id === id);
-  if (!chat) return;
-  savedChatStore.activeChatIds[chat.mode] = chat.id;
-  setWorkspaceTranscript(chat.mode, chat.messages.map(message => ({ ...message })));
-  updateWorkspaceModelContext(chat.mode);
-  pendingAttachments[chat.mode] = [];
-  renderPendingAttachments(chat.mode);
-  renderWorkspaceTranscript(chat.mode);
-  setActiveWorkspace(chat.mode);
-  persistSavedChatStore();
-  setSettingsOpen(false);
-  getWorkspaceUI(chat.mode).input.focus();
-}
-function deleteSavedChat(id) {
-  if (isGenerating) return;
-  const chat = savedChatStore.chats.find(item => item.id === id);
-  if (!chat || !window.confirm("Delete this saved chat?")) return;
-  savedChatStore.chats = savedChatStore.chats.filter(item => item.id !== id);
-  if (savedChatStore.activeChatIds[chat.mode] === id) {
-    savedChatStore.activeChatIds[chat.mode] = null;
-    setWorkspaceTranscript(chat.mode, []);
-    setWorkspaceConversation(chat.mode, [getWorkspaceUI(chat.mode).systemPrompt]);
-    pendingAttachments[chat.mode] = [];
-    renderPendingAttachments(chat.mode);
-    renderWorkspaceTranscript(chat.mode);
-  }
-  persistSavedChatStore({ removedChatIds: [id] });
-}
-function restoreSavedChatWorkspaces() {
-  for (const mode of ["chat", "coding"]) {
-    const id = savedChatStore.activeChatIds[mode];
-    const chat = savedChatStore.chats.find(item => item.id === id && item.mode === mode);
-    if (chat) {
-      setWorkspaceTranscript(mode, chat.messages.map(message => ({ ...message })));
-      updateWorkspaceModelContext(mode);
-      renderWorkspaceTranscript(mode);
-    } else {
-      savedChatStore.activeChatIds[mode] = null;
-    }
-  }
-}
+const savedChatController = createSavedChatController({
+  store: savedChatStore,
+  savedChatList,
+  chatSaveStatus,
+  saveChatStore,
+  createChatId,
+  getWorkspaceUI,
+  getWorkspaceWelcome: mode => mode === "coding" ? codingWelcome : welcome,
+  getWorkspaceTranscript,
+  setWorkspaceTranscript,
+  setWorkspaceConversation,
+  updateWorkspaceModelContext,
+  pendingAttachments,
+  renderPendingAttachments,
+  renderAssistantMarkdown,
+  addMessage,
+  getIsGenerating: () => isGenerating,
+  getEngine: () => engine,
+  setActiveWorkspace,
+  setSettingsOpen,
+  confirmDeleteChat: message => window.confirm(message)
+});
+const {
+  persistSavedChatStore,
+  renderSavedChatList,
+  saveWorkspaceTranscript,
+  renderWorkspaceTranscript,
+  startNewChat,
+  openSavedChat,
+  deleteSavedChat,
+  restoreSavedChatWorkspaces
+} = savedChatController;
 restoreSavedChatWorkspaces();
 renderSavedChatList();
 for (const tab of [chatTabButton, codingTabButton]) {
