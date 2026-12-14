@@ -362,6 +362,15 @@ try {
     "Attaching a local file must not make a network request.");
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Coding composer must use the same concise prompt instruction as the current interface.");
+  assert(await page.locator("#coding-load-model").count() === 0 &&
+    await page.locator("#coding-model-note").count() === 0,
+    "Coding must use the shared model toolbar instead of duplicate welcome controls.");
+  assert(await page.locator("#coding-settings").evaluate(element => element.open === false),
+    "Coding options should be collapsed by default.");
+  await page.locator("#coding-settings > summary").click();
+  assert(await page.locator("#coding-auto-fix").isVisible() &&
+    await page.locator("#coding-full-review").isVisible(),
+    "Opening Coding options must expose the advanced controls.");
   assert(await page.locator("#coding-auto-fix").isChecked(),
     "Automatic correction after sandbox failures must be enabled by default.");
   assert(await page.locator("#coding-full-review").isChecked() === false,
