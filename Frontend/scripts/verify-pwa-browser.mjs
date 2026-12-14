@@ -639,8 +639,8 @@ try {
   });
   // The smoke test intentionally uses a truncated GGUF. Bound the app's
   // production 10-minute model deadline to a short test-only deadline so a
-  // broken worker cannot stall CI for ten minutes. Keep normal short timers
-  // (including the 5-second cleanup deadline) unchanged.
+  // broken worker cannot stall CI for ten minutes. This affects only the
+  // deliberately malformed model probe at the end of this test.
   await page.evaluate(() => {
     const nativeSetTimeout = window.setTimeout;
     window.__jimmyRestoreSetTimeout = () => {
@@ -648,18 +648,29 @@ try {
       delete window.__jimmyRestoreSetTimeout;
     };
     window.setTimeout = (callback, delay, ...args) =>
-      nativeSetTimeout(callback, Number(delay) > 30000 ? 1500 : delay, ...args);
+      nativeSetTimeout(callback, Number(delay) > 1000 ? 1000 : delay, ...args);
   });
   // Selecting a valid model should begin preflight/loading without a second click.
   await page.waitForFunction(() => {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
     return log.includes("Runtime handoff") || log.includes("Load failed");
   }, null, { timeout: 30000 });
-  await page.waitForFunction(() => {
+  const loadFailureState = await page.waitForFunction(() => {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
-    return log.includes("Load failed") || document.querySelector("#status")?.textContent.includes("Model unavailable");
-  }, null, { timeout: 30000 });
+    const status = document.querySelector("#status")?.textContent || "";
+    return log.includes("Load failed") || status.includes("Model unavailable");
+  }, null, { timeout: 10000 }).then(() => null).catch(async error => ({
+    ...(await page.evaluate(() => ({
+      status: document.querySelector("#status")?.textContent || "",
+      loadButton: document.querySelector("#load-model")?.textContent || "",
+      loadProgress: document.querySelector("#load-progress")?.textContent || "",
+      diagnostics: document.querySelector("#diagnostic-log")?.textContent || ""
+    }))),
+    timeout: error.message
+  }));
   await page.evaluate(() => window.__jimmyRestoreSetTimeout?.());
+  assert(!loadFailureState,
+    "Malformed model loading did not reach a terminal failure state: " + JSON.stringify(loadFailureState));
   assert(!unexpectedDialog, "Loading diagnostics requested separate consent instead of using the Settings toggle.");
   assert((await page.locator("#status").textContent()).includes("Model unavailable"),
     "A malformed test model did not reach the expected failed-load state.");
