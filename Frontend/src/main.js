@@ -809,7 +809,7 @@ function updateWorkspaceModelContext(mode) {
 function persistSavedChatStore() {
   const saved = saveChatStore(savedChatStore);
   chatSaveStatus.textContent = saved
-    ? "Chats save on this device. Attached files are not stored."
+    ? "Chats stay on this device. Attachments aren't saved."
     : "Could not save chats. Browser storage may be unavailable or full.";
   chatSaveStatus.dataset.saveState = saved ? "saved" : "error";
   renderSavedChatList();
