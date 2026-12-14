@@ -174,6 +174,8 @@ const fastPass = makeHarness(() => async ({ onChunk }) => {
 await fastPass.submit({ preventDefault() {} }, "coding");
 assert.equal(sandboxCalls, 1, "Generated HTML must be sandbox-tested automatically.");
 assert.equal(reviewCalls, 0, "A successful sandbox test must not trigger a second model generation by default.");
+assert.ok(fastPass.state.codingProgress.includes("Writing code…"), "Coding should show when code generation starts.");
+assert.ok(fastPass.state.codingProgress.includes("Generating code…"), "Coding should show when streamed code generation begins.");
 assert.equal(fastPass.state.conversations.coding.at(-1).content, originalHtml,
   "The original response should be kept when the sandbox passes and full review is disabled.");
 assert.ok(fastPass.state.codingProgress.includes("Testing HTML…"), "The Coding workspace should show the sandbox-test step.");
