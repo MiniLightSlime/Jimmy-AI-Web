@@ -8,8 +8,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
   <title>Jimmy v0.8.2</title>
-  <script type="module" crossorigin src="./assets/index-cLYtGOTz.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-B5aQQ-VR.css">
+  <script type="module" crossorigin src="./assets/index-CDNVWaTC.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CvC0-P2A.css">
 </head>
 <body>
   <main class="app" data-settings-open="false">
@@ -20,6 +20,7 @@
       </div>
       <div class="header-actions">
         <span class="status" id="status" role="status">Not loaded</span>
+        <span class="sr-only" id="response-announcement" role="status" aria-live="polite" aria-atomic="true"></span>
         <button class="clear-button" id="clear-chat" type="button">New chat</button>
       </div>
     </header>
@@ -125,20 +126,20 @@
       </div>
     </aside>
     <div class="app-screen">
-    <nav class="workspace-tabs" role="tablist" aria-label="Jimmy workspace">
-      <button class="workspace-tab" id="chat-tab" type="button" role="tab" aria-selected="true" aria-controls="chat-workspace" tabindex="0">Chat</button>
-      <button class="workspace-tab" id="coding-tab" type="button" role="tab" aria-selected="false" aria-controls="coding-workspace" tabindex="-1">Coding</button>
-    </nav>
-    <section class="workspace-panel" id="chat-workspace" role="tabpanel" aria-labelledby="chat-tab">
-    <section class="conversation" aria-label="Conversation">
-      <div class="welcome" id="welcome">
-        <h2>Hello. I'm Jimmy.</h2>
-        <p>Chats stay local.</p>
-        <input id="model-picker" type="file" accept=".gguf,application/octet-stream" hidden>
-        <button class="load-button" id="load-model" type="button">Load model</button>
-        <button class="change-model-button" id="change-model" type="button" hidden>Change model</button>
-        <p class="model-note" id="model-note" aria-live="polite">No model loaded.</p>
-        <div class="model-downloads" aria-label="Model download sources">
+    <section class="model-toolbar" aria-label="Model controls">
+      <input id="model-picker" type="file" accept=".gguf,application/octet-stream" hidden>
+      <div class="model-toolbar-main">
+        <div class="model-toolbar-actions">
+          <div class="model-toolbar-buttons">
+            <button class="load-button" id="load-model" type="button">Load model</button>
+            <button class="change-model-button" id="change-model" type="button" hidden>Change model</button>
+          </div>
+          <p class="model-note" id="model-note" aria-live="polite">No model loaded.</p>
+        </div>
+        <div class="model-toolbar-downloads">
+          <details class="model-download-details">
+            <summary>Download a model</summary>
+            <div class="model-downloads" aria-label="Model download sources">
           <label class="model-download-group" for="huggingface-model-download">
             <span>Hugging Face</span>
             <select class="model-download-select" id="huggingface-model-download" data-model-download-source aria-label="Download a model from Hugging Face">
@@ -159,14 +160,28 @@
             </select>
           </label>
         </div>
-        <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
-        <section class="load-progress" id="load-progress" aria-live="polite" hidden>
+            <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
+          </details>
+        </div>
+      </div>
+      <section class="load-progress" id="load-progress" aria-live="polite" hidden>
           <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
           <div class="progress-details"><span id="progress-text">Starting…</span><span id="load-elapsed">0:00</span></div>
           <p class="load-warning" id="load-warning" hidden>Large models may take several minutes. Low memory can cause timeouts.</p>
         </section>
+    </section>
+    <nav class="workspace-tabs" role="tablist" aria-label="Jimmy workspace">
+      <button class="workspace-tab" id="chat-tab" type="button" role="tab" aria-selected="true" aria-controls="chat-workspace" tabindex="0">Chat</button>
+      <button class="workspace-tab" id="coding-tab" type="button" role="tab" aria-selected="false" aria-controls="coding-workspace" tabindex="-1">Coding</button>
+    </nav>
+    <section class="workspace-panel" id="chat-workspace" role="tabpanel" aria-labelledby="chat-tab">
+    <section class="conversation" aria-label="Conversation">
+      <div class="welcome" id="welcome">
+        <h2>Hello. I'm Jimmy.</h2>
+        <p>Chats stay local.</p>
+
       </div>
-      <div class="messages" id="messages" aria-live="polite"></div>
+      <div class="messages" id="messages"></div>
     </section>
 
     <form class="composer" id="chat-form">
@@ -206,7 +221,7 @@
           <button class="load-button" id="coding-load-model" type="button">Load model</button>
           <p class="model-note" id="coding-model-note" aria-live="polite">No model loaded.</p>
         </div>
-        <div class="messages" id="coding-messages" aria-live="polite"></div>
+        <div class="messages" id="coding-messages"></div>
       </section>
       <form class="composer coding-composer" id="coding-form">
         <div class="composer-main">
