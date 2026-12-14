@@ -94,7 +94,7 @@
                   </section>
                   <section class="loading-diagnostics">
                     <h3>Startup</h3>
-                    <p class="performance-note">Startup steps only.</p>
+                    <p class="performance-note">Startup steps only. Raw errors are hidden.</p>
                     <pre id="diagnostic-log" tabindex="0" aria-label="Jimmy startup and loading diagnostics">No data yet.</pre>
                     <button class="copy-diagnostics" id="copy-diagnostics" type="button">Copy diagnostics</button>
                   </section>
@@ -131,7 +131,7 @@
     <section class="conversation" aria-label="Conversation">
       <div class="welcome" id="welcome">
         <h2>Hello. I'm Jimmy.</h2>
-        <p>Runs on your device. Chats stay local.</p>
+        <p>Chats stay local.</p>
         <input id="model-picker" type="file" accept=".gguf,application/octet-stream" hidden>
         <button class="load-button" id="load-model" type="button">Load model</button>
         <button class="change-model-button" id="change-model" type="button" hidden>Change model</button>
@@ -200,7 +200,7 @@
       <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
         <div class="welcome" id="coding-welcome">
           <h2>Build with Jimmy.</h2>
-          <p>Describe what you want to build or fix.</p>
+          <p>Build or fix a project.</p>
           <button class="load-button" id="coding-load-model" type="button">Load model</button>
           <p class="model-note" id="coding-model-note" aria-live="polite">No model loaded.</p>
         </div>

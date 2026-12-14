@@ -184,16 +184,6 @@ function getModelNativeContextLimit() {
   if (Number.isFinite(metadataContext) && metadataContext > 0) return metadataContext;
   return Number.isFinite(presetContext) && presetContext > 0 ? presetContext : null;
 }
-function getSelectedModelContextNote() {
-  const context = getModelNativeContextLimit();
-  const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
-  const source = selectedModelMetadata?.contextLength ? "GGUF metadata" : (preset?.contextSource || "model guidance");
-  const runtimeContext = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
-  const nativeNote = context
-    ? " Native context: " + context.toLocaleString() + " tokens (" + source + ")."
-    : " Native context: unknown.";
-  return nativeNote + " Jimmy runtime context: " + runtimeContext.toLocaleString() + " tokens.";
-}
 let activePerformanceConfig = null;
 let activeRuntimeBackend = null;
 let webGPUAdapterAvailable = false;
@@ -701,7 +691,6 @@ const { loadModel, switchLoadedModel } = createModelSessionController({
   getWorkspaceTranscript,
   welcome,
   codingWelcome,
-  getSelectedModelContextNote,
   updatePerformanceUI,
   withTimeout,
   addMessage
@@ -743,7 +732,7 @@ modelPicker.addEventListener("change", async () => {
   selectedModel = file;
   selectedModelMetadata = null;
   applyModelGenerationPreset(file);
-  codingModelNote.textContent = file.name + " selected. Load it from the Chat tab or the Coding tab.";
+  codingModelNote.textContent = "Model selected.";
   codingLoadModel.hidden = false;
   updatePerformanceUI();
   if (engine) {
@@ -752,7 +741,7 @@ modelPicker.addEventListener("change", async () => {
   }
 
   const selectionMemoryWarning = getModelMemoryWarning(file.size, getPerformanceConfig().hardware.memory);
-  modelNote.textContent = `${file.name} selected · ${(file.size / 1024 / 1024).toFixed(0)} MB.${getSelectedModelContextNote()}${selectionMemoryWarning ? " Memory warning: " + selectionMemoryWarning : ""}${loadBlockReason ? " " + loadBlockReason : " Select Load local AI model to start."}`;
+  modelNote.textContent = `${file.name} selected.${selectionMemoryWarning ? " " + selectionMemoryWarning : ""}${loadBlockReason ? " " + loadBlockReason : ""}`;
   loadButton.textContent = "Load selected model";
   loadButton.disabled = isLoadingModel || runtimeCleanupFailed;
   changeModelButton.hidden = false;

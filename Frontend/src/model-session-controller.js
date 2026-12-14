@@ -16,7 +16,7 @@ export function createModelSessionController(dependencies) {
     clearButton, codingClearButton,
     setStatus, setLoadStage, applyModelGenerationPreset, addDiagnostic, updateProgress,
     runPreflightChecks, stopLoadTimer, getWorkspaceTranscript, welcome, codingWelcome,
-    getSelectedModelContextNote, updatePerformanceUI, withTimeout, addMessage
+    updatePerformanceUI, withTimeout, addMessage
   } = dependencies;
 
   async function loadModel() {
@@ -141,16 +141,10 @@ export function createModelSessionController(dependencies) {
       codingLoadModel.hidden = true;
       if (getWorkspaceTranscript("chat").length) welcome.hidden = true;
       if (getWorkspaceTranscript("coding").length) codingWelcome.hidden = true;
-      codingModelNote.textContent = "Using the same model. Separate coding chat.";
+      codingModelNote.textContent = "Model ready.";
       input.placeholder = "Message Jimmy…";
       loadButton.hidden = true;
-      modelNote.textContent = (getActiveRuntimeBackend() === "webgpu-requested"
-        ? "WebGPU requested. GPU use may vary."
-        : getActiveRuntimeBackend() === "cpu-fallback"
-          ? "GPU unavailable. Using CPU."
-          : getPerformanceSettings().useGPU
-            ? "No compatible GPU. Using CPU."
-            : "Using CPU.") + getSelectedModelContextNote();
+      modelNote.textContent = "Model ready.";
       setStatus(getActiveRuntimeBackend() === "webgpu-requested"
         ? "Ready · WebGPU requested"
         : getActiveRuntimeBackend() === "cpu-fallback"
