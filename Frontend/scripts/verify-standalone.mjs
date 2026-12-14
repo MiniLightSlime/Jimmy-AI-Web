@@ -187,8 +187,15 @@ console.log("Model weights are separate downloads.");
 
 
 assert(html.includes('id="chat-tab"') && html.includes('id="coding-tab"') &&
-  html.includes('id="chat-workspace"') && html.includes('id="coding-workspace"'),
-  "The standalone app must contain separate Chat and Coding tabs.");
+  html.includes('id="chat-workspace"') && html.includes('id="coding-workspace"') &&
+  html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>")).includes('class="workspace-tabs"'),
+  "The standalone app must contain separate Chat and Coding tabs in the main header.");
+assert(html.includes("<span>Appearance</span>") && html.includes("<span>Performance</span>") &&
+  html.includes("<span>Generation</span>") && html.includes("<span>Diagnostics</span>") &&
+  html.includes("<span>About and licenses</span>") &&
+  html.includes('id="crystal-theme"') &&
+  html.includes("Conversations stay on this device"),
+  "The standalone app must contain the grouped settings and simplified composer.");
 assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"') &&
   html.includes('id="coding-auto-continue"') && html.includes('id="coding-auto-fix"') &&
   html.includes('id="coding-full-review"') && html.includes('id="coding-progress"'),
