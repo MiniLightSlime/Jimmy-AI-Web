@@ -621,19 +621,19 @@ try {
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
 
-  const contextBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
+  const modeBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   await page.locator("#crystal-theme").selectOption("quartz");
-  const contextAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
-  assert(contextBeforeThemeChange === contextAfterThemeChange,
-    "Changing gemstone colors must not change runtime context.");
+  const modeAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
+  assert(modeBeforeThemeChange === modeAfterThemeChange,
+    "Changing gemstone colors must not change performance mode.");
   await page.locator("#performance-mode").selectOption("conservative");
-  const conservative = await page.locator("#performance-summary").textContent();
-  assert((conservative || "").includes("4,096 context"), "Conservative mode changed the fixed 4,096-token testing context.");
+  const conservative = (await page.locator("#performance-summary").textContent()) || "";
+  assert(conservative === "Conservative mode",
+    "Conservative mode must be selected without exposing detailed runtime settings in the normal UI.");
   await page.locator("#performance-mode").selectOption("performance");
-  const performance = await page.locator("#performance-summary").textContent();
-  assert((performance || "").includes("4,096 context") &&
-    /4 CPU threads/.test(performance || ""),
-    "Performance mode changed the fixed context or failed to use the expected four CPU threads.");
+  const performance = (await page.locator("#performance-summary").textContent()) || "";
+  assert(performance === "Performance mode",
+    "Performance mode must be selected without exposing detailed runtime settings in the normal UI.");
 
   let unexpectedDialog = "";
   page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
