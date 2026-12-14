@@ -162,7 +162,8 @@ const selectiveDocxArchive = await setZipUncompressedSize(docxArchive, "word/med
 const docxFile = new File([selectiveDocxArchive], "notes.docx");
 const docxAttachment = await prepareFileAttachment(docxFile);
 assert.match(docxAttachment.content, /Original document/);
-assert.match(docxAttachment.formatNote, /formatting may change/);
+assert.match(docxAttachment.formatNote, /formatting.*tables.*images.*hyperlinks.*embedded objects/i,
+  "DOCX export must disclose the rich content it may discard.");
 const docxEdited = await createEditedFile(docxAttachment, "```notes.docx\nRevised document\n```");
 const docxReopened = await prepareFileAttachment(new File([docxEdited.blob], docxEdited.filename));
 assert.match(docxReopened.content, /Revised document/);
@@ -210,6 +211,27 @@ const emptyXlsxAttachment = await prepareFileAttachment(emptyXlsxFile);
 const emptyXlsxEdited = await createEditedFile(emptyXlsxAttachment, "```empty.xlsx csv\nName,Value\nAda,1\n```");
 const reopenedEmptyXlsx = await prepareFileAttachment(new File([emptyXlsxEdited.blob], emptyXlsxEdited.filename));
 assert.match(reopenedEmptyXlsx.content, /Name,Value\nAda,1/, "Editing an empty worksheet must insert new rows instead of silently returning the original workbook.");
+
+const makeXlsxFile = (worksheetXml, name) => new File([makeStoredZip({
+  "xl/workbook.xml": "<workbook xmlns:r=\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\\"><sheets><sheet name=\\"Data\\" sheetId=\\"1\\" r:id=\\"rId1\\"/></sheets></workbook>",
+  "xl/_rels/workbook.xml.rels": "<Relationships><Relationship Id=\\"rId1\\" Target=\\"worksheets/sheet1.xml\\" Type=\\"worksheet\\"/></Relationships>",
+  "xl/worksheets/sheet1.xml": worksheetXml
+})], name);
+await assert.rejects(
+  prepareFileAttachment(makeXlsxFile("<worksheet><sheetData><row r=\\"1000000000\\"><c r=\\"A1000000000\\"><v>1</v></c></row></sheetData></worksheet>", "huge-row.xlsx")),
+  /safe spreadsheet structure budget/,
+  "A tiny XLSX with a huge row index must be rejected before sparse-array expansion."
+);
+await assert.rejects(
+  prepareFileAttachment(makeXlsxFile("<worksheet><sheetData><row r=\\"1\\"><c r=\\"XFE1\\"><v>1</v></c></row></sheetData></worksheet>", "huge-column.xlsx")),
+  /safe spreadsheet structure budget/,
+  "An XLSX cell beyond Excel's column range must be rejected before array allocation."
+);
+await assert.rejects(
+  prepareFileAttachment(makeXlsxFile("<worksheet><sheetData><row r=\\"50000\\"><c r=\\"XFD50000\\"><v>1</v></c></row></sheetData></worksheet>", "wide-sparse.xlsx")),
+  /safe spreadsheet structure budget/,
+  "A sparse cell whose rectangular CSV expansion exceeds the cell budget must be rejected."
+);
 
 const rtfAttachment = { id: "rtf-test", file: new File(["{\\rtf1\\ansi Original}"], "memo.rtf"), name: "memo.rtf", extension: "rtf", kind: "rtf", size: 20, content: "Original" };
 const rtfOutput = await createEditedFile(rtfAttachment, "```memo.rtf\nRevised memo\n```");
