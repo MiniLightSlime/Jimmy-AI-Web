@@ -45,7 +45,8 @@ if (window.isSecureContext && "serviceWorker" in navigator) {
     .catch(error => console.warn("Jimmy could not register its offline service worker:", error));
 }
 
-const MAX_HISTORY_MESSAGES = 4;
+// Retain more recent turns for multi-step work; prompt fitting trims older turns when context is tight.
+const MAX_HISTORY_MESSAGES = 8;
 const MODEL_LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 // Wllama applies the GGUF chat template during completion; leave a safety
 // cushion because this estimate tokenizes role/content text, not the template.

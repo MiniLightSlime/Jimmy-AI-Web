@@ -93,6 +93,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     let tokenStats = createTokenStats(getActivePerformanceConfig() ? getActivePerformanceConfig().n_ctx : 0);
     let reviewCompleted = false;
     let reviewUnavailable = false;
+    let reviewUnavailableReason = null;
     const streamFadeDurationMs = 135;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
@@ -143,6 +144,62 @@ export function createWorkspaceSubmissionController(dependencies) {
         try {
           sandboxResult = await runHtmlInSandbox(originalReply);
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+
+          const reviewContext = sandboxResult.status === "passed"
+            ? "The HTML document loaded in the browser sandbox without reported runtime errors. This does not prove feature completeness or interaction correctness. Check the implementation against every requested feature and look for missing behavior, placeholders, and logic errors."
+            : sandboxResult.status === "skipped"
+              ? "The browser sandbox could not execute this response: " + (sandboxResult.reason || "No complete HTML document was available.") + " Review the implementation against the user's requirements without claiming it was executed."
+              : "Browser sandbox findings (" + sandboxResult.status + "): " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || []);
+
+          output.textContent = "Reviewing code…";
+          setStatus("Reviewing code…", "loading");
+          const review = await reviewCodingOutput(
+            messageContent, originalReply, recentMessages, generationController.signal, reviewContext
+          );
+          if (review?.stats) mergeTokenStats(tokenStats, review.stats);
+          if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+
+          const reviewedReply = typeof review?.reply === "string" ? review.reply.trim() : "";
+          if (review?.stats?.truncated) {
+            reviewUnavailable = true;
+            reviewUnavailableReason = "output_limit";
+            reply = originalReply;
+          } else if (reviewedReply && looksLikeCode(reviewedReply)) {
+            output.textContent = "Verifying reviewed code…";
+            setStatus("Verifying reviewed code…", "loading");
+            const correctedSandbox = await runHtmlInSandbox(reviewedReply);
+            if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+
+            const originalWasRunnable = sandboxResult.status !== "skipped";
+            const correctedStatusUnexpected = !["passed", "skipped"].includes(correctedSandbox.status);
+            const correctionFailed = correctedStatusUnexpected ||
+              correctedSandbox.status === "failed" ||
+              correctedSandbox.status === "timeout" ||
+              (correctedSandbox.errors?.length || 0) > 0 ||
+              (originalWasRunnable && correctedSandbox.status !== "passed");
+
+            if (correctionFailed) {
+              reviewUnavailable = true;
+              reviewUnavailableReason = "verification_failed";
+              reply = originalReply;
+            } else {
+              reply = reviewedReply;
+              reviewCompleted = true;
+              sandboxResult = correctedSandbox;
+            }
+          } else {
+            reviewUnavailable = true;
+            reviewUnavailableReason = reviewedReply ? "incomplete_response" : "empty_response";
+            reply = originalReply;
+          }
+        } catch (error) {
+          if (generationController.signal.aborted || error?.name === "AbortError") throw error;
+          reviewUnavailable = true;
+          reviewUnavailableReason = "generation_error";
+          reply = originalReply;
+        }
+      }
+      if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
           const needsModelReview = sandboxResult.status === "failed" || sandboxResult.status === "timeout" || sandboxResult.status === "skipped";
           if (needsModelReview) {
             output.textContent = "Reviewing code…";
@@ -240,10 +297,18 @@ export function createWorkspaceSubmissionController(dependencies) {
         note.className = "message-stopped-note";
         note.textContent = reviewCompleted
           ? sandboxResult?.status === "passed"
-            ? "Sandbox execution passed. Feature correctness is not guaranteed."
-            : "AI review complete. Code not executed."
+            ? "AI review complete. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed."
+            : "AI review complete. Code was not executed in the browser."
           : reviewUnavailable
-            ? "AI self-review could not be completed; the original generated response was kept."
+            ? reviewUnavailableReason === "output_limit"
+              ? "AI review reached its output limit; the original code was kept."
+              : reviewUnavailableReason === "verification_failed"
+                ? "AI review produced a correction that failed sandbox verification; the original code was kept."
+                : reviewUnavailableReason === "incomplete_response"
+                  ? "AI review did not return a complete code response; the original code was kept."
+                  : reviewUnavailableReason === "empty_response"
+                    ? "AI review returned no usable response; the original code was kept."
+                    : "AI review could not finish; the original code was kept."
             : tokenStats.continuationFailed
               ? "A continuation failed; the partial response was kept."
               : "The response reached its output limit and may be incomplete.";

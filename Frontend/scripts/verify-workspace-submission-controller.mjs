@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createWorkspaceSubmissionController } from "../src/workspace-submission-controller.js";
 import { createStreamBatcher } from "../src/stream-batcher.js";
 
@@ -11,7 +12,7 @@ class FakeElement {
     this.disabled = false;
     this.children = [];
     this.classList = {
-      contains: name => this.className.split(/\s+/).includes(name)
+      contains: name => this.className.split(/\\s+/).includes(name)
     };
   }
   append(...items) { this.children.push(...items); }
@@ -21,7 +22,7 @@ class FakeElement {
   scrollToBottom() {}
 }
 
-function makeHarness(generate) {
+function makeHarness(generate, overrides = {}) {
   const state = {
     generating: false,
     activeController: null,
@@ -32,7 +33,8 @@ function makeHarness(generate) {
     },
     transcripts: { chat: [], coding: [] },
     saves: 0,
-    diagnostics: []
+    diagnostics: [],
+    outputs: []
   };
   const workspace = mode => ({
     input: Object.assign(new FakeElement(), { value: "test request" }),
@@ -53,12 +55,14 @@ function makeHarness(generate) {
     setIsGenerating: value => { state.generating = value; },
     getPendingAttachments: () => pending,
     setStatus: value => { state.status = value; },
-    buildAttachmentPrompt: (text) => text,
+    buildAttachmentPrompt: text => text,
     codingWelcome: new FakeElement(),
     welcome: new FakeElement(),
     addMessage: (_text, role) => {
       const element = new FakeElement();
+      element.role = role;
       if (role === "thinking") element.className = "message--thinking";
+      state.outputs.push(element);
       return element;
     },
     getWorkspaceTranscript: mode => state.transcripts[mode],
@@ -72,13 +76,13 @@ function makeHarness(generate) {
     getActivePerformanceConfig: () => ({ n_ctx: 4096 }),
     createStreamBatcher,
     isRuntimeDiagnosticsEnabled: () => false,
-    maxHistoryMessages: 4,
+    maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
-    getCodingSettings: () => ({ autoContinue: false, autoReview: false }),
-    runHtmlInSandbox: async () => ({ status: "passed", errors: [] }),
-    reviewCodingOutput: async () => ({ reply: "", stats: {} }),
-    mergeTokenStats: () => {},
-    looksLikeCode: () => false,
+    getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoReview: false },
+    runHtmlInSandbox: overrides.runHtmlInSandbox || (async () => ({ status: "passed", errors: [] })),
+    reviewCodingOutput: overrides.reviewCodingOutput || (async () => ({ reply: "", stats: {} })),
+    mergeTokenStats: overrides.mergeTokenStats || (() => {}),
+    looksLikeCode: overrides.looksLikeCode || (() => false),
     renderRuntimeDiagnostics: () => {},
     getActiveRuntimeBackend: () => "cpu",
     addDiagnostic: (...entry) => state.diagnostics.push(entry),
@@ -91,11 +95,19 @@ function makeHarness(generate) {
   return { submit: controller, state, ui };
 }
 
+function thinkingOutput(harness) {
+  return harness.state.outputs.find(element => element.role === "thinking");
+}
+
 globalThis.document = { createElement: () => new FakeElement() };
 globalThis.window = {
   matchMedia: () => ({ matches: true }),
   setTimeout
 };
+
+const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+assert.match(mainSource, /const MAX_HISTORY_MESSAGES = 8;/,
+  "Jimmy should retain up to eight recent messages across workspaces.");
 
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
@@ -126,4 +138,79 @@ assert.equal(interrupted.state.generating, false);
 assert.equal(interrupted.state.activeController, null);
 assert.ok(interrupted.state.saves >= 2, "User and partial assistant turns should both be persisted.");
 
-console.log("Workspace submission lifecycle tests passed.");
+const originalHtml = "<!doctype html><html><body><button>Original</button></body></html>";
+const correctedHtml = "<!doctype html><html><body><button>Corrected</button></body></html>";
+let reviewCalls = 0;
+let reviewContext = "";
+const reviewed = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  maxHistoryMessages: 8,
+  codingSettings: { autoContinue: false, autoReview: true },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "passed", errors: [] }),
+  reviewCodingOutput: async (_request, _reply, _history, _signal, context) => {
+    reviewCalls += 1;
+    reviewContext = context;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await reviewed.submit({ preventDefault() {} }, "coding");
+assert.equal(reviewCalls, 1,
+  "AI review must run even when the initial HTML sandbox load succeeds.");
+assert.match(reviewContext, /does not prove feature completeness/i,
+  "A successful sandbox load must not suppress requirements and logic review.");
+assert.equal(reviewed.state.conversations.coding.at(-1).content, correctedHtml,
+  "A reviewed correction that passes sandbox verification should replace the original.");
+assert.match(thinkingOutput(reviewed).children.at(-1).textContent, /AI review complete/i);
+
+const proseReview = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, autoReview: true },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "passed", errors: [] }),
+  reviewCodingOutput: async () => ({ reply: "The code looks fine.", stats: { truncated: false } })
+});
+await proseReview.submit({ preventDefault() {} }, "coding");
+assert.equal(proseReview.state.conversations.coding.at(-1).content, originalHtml,
+  "A prose-only review must never replace the original code.");
+assert.match(thinkingOutput(proseReview).children.at(-1).textContent, /did not return a complete code response/i);
+
+let sandboxCalls = 0;
+const failedVerification = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, autoReview: true },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    sandboxCalls += 1;
+    return sandboxCalls === 1
+      ? { status: "passed", errors: [] }
+      : { status: "failed", errors: [{ message: "syntax error" }] };
+  },
+  reviewCodingOutput: async () => ({ reply: correctedHtml, stats: { truncated: false } })
+});
+await failedVerification.submit({ preventDefault() {} }, "coding");
+assert.equal(failedVerification.state.conversations.coding.at(-1).content, originalHtml,
+  "A correction that fails sandbox verification must not replace the original code.");
+assert.match(thinkingOutput(failedVerification).children.at(-1).textContent, /failed sandbox verification/i);
+
+const truncatedReview = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, autoReview: true },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "passed", errors: [] }),
+  reviewCodingOutput: async () => ({ reply: correctedHtml, stats: { truncated: true } })
+});
+await truncatedReview.submit({ preventDefault() {} }, "coding");
+assert.equal(truncatedReview.state.conversations.coding.at(-1).content, originalHtml,
+  "A truncated review must preserve the original code.");
+assert.match(thinkingOutput(truncatedReview).children.at(-1).textContent, /reached its output limit/i);
+
+console.log("Workspace submission and automatic code-review tests passed.");
