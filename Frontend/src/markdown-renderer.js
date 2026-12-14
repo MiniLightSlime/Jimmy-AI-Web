@@ -1,28 +1,67 @@
 function appendInlineMarkdown(target, text) {
-  const pattern = /(`+)(.+?)\1|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*(?!\s)(.+?)(?<!\s)\*/g;
+  const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)|(\`+)(.+?)\3|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*(?!\s)(.+?)(?<!\s)\*/g;
   let cursor = 0;
   let match;
   while ((match = pattern.exec(text)) !== null) {
     if (match.index > cursor) target.append(document.createTextNode(text.slice(cursor, match.index)));
     let node;
     if (match[1]) {
+      let parsedUrl = null;
+      try { parsedUrl = new URL(match[2]); } catch {}
+      if (!parsedUrl || !["http:", "https:", "mailto:"].includes(parsedUrl.protocol)) {
+        target.append(document.createTextNode(match[0]));
+        cursor = pattern.lastIndex;
+        continue;
+      }
+      node = document.createElement("a");
+      node.href = parsedUrl.href;
+      node.textContent = match[1];
+      if (parsedUrl.protocol !== "mailto:") {
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+      }
+    } else if (match[3]) {
       node = document.createElement("code");
       node.className = "inline-code";
-      node.textContent = match[2];
-    } else if (match[3] || match[4]) {
+      node.textContent = match[4];
+    } else if (match[5] || match[6]) {
       node = document.createElement("strong");
-      node.textContent = match[3] || match[4];
-    } else if (match[5]) {
+      node.textContent = match[5] || match[6];
+    } else if (match[7]) {
       node = document.createElement("del");
-      node.textContent = match[5];
+      node.textContent = match[7];
     } else {
       node = document.createElement("em");
-      node.textContent = match[6];
+      node.textContent = match[8];
     }
     target.append(node);
     cursor = pattern.lastIndex;
   }
   if (cursor < text.length) target.append(document.createTextNode(text.slice(cursor)));
+}
+
+function splitTableRow(line) {
+  const source = String(line).trim().replace(/^\|/, "").replace(/\|$/, "");
+  const cells = [];
+  let value = "";
+  let inCode = false;
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index];
+    if (character === "\\" && source[index + 1] === "|") {
+      value += "|";
+      index += 1;
+    } else if (character === "`") {
+      inCode = !inCode;
+      value += character;
+    } else if (character === "|" && !inCode) {
+      cells.push(value.trim());
+      value = "";
+    } else {
+      value += character;
+    }
+  }
+  cells.push(value.trim());
+  return cells;
 }
 
 export function renderAssistantMarkdown(message, markdown) {
