@@ -24,7 +24,7 @@ The native-context column is the model's supported maximum, not the context Jimm
 
 Jimmy uses Wllama 4.0.0, which bundles a llama.cpp revision with support for the `gemma4` GGUF architecture. GGUF metadata is still read to identify each model's native context, but the active runtime context is capped at 4,096 tokens for consistent testing. All performance modes and installed-memory profiles use the same context; memory profiles continue to adjust batch size, microbatch size, and CPU thread limits.
 
-These are runtime allocations, not guaranteed free memory. The browser, operating system, model weights, WebAssembly buffers, and KV cache all consume RAM. The 7.22 GB Gemma 4 file is intended for a PC-class system; 16 GB installed RAM is a practical starting point, while 32 GB gives more headroom. It is not a suitable choice for a 4 GB Chromebook.
+These are runtime allocations, not guaranteed free memory. The browser, operating system, model weights, WebAssembly buffers, and KV cache all consume RAM. The 7.22 GB Gemma 4 file is intended for a PC-class system; 16 GB installed RAM is a practical starting point, while 32 GB gives more headroom. It is not suitable for low-memory systems.
 
 Gemma 4 is a multimodal model, but Jimmy's current interface sends text messages only. Image, audio, and video input are not exposed by the app.
 
