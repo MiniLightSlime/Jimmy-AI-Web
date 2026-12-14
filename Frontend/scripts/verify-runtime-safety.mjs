@@ -139,8 +139,13 @@ batcher.push("x");
 batcher.clear();
 assert.deepEqual(batches, ["abc", "d"]);
 
-const source = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
-assert.ok(source.includes('setStatus(engine ? "Ready · generation error" : "Model unavailable", engine ? "connected" : "offline")'));
+const sourceFiles = await Promise.all([
+  "main.js",
+  "model-session-controller.js",
+  "workspace-submission-controller.js"
+].map(file => readFile(new URL("../src/" + file, import.meta.url), "utf8")));
+const source = sourceFiles.join("\\n");
+assert.ok(source.includes('setStatus(getEngine() ? "Ready · generation error" : "Model unavailable", getEngine() ? "connected" : "offline")'));
 assert.ok(source.includes("collectChatStream") && source.includes("createStreamBatcher"));
 assert.ok(source.includes("getModelLoadBlockReason") && source.includes("Multi-threading required"), "Gemma must be blocked with a clear multi-threading explanation when only one CPU thread is configured.");
 assert.ok(source.includes("preservePartialReply") && source.includes("error?.partialReply"), "Unexpected stream failures must preserve generated partial text.");
