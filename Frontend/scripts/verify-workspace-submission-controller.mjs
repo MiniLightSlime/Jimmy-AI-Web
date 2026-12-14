@@ -35,7 +35,9 @@ function makeHarness(generate, overrides = {}) {
     transcripts: { chat: [], coding: [] },
     saves: 0,
     diagnostics: [],
-    outputs: []
+    outputs: [],
+    completionAnnouncements: 0,
+    announcementClears: 0
   };
   const workspace = mode => ({
     input: Object.assign(new FakeElement(), { value: "test request" }),
@@ -51,6 +53,8 @@ function makeHarness(generate, overrides = {}) {
   const pending = { chat: [], coding: [] };
   const controller = createWorkspaceSubmissionController({
     getWorkspaceUI: mode => ui[mode],
+    clearCompletionAnnouncement: () => { state.announcementClears += 1; },
+    announceCompletion: () => { state.completionAnnouncements += 1; },
     getEngine: () => ({}),
     getIsGenerating: () => state.generating,
     setIsGenerating: value => { state.generating = value; },
@@ -124,6 +128,8 @@ assert.equal(successful.state.transcripts.chat.at(-1).content, "A complete reply
 assert.equal(successful.state.generating, false, "Successful generation must release the workspace lock.");
 assert.equal(successful.state.activeController, null, "Successful generation must clear its abort controller.");
 assert.equal(successful.state.status, "Ready", "Successful generation should restore the ready state.");
+assert.equal(successful.state.completionAnnouncements, 1, "A completed response should trigger one concise accessibility announcement.");
+assert.equal(successful.state.announcementClears, 1, "A new response should clear the previous completion announcement.");
 assert.equal(successful.ui.chat.input.disabled, false);
 assert.equal(successful.ui.coding.input.disabled, false);
 
@@ -139,6 +145,7 @@ assert.equal(interrupted.state.conversations.coding.at(-1).content, "Partial res
 assert.equal(interrupted.state.transcripts.coding.at(-1).content, "Partial response",
   "A worker error must persist its partial response to the visible transcript.");
 assert.equal(interrupted.state.status, "Ready · generation error");
+assert.equal(interrupted.state.completionAnnouncements, 0, "An interrupted response must not be announced as complete.");
 assert.equal(interrupted.state.generating, false);
 assert.equal(interrupted.state.activeController, null);
 assert.ok(interrupted.state.saves >= 2, "User and partial assistant turns should both be persisted.");
