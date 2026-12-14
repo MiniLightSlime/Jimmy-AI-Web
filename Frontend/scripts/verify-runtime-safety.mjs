@@ -206,6 +206,25 @@ assert.ok(source.includes("memoryOverrideEnabled") && source.includes("memoryOve
 assert.ok(appHtml.includes('http-equiv="Content-Security-Policy"'), "The app must ship a Content Security Policy");
 assert.ok(appHtml.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   appHtml.includes('class="model-download-disclosure"'), "External model-download privacy must be disclosed beside the download controls");
+const diagnosticsConsentStart = appHtml.indexOf('<div class="diagnostics-consent">');
+const diagnosticsConsentEnd = appHtml.indexOf("</div>", diagnosticsConsentStart);
+const diagnosticsConsent = appHtml.slice(diagnosticsConsentStart, diagnosticsConsentEnd);
+for (const detail of [
+  "kept in this page session",
+  "architecture, native context length",
+  "temperature, top-k, top-p, and repeat penalty",
+  "K/V cache types and flash attention",
+  "words, characters, streamed chunks, and word rate",
+  "prompt tokens, output allowance, generated and reasoning tokens",
+  "stop reason, attempts, and continuations",
+  "error categories; raw error text is withheld"
+]) {
+  assert.ok(diagnosticsConsent.includes(detail), "Diagnostics opt-in must enumerate collected data: " + detail);
+}
+assert.ok(diagnosticsConsent.includes("Nothing is sent automatically") &&
+  diagnosticsConsent.includes("Your opt-in choice is saved in this browser") &&
+  diagnosticsConsent.includes("device identifiers"),
+  "Diagnostics consent must distinguish page-session data from the saved preference and state the privacy boundaries.");
 
 
 console.log("Runtime safety tests passed.");
