@@ -77,6 +77,7 @@ render({
   finalStatus: "completed",
   pipelineMs: 2400,
   output: { words: 3, characters: 18 },
+  codingSettings: { autoContinue: true, autoFix: true, fullReview: false },
   stages: [
     { name: "generation", status: "completed", durationMs: 1700, attempts: 1, continuations: 0 },
     { name: "sandbox-test", status: "failed", durationMs: 40, errorCount: 1, errorCategory: "runtime_error" },
@@ -92,6 +93,9 @@ render({
     contextSize: 6144,
     promptTokensEstimate: 120,
     promptTokensReported: 120,
+    promptMessagesTrimmed: 2,
+    promptBudget: 500,
+    requestedResponseTokens: 6000,
     responseAllowance: 5400,
     completionTokensReported: 80,
     outputTokensEstimated: 65,
@@ -147,6 +151,9 @@ assert.match(log.textContent, /PIPELINE STAGES/);
 assert.match(log.textContent, /Sandbox test: failed/);
 assert.match(log.textContent, /AI review \/ correction: completed/);
 assert.match(log.textContent, /Request 1 — Initial generation/);
+assert.match(log.textContent, /Coding options: auto-continue on · auto-fix on · full AI review off/);
+assert.match(log.textContent, /Prompt history messages trimmed: 2/);
+assert.match(log.textContent, /Requested response target: 6,000/);
 assert.match(log.textContent, /Time to first visible text/);
 assert.match(log.textContent, /Reasoning tokens reported by runtime: 15/);
 assert.match(log.textContent, /reasoning_content/);
