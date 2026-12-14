@@ -1518,7 +1518,7 @@ copyDiagnosticsButton.addEventListener("click", async () => {
     runtimeDiagnosticsLog.textContent || ""
   ].join("\n");
   const approved = window.confirm(
-    "You are about to copy local startup/load stages, model metadata, generation preset and cache settings, runtime mode, relative timing, output statistics, token counts, response limits, stop reasons, and error categories. Raw errors and logger text are excluded. No browser capability details, CPU thread counts, device identifiers, conversations, prompts, generated code, or model contents are included. Review the text before sharing it. Continue?"
+    "You are about to copy local startup/load stages, model preset and sampling settings, per-request timing and token usage, stream metadata, Coding test/review outcomes, and error categories. Reasoning token counts and field names may appear when the runtime exposes them, but reasoning text is never stored. Raw errors and logger text are excluded. No conversations, prompts, generated code, file contents, device identifiers, or model contents are included. Review the text before sharing it. Continue?"
   );
   if (!approved) return;
   try {
