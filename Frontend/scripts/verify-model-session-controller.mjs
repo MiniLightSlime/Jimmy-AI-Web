@@ -27,9 +27,9 @@ function createHarness({ preflight = async () => {}, load = null, initialEngine 
     status: ""
   };
   const elements = Object.fromEntries([
-    "modelPicker", "modelNote", "codingModelNote", "loadProgress", "loadWarning",
+    "modelPicker", "modelNote", "loadProgress", "loadWarning",
     "loadButton", "changeModelButton", "input", "sendButton", "codingInput",
-    "codingSendButton", "codingLoadModel", "clearButton", "codingClearButton",
+    "codingSendButton", "clearButton", "codingClearButton",
     "loadElapsed"
   ].map(name => [name, makeElement()]));
   const dependencies = {
