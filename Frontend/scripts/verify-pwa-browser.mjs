@@ -715,6 +715,9 @@ try {
   assert(performance === "Performance mode",
     "Performance mode must be selected without exposing detailed runtime settings in the normal UI.");
 
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
+
   let unexpectedDialog = "";
   page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
   await page.locator("#model-picker").setInputFiles({
