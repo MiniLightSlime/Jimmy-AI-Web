@@ -118,7 +118,7 @@ export async function inspectGgufMetadata(file) {
     const entryCount = readU64(view, state);
     if (entryCount > MAX_ENTRIES) throw new Error("Too many GGUF entries");
 
-    const wantedKey = /^(general\\.(?:name|basename|finetune|organization|architecture|source\\.url|source\\.repo_url)|[a-z0-9_-]+\\.context_length)$/i;
+    const wantedKey = /^(general\.(?:name|basename|finetune|organization|architecture|source\.url|source\.repo_url)|[a-z0-9_-]+\.context_length)$/i;
     for (let index = 0; index < entryCount; index += 1) {
       const key = readString(bytes, view, state);
       const type = readU32(view, state);
