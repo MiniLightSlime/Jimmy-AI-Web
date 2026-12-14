@@ -90,6 +90,30 @@ assert.equal(migrated.chats.length, 2, "Legacy saved chats should migrate withou
 assert.ok(legacyStorage.getItem(CHAT_STORAGE_KEY), "Migration should write the new index.");
 assert.equal(legacyStorage.getItem("jimmySavedChatsV1"), null, "The legacy record should be removed after successful migration.");
 
+class TemporarilyFailingStorage extends MemoryStorage {
+  failWrites = false;
+  setItem(key, value) {
+    if (this.failWrites) throw new Error("Storage is temporarily full");
+    super.setItem(key, value);
+  }
+}
+const interruptedStorage = new TemporarilyFailingStorage();
+interruptedStorage.setItem("jimmySavedChatsV1", JSON.stringify(store));
+interruptedStorage.failWrites = true;
+const interruptedMigration = loadChatStore(interruptedStorage);
+assert.equal(interruptedStorage.getItem("jimmySavedChatsV1") !== null, true,
+  "A failed migration must retain the original saved-chat record.");
+interruptedStorage.failWrites = false;
+assert.equal(saveChatStore(interruptedMigration, interruptedStorage, {
+  normalized: true,
+  writeAll: false,
+  changedChatId: "chat-1",
+  changedMessageIndex: 0
+}), true, "A later incremental save should finish a previously interrupted migration.");
+assert.equal(interruptedStorage.getItem("jimmySavedChatsV1"), null);
+assert.equal(loadChatStore(interruptedStorage).chats.length, 2,
+  "Finishing a migration must write every legacy message before publishing the new index.");
+
 const malformed = normalizeChatStore({
   chats: [
     { id: "valid", mode: "chat", messages: [{ role: "user", content: "hello" }] },
