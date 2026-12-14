@@ -70,7 +70,7 @@ assert(html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Enable diagnostics") &&
-  html.includes("Startup and load stages.") &&
+  html.includes("Stores local startup, model, timing, error, and token data.") &&
   html.includes("Your choice is saved here.") &&
   html.includes("Nothing is sent."),
   "Startup, loading, and generation diagnostics must share one clearly disclosed Settings control.");
