@@ -113,8 +113,6 @@ const codingStopButton = document.querySelector("#coding-stop-button");
 const codingClearButton = document.querySelector("#coding-clear-chat");
 const codingWelcome = document.querySelector("#coding-welcome");
 const codingProgress = document.querySelector("#coding-progress");
-const codingLoadModel = document.querySelector("#coding-load-model");
-const codingModelNote = document.querySelector("#coding-model-note");
 const chatTabButton = document.querySelector("#chat-tab");
 const codingTabButton = document.querySelector("#coding-tab");
 const chatWorkspacePanel = document.querySelector("#chat-workspace");
@@ -689,7 +687,6 @@ const { loadModel, switchLoadedModel } = createModelSessionController({
   getLoadErrorMessage,
   modelPicker,
   modelNote,
-  codingModelNote,
   loadProgress,
   loadWarning,
   loadElapsed,
@@ -699,7 +696,6 @@ const { loadModel, switchLoadedModel } = createModelSessionController({
   sendButton,
   codingInput,
   codingSendButton,
-  codingLoadModel,
   clearButton,
   codingClearButton,
   setStatus,
@@ -722,7 +718,6 @@ modelPicker.addEventListener("change", async () => {
   if (isLoadingModel) {
     modelPicker.value = "";
     modelNote.textContent = "A model is already loading. Wait for it to finish before selecting another.";
-    codingModelNote.textContent = "A model is already loading. Wait for it to finish before selecting another.";
     return;
   }
   if (!file) return;
@@ -731,7 +726,6 @@ modelPicker.addEventListener("change", async () => {
       ? "Please choose a GGUF model file. The current model is still loaded."
       : "Please choose a GGUF model file.";
     modelPicker.value = "";
-    codingModelNote.textContent = "Please choose a valid GGUF model file.";
     if (!engine) {
       selectedModel = null;
       updatePerformanceUI();
@@ -745,7 +739,6 @@ modelPicker.addEventListener("change", async () => {
   const loadBlockReason = getModelLoadBlockReason(file, getPerformanceConfig());
   if (loadBlockReason && engine) {
     modelNote.textContent = loadBlockReason + " Your currently loaded model remains active.";
-    codingModelNote.textContent = "Gemma 4 was not loaded. Your current model remains active.";
     modelPicker.value = "";
     return;
   }
@@ -753,8 +746,6 @@ modelPicker.addEventListener("change", async () => {
   selectedModel = file;
   selectedModelMetadata = null;
   applyModelGenerationPreset(file);
-  codingModelNote.textContent = "Model selected.";
-  codingLoadModel.hidden = false;
   updatePerformanceUI();
   if (engine) {
     await switchLoadedModel(file);
@@ -1217,10 +1208,6 @@ codingAutoFix.addEventListener("change", () => {
 codingFullReview.addEventListener("change", () => {
   codingSettings.fullReview = codingFullReview.checked;
   saveCodingSettings();
-});
-codingLoadModel.addEventListener("click", () => {
-  if (!selectedModel) modelPicker.click();
-  else if (!engine) loadModel();
 });
 codingClearButton.addEventListener("click", () => startNewChat("coding"));
 generationTemperature.value = String(generationSettings.temperature);
