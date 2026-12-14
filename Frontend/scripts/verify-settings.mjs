@@ -60,7 +60,7 @@ assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: false, 
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true }));
 assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true });
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, fullReview: true }));
-assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, fullReview: true });
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true });
 saveCodingSettings({ temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false });
 assert.deepEqual(JSON.parse(values.get("jimmyCodingSettings")), {
   temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false
