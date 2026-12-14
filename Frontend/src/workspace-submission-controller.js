@@ -118,6 +118,7 @@ export function createWorkspaceSubmissionController(dependencies) {
   
     try {
       setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
+      if (mode === "coding") setCodingProgress("Writing code…");
       const recentMessages = workspaceConversation.slice(1).slice(-maxHistoryMessages);
       if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
       const generation = await generateWithContinuations({
@@ -135,6 +136,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             output.className = "message message--assistant";
             output.replaceChildren();
             setStatus(mode === "coding" ? "Generating code…" : "Replying…", "loading");
+            if (mode === "coding") setCodingProgress("Generating code…");
           }
           streamBatcher.push(piece);
         },

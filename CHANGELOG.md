@@ -1,6 +1,23 @@
 # Jimmy AI Web — Changelog
 
 
+## [0.8.3] - 2026-12-14
+
+### Improved
+- Simplify the Coding workspace and keep model loading in the shared toolbar.
+- Show concise Coding progress through generation, testing, review, correction, and verification.
+- Present model downloads as clear Hugging Face and GitHub provider choices.
+- Keep the settings drawer as an overlay so it does not push or narrow the workspace.
+- Use a shared 6,144-token context target across devices and models, while retaining native model limits and memory-aware batch/thread settings.
+
+### Tests
+- Update browser checks for the shared 6,144-token context target.
+- Verify responsive drawer behavior, model selection, downloads, PWA operation, and standalone browser behavior.
+
+### Notes
+- System prompts, benchmark prompts, model presets, sampling defaults, model files, download URLs, and privacy behavior are unchanged.
+- No idle-game-specific prompt tuning was added.
+
 ## [0.8.2] - 2026-12-14
 
 ### Added

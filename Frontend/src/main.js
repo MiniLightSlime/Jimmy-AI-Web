@@ -99,6 +99,7 @@ const applyPerformanceButton = document.querySelector("#apply-performance-settin
 const crystalThemeSelect = document.querySelector("#crystal-theme");
 const responseNote = document.querySelector("#response-note");
 const appElement = document.querySelector(".app");
+const headerElement = document.querySelector(".header");
 const settingsDrawer = document.querySelector("#settings-drawer");
 const settingsToggle = document.querySelector("#settings-toggle");
 const settingsPanel = document.querySelector("#performance-panel");
@@ -113,8 +114,6 @@ const codingStopButton = document.querySelector("#coding-stop-button");
 const codingClearButton = document.querySelector("#coding-clear-chat");
 const codingWelcome = document.querySelector("#coding-welcome");
 const codingProgress = document.querySelector("#coding-progress");
-const codingLoadModel = document.querySelector("#coding-load-model");
-const codingModelNote = document.querySelector("#coding-model-note");
 const chatTabButton = document.querySelector("#chat-tab");
 const codingTabButton = document.querySelector("#coding-tab");
 const chatWorkspacePanel = document.querySelector("#chat-workspace");
@@ -132,7 +131,14 @@ const codingFilePicker = document.querySelector("#coding-file-picker");
 const codingAttachmentList = document.querySelector("#coding-attachments");
 const renderRuntimeDiagnostics = createRuntimeDiagnostics(runtimeDiagnosticsSummary, runtimeDiagnosticsLog);
 for (const downloadSelect of document.querySelectorAll("[data-model-download-source]")) {
+  const downloadButton = document.querySelector(
+    '[data-model-download-button="' + downloadSelect.id + '"]'
+  );
+  if (!downloadButton) continue;
   downloadSelect.addEventListener("change", () => {
+    downloadButton.disabled = !downloadSelect.value;
+  });
+  downloadButton.addEventListener("click", () => {
     const url = downloadSelect.value;
     if (!url) return;
     const downloadLink = document.createElement("a");
@@ -143,6 +149,7 @@ for (const downloadSelect of document.querySelectorAll("[data-model-download-sou
     downloadLink.click();
     downloadLink.remove();
     downloadSelect.value = "";
+    downloadButton.disabled = true;
   });
 }
 let loadStartedAt = 0;
@@ -689,7 +696,6 @@ const { loadModel, switchLoadedModel } = createModelSessionController({
   getLoadErrorMessage,
   modelPicker,
   modelNote,
-  codingModelNote,
   loadProgress,
   loadWarning,
   loadElapsed,
@@ -699,7 +705,6 @@ const { loadModel, switchLoadedModel } = createModelSessionController({
   sendButton,
   codingInput,
   codingSendButton,
-  codingLoadModel,
   clearButton,
   codingClearButton,
   setStatus,
@@ -722,7 +727,6 @@ modelPicker.addEventListener("change", async () => {
   if (isLoadingModel) {
     modelPicker.value = "";
     modelNote.textContent = "A model is already loading. Wait for it to finish before selecting another.";
-    codingModelNote.textContent = "A model is already loading. Wait for it to finish before selecting another.";
     return;
   }
   if (!file) return;
@@ -731,7 +735,6 @@ modelPicker.addEventListener("change", async () => {
       ? "Please choose a GGUF model file. The current model is still loaded."
       : "Please choose a GGUF model file.";
     modelPicker.value = "";
-    codingModelNote.textContent = "Please choose a valid GGUF model file.";
     if (!engine) {
       selectedModel = null;
       updatePerformanceUI();
@@ -745,7 +748,6 @@ modelPicker.addEventListener("change", async () => {
   const loadBlockReason = getModelLoadBlockReason(file, getPerformanceConfig());
   if (loadBlockReason && engine) {
     modelNote.textContent = loadBlockReason + " Your currently loaded model remains active.";
-    codingModelNote.textContent = "Gemma 4 was not loaded. Your current model remains active.";
     modelPicker.value = "";
     return;
   }
@@ -753,8 +755,6 @@ modelPicker.addEventListener("change", async () => {
   selectedModel = file;
   selectedModelMetadata = null;
   applyModelGenerationPreset(file);
-  codingModelNote.textContent = "Model selected.";
-  codingLoadModel.hidden = false;
   updatePerformanceUI();
   if (engine) {
     await switchLoadedModel(file);
@@ -1218,10 +1218,6 @@ codingFullReview.addEventListener("change", () => {
   codingSettings.fullReview = codingFullReview.checked;
   saveCodingSettings();
 });
-codingLoadModel.addEventListener("click", () => {
-  if (!selectedModel) modelPicker.click();
-  else if (!engine) loadModel();
-});
 codingClearButton.addEventListener("click", () => startNewChat("coding"));
 generationTemperature.value = String(generationSettings.temperature);
 generationTopK.value = String(generationSettings.topK);
@@ -1248,6 +1244,17 @@ performanceMode.addEventListener("change", () => updatePerformanceSetting("mode"
 updatePerformanceUI();
 
 clearButton.addEventListener("click", () => startNewChat("chat"));
+
+function syncSettingsDrawerOffset() {
+  appElement.style.setProperty("--settings-drawer-top", headerElement.getBoundingClientRect().height + "px");
+}
+syncSettingsDrawerOffset();
+if ("ResizeObserver" in window) {
+  const settingsDrawerResizeObserver = new ResizeObserver(syncSettingsDrawerOffset);
+  settingsDrawerResizeObserver.observe(headerElement);
+} else {
+  window.addEventListener("resize", syncSettingsDrawerOffset);
+}
 
 function setSettingsOpen(open) {
   appElement.dataset.settingsOpen = String(open);

@@ -141,9 +141,11 @@ assert(html.includes("document.createTextNode") &&
   html.includes("115% 105%"),
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
 assert(mainSource.includes("contextLength") && mainSource.includes("contextSize") &&
-  mainSource.includes("outputAllowance") && runtimeConfigSource.includes("FIXED_CONTEXT_SIZE") &&
+  mainSource.includes("outputAllowance") && runtimeConfigSource.includes("DEFAULT_CONTEXT_SIZE") &&
+  runtimeConfigSource.includes("MAX_CONTEXT_SIZE") &&
+  html.includes("Context uses a shared 6,144-token target across devices and models.") &&
   html.includes("Gemma 4 GGUF metadata / model guidance"),
-  "Detailed context and token information must remain available in Diagnostics.");
+  "Memory-aware context and detailed token information must remain available in Diagnostics.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
@@ -188,10 +190,10 @@ assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"'
   html.includes('id="coding-auto-continue"') && html.includes('id="coding-auto-fix"') &&
   html.includes('id="coding-full-review"') && html.includes('id="coding-progress"'),
   "The separate Coding workspace and its continuation, auto-fix, and full-review controls are missing.");
-assert(html.includes("Context stays fixed for consistent testing.") &&
+assert(html.includes("Context uses a shared 6,144-token target across devices and models.") &&
   !html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
-  "The fixed test context and model-specific reasoning/profile controls are missing.");
+  "The memory-aware test context and model-specific reasoning/profile controls are missing.");
 assert(html.includes("token counts") && html.includes("No browser capability details"),
   "Local token diagnostics and their privacy disclosure are missing.");

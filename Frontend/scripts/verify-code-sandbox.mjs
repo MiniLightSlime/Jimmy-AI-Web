@@ -36,7 +36,7 @@ assert.match(app, /originalWasRunnable && correctedSandbox\.status !== "passed"/
   "Corrected runnable HTML must pass before replacing the original");
 assert.match(app, /Full AI review complete\. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed\./,
   "A successful full review must not be described as proof of feature correctness");
-assert.match(appHtml, /id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox failures/,
+assert.match(appHtml, /id="coding-auto-fix" type="checkbox" checked> Auto-fix HTML errors/,
   "Automatic correction after sandbox failures must be enabled by default");
 assert.match(appHtml, /id="coding-full-review" type="checkbox"> Full AI review/,
   "The full AI review checkbox must be present and unchecked by default");

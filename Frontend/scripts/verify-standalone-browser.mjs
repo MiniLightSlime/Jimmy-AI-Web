@@ -55,20 +55,34 @@ try {
     }));
     throw error;
   }
-  const headerGeometry = await page.locator(".header").evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    return { left: rect.left, width: rect.width, viewport: document.documentElement.clientWidth };
+  const drawerGeometry = await page.evaluate(() => {
+    const header = document.querySelector(".header").getBoundingClientRect();
+    const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
+    const composer = document.querySelector("#chat-form").getBoundingClientRect();
+    return {
+      headerLeft: header.left,
+      headerWidth: header.width,
+      headerBottom: header.bottom,
+      panelLeft: panel.left,
+      panelTop: panel.top,
+      panelBottom: panel.bottom,
+      composerLeft: composer.left,
+      composerRight: composer.right,
+      composerWidth: composer.width,
+      viewport: document.documentElement.clientWidth,
+      viewportHeight: innerHeight
+    };
   });
-  assert(Math.abs(headerGeometry.left) < 1 && Math.abs(headerGeometry.width - headerGeometry.viewport) < 1,
-    "Standalone header did not remain full-width while the settings drawer was open.");
-  const composerGeometry = await page.locator("#message-input").evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    return { left: rect.left, right: rect.right, width: rect.width, viewport: document.documentElement.clientWidth };
-  });
-  const panelRight = await page.locator(".settings-drawer-panel").evaluate(element => element.getBoundingClientRect().right);
-  assert(composerGeometry.width > 200 && composerGeometry.right <= composerGeometry.viewport &&
-    composerGeometry.left >= panelRight - 1,
-    "Standalone chat composer was clipped by the open sidebar.");
+  assert(Math.abs(drawerGeometry.headerLeft) < 1 &&
+    Math.abs(drawerGeometry.headerWidth - drawerGeometry.viewport) < 1 &&
+    Math.abs(drawerGeometry.panelLeft) < 1 &&
+    Math.abs(drawerGeometry.panelTop - drawerGeometry.headerBottom) < 1 &&
+    Math.abs(drawerGeometry.panelBottom - drawerGeometry.viewportHeight) < 1,
+    "Standalone settings drawer must overlay below the full-width header.");
+  assert(Math.abs(drawerGeometry.composerLeft) < 1 &&
+    Math.abs(drawerGeometry.composerRight - drawerGeometry.viewport) < 1 &&
+    Math.abs(drawerGeometry.composerWidth - drawerGeometry.viewport) < 1,
+    "Standalone settings drawer should overlay the chat composer without pushing or shrinking it.");
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   const consent = await page.locator(".diagnostics-consent").textContent();
   const consentText = (consent || "").toLowerCase();
@@ -106,6 +120,9 @@ try {
     !startupDiagnostics.includes("Startup environment") &&
     !startupDiagnostics.includes("Startup runtime configuration"),
     "Standalone startup diagnostics were not added to the shared diagnostics log.");
+
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
 
   await page.locator("#coding-tab").click();
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",

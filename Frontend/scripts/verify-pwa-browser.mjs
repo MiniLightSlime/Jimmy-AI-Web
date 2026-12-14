@@ -28,14 +28,14 @@ async function verifyRuntimeHelpers() {
   const words = async text => text.trim().split(/\s+/).filter(Boolean);
   const lowMemory = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 2, multithreadingAvailable: true });
   const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, lowMemory.config.n_ctx, { reserveTokens: 384, minimumResponseTokens: 128 });
-  assert(lowMemory.config.n_ctx === 4096 && lowMemoryResponse === 3712, "The fixed 4,096-token context must apply on low-memory profiles, with reply space calculated after the template reserve.");
+  assert(lowMemory.config.n_ctx === 6144 && lowMemoryResponse === 5760, "The shared 6,144-token context must apply on low-memory profiles, with reply space calculated after the template reserve.");
   const fittedSystemPrompt = await fitPromptMessages([systemPrompt, { role: "user", content: "Hello Jimmy." }], {
     tokenize: words, contextSize: lowMemory.config.n_ctx, responseTokens: lowMemoryResponse, reserveTokens: 384, minimumResponseTokens: 128
   });
   assert(fittedSystemPrompt.promptTokens <= fittedSystemPrompt.promptBudget &&
     fittedSystemPrompt.responseTokens >= 128 &&
     fittedSystemPrompt.promptTokens + fittedSystemPrompt.responseTokens + 384 <= lowMemory.config.n_ctx,
-    "Jimmy must dynamically balance the full system prompt and reply within the fixed 4,096-token context on a 2 GB profile.");
+    "Jimmy must dynamically balance the full system prompt and reply within the shared 6,144-token context on a 2 GB profile.");
   const fitted = await fitPromptMessages([
     { role: "system", content: "system ".repeat(8) },
     { role: "user", content: "old question ".repeat(20) },
@@ -362,6 +362,15 @@ try {
     "Attaching a local file must not make a network request.");
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Coding composer must use the same concise prompt instruction as the current interface.");
+  assert(await page.locator("#coding-load-model").count() === 0 &&
+    await page.locator("#coding-model-note").count() === 0,
+    "Coding must use the shared model toolbar instead of duplicate welcome controls.");
+  assert(await page.locator("#coding-settings").evaluate(element => element.open === false),
+    "Coding options should be collapsed by default.");
+  await page.locator("#coding-settings > summary").click();
+  assert(await page.locator("#coding-auto-fix").isVisible() &&
+    await page.locator("#coding-full-review").isVisible(),
+    "Opening Coding options must expose the advanced controls.");
   assert(await page.locator("#coding-auto-fix").isChecked(),
     "Automatic correction after sandbox failures must be enabled by default.");
   assert(await page.locator("#coding-full-review").isChecked() === false,
@@ -463,6 +472,40 @@ try {
     JSON.stringify(sources.modelFiles) === JSON.stringify([expectedHuggingFace, expectedGitHub]) &&
     licenseNames.every(name => sources.licenseLinks.some(url => url.includes(name))),
     "Hugging Face must list all four models; GitHub must list only the three smaller mirrored models and current license/checksum links.");
+  assert(await page.locator("[data-model-download-button]").count() === 2 &&
+    await page.locator("[data-model-download-button]").evaluateAll(buttons => buttons.every(button => button.disabled)),
+    "Download actions should be disabled until a model is selected.");
+  assert(await page.locator(".model-download-details").evaluate(element => !element.open),
+    "The model download panel should stay compact until requested.");
+  await page.locator(".model-download-details > summary").click();
+  assert(await page.locator(".model-download-panel").isVisible(),
+    "Opening model downloads should reveal the redesigned provider cards.");
+  const downloadFlow = await page.evaluate(() => {
+    const select = document.querySelector("#huggingface-model-download");
+    const button = document.querySelector('[data-model-download-button="huggingface-model-download"]');
+    const originalAnchorClick = HTMLAnchorElement.prototype.click;
+    let openedUrl = "";
+    let enabledAfterSelection = false;
+    try {
+      HTMLAnchorElement.prototype.click = function () { openedUrl = this.href; };
+      select.value = select.options[1].value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      enabledAfterSelection = !button.disabled;
+      button.click();
+    } finally {
+      HTMLAnchorElement.prototype.click = originalAnchorClick;
+    }
+    return {
+      enabledAfterSelection,
+      openedUrl,
+      selectionCleared: select.value === "",
+      buttonDisabled: button.disabled
+    };
+  });
+  assert(downloadFlow.enabledAfterSelection &&
+    downloadFlow.openedUrl.includes("huggingface.co/LiquidAI/LFM2.5-350M-GGUF") &&
+    downloadFlow.selectionCleared && downloadFlow.buttonDisabled,
+    "Selecting a model should enable an explicit download action and reset after it opens.");
   const themes = [
     { value: "quartz", name: "quartz", accent: "#aebbd0" },
     { value: "amethyst", name: "amethyst", accent: "#a987e8" },
@@ -579,24 +622,73 @@ try {
     const buttonRight = element.getBoundingClientRect().right;
     const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
     const button = element.getBoundingClientRect();
-    return { buttonRight, panelRight: panel.right, panelLeft: panel.left, buttonCenterY: button.top + button.height / 2, viewportCenterY: innerHeight / 2 };
+    const header = document.querySelector(".header").getBoundingClientRect();
+    return {
+      buttonRight,
+      panelRight: panel.right,
+      panelLeft: panel.left,
+      panelTop: panel.top,
+      panelBottom: panel.bottom,
+      headerBottom: header.bottom,
+      viewportHeight: innerHeight,
+      buttonCenterY: button.top + button.height / 2,
+      viewportCenterY: innerHeight / 2
+    };
   });
   assert(Math.abs(openToggle.buttonRight - openToggle.panelRight) < 1 && Math.abs(openToggle.panelLeft) < 1 &&
-    Math.abs(openToggle.buttonCenterY - openToggle.viewportCenterY) < 1,
-    "The expanded sidebar must finish sliding into place with its toggle attached to the drawer edge.");
-  const composerGeometry = await page.locator("#message-input").evaluate(element => {
+    Math.abs(openToggle.buttonCenterY - openToggle.viewportCenterY) < 1 &&
+    Math.abs(openToggle.panelTop - openToggle.headerBottom) < 1 &&
+    Math.abs(openToggle.panelBottom - openToggle.viewportHeight) < 1,
+    "The expanded sidebar must overlay below the header, fill the remaining height, and keep its toggle attached to the drawer edge.");
+  const composerGeometry = await page.locator("#chat-form").evaluate(element => {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, right: rect.right, width: rect.width, viewport: document.documentElement.clientWidth };
   });
-  assert(composerGeometry.width > 200 && composerGeometry.right <= composerGeometry.viewport &&
-    composerGeometry.left >= openToggle.panelRight - 1,
-    "The chat composer was clipped by the sidebar after it finished opening.");
+  assert(Math.abs(composerGeometry.left) < 1 &&
+    Math.abs(composerGeometry.right - composerGeometry.viewport) < 1 &&
+    Math.abs(composerGeometry.width - composerGeometry.viewport) < 1 &&
+    composerGeometry.left < openToggle.panelRight,
+    "The settings drawer should overlay the composer without pushing or shrinking the bottom section.");
   const headerGeometry = await page.locator(".header").evaluate(element => {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, width: rect.width, viewport: document.documentElement.clientWidth };
   });
   assert(Math.abs(headerGeometry.left) < 1 && Math.abs(headerGeometry.width - headerGeometry.viewport) < 1,
     "The top header did not remain full-width while the settings drawer was open.");
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForFunction(() => {
+    const header = document.querySelector(".header")?.getBoundingClientRect();
+    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
+    return header && panel && Math.abs(panel.top - header.bottom) < 1 &&
+      Math.abs(panel.bottom - innerHeight) < 1;
+  });
+  const mobileDrawerGeometry = await page.evaluate(() => {
+    const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
+    const header = document.querySelector(".header").getBoundingClientRect();
+    const composer = document.querySelector("#chat-form").getBoundingClientRect();
+    return {
+      panelLeft: panel.left,
+      panelRight: panel.right,
+      headerBottom: header.bottom,
+      panelTop: panel.top,
+      composerLeft: composer.left,
+      composerRight: composer.right,
+      viewport: document.documentElement.clientWidth
+    };
+  });
+  assert(Math.abs(mobileDrawerGeometry.panelLeft) < 1 &&
+    Math.abs(mobileDrawerGeometry.panelTop - mobileDrawerGeometry.headerBottom) < 1 &&
+    mobileDrawerGeometry.panelRight <= mobileDrawerGeometry.viewport &&
+    Math.abs(mobileDrawerGeometry.composerLeft) < 1 &&
+    Math.abs(mobileDrawerGeometry.composerRight - mobileDrawerGeometry.viewport) < 1,
+    "The overlay drawer must track the wrapped mobile header without shrinking the mobile composer.");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForFunction(() => {
+    const header = document.querySelector(".header")?.getBoundingClientRect();
+    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
+    return header && panel && Math.abs(panel.top - header.bottom) < 1;
+  });
 
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
@@ -656,6 +748,9 @@ try {
   const performance = (await page.locator("#performance-summary").textContent()) || "";
   assert(performance === "Performance mode",
     "Performance mode must be selected without exposing detailed runtime settings in the normal UI.");
+
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
 
   let unexpectedDialog = "";
   page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
