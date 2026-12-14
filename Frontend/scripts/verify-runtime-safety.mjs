@@ -172,6 +172,36 @@ const sourceFiles = await Promise.all([
   "workspace-submission-controller.js"
 ].map(file => readFile(new URL("../src/" + file, import.meta.url), "utf8")));
 const source = sourceFiles.join("\\n");
+const [indexHtml, styles, savedChatController] = await Promise.all([
+  readFile(new URL("../index.html", import.meta.url), "utf8"),
+  readFile(new URL("../src/styles.css", import.meta.url), "utf8"),
+  readFile(new URL("../src/saved-chat-controller.js", import.meta.url), "utf8")
+]);
+const modelToolbarPosition = indexHtml.indexOf('class="model-toolbar"');
+const welcomePosition = indexHtml.indexOf('id="welcome"');
+assert.ok(modelToolbarPosition >= 0 && modelToolbarPosition < welcomePosition,
+  "Model loading and download controls must remain outside the welcome panel so they survive a conversation.");
+for (const controlId of ["model-picker", "load-model", "change-model", "model-note", "load-progress"]) {
+  assert.ok(indexHtml.includes('id="' + controlId + '"'), "Persistent model toolbar is missing " + controlId);
+}
+assert.doesNotMatch(indexHtml, /id="messages" aria-live=/,
+  "The entire streaming transcript must not be announced as a live region.");
+assert.doesNotMatch(indexHtml, /id="coding-messages" aria-live=/,
+  "The Coding transcript must not be announced on every streamed update.");
+assert.match(source, /function updateGenerationControlAvailability\(\)/);
+assert.match(source, /function updateCodingControlAvailability\(\)/);
+assert.match(source, /const shouldCountForContinuation = mode === "coding" && codingOptions\.autoContinue && !streamResult\.finishReason/);
+assert.match(source, /const defaultWasm = await inspectWasm\("Default WebAssembly"/);
+assert.ok(!/Promise\.all\(\[\s*inspectWasm/.test(source),
+  "WASM preflight must not download both large builds when the default build passes.");
+assert.match(savedChatController, /changedMessageIndex/);
+assert.match(savedChatController, /upsertSavedChatListItem/);
+assert.match(savedChatController, /ui\.scroll\.scrollToBottom\("auto"\)/);
+assert.equal((styles.match(/@media \(max-width: 700px\)/g) || []).length, 1,
+  "Mobile layout rules should be consolidated into one breakpoint block.");
+assert.equal((styles.match(/@media \(prefers-reduced-motion: reduce\)/g) || []).length, 1,
+  "Reduced-motion accessibility rules should be consolidated into one block.");
+
 assert.ok(source.includes('setStatus(getEngine() ? "Ready · generation error" : "Model unavailable", getEngine() ? "connected" : "offline")'));
 assert.ok(source.includes("collectChatStream") && source.includes("createStreamBatcher"));
 assert.ok(source.includes("getModelLoadBlockReason") && source.includes("Multi-threading required"), "Gemma must be blocked with a clear multi-threading explanation when only one CPU thread is configured.");
