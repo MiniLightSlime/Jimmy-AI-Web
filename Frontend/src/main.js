@@ -908,6 +908,12 @@ async function switchLoadedModel(file) {
 
 modelPicker.addEventListener("change", async () => {
   const file = modelPicker.files?.[0];
+  if (isLoadingModel) {
+    modelPicker.value = "";
+    modelNote.textContent = "A model is already loading. Wait for it to finish before selecting another.";
+    codingModelNote.textContent = "A model is already loading. Wait for it to finish before selecting another.";
+    return;
+  }
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".gguf")) {
     modelNote.textContent = engine
