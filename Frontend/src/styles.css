@@ -165,6 +165,60 @@ h1 { font-size: 19px; letter-spacing: .01em; }
 .model-download-select { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid var(--crystal); border-radius: 9px; background: linear-gradient(135deg, var(--crystal-deep), #18251b); color: var(--crystal-bright); font-size: 12px; font-weight: 650; cursor: pointer; }
 .model-download-select option { background: #101612; color: #f0f5f0; }
 
+.model-toolbar {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 8px;
+  padding: 10px clamp(14px, 3vw, 30px);
+  border-bottom: 1px solid var(--line);
+  background: rgba(16, 22, 18, .9);
+}
+.model-toolbar-main {
+  display: grid;
+  grid-template-columns: minmax(220px, .8fr) minmax(320px, 1.4fr);
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.model-toolbar-actions {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.model-toolbar-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.model-toolbar .load-button, .model-toolbar .change-model-button {
+  margin: 0;
+  padding: 8px 12px;
+}
+.model-toolbar .model-note {
+  max-width: none;
+  margin: 0;
+  color: #bdc9bf;
+  font-size: 11px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.model-toolbar-downloads { min-width: 0; }
+.model-toolbar .model-downloads {
+  max-width: none;
+  margin: 0;
+  gap: 8px;
+}
+.model-toolbar .model-download-group { gap: 4px; font-size: 10px; }
+.model-toolbar .model-download-select { padding: 7px 9px; font-size: 11px; }
+.model-toolbar .model-download-disclosure {
+  margin: 4px 0 0;
+  font-size: 9px;
+}
+.model-toolbar .load-progress {
+  max-width: none;
+  margin: 0;
+  padding: 8px 10px;
+}
+
+
 .model-license {
   color: var(--crystal-bright);
   text-decoration-color: var(--crystal);
