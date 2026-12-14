@@ -5,6 +5,7 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..");
 const html = await readFile(path.join(root, "index.html"), "utf8");
 const css = await readFile(path.join(root, "src", "styles.css"), "utf8");
+const main = await readFile(path.join(root, "src", "main.js"), "utf8");
 
 const header = html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>"));
 assert(header.includes('class="workspace-tabs"'), "Chat and Coding navigation must be in the main header.");
@@ -68,6 +69,8 @@ assert(css.includes("linear-gradient(140deg, var(--crystal-gradient-start)"),
   "The UI should retain the diagonal crystal accent treatment.");
 assert(css.includes("@media (max-width: 760px)") && css.includes("@media (max-width: 420px)"),
   "The redesigned layout must include tablet and narrow-mobile layouts.");
+assert(main.includes('settingsPanel.querySelector("summary, select, input, button")?.focus();'),
+  "Opening the settings drawer must focus a visible settings control.");
 assert(html.includes("per-request timing and token usage") &&
   html.includes("Reasoning text is never stored.") &&
   html.includes("Diagnostics stay in this browser; nothing is sent."),
