@@ -47,8 +47,11 @@ assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.tes
   "Compatibility WebAssembly data URL was not embedded.");
 assert(html.includes("Startup and model-loading diagnostics") &&
   html.includes("Enable diagnostics") &&
-  html.includes("Your choice is saved here.") &&
-  html.includes("Nothing is sent") &&
+  html.includes("per-request timing and token usage") &&
+  html.includes("Reasoning text is never stored.") &&
+  html.includes("browser capability details") &&
+  html.includes("device settings or IDs") &&
+  html.includes("nothing is sent") &&
   html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
