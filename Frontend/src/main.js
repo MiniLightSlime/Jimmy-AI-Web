@@ -15,6 +15,23 @@ import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEdit
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import { loadChatStore, saveChatStore, createChatId, getChatTitle } from "./chat-storage.js";
 import "./styles.css";
+import { applyCrystalTheme, CRYSTAL_THEMES, readCrystalTheme, saveCrystalTheme } from "./theme.js";
+import {
+  clampInteger,
+  clampNumber,
+  DEFAULT_GENERATION_SETTINGS,
+  DIAGNOSTICS_STORAGE_KEY,
+  migrateGpuPreferenceToCpuDefault,
+  readCodingSettings,
+  readDiagnosticsPreference,
+  readGenerationSettingsByModel,
+  readPerformanceSettings,
+  saveCodingSettings as persistCodingSettings,
+  saveDiagnosticsPreference,
+  saveGenerationSettingsByModel,
+  savePerformanceSettings as persistPerformanceSettings
+} from "./settings-storage.js";
+
 
 // Resolve bundled WebAssembly builds without inline script, keeping the app compatible with its Content Security Policy.
 window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
@@ -33,16 +50,6 @@ const MODEL_LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 const PROMPT_TEMPLATE_RESERVE_TOKENS = 384;
 const MINIMUM_RESPONSE_TOKENS = 128;
 const appStartedAt = performance.now();
-const DIAGNOSTICS_STORAGE_KEY = "jimmyRuntimeDiagnosticsEnabled";
-
-function readDiagnosticsPreference() {
-  try {
-    return localStorage.getItem(DIAGNOSTICS_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
 const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message-input");
 const messagesElement = document.querySelector("#messages");
@@ -151,102 +158,8 @@ let runtimeCleanupFailed = false;
 let loadingDiagnosticsEnabled = readDiagnosticsPreference();
 let runtimeDiagnosticsEnabled = loadingDiagnosticsEnabled;
 
-const PERFORMANCE_STORAGE_KEY = "jimmyPerformanceSettings";
-
-const CRYSTAL_THEMES = {
-  quartz: { name: "quartz", accent: "#aebbd0", bright: "#e8eef8", deep: "#3c4b62", rgb: "174, 187, 208", gradientStart: "#71829c" },
-  amethyst: { name: "amethyst", accent: "#a987e8", bright: "#e4d5ff", deep: "#4b3675", rgb: "169, 135, 232", gradientStart: "#7655ad" },
-  sapphire: { name: "sapphire", accent: "#5f9af0", bright: "#c5dcff", deep: "#244c84", rgb: "95, 154, 240", gradientStart: "#3a6eae" },
-  topaz: { name: "topaz", accent: "#e4ae55", bright: "#ffe0a0", deep: "#70501f", rgb: "228, 174, 85", gradientStart: "#996722" },
-  emerald: { name: "emerald", accent: "#56c58b", bright: "#b7f0cd", deep: "#235b42", rgb: "86, 197, 139", gradientStart: "#347c59" },
-  ruby: { name: "ruby", accent: "#e96a7e", bright: "#ffc1cb", deep: "#733143", rgb: "233, 106, 126", gradientStart: "#a14156" }
-};
-
-const CRYSTAL_THEME_STORAGE_KEY = "jimmyCrystalTheme";
-function readCrystalTheme() {
-  try {
-    const saved = localStorage.getItem(CRYSTAL_THEME_STORAGE_KEY);
-    return Object.hasOwn(CRYSTAL_THEMES, saved) ? saved : "amethyst";
-  } catch {
-    return "amethyst";
-  }
-}
-let selectedCrystalTheme = readCrystalTheme();
-
-function updateCrystalTheme() {
-  const theme = CRYSTAL_THEMES[selectedCrystalTheme] || CRYSTAL_THEMES.amethyst;
-  const root = document.documentElement;
-  root.dataset.crystal = theme.name;
-  root.style.setProperty("--crystal", theme.accent);
-  root.style.setProperty("--crystal-bright", theme.bright);
-  root.style.setProperty("--crystal-deep", theme.deep);
-  root.style.setProperty("--crystal-rgb", theme.rgb);
-  root.style.setProperty("--crystal-gradient-start", theme.gradientStart);
-}
-
-function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32 };
-  try {
-    const saved = JSON.parse(localStorage.getItem(PERFORMANCE_STORAGE_KEY) || "null");
-    if (!saved || typeof saved !== "object") return defaults;
-    return {
-      mode: ["conservative", "balanced", "performance"].includes(saved.mode) ? saved.mode : defaults.mode,
-      useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
-      memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
-      memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB)
-    };
-  } catch {
-    return defaults;
-  }
-}
-
-function clampInteger(value, minimum, maximum, fallback) {
-  const number = Number.parseInt(value, 10);
-  return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
-}
-
 let performanceSettings = readPerformanceSettings();
-const GPU_DEFAULT_MIGRATION_KEY = "jimmyGpuDefaultMigrationV043";
-function migrateGpuPreferenceToCpuDefault() {
-  try {
-    if (localStorage.getItem(GPU_DEFAULT_MIGRATION_KEY) === "complete") return;
-    // Existing installs may have saved GPU=true before CPU became the recommended default.
-    performanceSettings.useGPU = false;
-    localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify(performanceSettings));
-    localStorage.setItem(GPU_DEFAULT_MIGRATION_KEY, "complete");
-  } catch {
-    // Keep this session CPU-only even when browser storage is unavailable.
-    performanceSettings.useGPU = false;
-  }
-}
-migrateGpuPreferenceToCpuDefault();
-const GENERATION_STORAGE_KEY = "jimmyGenerationSettingsByModel";
-const DEFAULT_GENERATION_SETTINGS = Object.freeze({ temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05 });
-function clampNumber(value, minimum, maximum, fallback) {
-  const number = Number(value);
-  return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
-}
-function readGenerationSettingsByModel() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(GENERATION_STORAGE_KEY) || "null");
-    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
-  } catch { return {}; }
-}
-let generationSettingsByModel = readGenerationSettingsByModel();
 let generationSettings = { ...DEFAULT_GENERATION_SETTINGS };
-const CODING_SETTINGS_STORAGE_KEY = "jimmyCodingSettings";
-function readCodingSettings() {
-  const defaults = { temperature: 0.3, autoContinue: true, autoReview: true };
-  try {
-    const saved = JSON.parse(localStorage.getItem(CODING_SETTINGS_STORAGE_KEY) || "null");
-    if (!saved || typeof saved !== "object") return defaults;
-    return {
-      temperature: clampNumber(saved.temperature, 0, 1, defaults.temperature),
-      autoContinue: typeof saved.autoContinue === "boolean" ? saved.autoContinue : defaults.autoContinue,
-      autoReview: typeof saved.autoReview === "boolean" ? saved.autoReview : defaults.autoReview
-    };
-  } catch { return defaults; }
-}
 let codingSettings = readCodingSettings();
 function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
@@ -311,11 +224,7 @@ function updateResponseUI() {
   responseNote.textContent = "Context " + activeContext.toLocaleString() + " · reply limit " + effectiveLimit.toLocaleString() + state + ".";
 }
 function savePerformanceSettings() {
-  try {
-    localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify(performanceSettings));
-  } catch {
-    // Settings still work for this page session if local storage is unavailable.
-  }
+  persistPerformanceSettings(performanceSettings);
 }
 
 function detectHardwareProfile() {
@@ -451,10 +360,10 @@ function saveGenerationSettings() {
     repeatPenalty: generationSettings.repeatPenalty,
     ...(generationSettings.reasoningMode ? { reasoningMode: generationSettings.reasoningMode } : {})
   };
-  try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettingsByModel)); } catch {}
+  saveGenerationSettingsByModel(generationSettingsByModel);
 }
 function saveCodingSettings() {
-  try { localStorage.setItem(CODING_SETTINGS_STORAGE_KEY, JSON.stringify(codingSettings)); } catch {}
+  persistCodingSettings(codingSettings);
 }
 function updateCodingSettingsUI() {
   codingTemperature.value = String(codingSettings.temperature);
@@ -1939,8 +1848,8 @@ crystalThemeSelect.addEventListener("change", () => {
   selectedCrystalTheme = Object.hasOwn(CRYSTAL_THEMES, crystalThemeSelect.value)
     ? crystalThemeSelect.value
     : "amethyst";
-  try { localStorage.setItem(CRYSTAL_THEME_STORAGE_KEY, selectedCrystalTheme); } catch {}
-  updateCrystalTheme();
+  selectedCrystalTheme = saveCrystalTheme(selectedCrystalTheme);
+  applyCrystalTheme(selectedCrystalTheme);
 });
 updateCrystalTheme();
 updateGenerationControls();
@@ -1990,11 +1899,7 @@ runtimeDiagnosticsToggle.addEventListener("change", () => {
   const enabled = runtimeDiagnosticsToggle.checked;
   runtimeDiagnosticsEnabled = enabled;
   loadingDiagnosticsEnabled = enabled;
-  try {
-    localStorage.setItem(DIAGNOSTICS_STORAGE_KEY, String(enabled));
-  } catch {
-    // Diagnostics still work for this page session if local storage is unavailable.
-  }
+  saveDiagnosticsPreference(enabled);
 
   if (enabled) {
     diagnosticEntries.length = 0;
