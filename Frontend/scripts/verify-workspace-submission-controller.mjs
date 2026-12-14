@@ -35,6 +35,7 @@ function makeHarness(generate, overrides = {}) {
     transcripts: { chat: [], coding: [] },
     saves: 0,
     diagnostics: [],
+    runtimeDiagnostics: [],
     outputs: [],
     completionAnnouncements: 0,
     announcementClears: 0
@@ -78,10 +79,14 @@ function makeHarness(generate, overrides = {}) {
     setActiveGenerationUI: () => {},
     getActiveGenerationController: () => state.activeController,
     setActiveGenerationController: value => { state.activeController = value; },
-    createTokenStats: contextSize => ({ contextSize, truncated: false }),
+    createTokenStats: contextSize => ({
+      contextSize, promptTokens: 0, outputAllowance: 0, generatedTokens: 0,
+      attempts: 0, continuations: 0, truncated: false, continuationFailed: false,
+      requests: [], omittedRequestRecords: 0
+    }),
     getActivePerformanceConfig: () => ({ n_ctx: 4096 }),
     createStreamBatcher,
-    isRuntimeDiagnosticsEnabled: () => false,
+    isRuntimeDiagnosticsEnabled: () => overrides.runtimeDiagnosticsEnabled === true,
     maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
     getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoFix: true, fullReview: false },
@@ -92,8 +97,9 @@ function makeHarness(generate, overrides = {}) {
     reviewCodingOutput: overrides.reviewCodingOutput || (async () => ({ reply: "", stats: {} })),
     mergeTokenStats: overrides.mergeTokenStats || (() => {}),
     looksLikeCode: overrides.looksLikeCode || (() => false),
-    renderRuntimeDiagnostics: () => {},
+    renderRuntimeDiagnostics: stats => state.runtimeDiagnostics.push(stats),
     getActiveRuntimeBackend: () => "cpu",
+    getModelPresetId: () => overrides.modelPresetId || "test-model",
     addDiagnostic: (...entry) => state.diagnostics.push(entry),
     getWorkspaceConversation: mode => state.conversations[mode],
     setWorkspaceConversation: (mode, messages) => { state.conversations[mode] = messages; },
@@ -152,6 +158,33 @@ assert.ok(interrupted.state.saves >= 2, "User and partial assistant turns should
 
 const originalHtml = "<!doctype html><html><body><button>Original</button></body></html>";
 const correctedHtml = "<!doctype html><html><body><button>Corrected</button></body></html>";
+const sampleRequestDiagnostics = (stage, stageMode = null) => ({
+  stage,
+  stageMode,
+  attempt: 1,
+  kind: "initial",
+  modelPresetId: "test-model",
+  contextSize: 4096,
+  promptTokensEstimate: 18,
+  promptTokensReported: 18,
+  responseAllowance: 3000,
+  completionTokensReported: 42,
+  outputTokensEstimated: 38,
+  totalTokensReported: 60,
+  reasoningTokens: 4,
+  finishReason: "stop",
+  stopped: false,
+  timing: {
+    promptFitMs: 5, streamSetupMs: 10, timeToFirstStreamChunkMs: 3,
+    timeToFirstVisibleTextMs: 18, timeToFirstReasoningFieldMs: null,
+    streamDurationMs: 22, visibleContentSpanMs: 18, tokenCountMs: 2, totalRequestMs: 40
+  },
+  stream: {
+    chunkCount: 6, contentChunkCount: 4, reasoningChunkCount: 0,
+    contentCharacters: 90, reasoningCharacters: 0, reasoningFields: []
+  },
+  sampling: { temperature: 0.3, topK: 40, topP: 0.9, repeatPenalty: 1.05 }
+});
 
 let sandboxCalls = 0;
 let reviewCalls = 0;
@@ -188,8 +221,17 @@ sandboxCalls = 0;
 reviewCalls = 0;
 const autoCorrected = makeHarness(() => async ({ onChunk }) => {
   onChunk(originalHtml);
-  return { reply: originalHtml, stats: { truncated: false } };
+  return {
+    reply: originalHtml,
+    stats: {
+      contextSize: 4096, promptTokens: 18, outputAllowance: 3000,
+      generatedTokens: 42, attempts: 1, continuations: 0,
+      truncated: false, continuationFailed: false,
+      requests: [sampleRequestDiagnostics("generation")]
+    }
+  };
 }, {
+  runtimeDiagnosticsEnabled: true,
   codingSettings: { autoContinue: false, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => {
@@ -202,7 +244,23 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
     reviewCalls += 1;
     correctionContext = context;
     correctionMode = mode;
-    return { reply: correctedHtml, stats: { truncated: false } };
+    return {
+      reply: correctedHtml,
+      stats: {
+        contextSize: 4096, promptTokens: 18, outputAllowance: 3000,
+        generatedTokens: 42, attempts: 1, continuations: 0,
+        truncated: false, continuationFailed: false,
+        requests: [sampleRequestDiagnostics("ai-review", "correction")]
+      }
+    };
+  },
+  mergeTokenStats: (target, source) => {
+    target.requests.push(...(source.requests || []));
+    target.attempts += source.attempts || 0;
+    target.promptTokens += source.promptTokens || 0;
+    target.outputAllowance += source.outputAllowance || 0;
+    target.generatedTokens += source.generatedTokens || 0;
+    target.continuations += source.continuations || 0;
   }
 });
 await autoCorrected.submit({ preventDefault() {} }, "coding");
@@ -216,6 +274,22 @@ assert.ok(autoCorrected.state.codingProgress.includes("Fixing sandbox errors…"
 assert.ok(autoCorrected.state.codingProgress.includes("Rechecking HTML…"), "The Coding workspace should show when corrected HTML is being verified.");
 assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /corrected.*passed verification/i);
+const correctionDiagnostics = autoCorrected.state.runtimeDiagnostics.at(-1);
+assert.equal(correctionDiagnostics.mode, "coding");
+assert.equal(correctionDiagnostics.finalStatus, "completed");
+assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
+  "generation", "sandbox-test", "ai-review", "final-verification"
+], "Coding diagnostics must preserve the actual stage order.");
+assert.equal(correctionDiagnostics.stages[1].status, "failed");
+assert.equal(correctionDiagnostics.stages[2].mode, "correction");
+assert.equal(correctionDiagnostics.stages[2].outcome, "corrected");
+assert.equal(correctionDiagnostics.stages[3].status, "passed");
+assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
+  "generation", "ai-review"
+], "Generation and correction requests must remain separate.");
+assert.equal(correctionDiagnostics.tokens.attempts, 2);
+assert.doesNotMatch(JSON.stringify(correctionDiagnostics), /<html|Original|Corrected|test request/,
+  "Detailed diagnostics must never include prompts or generated code.");
 
 const mutableCodingSettings = { autoContinue: false, autoFix: false, fullReview: false };
 const mutableGenerationSettings = {
