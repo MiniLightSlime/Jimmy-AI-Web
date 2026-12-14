@@ -347,6 +347,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   } catch (error) {
                     if (generationController.signal.aborted || error?.name === "AbortError") {
                       finishDiagnosticStage("final-verification", "stopped", verificationStartedAt, {
+                        scope: "load_and_runtime_errors_only",
                         errorCategory: "aborted"
                       });
                       verificationStageRecorded = true;
@@ -425,7 +426,10 @@ export function createWorkspaceSubmissionController(dependencies) {
         } catch (error) {
           if (generationController.signal.aborted || error?.name === "AbortError") {
             if (!sandboxStageRecorded) {
-              finishDiagnosticStage("sandbox-test", "stopped", sandboxStartedAt, { errorCategory: "aborted" });
+              finishDiagnosticStage("sandbox-test", "stopped", sandboxStartedAt, {
+                scope: "load_and_runtime_errors_only",
+                errorCategory: "aborted"
+              });
               sandboxStageRecorded = true;
             }
             if (!reviewStageRecorded) {
@@ -440,6 +444,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           if (!sandboxStageRecorded) {
             finishDiagnosticStage("sandbox-test", "failed", sandboxStartedAt, {
+              scope: "load_and_runtime_errors_only",
               errorCount: 0,
               errorCategory: "sandbox_error"
             });
