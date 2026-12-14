@@ -250,18 +250,19 @@ await assert.rejects(
 );
 
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
+const officeArchive = await readFile(new URL("../src/office-archive.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
 const app = main + "\\n" + submission;
 const attachmentController = await readFile(new URL("../src/attachment-controller.js", import.meta.url), "utf8");
 assert.match(implementation, /function parsePdfCMap/);
-assert.match(implementation, /function replaceDocx/);
-assert.match(implementation, /function replaceWorksheet/);
-assert.match(implementation, /new DecompressionStream\(format\)/);
-assert.match(implementation, /MAX_EXPANDED_ARCHIVE_BYTES/);
+assert.match(officeArchive, /function replaceDocx/);
+assert.match(officeArchive, /function replaceWorksheet/);
+assert.match(officeArchive, /new DecompressionStream\\(format\\)/);
+assert.match(officeArchive, /MAX_EXPANDED_ARCHIVE_BYTES/);
 assert.match(implementation, /MAX_PDF_EXPANDED_BYTES/);
-assert.match(implementation, /await loadZipEntry\(entries, "word\/document\.xml"\)/);
-assert.match(implementation, /await loadZipEntry\(entries, sheet\.path, budget\)/);
+assert.match(officeArchive, /await loadZipEntry\\(entries, "word\\/document\\.xml"\\)/);
+assert.match(officeArchive, /await loadZipEntry\\(entries, sheet\\.path, budget\\)/);
 assert.doesNotMatch(implementation, /fetch\s*\(/, "file processing must not upload or fetch file contents");
 assert.match(attachmentController, /file\.size > largeFileWarningBytes/, "Large files must be warned about without being rejected");
 assert.match(attachmentController, /There is no size cutoff/, "The attachment warning must not imply a hard size limit");
