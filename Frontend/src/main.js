@@ -16,13 +16,11 @@ import { runHtmlInSandbox } from "./code-sandbox.js";
 import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import { loadChatStore, saveChatStore, createChatId, getChatTitle } from "./chat-storage.js";
-import "./styles.css";
 import { applyCrystalTheme, CRYSTAL_THEMES, readCrystalTheme, saveCrystalTheme } from "./theme.js";
 import {
   clampInteger,
   clampNumber,
   DEFAULT_GENERATION_SETTINGS,
-  DIAGNOSTICS_STORAGE_KEY,
   migrateGpuPreferenceToCpuDefault,
   readCodingSettings,
   readDiagnosticsPreference,
@@ -33,7 +31,7 @@ import {
   saveGenerationSettingsByModel,
   savePerformanceSettings as persistPerformanceSettings
 } from "./settings-storage.js";
-
+import "./styles.css";
 
 // Resolve bundled WebAssembly builds without inline script, keeping the app compatible with its Content Security Policy.
 window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
