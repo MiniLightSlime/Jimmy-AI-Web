@@ -882,6 +882,8 @@ async function countTextTokens(text) {
 function isLengthFinishReason(reason) {
   return ["length", "max_tokens", "max_output_tokens", "inferred_length"].includes(String(reason || "").toLowerCase());
 }
+const MAX_DIAGNOSTIC_REQUESTS = 40;
+
 function createTokenStats(contextSize) {
   return {
     contextSize: contextSize,
@@ -895,10 +897,52 @@ function createTokenStats(contextSize) {
     attempts: 0,
     continuations: 0,
     truncated: false,
-    continuationFailed: false
+    continuationFailed: false,
+    requests: [],
+    omittedRequestRecords: 0
   };
 }
-function addRequestTokenStats(stats, request) {
+function getDiagnosticErrorCategory(error) {
+  if (error?.name === "AbortError") return "aborted";
+  if (error?.name === "RangeError") return "range_error";
+  const message = String(error?.message || error || "");
+  if (/out of memory|allocation failed|cannot allocate|memory access out of bounds/i.test(message)) return "memory";
+  if (/timeout|timed out/i.test(message)) return "timeout";
+  return "request_error";
+}
+function getSafeFinishReason(reason) {
+  const value = String(reason || "").toLowerCase();
+  return ["stop", "length", "max_tokens", "max_output_tokens", "inferred_length", "not_reported"].includes(value)
+    ? value
+    : value ? "other" : "not_reported";
+}
+function createDiagnosticSamplingSnapshot(settings, templateKwargs) {
+  const snapshot = {};
+  for (const key of ["temperature", "topK", "topP", "repeatPenalty"]) {
+    if (Number.isFinite(settings?.[key])) snapshot[key] = settings[key];
+  }
+  if (typeof settings?.reasoningMode === "string" && /^[a-z0-9_-]{1,24}$/i.test(settings.reasoningMode)) {
+    snapshot.reasoningMode = settings.reasoningMode;
+  }
+  if (typeof templateKwargs?.enable_thinking === "boolean") {
+    snapshot.templateThinkingEnabled = templateKwargs.enable_thinking;
+  }
+  if (typeof templateKwargs?.reasoning_effort === "string" &&
+      /^[a-z0-9_-]{1,24}$/i.test(templateKwargs.reasoning_effort)) {
+    snapshot.templateReasoningEffort = templateKwargs.reasoning_effort;
+  }
+  return snapshot;
+}
+function appendRequestDiagnostics(stats, requestDiagnostics) {
+  if (!runtimeDiagnosticsEnabled || !requestDiagnostics) return;
+  if (!Array.isArray(stats.requests)) stats.requests = [];
+  if (stats.requests.length < MAX_DIAGNOSTIC_REQUESTS) {
+    stats.requests.push(requestDiagnostics);
+  } else {
+    stats.omittedRequestRecords = (stats.omittedRequestRecords || 0) + 1;
+  }
+}
+function addRequestTokenStats(stats, request, requestMeta = {}) {
   stats.promptTokens += request.fittedPrompt.promptTokens;
   stats.outputAllowance += request.fittedPrompt.responseTokens;
   if (Number.isFinite(request.generatedTokens)) stats.generatedTokens += request.generatedTokens;
@@ -913,6 +957,15 @@ function addRequestTokenStats(stats, request) {
     request.generatedTokens >= Math.max(1, request.fittedPrompt.responseTokens - 2);
   stats.finishReason = isLengthFinishReason(reason) ? reason : allowanceReached ? "inferred_length" : reason || "not_reported";
   stats.attempts += 1;
+  if (request.diagnostics) {
+    appendRequestDiagnostics(stats, {
+      ...request.diagnostics,
+      stage: requestMeta.stage || request.diagnostics.stage || "generation",
+      stageMode: requestMeta.stageMode || request.diagnostics.stageMode || null,
+      attempt: requestMeta.attemptIndex + 1,
+      kind: requestMeta.attemptIndex > 0 ? "continuation" : "initial"
+    });
+  }
 }
 function mergeTokenStats(target, source) {
   target.contextSize = Math.max(target.contextSize || 0, source.contextSize || 0);
@@ -929,41 +982,158 @@ function mergeTokenStats(target, source) {
   target.finishReason = source.finishReason || target.finishReason;
   target.truncated = target.truncated || source.truncated;
   target.continuationFailed = target.continuationFailed || source.continuationFailed;
+  if (!Array.isArray(target.requests)) target.requests = [];
+  const sourceRequests = Array.isArray(source.requests) ? source.requests : [];
+  for (const request of sourceRequests) appendRequestDiagnostics(target, request);
+  target.omittedRequestRecords = (target.omittedRequestRecords || 0) +
+    (source.omittedRequestRecords || 0);
 }
-async function requestGeneration(messages, mode, signal, onChunk, onStreamReady, settingsSnapshot) {
+async function requestGeneration(messages, mode, signal, onChunk, onStreamReady, settingsSnapshot, requestMeta = {}) {
   const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
     ? activePerformanceConfig.n_ctx
     : getPerformanceConfig().config.n_ctx;
-  const fittedPrompt = await fitPromptMessages(messages, {
-    tokenize: (content, options) => engine.tokenize(content, options),
-    contextSize: contextSize,
-    responseTokens: getEffectiveResponseLimit(),
-    reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
-    minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
-  });
-  const generationOptions = settingsSnapshot?.generation || generationSettings;
-  const codingOptions = settingsSnapshot?.coding || codingSettings;
-  const samplingSettings = mode === "coding"
-    ? { ...generationOptions, temperature: codingOptions.temperature }
-    : generationOptions;
-  const templateKwargs = getSelectedModelChatTemplateKwargs(generationOptions.reasoningMode);
-  const stream = await engine.createChatCompletion({
-    messages: fittedPrompt.messages,
-    max_tokens: fittedPrompt.responseTokens,
-    ...createSamplingOptions(samplingSettings),
-    ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
-    abortSignal: signal,
-    stream: true
-  });
-  if (onStreamReady) onStreamReady();
-  const streamResult = await collectChatStream(stream, { signal, onChunk: onChunk });
-  const shouldCountForContinuation = mode === "coding" && codingOptions.autoContinue && !streamResult.finishReason;
-  const generatedTokens = Number.isFinite(streamResult.usage && streamResult.usage.completionTokens)
-    ? streamResult.usage.completionTokens
-    : (runtimeDiagnosticsEnabled || shouldCountForContinuation)
-      ? await countTextTokens(streamResult.reply)
-      : null;
-  return { fittedPrompt, streamResult, generatedTokens, contextSize };
+  const diagnosticsEnabled = runtimeDiagnosticsEnabled;
+  const requestStartedAt = diagnosticsEnabled ? performance.now() : null;
+  let promptFitMs = null;
+  let streamSetupMs = null;
+  let streamReadyAt = null;
+  let streamResult = null;
+  let fittedPrompt = null;
+  let outputTokensEstimated = null;
+  let tokenCountMs = null;
+  let samplingSnapshot = null;
+  let modelPresetId = null;
+  try {
+    const promptFitStartedAt = diagnosticsEnabled ? performance.now() : null;
+    fittedPrompt = await fitPromptMessages(messages, {
+      tokenize: (content, options) => engine.tokenize(content, options),
+      contextSize: contextSize,
+      responseTokens: getEffectiveResponseLimit(),
+      reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
+      minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
+    });
+    if (diagnosticsEnabled) promptFitMs = performance.now() - promptFitStartedAt;
+
+    const generationOptions = settingsSnapshot?.generation || generationSettings;
+    const codingOptions = settingsSnapshot?.coding || codingSettings;
+    const samplingSettings = mode === "coding"
+      ? { ...generationOptions, temperature: codingOptions.temperature }
+      : generationOptions;
+    const templateKwargs = getSelectedModelChatTemplateKwargs(generationOptions.reasoningMode);
+    if (diagnosticsEnabled) {
+      samplingSnapshot = createDiagnosticSamplingSnapshot(samplingSettings, templateKwargs);
+      modelPresetId = getSelectedModelPreset()?.id || "unrecognized";
+    }
+
+    const streamSetupStartedAt = diagnosticsEnabled ? performance.now() : null;
+    const stream = await engine.createChatCompletion({
+      messages: fittedPrompt.messages,
+      max_tokens: fittedPrompt.responseTokens,
+      ...createSamplingOptions(samplingSettings),
+      ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
+      abortSignal: signal,
+      stream: true
+    });
+    streamReadyAt = diagnosticsEnabled ? performance.now() : null;
+    if (diagnosticsEnabled) streamSetupMs = streamReadyAt - streamSetupStartedAt;
+    if (onStreamReady) onStreamReady();
+
+    streamResult = await collectChatStream(stream, {
+      signal,
+      onChunk,
+      collectMetrics: diagnosticsEnabled
+    });
+    const shouldCountForContinuation = mode === "coding" && codingOptions.autoContinue && !streamResult.finishReason;
+    if (diagnosticsEnabled || shouldCountForContinuation) {
+      const tokenCountStartedAt = diagnosticsEnabled ? performance.now() : null;
+      outputTokensEstimated = await countTextTokens(streamResult.reply);
+      if (diagnosticsEnabled) tokenCountMs = performance.now() - tokenCountStartedAt;
+    }
+    const generatedTokens = Number.isFinite(streamResult.usage?.completionTokens)
+      ? streamResult.usage.completionTokens
+      : outputTokensEstimated;
+
+    let diagnostics = null;
+    if (diagnosticsEnabled) {
+      const metrics = streamResult.metrics;
+      const streamBaseMs = streamReadyAt - requestStartedAt;
+      diagnostics = {
+        stage: requestMeta.stage || "generation",
+        stageMode: requestMeta.stageMode || null,
+        contextSize,
+        promptTokensEstimate: fittedPrompt.promptTokens,
+        promptTokensReported: streamResult.usage?.promptTokens ?? null,
+        responseAllowance: fittedPrompt.responseTokens,
+        completionTokensReported: streamResult.usage?.completionTokens ?? null,
+        outputTokensEstimated,
+        totalTokensReported: streamResult.usage?.totalTokens ?? null,
+        reasoningTokens: streamResult.usage?.reasoningTokens ?? null,
+        finishReason: getSafeFinishReason(streamResult.finishReason),
+        stopped: Boolean(streamResult.stopped),
+        errorCategory: null,
+        timing: {
+          promptFitMs,
+          streamSetupMs,
+          timeToFirstStreamChunkMs: metrics?.timeToFirstChunkMs ?? null,
+          timeToFirstVisibleTextMs: metrics?.timeToFirstContentMs == null
+            ? null
+            : streamBaseMs + metrics.timeToFirstContentMs,
+          timeToFirstReasoningFieldMs: metrics?.timeToFirstReasoningMs == null
+            ? null
+            : streamBaseMs + metrics.timeToFirstReasoningMs,
+          streamDurationMs: metrics?.streamDurationMs ?? null,
+          visibleContentSpanMs: metrics?.visibleContentSpanMs ?? null,
+          tokenCountMs,
+          totalRequestMs: performance.now() - requestStartedAt
+        },
+        stream: metrics,
+        sampling: samplingSnapshot,
+        modelPresetId
+      };
+    }
+    return { fittedPrompt, streamResult, generatedTokens, outputTokensEstimated, contextSize, diagnostics };
+  } catch (error) {
+    if (diagnosticsEnabled) {
+      const metrics = streamResult?.metrics || error?.streamMetrics || null;
+      const usage = streamResult?.usage || {};
+      const streamBaseMs = streamReadyAt === null ? null : streamReadyAt - requestStartedAt;
+      const requestDiagnostics = {
+        stage: requestMeta.stage || "generation",
+        stageMode: requestMeta.stageMode || null,
+        contextSize,
+        promptTokensEstimate: fittedPrompt?.promptTokens ?? null,
+        promptTokensReported: usage.promptTokens ?? null,
+        responseAllowance: fittedPrompt?.responseTokens ?? null,
+        completionTokensReported: usage.completionTokens ?? null,
+        outputTokensEstimated,
+        totalTokensReported: usage.totalTokens ?? null,
+        reasoningTokens: usage.reasoningTokens ?? null,
+        finishReason: getSafeFinishReason(streamResult?.finishReason),
+        stopped: Boolean(signal?.aborted),
+        errorCategory: getDiagnosticErrorCategory(error),
+        timing: {
+          promptFitMs,
+          streamSetupMs,
+          timeToFirstStreamChunkMs: metrics?.timeToFirstChunkMs ?? null,
+          timeToFirstVisibleTextMs: metrics?.timeToFirstContentMs == null || streamBaseMs === null
+            ? null
+            : streamBaseMs + metrics.timeToFirstContentMs,
+          timeToFirstReasoningFieldMs: metrics?.timeToFirstReasoningMs == null || streamBaseMs === null
+            ? null
+            : streamBaseMs + metrics.timeToFirstReasoningMs,
+          streamDurationMs: metrics?.streamDurationMs ?? null,
+          visibleContentSpanMs: metrics?.visibleContentSpanMs ?? null,
+          tokenCountMs,
+          totalRequestMs: performance.now() - requestStartedAt
+        },
+        stream: metrics,
+        sampling: samplingSnapshot,
+        modelPresetId
+      };
+      try { error.requestDiagnostics = requestDiagnostics; } catch {}
+    }
+    throw error;
+  }
 }
 async function generateWithContinuations(options) {
   const mode = options.mode;
@@ -979,26 +1149,46 @@ async function generateWithContinuations(options) {
     ? activePerformanceConfig.n_ctx
     : getPerformanceConfig().config.n_ctx;
   const stats = createTokenStats(contextSize);
+  const stage = options.stage || "generation";
+  const stageMode = options.stageMode || null;
   let reply = "";
   let currentMessages = options.messages;
   let consecutiveEmptyContinuations = 0;
   for (let attempt = 0; attempt <= maxContinuations; attempt++) {
     let request;
     try {
-      request = await requestGeneration(currentMessages, mode, signal, options.onChunk, options.onStreamReady, settingsSnapshot);
+      request = await requestGeneration(
+        currentMessages,
+        mode,
+        signal,
+        options.onChunk,
+        options.onStreamReady,
+        settingsSnapshot,
+        { stage, stageMode, attemptIndex: attempt }
+      );
     } catch (error) {
       error = preservePartialReply(error, reply);
       if (typeof error?.partialReply === "string") reply = error.partialReply;
+      if (error?.requestDiagnostics) {
+        appendRequestDiagnostics(stats, {
+          ...error.requestDiagnostics,
+          stage,
+          stageMode,
+          attempt: attempt + 1,
+          kind: attempt > 0 ? "continuation" : "initial"
+        });
+      }
       if (attempt > 0 && reply) {
         stats.continuationFailed = true;
         stats.truncated = true;
         break;
       }
+      try { error.generationStats = stats; } catch {}
       throw error;
     }
     const previousLength = reply.length;
     reply += request.streamResult.reply;
-    addRequestTokenStats(stats, request);
+    addRequestTokenStats(stats, request, { stage, stageMode, attemptIndex: attempt });
     if (signal.aborted || request.streamResult.stopped) break;
     if (!isLengthFinishReason(stats.finishReason)) break;
     if (reply.length === previousLength) {
@@ -1052,7 +1242,9 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     onChunk: () => {},
     maxContinuations: (settingsSnapshot?.coding || codingSettings).autoContinue ? null : 0,
     originalRequest: originalRequest,
-    settingsSnapshot
+    settingsSnapshot,
+    stage: "ai-review",
+    stageMode: reviewMode
   });
 }
 const submitWorkspaceMessage = createWorkspaceSubmissionController({
