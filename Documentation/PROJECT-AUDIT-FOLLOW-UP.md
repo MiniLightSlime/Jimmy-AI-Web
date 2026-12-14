@@ -2,7 +2,7 @@
 
 **Branch:** `chore/codebase-organization-audit`  
 **Scope:** Runtime lifecycle, browser verification, storage and attachments, sandbox boundaries, and metadata parsing.  
-**Status:** Fixes and regression checks are being added on the draft audit PR. This document does not represent a release or deployment.
+**Status:** Historical audit record. The controller extraction and regression checks described here were later integrated into main; the verification sections distinguish the original draft result from the current v0.8.1 baseline.
 
 ## Fixes and regression coverage
 
@@ -43,7 +43,7 @@
 - No changes to sampling presets, inference defaults, the fixed 4,096-token testing context, model presets, or KV-cache settings.
 - No new runtime dependencies.
 - No change to the no-hard-size-cutoff attachment policy.
-- No merge, release, or deployment is included.
+- At the time of the original audit, no merge, release, or deployment was included.
 
 ## Verification still required
 
@@ -73,7 +73,7 @@ The complete frontend test suite, production build, PWA package checks, PWA brow
 - Kept attachment file processing sequential. Parallelizing large file reads would reduce wall-clock wait for multiple files but could substantially increase peak memory use, which is a worse tradeoff for a browser-based local inference app.
 - Kept stream batching, Markdown finalization, prompt budgeting, and inference configuration unchanged. No measured evidence currently justifies changing their behavior or adding a dependency.
 
-### Current verification status
+### Historical verification status (original audit branch)
 
 - Frontend regression suite: passed in the latest completed workflow.
 - Production Vite build: passed.
@@ -81,3 +81,10 @@ The complete frontend test suite, production build, PWA package checks, PWA brow
 - PWA browser smoke test: failed at the malformed-model runtime-handoff wait; diagnostic capture has been improved for the next run.
 - Standalone browser smoke test: skipped after the PWA browser step failed.
 - No merge, release, or deployment has been performed.
+
+
+### Current verification status (v0.8.1)
+
+- The frontend regression suite, model-preset checks, prompt-budget checks, system-prompt checks, dependency audit, PWA browser smoke test, and standalone browser smoke test passed on main at v0.8.1. [Browser workflow](https://github.com/MiniLightSlime/Jimmy-AI-Web/actions/runs/49318589972)
+- The v0.8.1 production PWA build and GitHub Pages deployment completed successfully. [Build workflow](https://github.com/MiniLightSlime/Jimmy-AI-Web/actions/runs/49318589975)
+- Real-model inference remains a separate manual check. Routine CI validates browser/runtime plumbing with a deliberately truncated GGUF; it does not certify model quality or memory stability on target hardware.
