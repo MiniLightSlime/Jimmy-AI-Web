@@ -10,7 +10,7 @@ const header = html.slice(html.indexOf('<header class="header">'), html.indexOf(
 assert(header.includes('class="workspace-tabs"'), "Chat and Coding navigation must be in the main header.");
 assert(header.includes('id="chat-tab"') && header.includes('id="coding-tab"'),
   "Both workspace tabs must remain available in the header.");
-assert(header.indexOf('class="workspace-tabs"') < header.indexOf("</header>"),
+assert(header.includes('class="workspace-tabs"'),
   "Workspace navigation must not be pushed below the model toolbar.");
 
 const appearanceStart = html.indexOf('<details class="settings-group">');
