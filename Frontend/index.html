@@ -19,7 +19,10 @@
           <p>Local AI workspace</p>
         </div>
       </div>
-      
+      <nav class="workspace-tabs" role="tablist" aria-label="Jimmy workspace">
+        <button class="workspace-tab" id="chat-tab" type="button" role="tab" aria-selected="true" aria-controls="chat-workspace" tabindex="0">Chat</button>
+        <button class="workspace-tab" id="coding-tab" type="button" role="tab" aria-selected="false" aria-controls="coding-workspace" tabindex="-1">Coding</button>
+      </nav>
       <div class="header-actions">
         <span class="status" id="status" role="status">Not loaded</span>
         <span class="sr-only" id="response-announcement" role="status" aria-live="polite" aria-atomic="true"></span>
