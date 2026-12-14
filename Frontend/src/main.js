@@ -1084,7 +1084,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     }
     const generatedTokens = Number.isFinite(streamResult.usage?.completionTokens)
       ? streamResult.usage.completionTokens
-      : outputTokensEstimated;
+      : shouldCountForContinuation ? outputTokensEstimated : null;
 
     let diagnostics = null;
     if (diagnosticsEnabled) {
