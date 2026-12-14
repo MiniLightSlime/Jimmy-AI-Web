@@ -96,7 +96,7 @@ assert.equal((await inspectGgufMetadata(asFile(excessiveEntries))).truncated, tr
 let metadataReadEnd = null;
 const boundedMetadataFile = {
   size: 20 * 1024 * 1024,
-  async slice(start, end) {
+  slice(start, end) {
     assert.equal(start, 0);
     metadataReadEnd = end;
     return new Blob([bytes]);
