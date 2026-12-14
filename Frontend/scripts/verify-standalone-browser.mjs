@@ -178,8 +178,11 @@ try {
     crossOriginIsolated: window.crossOriginIsolated,
     sharedArrayBuffer: typeof SharedArrayBuffer
   }));
-  assert(standaloneThreadState.summary.includes("1 CPU threads"),
-    "Standalone Gemma preflight test did not establish a one-thread profile: " + JSON.stringify(standaloneThreadState));
+  assert(standaloneThreadState.summary === "Conservative mode" &&
+    standaloneThreadState.crossOriginIsolated === false &&
+    standaloneThreadState.sharedArrayBuffer === "undefined",
+    "Standalone Gemma preflight test did not select conservative mode without cross-origin isolation: " +
+    JSON.stringify(standaloneThreadState));
   const handoffsBeforeGemma = (diagnostics.match(/Runtime handoff/g) || []).length;
   await page.locator("#model-picker").setInputFiles({
     name: "gemma-4-12B-it-Q4_0.gguf",
@@ -196,6 +199,7 @@ try {
     "one logical cpu thread"
   ].some(guidance => gemmaLoadNote.toLowerCase().includes(guidance));
   assert(gemmaLoadNote?.includes("Gemma 4 12B requires WebAssembly multi-threading") &&
+    gemmaLoadNote.includes("Jimmy currently has 1 CPU thread configured.") &&
     hasAccurateThreadGuidance &&
     gemmaLoadNote.includes("The model was not loaded."),
     "Standalone Gemma loading must explain why its one-thread profile is insufficient: " +
