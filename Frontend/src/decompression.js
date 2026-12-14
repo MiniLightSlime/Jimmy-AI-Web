@@ -2,29 +2,34 @@ export async function decompressBytes(bytes, format, maxOutputBytes) {
   if (typeof DecompressionStream !== "function") {
     throw new Error("This browser does not support the decompression API required to read this document.");
   }
+  const limit = Number.isFinite(maxOutputBytes) && maxOutputBytes >= 0
+    ? maxOutputBytes
+    : Number.MAX_SAFE_INTEGER;
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format));
   const reader = stream.getReader();
-  const chunks = [];
+  let output = new Uint8Array(Math.min(64 * 1024, limit));
   let total = 0;
   try {
     while (true) {
       const result = await reader.read();
       if (result.done) break;
-      total += result.value.byteLength;
-      if (total > maxOutputBytes) {
+      const chunk = result.value;
+      if (total + chunk.byteLength > limit) {
         await reader.cancel();
         throw new Error("Document expansion exceeded the safe decompression budget. The original file was not changed.");
       }
-      chunks.push(result.value);
+      const required = total + chunk.byteLength;
+      if (required > output.byteLength) {
+        const capacity = Math.min(limit, Math.max(required, output.byteLength ? output.byteLength * 2 : 1024));
+        const expanded = new Uint8Array(capacity);
+        expanded.set(output.subarray(0, total));
+        output = expanded;
+      }
+      output.set(chunk, total);
+      total = required;
     }
   } finally {
     reader.releaseLock?.();
   }
-  const output = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    output.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return output;
+  return output.subarray(0, total);
 }
