@@ -267,7 +267,7 @@ const app = main + "\\n" + submission;
 const attachmentController = await readFile(new URL("../src/attachment-controller.js", import.meta.url), "utf8");
 assert.match(implementation, /extractPdfText/);
 assert.match(pdfExtractor, /function parsePdfCMap/);
-assert.match(pdfExtractor, /file\\.stream\\(\\)/, "PDF input should be streamed instead of copied into a second full-file ArrayBuffer.");
+assert.ok(pdfExtractor.includes("file.stream()"), "PDF input should be streamed instead of copied into a second full-file ArrayBuffer.");
 assert.match(officeArchive, /function replaceDocx/);
 assert.match(officeArchive, /function replaceWorksheet/);
 assert.ok(decompression.includes("new DecompressionStream(format)"));
