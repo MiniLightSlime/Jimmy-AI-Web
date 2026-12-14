@@ -167,6 +167,9 @@ const sampleRequestDiagnostics = (stage, stageMode = null) => ({
   contextSize: 4096,
   promptTokensEstimate: 18,
   promptTokensReported: 18,
+  promptMessagesTrimmed: 1,
+  promptBudget: 900,
+  requestedResponseTokens: 1024,
   responseAllowance: 3000,
   completionTokensReported: 42,
   outputTokensEstimated: 38,
@@ -276,6 +279,9 @@ assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /corrected.*passed verification/i);
 const correctionDiagnostics = autoCorrected.state.runtimeDiagnostics.at(-1);
 assert.equal(correctionDiagnostics.mode, "coding");
+assert.deepEqual(correctionDiagnostics.codingSettings, {
+  autoContinue: false, autoFix: true, fullReview: false
+});
 assert.equal(correctionDiagnostics.finalStatus, "completed");
 assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
   "generation", "sandbox-test", "ai-review", "final-verification"
