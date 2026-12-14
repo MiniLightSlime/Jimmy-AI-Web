@@ -18,7 +18,7 @@ import { createStreamBatcher } from "./stream-batcher.js";
 import { runHtmlInSandbox } from "./code-sandbox.js";
 import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
-import { loadChatStore } from "./chat-storage.js";
+import { createChatId, loadChatStore, saveChatStore } from "./chat-storage.js";
 import { applyCrystalTheme, CRYSTAL_THEMES, readCrystalTheme, saveCrystalTheme } from "./theme.js";
 import {
   clampInteger,
