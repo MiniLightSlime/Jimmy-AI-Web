@@ -14,7 +14,7 @@ export function createModelSessionController(dependencies) {
     modelPicker, modelNote, codingModelNote, loadProgress, loadWarning, loadButton,
     changeModelButton, input, sendButton, codingInput, codingSendButton, codingLoadModel,
     clearButton, codingClearButton,
-    setStatus, applyModelGenerationPreset, addDiagnostic, updateProgress,
+    setStatus, setLoadStage, applyModelGenerationPreset, addDiagnostic, updateProgress,
     runPreflightChecks, stopLoadTimer, getWorkspaceTranscript, welcome, codingWelcome,
     getSelectedModelContextNote, updatePerformanceUI, withTimeout, addMessage
   } = dependencies;
