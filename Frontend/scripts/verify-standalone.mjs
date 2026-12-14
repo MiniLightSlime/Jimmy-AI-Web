@@ -45,7 +45,7 @@ assert(/window\.JIMMY_WASM_DEFAULT\s*=\s*["']data:application\/wasm;base64,/i.te
   "Default WebAssembly data URL was not embedded.");
 assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.test(html),
   "Compatibility WebAssembly data URL was not embedded.");
-assert(html.includes("Startup and model-loading diagnostics") &&
+assert(html.includes("PIPELINE STAGES") && html.includes("MODEL REQUESTS") &&
   html.includes("Enable diagnostics") &&
   html.includes("Your choice is saved here.") &&
   html.includes("Nothing is sent") &&
