@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { buildContinuationPrompt } from "../src/continuation-prompt.js";
 
 const tokenize = async text => new Array(Math.ceil(text.length / 4));
@@ -57,5 +58,13 @@ await assert.rejects(
   }),
   /too small/
 );
+
+const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+assert.match(mainSource, /buildContinuationPrompt/, "Coding generation must use the token-budgeted continuation builder.");
+assert.match(mainSource, /previousReply:\s*reply/, "Continuation context must be built from the generated response.");
+assert.match(mainSource, /minimumResponseTokens:\s*Math\.max\(MINIMUM_RESPONSE_TOKENS,\s*512\)/,
+  "Continuation prompts must leave a meaningful response budget for the next generation.");
+assert.match(mainSource, /reply\.trimEnd\(\)\.length === previousMeaningfulLength/,
+  "Whitespace-only continuation chunks must count as no meaningful progress.");
 
 console.log("Continuation prompt budgeting tests passed.");
