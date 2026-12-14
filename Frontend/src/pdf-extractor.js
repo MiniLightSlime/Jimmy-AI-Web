@@ -12,6 +12,23 @@ function latin1(bytes) {
 function bytesFromLatin1(value) {
   return Uint8Array.from(value, character => character.charCodeAt(0) & 255);
 }
+async function readPdfBinary(file) {
+  if (typeof file.stream !== "function") {
+    return latin1(new Uint8Array(await file.arrayBuffer()));
+  }
+  const reader = file.stream().getReader();
+  let binary = "";
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      binary += latin1(result.value);
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+  return binary;
+}
 function parsePdfCMap(source) {
   const map = new Map();
   let codeLength = 2;
@@ -157,9 +174,7 @@ function pdfObjectReferences(source) {
   return references;
 }
 export async function extractPdfText(file) {
-  let bytes = new Uint8Array(await file.arrayBuffer());
-  const binary = latin1(bytes);
-  bytes = null;
+  const binary = await readPdfBinary(file);
   const cmapReferences = new Set(
     [...binary.matchAll(/\/ToUnicode\s+(\d+)\s+\d+\s+R/g)].map(match => Number(match[1]))
   );
