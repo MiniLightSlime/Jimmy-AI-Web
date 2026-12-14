@@ -1,5 +1,6 @@
-// Keep the runtime context identical while comparing models; resource profiles still tune batch and threads.
-export const FIXED_CONTEXT_SIZE = 4096;
+// Keep the same context across models on each device, while scaling the cap to installed memory.
+export const DEFAULT_CONTEXT_SIZE = 4096;
+export const MAX_CONTEXT_SIZE = 8192;
 
 // Quantized KV cache reduces context memory compared with the default F16 cache.
 export const KV_CACHE_CONFIG = Object.freeze({ cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
@@ -8,8 +9,8 @@ export function getModelRuntimeConfig(nativeContext = null, requestedBatch = 256
   const context = Number(nativeContext), batch = Number(requestedBatch);
   return {
     n_ctx: Number.isFinite(context) && context > 0
-      ? Math.min(Math.floor(context), FIXED_CONTEXT_SIZE)
-      : FIXED_CONTEXT_SIZE,
+      ? Math.min(Math.floor(context), MAX_CONTEXT_SIZE)
+      : DEFAULT_CONTEXT_SIZE,
     n_batch: Number.isFinite(batch) && batch >= 32 ? Math.floor(batch) : 256
   };
 }
@@ -20,16 +21,33 @@ export function getMemorySafetyLimits(memoryGB) {
   const memory = Number(memoryGB);
   const known = Number.isFinite(memory) && memory > 0;
   let limits;
-  if (!known) limits = { memoryClass: "unknown", maxBatch: 64, maxMicrobatch: 32, maxThreads: 2 };
-  else if (memory <= 2) limits = { memoryClass: "low", maxBatch: 64, maxMicrobatch: 32, maxThreads: 1 };
-  else if (memory <= 4) limits = { memoryClass: "moderate", maxBatch: 64, maxMicrobatch: 32, maxThreads: 2 };
-  else if (memory <= 8) limits = { memoryClass: "higher", maxBatch: 256, maxMicrobatch: 128, maxThreads: 8 };
-  else if (memory <= 16) limits = { memoryClass: "high", maxBatch: 512, maxMicrobatch: 256, maxThreads: 16 };
-  else limits = { memoryClass: "very-high", maxBatch: 512, maxMicrobatch: 256, maxThreads: 32 };
+  if (!known) limits = {
+    memoryClass: "unknown", maxBatch: 64, maxMicrobatch: 32, maxThreads: 2,
+    maxContext: DEFAULT_CONTEXT_SIZE
+  };
+  else if (memory <= 2) limits = {
+    memoryClass: "low", maxBatch: 64, maxMicrobatch: 32, maxThreads: 1,
+    maxContext: DEFAULT_CONTEXT_SIZE
+  };
+  else if (memory <= 4) limits = {
+    memoryClass: "moderate", maxBatch: 64, maxMicrobatch: 32, maxThreads: 2,
+    maxContext: 6144
+  };
+  else if (memory <= 8) limits = {
+    memoryClass: "higher", maxBatch: 256, maxMicrobatch: 128, maxThreads: 8,
+    maxContext: MAX_CONTEXT_SIZE
+  };
+  else if (memory <= 16) limits = {
+    memoryClass: "high", maxBatch: 512, maxMicrobatch: 256, maxThreads: 16,
+    maxContext: MAX_CONTEXT_SIZE
+  };
+  else limits = {
+    memoryClass: "very-high", maxBatch: 512, maxMicrobatch: 256, maxThreads: 32,
+    maxContext: MAX_CONTEXT_SIZE
+  };
 
   return {
     ...limits,
-    maxContext: FIXED_CONTEXT_SIZE,
     reportedMemory: known ? memory : null
   };
 }
@@ -46,11 +64,11 @@ export function buildPerformanceConfig({
     : (memoryLimits.memoryClass === "high" || memoryLimits.memoryClass === "very-high" ? 512 : 256);
   const requested = getModelRuntimeConfig(modelContextLength, adaptiveBatch);
   const profileLimits = {
-    conservative: { context: 4096, batch: 128, microbatch: 64, cpuShare: 0.25 },
-    balanced: { context: Infinity, batch: requested.n_batch, microbatch: 128, cpuShare: 0.5 },
-    performance: { context: Infinity, batch: requested.n_batch, microbatch: memoryLimits.maxMicrobatch, cpuShare: 1 }
+    conservative: { batch: 128, microbatch: 64, cpuShare: 0.25 },
+    balanced: { batch: requested.n_batch, microbatch: 128, cpuShare: 0.5 },
+    performance: { batch: requested.n_batch, microbatch: memoryLimits.maxMicrobatch, cpuShare: 1 }
   }[mode];
-  const n_ctx = Math.min(requested.n_ctx, profileLimits.context, memoryLimits.maxContext);
+  const n_ctx = Math.min(requested.n_ctx, memoryLimits.maxContext);
   const n_batch = Math.min(requested.n_batch, profileLimits.batch, memoryLimits.maxBatch);
   const n_ubatch = Math.min(n_batch, profileLimits.microbatch, memoryLimits.maxMicrobatch);
   const requestedThreads = Math.min(Math.max(1, Math.floor(cpuCores * profileLimits.cpuShare)), memoryLimits.maxThreads);
