@@ -80,7 +80,7 @@ render({
   codingSettings: { autoContinue: true, autoFix: true, fullReview: false },
   stages: [
     { name: "generation", status: "completed", durationMs: 1700, attempts: 1, continuations: 0 },
-    { name: "sandbox-test", status: "failed", durationMs: 40, errorCount: 1, errorCategory: "runtime_error" },
+    { name: "sandbox-test", status: "failed", durationMs: 40, errorCount: 1, errorCategory: "runtime_error", scope: "load_and_runtime_errors_only" },
     { name: "ai-review", status: "completed", durationMs: 600, mode: "correction", outcome: "corrected", reason: "corrected" },
     { name: "final-verification", status: "passed", durationMs: 35, errorCount: 0 }
   ],
@@ -149,6 +149,7 @@ render({
 assert.match(summary.textContent, /Coding run/);
 assert.match(log.textContent, /PIPELINE STAGES/);
 assert.match(log.textContent, /Sandbox test: failed/);
+assert.match(log.textContent, /interactions are not exercised/);
 assert.match(log.textContent, /AI review \/ correction: completed/);
 assert.match(log.textContent, /Request 1 — Initial generation/);
 assert.match(log.textContent, /Coding options: auto-continue on · auto-fix on · full AI review off/);
