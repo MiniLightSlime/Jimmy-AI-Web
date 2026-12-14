@@ -170,11 +170,18 @@ async function extractPdf(file) {
   const contentReferences = pdfObjectReferences(binary);
   const budget = { total: 0 };
   const cmaps = [];
+  let expansionLimitError = null;
 
   if (cmapReferences.size) {
     for (const stream of readPdfStreams(binary, cmapReferences)) {
       const remaining = MAX_PDF_EXPANDED_BYTES - budget.total;
-      const data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+      let data;
+      try {
+        data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+      } catch (error) {
+        if (/safe decompression budget/i.test(String(error?.message || error))) expansionLimitError = error;
+        continue;
+      }
       if (!data) continue;
       budget.total += data.byteLength;
       const cmap = parsePdfCMap(latin1(data));
@@ -187,7 +194,13 @@ async function extractPdf(file) {
   for (const stream of readPdfStreams(binary, selectedContent)) {
     if (cmapReferences.has(stream.objectId)) continue;
     const remaining = MAX_PDF_EXPANDED_BYTES - budget.total;
-    const data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+    let data;
+    try {
+      data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+    } catch (error) {
+      if (/safe decompression budget/i.test(String(error?.message || error))) expansionLimitError = error;
+      continue;
+    }
     if (!data) continue;
     budget.total += data.byteLength;
     const streamText = latin1(data);
@@ -207,6 +220,7 @@ async function extractPdf(file) {
 
   const result = pieces.join("").replace(/[ \t]+\n/g, "\n").trim();
   if (!result) {
+    if (expansionLimitError) throw expansionLimitError;
     throw new Error("No selectable text could be extracted. This PDF may be scanned, encrypted, or use an unsupported font encoding; image OCR is not available.");
   }
   return result;
