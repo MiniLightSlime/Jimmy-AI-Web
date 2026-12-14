@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { deflateRawSync } from "node:zlib";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 import {
   prepareFileAttachment,
   buildAttachmentPrompt,
@@ -16,6 +16,61 @@ function crc32(bytes) {
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
+function readZipEntries(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let index = bytes.length - 22; index >= Math.max(0, bytes.length - 65557); index -= 1) {
+    if (view.getUint32(index, true) === 0x06054b50) { end = index; break; }
+  }
+  assert.ok(end >= 0, "The generated ZIP should contain an end-of-directory record.");
+  const count = view.getUint16(end + 10, true);
+  let cursor = view.getUint32(end + 16, true);
+  const entries = new Map();
+  for (let index = 0; index < count; index += 1) {
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const name = new TextDecoder().decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
+    const method = view.getUint16(cursor + 10, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const localOffset = view.getUint32(cursor + 42, true);
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = bytes.subarray(dataStart, dataStart + compressedSize);
+    const data = method === 8 ? new Uint8Array(inflateRawSync(compressed)) : new Uint8Array(compressed);
+    entries.set(name, { method, compressed: new Uint8Array(compressed), data });
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+async function setZipUncompressedSize(blob, filename, size) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let index = bytes.length - 22; index >= Math.max(0, bytes.length - 65557); index -= 1) {
+    if (view.getUint32(index, true) === 0x06054b50) { end = index; break; }
+  }
+  assert.ok(end >= 0);
+  const count = view.getUint16(end + 10, true);
+  let cursor = view.getUint32(end + 16, true);
+  let changed = false;
+  for (let index = 0; index < count; index += 1) {
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const name = new TextDecoder().decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
+    if (name === filename) {
+      view.setUint32(cursor + 24, size, true);
+      changed = true;
+      break;
+    }
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  assert.ok(changed, "The test ZIP should contain " + filename);
+  return new Blob([bytes]);
+}
+
 function makeStoredZip(files) {
   const encoder = new TextEncoder();
   const local = [], central = [];
@@ -89,19 +144,44 @@ assert.match(literalPdfAttachment.content, /endobj and endstream are part of thi
 const markdownFile = await prepareFileAttachment(new File(["# Markdown"], "notes.markdown", { type: "text/markdown" }));
 assert.match(markdownFile.content, /# Markdown/, ".markdown files advertised by the picker must be readable.");
 
-const docxFile = new File([makeStoredZip({
+const docxArchive = makeStoredZip({
   "[Content_Types].xml": "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>",
-  "word/document.xml": "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body><w:p><w:r><w:t>Original document</w:t></w:r></w:p><w:sectPr><w:headerReference r:id=\"rIdHeader\"/></w:sectPr></w:body></w:document>"
-})], "notes.docx");
+  "word/document.xml": "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body><w:p><w:r><w:t>Original document</w:t></w:r></w:p><w:sectPr><w:headerReference r:id=\"rIdHeader\"/></w:sectPr></w:body></w:document>",
+  "word/media/image1.png": "unchanged compressed media payload"
+});
+const docxOriginalEntries = readZipEntries(new Uint8Array(await docxArchive.arrayBuffer()));
+const selectiveDocxArchive = await setZipUncompressedSize(docxArchive, "word/media/image1.png", 65 * 1024 * 1024);
+const docxFile = new File([selectiveDocxArchive], "notes.docx");
 const docxAttachment = await prepareFileAttachment(docxFile);
 assert.match(docxAttachment.content, /Original document/);
 assert.match(docxAttachment.formatNote, /formatting may change/);
 const docxEdited = await createEditedFile(docxAttachment, "```notes.docx\nRevised document\n```");
 const docxReopened = await prepareFileAttachment(new File([docxEdited.blob], docxEdited.filename));
 assert.match(docxReopened.content, /Revised document/);
-const docxExportBytes = await docxEdited.blob.text();
-assert.match(docxExportBytes, /xmlns:r=\"http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships\"/);
-assert.match(docxExportBytes, /r:id=\"rIdHeader\"/, "DOCX export must preserve relationship namespaces used by section settings.");
+const docxExportEntries = readZipEntries(new Uint8Array(await docxEdited.blob.arrayBuffer()));
+const docxExportXml = new TextDecoder().decode(docxExportEntries.get("word/document.xml").data);
+assert.match(docxExportXml, /xmlns:r="http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships"/);
+assert.match(docxExportXml, /r:id="rIdHeader"/, "DOCX export must preserve relationship namespaces used by section settings.");
+assert.equal(docxExportEntries.get("word/media/image1.png").method, 8,
+  "Unchanged Office media should retain its compressed ZIP representation.");
+assert.equal(Buffer.compare(
+  Buffer.from(docxOriginalEntries.get("word/media/image1.png").compressed),
+  Buffer.from(docxExportEntries.get("word/media/image1.png").compressed)
+), 0, "Unchanged compressed media should be copied without decompression or recompression.");
+
+const expansionBomb = await setZipUncompressedSize(
+  makeStoredZip({ "word/document.xml": "<w:document/>" }),
+  "word/document.xml",
+  65 * 1024 * 1024
+);
+await assert.rejects(
+  prepareFileAttachment(new File([expansionBomb], "expanded.docx")),
+  /safe decompression budget/,
+  "An oversized expanded entry must be rejected before decompression."
+);
+
+
+const xlsxFile =
 
 const xlsxFile = new File([makeStoredZip({
   "xl/workbook.xml": "<workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Data\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
@@ -179,7 +259,11 @@ const attachmentController = await readFile(new URL("../src/attachment-controlle
 assert.match(implementation, /function parsePdfCMap/);
 assert.match(implementation, /function replaceDocx/);
 assert.match(implementation, /function replaceWorksheet/);
-assert.match(implementation, /DecompressionStream\("deflate-raw"\)/);
+assert.match(implementation, /new DecompressionStream\(format\)/);
+assert.match(implementation, /MAX_EXPANDED_ARCHIVE_BYTES/);
+assert.match(implementation, /MAX_PDF_EXPANDED_BYTES/);
+assert.match(implementation, /await loadZipEntry\(entries, "word\/document\.xml"\)/);
+assert.match(implementation, /await loadZipEntry\(entries, sheet\.path, budget\)/);
 assert.doesNotMatch(implementation, /fetch\s*\(/, "file processing must not upload or fetch file contents");
 assert.match(attachmentController, /file\.size > largeFileWarningBytes/, "Large files must be warned about without being rejected");
 assert.match(attachmentController, /There is no size cutoff/, "The attachment warning must not imply a hard size limit");
