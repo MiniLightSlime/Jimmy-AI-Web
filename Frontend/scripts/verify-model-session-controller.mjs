@@ -87,11 +87,14 @@ function createHarness({ preflight = async () => {}, load = null, initialEngine 
 
 const successEngine = { async exit() {} };
 const successful = createHarness({
-  load: async () => ({
-    engine: successEngine,
-    config: { n_ctx: 4096 },
-    backend: "cpu"
-  })
+  load: async ({ onEngine }) => {
+    onEngine(successEngine);
+    return {
+      engine: successEngine,
+      config: { n_ctx: 4096 },
+      backend: "cpu"
+    };
+  }
 });
 await successful.controller.loadModel();
 assert.equal(successful.state.engine, successEngine, "A successful load should install the returned engine.");
