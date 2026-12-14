@@ -2,6 +2,7 @@ import { Wllama } from "@wllama/wllama";
 import { createRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import { loadModelWithFallback } from "./model-loader.js";
 import { fitPromptMessages, getPromptSafeResponseLimit } from "./prompt-budget.js";
+import { buildContinuationPrompt } from "./continuation-prompt.js";
 import { createConversationScrollController } from "./conversation-scroll.js";
 import { createWorkspaceState } from "./workspace-state.js";
 import { createAttachmentController } from "./attachment-controller.js";
@@ -1106,12 +1107,12 @@ async function generateWithContinuations(options) {
       }
       throw error;
     }
-    const previousLength = reply.length;
+    const previousMeaningfulLength = reply.trimEnd().length;
     reply += request.streamResult.reply;
     addRequestTokenStats(stats, request);
     if (signal.aborted || request.streamResult.stopped) break;
     if (!isLengthFinishReason(stats.finishReason)) break;
-    if (reply.length === previousLength) {
+    if (reply.trimEnd().length === previousMeaningfulLength) {
       consecutiveEmptyContinuations += 1;
       if (consecutiveEmptyContinuations >= 2) {
         stats.continuationFailed = true;
@@ -1125,12 +1126,25 @@ async function generateWithContinuations(options) {
       stats.truncated = true;
       break;
     }
+    const continuationSystemMessage = mode === "coding" ? codingSystemPrompt : systemPrompt;
+    let continuationPrompt;
+    try {
+      continuationPrompt = await buildContinuationPrompt({
+        systemMessage: continuationSystemMessage,
+        originalRequest: options.originalRequest || "",
+        previousReply: reply,
+        tokenize: (content, tokenOptions) => engine.tokenize(content, tokenOptions),
+        contextSize: contextSize,
+        reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
+        minimumResponseTokens: Math.max(MINIMUM_RESPONSE_TOKENS, 512)
+      });
+    } catch {
+      stats.continuationFailed = true;
+      stats.truncated = true;
+      break;
+    }
     stats.continuations += 1;
-    const continuationPrompt =
-      "Original request:\n" + (options.originalRequest || "") +
-      "\n\nThe previous response reached the output token limit. Continue exactly where it stopped. Do not repeat earlier text, restart, or change the requested task. Preserve code fences and formatting.\n\nPrevious partial response:\n" +
-      reply + "\n\nContinue now with only the remaining response.";
-    currentMessages = [mode === "coding" ? codingSystemPrompt : systemPrompt, { role: "user", content: continuationPrompt }];
+    currentMessages = [continuationSystemMessage, { role: "user", content: continuationPrompt.prompt }];
   }
   if (isLengthFinishReason(stats.finishReason)) stats.truncated = true;
   return { reply: reply, stats: stats };
