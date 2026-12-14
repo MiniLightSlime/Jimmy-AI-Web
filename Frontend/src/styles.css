@@ -411,9 +411,6 @@ button[type=submit]:hover:not(:disabled) { background: var(--crystal-bright); }
   font-size: 11px;
   font-style: italic;
 }
-@media (prefers-reduced-motion: reduce) {
-  .message-text-batch { animation: none; }
-}
 button:focus-visible, select:focus-visible, input:focus-visible {
   outline: 2px solid var(--crystal-bright);
   outline-offset: 3px;
@@ -445,9 +442,6 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
   .advanced-settings { max-height: 38vh; }
   .header { padding-top: 8px; padding-bottom: 8px; }
   .conversation { padding-top: 12px; padding-bottom: 12px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
 
 
@@ -545,9 +539,6 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
   .generation-controls { grid-template-columns: 1fr; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .settings-drawer, .settings-drawer-panel { transition: none; transition-delay: 0s; }
-}
 
 
 /* Optional generation diagnostics at the bottom of Settings */
@@ -672,7 +663,6 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .coding-progress:not([hidden]) { display:flex; align-items:center; gap:7px; color:var(--crystal-bright); }
 .coding-progress:not([hidden])::before { content:""; width:6px; height:6px; flex:0 0 6px; border-radius:50%; background:currentColor; animation:coding-progress-pulse 1.2s ease-in-out infinite; }
 @keyframes coding-progress-pulse { 50% { opacity:.35; transform:scale(.75); } }
-@media (prefers-reduced-motion:reduce) { .coding-progress:not([hidden])::before { animation:none; } }
 .coding-conversation { padding-top:18px; }
 #message-input, #coding-input { flex:1 1 0; width:0; min-width:0; height:46px; padding:12px 15px; border:1px solid #46564a; border-radius:12px; background:#101612; color:#f2f5f1; font:inherit; overflow:hidden; white-space:nowrap; text-overflow:clip; }
 #message-input::placeholder, #coding-input::placeholder { color:#7f8d81; }
@@ -759,4 +749,20 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
     flex-wrap: wrap;
   }
   .model-toolbar .model-downloads { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+  .message-text-batch,
+  .coding-progress:not([hidden])::before {
+    animation: none;
+  }
+  .settings-drawer,
+  .settings-drawer-panel {
+    transition: none;
+    transition-delay: 0s;
+  }
 }
