@@ -99,6 +99,7 @@ const applyPerformanceButton = document.querySelector("#apply-performance-settin
 const crystalThemeSelect = document.querySelector("#crystal-theme");
 const responseNote = document.querySelector("#response-note");
 const appElement = document.querySelector(".app");
+const headerElement = document.querySelector(".header");
 const settingsDrawer = document.querySelector("#settings-drawer");
 const settingsToggle = document.querySelector("#settings-toggle");
 const settingsPanel = document.querySelector("#performance-panel");
@@ -130,7 +131,14 @@ const codingFilePicker = document.querySelector("#coding-file-picker");
 const codingAttachmentList = document.querySelector("#coding-attachments");
 const renderRuntimeDiagnostics = createRuntimeDiagnostics(runtimeDiagnosticsSummary, runtimeDiagnosticsLog);
 for (const downloadSelect of document.querySelectorAll("[data-model-download-source]")) {
+  const downloadButton = document.querySelector(
+    '[data-model-download-button="' + downloadSelect.id + '"]'
+  );
+  if (!downloadButton) continue;
   downloadSelect.addEventListener("change", () => {
+    downloadButton.disabled = !downloadSelect.value;
+  });
+  downloadButton.addEventListener("click", () => {
     const url = downloadSelect.value;
     if (!url) return;
     const downloadLink = document.createElement("a");
@@ -141,6 +149,7 @@ for (const downloadSelect of document.querySelectorAll("[data-model-download-sou
     downloadLink.click();
     downloadLink.remove();
     downloadSelect.value = "";
+    downloadButton.disabled = true;
   });
 }
 let loadStartedAt = 0;
@@ -1235,6 +1244,17 @@ performanceMode.addEventListener("change", () => updatePerformanceSetting("mode"
 updatePerformanceUI();
 
 clearButton.addEventListener("click", () => startNewChat("chat"));
+
+function syncSettingsDrawerOffset() {
+  appElement.style.setProperty("--settings-drawer-top", headerElement.getBoundingClientRect().height + "px");
+}
+syncSettingsDrawerOffset();
+if ("ResizeObserver" in window) {
+  const settingsDrawerResizeObserver = new ResizeObserver(syncSettingsDrawerOffset);
+  settingsDrawerResizeObserver.observe(headerElement);
+} else {
+  window.addEventListener("resize", syncSettingsDrawerOffset);
+}
 
 function setSettingsOpen(open) {
   appElement.dataset.settingsOpen = String(open);
