@@ -134,7 +134,9 @@
           <p class="model-note" id="model-note" aria-live="polite">No model loaded.</p>
         </div>
         <div class="model-toolbar-downloads">
-                  <div class="model-downloads" aria-label="Model download sources">
+          <details class="model-download-details">
+            <summary>Download a model</summary>
+            <div class="model-downloads" aria-label="Model download sources">
           <label class="model-download-group" for="huggingface-model-download">
             <span>Hugging Face</span>
             <select class="model-download-select" id="huggingface-model-download" data-model-download-source aria-label="Download a model from Hugging Face">
@@ -155,7 +157,8 @@
             </select>
           </label>
         </div>
-          <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
+            <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
+          </details>
         </div>
       </div>
       <section class="load-progress" id="load-progress" aria-live="polite" hidden>
