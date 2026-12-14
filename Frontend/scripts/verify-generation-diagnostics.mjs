@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { collectChatStream } from "../src/stream-reader.js";
+import { createRuntimeDiagnostics } from "../src/runtime-diagnostics.js";
+
+async function* makeStream() {
+  yield {
+    choices: [{
+      delta: {
+        reasoning_content: "private reasoning ",
+        content: "Visible "
+      },
+      finish_reason: null
+    }]
+  };
+  yield {
+    choices: [{
+      delta: {
+        reasoning_content: "must not be copied",
+        content: "reply"
+      },
+      finish_reason: null
+    }]
+  };
+  yield {
+    choices: [{ delta: {}, finish_reason: "stop" }],
+    usage: {
+      prompt_tokens: 24,
+      completion_tokens: 18,
+      total_tokens: 42,
+      completion_tokens_details: { reasoning_tokens: 11 }
+    }
+  };
+}
+
+let clock = 0;
+const result = await collectChatStream(makeStream(), {
+  collectMetrics: true,
+  now: () => {
+    clock += 10;
+    return clock;
+  }
+});
+assert.equal(result.reply, "Visible reply", "Only visible content should be returned as the assistant reply.");
+assert.equal(result.finishReason, "stop");
+assert.deepEqual(result.usage, {
+  promptTokens: 24,
+  completionTokens: 18,
+  totalTokens: 42,
+  reasoningTokens: 11
+});
+assert.equal(result.metrics.chunkCount, 3);
+assert.equal(result.metrics.contentChunkCount, 2);
+assert.equal(result.metrics.reasoningChunkCount, 2);
+assert.equal(result.metrics.contentCharacters, "Visible reply".length);
+assert.equal(result.metrics.reasoningCharacters, "private reasoning ".length + "must not be copied".length);
+assert.deepEqual(result.metrics.reasoningFields, ["reasoning_content"]);
+assert.ok(Number.isFinite(result.metrics.timeToFirstChunkMs));
+assert.ok(Number.isFinite(result.metrics.timeToFirstContentMs));
+assert.ok(Number.isFinite(result.metrics.timeToFirstReasoningMs));
+assert.ok(Number.isFinite(result.metrics.visibleContentSpanMs));
+assert.ok(Number.isFinite(result.metrics.streamDurationMs));
+assert.doesNotMatch(JSON.stringify(result), /private reasoning|must not be copied/,
+  "Diagnostics must count reasoning metadata without retaining reasoning text.");
+
+const withoutMetrics = await collectChatStream(makeStream());
+assert.equal(withoutMetrics.reply, "Visible reply");
+assert.equal(withoutMetrics.metrics, null,
+  "Detailed stream instrumentation should stay off when diagnostics are disabled.");
+
+const summary = { textContent: "" };
+const log = { textContent: "" };
+const render = createRuntimeDiagnostics(summary, log);
+render({
+  backend: "cpu",
+  mode: "coding",
+  modelPresetId: "lfm2.5-1.2b-thinking",
+  finalStatus: "completed",
+  pipelineMs: 2400,
+  output: { words: 3, characters: 18 },
+  stages: [
+    { name: "generation", status: "completed", durationMs: 1700, attempts: 1, continuations: 0 },
+    { name: "sandbox-test", status: "failed", durationMs: 40, errorCount: 1, errorCategory: "runtime_error" },
+    { name: "ai-review", status: "completed", durationMs: 600, mode: "correction", outcome: "corrected", reason: "none" },
+    { name: "final-verification", status: "passed", durationMs: 35, errorCount: 0 }
+  ],
+  requests: [{
+    stage: "generation",
+    stageMode: null,
+    attempt: 1,
+    kind: "initial",
+    modelPresetId: "lfm2.5-1.2b-thinking",
+    contextSize: 6144,
+    promptTokensEstimate: 120,
+    promptTokensReported: 120,
+    responseAllowance: 5400,
+    completionTokensReported: 80,
+    outputTokensEstimated: 65,
+    totalTokensReported: 200,
+    reasoningTokens: 15,
+    finishReason: "stop",
+    stopped: false,
+    errorCategory: null,
+    timing: {
+      promptFitMs: 80,
+      streamSetupMs: 900,
+      timeToFirstStreamChunkMs: 100,
+      timeToFirstVisibleTextMs: 1080,
+      timeToFirstReasoningFieldMs: 990,
+      streamDurationMs: 600,
+      visibleContentSpanMs: 450,
+      tokenCountMs: 10,
+      totalRequestMs: 1600
+    },
+    stream: {
+      chunkCount: 22,
+      contentChunkCount: 15,
+      reasoningChunkCount: 4,
+      contentCharacters: 180,
+      reasoningCharacters: 70,
+      reasoningFields: ["reasoning_content"]
+    },
+    sampling: {
+      temperature: 0.3,
+      topK: 50,
+      topP: 1,
+      repeatPenalty: 1.05,
+      reasoningMode: "auto"
+    }
+  }],
+  tokens: {
+    contextSize: 6144,
+    promptTokensEstimate: 120,
+    promptTokensReported: 120,
+    outputAllowance: 5400,
+    completionTokensReported: 80,
+    outputTokensEstimated: 65,
+    reasoningTokensReported: 15,
+    totalTokensReported: 200,
+    attempts: 1,
+    continuations: 0,
+    truncated: false,
+    continuationFailed: false
+  }
+});
+assert.match(summary.textContent, /Coding run/);
+assert.match(log.textContent, /PIPELINE STAGES/);
+assert.match(log.textContent, /Sandbox test: failed/);
+assert.match(log.textContent, /AI review \/ correction: completed/);
+assert.match(log.textContent, /Request 1 — Initial generation/);
+assert.match(log.textContent, /Time to first visible text/);
+assert.match(log.textContent, /Reasoning tokens reported by runtime: 15/);
+assert.match(log.textContent, /reasoning_content/);
+assert.match(log.textContent, /Reasoning text is never stored/);
+assert.doesNotMatch(log.textContent, /secret prompt text|private reasoning|generated html payload/,
+  "The formatted diagnostics must not contain prompt, reasoning, or generated-code content.");
+
+console.log("Generation stream and diagnostics tests passed.");
