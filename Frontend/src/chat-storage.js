@@ -136,14 +136,21 @@ export function saveChatStore(store, storage = null, options = {}) {
     const normalized = options.normalized === true ? store : normalizeChatStore(store);
     const previousIndex = readIndex(targetStorage);
     const previousCounts = new Map((previousIndex?.chats || []).map(chat => [chat.id, chat.messageCount]));
+    const legacyPending = !previousIndex && Boolean(targetStorage.getItem(LEGACY_CHAT_STORAGE_KEY));
     const removedIds = Array.isArray(options.removedChatIds) ? options.removedChatIds : [];
     const changedChat = options.changedChatId
       ? normalized.chats.find(chat => chat.id === options.changedChatId)
       : null;
-    const writeAll = options.writeAll !== false && !options.changedChatId;
+    const writeAll = legacyPending || (options.writeAll !== false && !options.changedChatId);
 
     if (options.changedChatId && !changedChat) return false;
-    if (changedChat) {
+    if (writeAll) {
+      for (const chat of normalized.chats) {
+        for (let i = 0; i < chat.messages.length; i += 1) {
+          targetStorage.setItem(messageKey(chat.id, i), JSON.stringify(chat.messages[i]));
+        }
+      }
+    } else if (changedChat) {
       if (Number.isInteger(options.changedMessageIndex)) {
         const index = options.changedMessageIndex;
         const message = changedChat.messages[index];
@@ -152,12 +159,6 @@ export function saveChatStore(store, storage = null, options = {}) {
       } else {
         for (let i = 0; i < changedChat.messages.length; i += 1) {
           targetStorage.setItem(messageKey(changedChat.id, i), JSON.stringify(changedChat.messages[i]));
-        }
-      }
-    } else if (writeAll) {
-      for (const chat of normalized.chats) {
-        for (let i = 0; i < chat.messages.length; i += 1) {
-          targetStorage.setItem(messageKey(chat.id, i), JSON.stringify(chat.messages[i]));
         }
       }
     }
@@ -175,6 +176,9 @@ export function saveChatStore(store, storage = null, options = {}) {
       activeChatIds: { ...normalized.activeChatIds }
     };
     targetStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(index));
+    if (legacyPending) {
+      try { targetStorage.removeItem?.(LEGACY_CHAT_STORAGE_KEY); } catch {}
+    }
 
     const nextCounts = new Map(index.chats.map(chat => [chat.id, chat.messageCount]));
     for (const [chatId, oldCount] of previousCounts) {
