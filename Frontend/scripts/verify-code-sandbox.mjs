@@ -5,6 +5,7 @@ import { buildSandboxDocument, extractRunnableHtml, runHtmlInSandbox } from "../
 const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
+const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const app = main + "\\n" + submission;
 
 assert.match(sandbox, /setAttribute\("sandbox",\s*"allow-scripts"\)/, "sandbox must not grant same-origin access");
@@ -35,7 +36,7 @@ assert.match(app, /originalWasRunnable && correctedSandbox\.status !== "passed"/
   "Corrected runnable HTML must pass before replacing the original");
 assert.match(app, /Full AI review complete\. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed\./,
   "A successful full review must not be described as proof of feature correctness");
-assert.match(files[paths[3]], /id="coding-full-review" type="checkbox"> Full AI review/,
+assert.match(appHtml, /id="coding-full-review" type="checkbox"> Full AI review/,
   "The full AI review checkbox must be present and unchecked by default");
 
 const strippedRefresh = buildSandboxDocument(
