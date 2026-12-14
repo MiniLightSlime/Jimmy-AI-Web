@@ -96,6 +96,7 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         const label = stageName(stage.name);
         const status = statusName(stage.status);
         const details = [];
+        if (Number.isFinite(stage.startedAtMs)) details.push("started at " + duration(stage.startedAtMs));
         if (Number.isFinite(stage.durationMs)) details.push(duration(stage.durationMs));
         if (Number.isFinite(stage.errorCount)) details.push(stage.errorCount + " sandbox error(s)");
         if (stage.mode === "full" || stage.mode === "correction") {
