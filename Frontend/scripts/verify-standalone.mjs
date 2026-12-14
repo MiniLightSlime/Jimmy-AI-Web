@@ -200,5 +200,6 @@ assert(html.includes("Context uses a shared 6,144-token target across devices an
   "The memory-aware test context and model-specific reasoning/profile controls are missing.");
 assert(html.includes("per-request timing and token usage") &&
   html.includes("Reasoning text is never stored.") &&
-  html.includes("No chats, prompts, generated code, file contents, device IDs, or raw error messages."),
+  html.includes("No chats, prompts, generated code, file contents, browser capability details") &&
+  html.includes("device settings or IDs"),
   "Detailed local diagnostics and their privacy disclosure are missing.");
