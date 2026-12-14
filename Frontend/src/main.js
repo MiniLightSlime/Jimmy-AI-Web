@@ -159,6 +159,8 @@ let loadingDiagnosticsEnabled = readDiagnosticsPreference();
 let runtimeDiagnosticsEnabled = loadingDiagnosticsEnabled;
 
 let performanceSettings = readPerformanceSettings();
+migrateGpuPreferenceToCpuDefault(performanceSettings);
+let selectedCrystalTheme = readCrystalTheme();
 let generationSettings = { ...DEFAULT_GENERATION_SETTINGS };
 let codingSettings = readCodingSettings();
 function getSelectedModelPreset() {
@@ -1851,7 +1853,7 @@ crystalThemeSelect.addEventListener("change", () => {
   selectedCrystalTheme = saveCrystalTheme(selectedCrystalTheme);
   applyCrystalTheme(selectedCrystalTheme);
 });
-updateCrystalTheme();
+applyCrystalTheme(selectedCrystalTheme);
 updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
 updatePerformanceUI();
