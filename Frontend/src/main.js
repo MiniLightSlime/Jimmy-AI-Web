@@ -702,6 +702,7 @@ const { loadModel, switchLoadedModel } = createModelSessionController({
   codingModelNote,
   loadProgress,
   loadWarning,
+  loadElapsed,
   loadButton,
   changeModelButton,
   input,
