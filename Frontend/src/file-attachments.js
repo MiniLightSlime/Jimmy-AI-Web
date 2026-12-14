@@ -3,6 +3,10 @@ const UTF8 = new TextEncoder();
 const DECODER = new TextDecoder("utf-8");
 const WINDOWS_1252 = new TextDecoder("windows-1252");
 export const LARGE_FILE_WARNING_BYTES = 10 * 1024 * 1024;
+const MAX_EXPANDED_ENTRY_BYTES = 64 * 1024 * 1024;
+const MAX_EXPANDED_ARCHIVE_BYTES = 128 * 1024 * 1024;
+const MAX_PDF_STREAM_BYTES = 64 * 1024 * 1024;
+const MAX_PDF_EXPANDED_BYTES = 128 * 1024 * 1024;
 
 function extensionOf(name) {
   return String(name || "").toLowerCase().split(".").pop();
@@ -25,11 +29,42 @@ function latin1(bytes) {
 function bytesFromLatin1(value) {
   return Uint8Array.from(value, character => character.charCodeAt(0) & 255);
 }
-async function inflateRaw(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+async function decompressBytes(bytes, format, maxOutputBytes) {
+  if (typeof DecompressionStream !== "function") {
+    throw new Error("This browser does not support the decompression API required to read this document.");
+  }
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format));
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      total += result.value.byteLength;
+      if (total > maxOutputBytes) {
+        await reader.cancel();
+        throw new Error("Document expansion exceeded the safe decompression budget. The original file was not changed.");
+      }
+      chunks.push(result.value);
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output;
 }
-async function readZip(bytes) {
+
+async function inflateRaw(bytes, maxOutputBytes = MAX_EXPANDED_ENTRY_BYTES) {
+  return decompressBytes(bytes, "deflate-raw", maxOutputBytes);
+}
+
+function readZip(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i -= 1) {
@@ -37,27 +72,83 @@ async function readZip(bytes) {
   }
   if (end < 0) throw new Error("The Office file is not a valid ZIP package.");
   const count = view.getUint16(end + 10, true);
+  if (count === 0xffff) throw new Error("This Office file uses ZIP64, which is not supported by the current document reader.");
   let cursor = view.getUint32(end + 16, true);
   const entries = new Map();
   for (let i = 0; i < count; i += 1) {
-    if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error("Invalid Office package directory.");
+    if (cursor + 46 > end || view.getUint32(cursor, true) !== 0x02014b50) {
+      throw new Error("Invalid Office package directory.");
+    }
+    const flags = view.getUint16(cursor + 8, true);
     const method = view.getUint16(cursor + 10, true);
-    const size = view.getUint32(cursor + 20, true);
+    const crc = view.getUint32(cursor + 16, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const uncompressedSize = view.getUint32(cursor + 24, true);
     const nameLength = view.getUint16(cursor + 28, true);
     const extraLength = view.getUint16(cursor + 30, true);
     const commentLength = view.getUint16(cursor + 32, true);
     const localOffset = view.getUint32(cursor + 42, true);
+    const directoryEnd = cursor + 46 + nameLength + extraLength + commentLength;
+    if (directoryEnd > end || compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || localOffset === 0xffffffff) {
+      throw new Error("The Office package contains unsupported ZIP64 or invalid directory data.");
+    }
+    if (flags & 1) throw new Error("Encrypted Office files are not supported.");
     const name = DECODER.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
-    cursor += 46 + nameLength + extraLength + commentLength;
+    cursor = directoryEnd;
+    if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) {
+      throw new Error("Invalid Office package entry header.");
+    }
     const localName = view.getUint16(localOffset + 26, true);
     const localExtra = view.getUint16(localOffset + 28, true);
     const dataStart = localOffset + 30 + localName + localExtra;
-    const compressed = bytes.subarray(dataStart, dataStart + size);
-    const data = method === 0 ? new Uint8Array(compressed) : method === 8 ? await inflateRaw(compressed) : null;
-    if (!data) throw new Error("Unsupported Office compression method.");
-    entries.set(name, data);
+    const dataEnd = dataStart + compressedSize;
+    if (dataEnd > bytes.length) throw new Error("An Office package entry is truncated.");
+    entries.set(name, {
+      name,
+      method,
+      flags,
+      crc,
+      compressedSize,
+      uncompressedSize,
+      compressed: bytes.subarray(dataStart, dataEnd),
+      data: null,
+      loaded: false,
+      changed: false
+    });
   }
   return entries;
+}
+
+async function loadZipEntry(entries, name, budget = { total: 0 }) {
+  const entry = entries.get(name);
+  if (!entry) return null;
+  if (entry.loaded) return entry.data;
+  const remaining = MAX_EXPANDED_ARCHIVE_BYTES - budget.total;
+  const limit = Math.min(MAX_EXPANDED_ENTRY_BYTES, remaining);
+  if (entry.uncompressedSize > limit) {
+    throw new Error("The requested Office document content exceeds the safe decompression budget. The original file was not changed.");
+  }
+  let data;
+  if (entry.method === 0) data = entry.compressed;
+  else if (entry.method === 8) data = await inflateRaw(entry.compressed, limit);
+  else throw new Error("This Office file uses an unsupported compression method.");
+  if (data.byteLength !== entry.uncompressedSize) {
+    throw new Error("An Office package entry did not decompress to its declared size.");
+  }
+  budget.total += data.byteLength;
+  entry.data = data;
+  entry.loaded = true;
+  return data;
+}
+
+async function deflateRaw(bytes) {
+  if (typeof CompressionStream !== "function") return null;
+  try {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    return null;
+  }
 }
 function crc32(bytes) {
   let crc = 0xffffffff;
@@ -67,35 +158,89 @@ function crc32(bytes) {
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
-function writeZip(entries) {
+async function writeZip(entries) {
+  if (entries.size > 0xffff) throw new Error("The edited Office package contains too many ZIP entries.");
   const local = [], central = [];
   let offset = 0;
   for (const [name, raw] of entries) {
     const nameBytes = UTF8.encode(name);
-    const data = raw instanceof Uint8Array ? raw : UTF8.encode(String(raw));
-    const crc = crc32(data);
-    const lh = new Uint8Array(30 + nameBytes.length);
-    const lv = new DataView(lh.buffer);
-    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(10, 0, true); lv.setUint16(12, 0x0021, true);
-    lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true);
-    lv.setUint16(26, nameBytes.length, true); lh.set(nameBytes, 30);
-    local.push(lh, data);
-    const ch = new Uint8Array(46 + nameBytes.length);
-    const cv = new DataView(ch.buffer);
-    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0x0800, true); cv.setUint16(12, 0, true); cv.setUint16(14, 0x0021, true); cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true);
-    cv.setUint32(24, data.length, true); cv.setUint16(28, nameBytes.length, true); cv.setUint32(42, offset, true);
-    ch.set(nameBytes, 46); central.push(ch); offset += lh.length + data.length;
+    let compressed, method, uncompressedSize, crc;
+    if (raw && raw.changed === true) {
+      const data = raw.data instanceof Uint8Array ? raw.data : UTF8.encode(String(raw.data ?? ""));
+      const packed = await deflateRaw(data);
+      if (packed && packed.length < data.length) {
+        compressed = packed;
+        method = 8;
+      } else {
+        compressed = data;
+        method = 0;
+      }
+      uncompressedSize = data.length;
+      crc = crc32(data);
+    } else if (raw && raw.compressed instanceof Uint8Array) {
+      compressed = raw.compressed;
+      method = raw.method;
+      uncompressedSize = raw.uncompressedSize;
+      crc = raw.crc;
+    } else {
+      const data = raw instanceof Uint8Array ? raw : UTF8.encode(String(raw));
+      const packed = await deflateRaw(data);
+      if (packed && packed.length < data.length) {
+        compressed = packed;
+        method = 8;
+      } else {
+        compressed = data;
+        method = 0;
+      }
+      uncompressedSize = data.length;
+      crc = crc32(data);
+    }
+
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const localView = new DataView(localHeader.buffer);
+    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint16(4, 20, true);
+    localView.setUint16(6, 0x0800, true);
+    localView.setUint16(8, method, true);
+    localView.setUint16(10, 0, true);
+    localView.setUint16(12, 0x0021, true);
+    localView.setUint32(14, crc, true);
+    localView.setUint32(18, compressed.length, true);
+    localView.setUint32(22, uncompressedSize, true);
+    localView.setUint16(26, nameBytes.length, true);
+    localHeader.set(nameBytes, 30);
+    local.push(localHeader, compressed);
+
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const centralView = new DataView(centralHeader.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0x0800, true);
+    centralView.setUint16(10, method, true);
+    centralView.setUint16(12, 0, true);
+    centralView.setUint16(14, 0x0021, true);
+    centralView.setUint32(16, crc, true);
+    centralView.setUint32(20, compressed.length, true);
+    centralView.setUint32(24, uncompressedSize, true);
+    centralView.setUint16(28, nameBytes.length, true);
+    centralView.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+    central.push(centralHeader);
+    offset += localHeader.length + compressed.length;
   }
   const centralSize = central.reduce((sum, part) => sum + part.length, 0);
-  const end = new Uint8Array(22), ev = new DataView(end.buffer);
-  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, entries.size, true); ev.setUint16(10, entries.size, true);
-  ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
+  const end = new Uint8Array(22), endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(8, entries.size, true);
+  endView.setUint16(10, entries.size, true);
+  endView.setUint32(12, centralSize, true);
+  endView.setUint32(16, offset, true);
   return new Blob([...local, ...central, end], { type: "application/zip" });
 }
 function zipText(entries, path) {
-  const value = entries.get(path);
-  return value ? DECODER.decode(value) : "";
+  const entry = entries.get(path);
+  return entry?.loaded && entry.data ? DECODER.decode(entry.data) : "";
 }
 function extractDocx(entries) {
   const xml = zipText(entries, "word/document.xml");
@@ -306,14 +451,17 @@ function pdfString(token, cmaps) {
   }
   return decodePdfBytes(new Uint8Array(bytes), cmaps);
 }
-function readPdfStreams(binary) {
-  const streams = [];
+function* readPdfStreams(binary, objectIds = null) {
   const objects = /(\d+)\s+\d+\s+obj\b/g;
   let match;
   while ((match = objects.exec(binary)) !== null) {
     const objectId = Number(match[1]);
     const bodyStart = objects.lastIndex;
     const nextEndObject = binary.indexOf("endobj", bodyStart);
+    if (objectIds && !objectIds.has(objectId)) {
+      if (nextEndObject >= 0) objects.lastIndex = nextEndObject + 6;
+      continue;
+    }
     const marker = /stream\r?\n/.exec(binary.slice(bodyStart, nextEndObject < 0 ? binary.length : nextEndObject));
     if (!marker) {
       if (nextEndObject >= 0) objects.lastIndex = nextEndObject + 6;
@@ -331,47 +479,68 @@ function readPdfStreams(binary) {
     }
     let dataEnd = hasLength ? dataStart + declaredLength : streamEnd;
     if (!hasLength) while (dataEnd > dataStart && /[\r\n]/.test(binary[dataEnd - 1])) dataEnd -= 1;
-    streams.push({ objectId, header, bytes: bytesFromLatin1(binary.slice(dataStart, dataEnd)) });
+    yield { objectId, header, bytes: bytesFromLatin1(binary.slice(dataStart, dataEnd)) };
     const endObject = binary.indexOf("endobj", dataEnd);
     objects.lastIndex = endObject >= 0 ? endObject + 6 : dataEnd;
   }
-  return streams;
 }
-async function decodePdfStream(stream) {
+async function decodePdfStream(stream, maxOutputBytes) {
   let data = stream.bytes;
   if (/\/FlateDecode\b/.test(stream.header)) {
-    data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+    data = await decompressBytes(data, "deflate", maxOutputBytes);
   } else if (/\/ASCIIHexDecode\b/.test(stream.header)) {
     const hex = latin1(data).replace(/[\s>]/g, "");
+    if (Math.ceil(hex.length / 2) > maxOutputBytes) {
+      throw new Error("PDF stream expansion exceeded the safe decompression budget.");
+    }
     data = Uint8Array.from({ length: Math.floor(hex.length / 2) }, (_, index) => parseInt(hex.slice(index * 2, index * 2 + 2), 16));
   } else if (/\/ASCII85Decode\b/.test(stream.header)) {
     return null;
   }
+  if (data.byteLength > maxOutputBytes) {
+    throw new Error("PDF stream expansion exceeded the safe decompression budget.");
+  }
   return data;
 }
-async function extractPdf(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const binary = latin1(bytes);
-  const cmapReferences = [...binary.matchAll(/\/ToUnicode\s+(\d+)\s+\d+\s+R/g)].map(match => Number(match[1]));
-  const decodedStreams = [];
-  for (const stream of readPdfStreams(binary)) {
-    try {
-      const data = await decodePdfStream(stream);
-      if (data) decodedStreams.push({ objectId: stream.objectId, data });
-    } catch {
-      // Ignore individual streams with unsupported filters or damaged compressed data.
-    }
+function pdfObjectReferences(source) {
+  const references = new Set();
+  for (const match of source.matchAll(/\/(?:Contents)\s*(?:\[\s*([\s\S]*?)\s*\]|(\d+\s+\d+\s+R))/g)) {
+    const value = match[1] || match[2] || "";
+    for (const reference of value.matchAll(/(\d+)\s+\d+\s+R/g)) references.add(Number(reference[1]));
   }
+  return references;
+}
+async function extractPdf(file) {
+  let bytes = new Uint8Array(await file.arrayBuffer());
+  const binary = latin1(bytes);
+  bytes = null;
+  const cmapReferences = new Set(
+    [...binary.matchAll(/\/ToUnicode\s+(\d+)\s+\d+\s+R/g)].map(match => Number(match[1]))
+  );
+  const contentReferences = pdfObjectReferences(binary);
+  const budget = { total: 0 };
   const cmaps = [];
-  for (const stream of decodedStreams) {
-    if (!cmapReferences.includes(stream.objectId)) continue;
-    const cmap = parsePdfCMap(latin1(stream.data));
+
+  for (const stream of readPdfStreams(binary, cmapReferences.size ? cmapReferences : null)) {
+    if (!cmapReferences.size || !cmapReferences.has(stream.objectId)) continue;
+    const remaining = MAX_PDF_EXPANDED_BYTES - budget.total;
+    const data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+    if (!data) continue;
+    budget.total += data.byteLength;
+    const cmap = parsePdfCMap(latin1(data));
     if (cmap) cmaps.push(cmap);
   }
+
   const pieces = [];
-  for (const stream of decodedStreams) {
-    const content = latin1(stream.data);
-    for (const block of content.matchAll(/BT([\s\S]*?)ET/g)) {
+  const selectedContent = contentReferences.size ? contentReferences : null;
+  for (const stream of readPdfStreams(binary, selectedContent)) {
+    if (cmapReferences.has(stream.objectId)) continue;
+    const remaining = MAX_PDF_EXPANDED_BYTES - budget.total;
+    const data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+    if (!data) continue;
+    budget.total += data.byteLength;
+    const streamText = latin1(data);
+    for (const block of streamText.matchAll(/BT([\s\S]*?)ET/g)) {
       const operations = /(<[\da-f\s]+>|\((?:\\.|[^\\)])*\))\s*Tj|\[((?:.|\r|\n)*?)\]\s*TJ|[-+\d.]+\s+[-+\d.]+\s+Td|\bT\*/gi;
       let operation;
       while ((operation = operations.exec(block[1])) !== null) {
@@ -384,6 +553,7 @@ async function extractPdf(file) {
       }
     }
   }
+
   const result = pieces.join("").replace(/[ \t]+\n/g, "\n").trim();
   if (!result) {
     throw new Error("No selectable text could be extracted. This PDF may be scanned, encrypted, or use an unsupported font encoding; image OCR is not available.");
@@ -533,13 +703,27 @@ export async function prepareFileAttachment(file) {
   if (TEXT_EXTENSIONS.has(extension)) content = await file.text();
   else if (extension === "rtf") { kind = "rtf"; content = stripRtf(await file.text()); }
   else if (extension === "pdf") { kind = "pdf"; content = await extractPdf(file); }
-  else if (extension === "docx") { kind = "docx"; content = extractDocx(await readZip(new Uint8Array(await file.arrayBuffer()))); }
-  else if (extension === "xlsx") {
+  else if (extension === "docx") {
+    kind = "docx";
+    const entries = readZip(new Uint8Array(await file.arrayBuffer()));
+    await loadZipEntry(entries, "word/document.xml");
+    content = extractDocx(entries);
+  } else if (extension === "xlsx") {
     kind = "xlsx";
-    const entries = await readZip(new Uint8Array(await file.arrayBuffer()));
-    const strings = sharedStrings(zipText(entries, "xl/sharedStrings.xml")), sheets = workbookSheets(entries);
+    const entries = readZip(new Uint8Array(await file.arrayBuffer()));
+    const budget = { total: 0 };
+    for (const path of ["xl/sharedStrings.xml", "xl/workbook.xml", "xl/_rels/workbook.xml.rels"]) {
+      await loadZipEntry(entries, path, budget);
+    }
+    const strings = sharedStrings(zipText(entries, "xl/sharedStrings.xml"));
+    const sheets = workbookSheets(entries);
     if (!sheets.length) throw new Error("No readable worksheet was found in this XLSX file.");
-    content = sheets.map(sheet => "Worksheet: " + sheet.name + "\nCSV:\n" + worksheetCsv(zipText(entries, sheet.path), strings)).join("\n\n");
+    const sections = [];
+    for (const sheet of sheets) {
+      await loadZipEntry(entries, sheet.path, budget);
+      sections.push("Worksheet: " + sheet.name + "\nCSV:\n" + worksheetCsv(zipText(entries, sheet.path), strings));
+    }
+    content = sections.join("\n\n");
   } else throw new Error("Unsupported file type. Jimmy supports text/code, Markdown, CSV/TSV, JSON, XML, PDF, RTF, DOCX, and XLSX.");
   if (!content.trim()) content = "[This file is empty.]";
   const textWarning = content.length > 12000
@@ -569,15 +753,29 @@ export async function createEditedFile(attachment, reply, attachmentCount = 1) {
   if (attachment.kind === "pdf") { blob = makePdf(payload); mimeType = "application/pdf"; }
   else if (attachment.kind === "rtf") { blob = new Blob([makeRtf(payload)], { type: "application/rtf" }); mimeType = "application/rtf"; }
   else if (attachment.kind === "docx") {
-    const entries = await readZip(new Uint8Array(await attachment.file.arrayBuffer())), original = zipText(entries, "word/document.xml");
+    const entries = readZip(new Uint8Array(await attachment.file.arrayBuffer()));
+    await loadZipEntry(entries, "word/document.xml");
+    const original = zipText(entries, "word/document.xml");
     if (!original) throw new Error("The original DOCX document could not be reopened.");
-    entries.set("word/document.xml", UTF8.encode(replaceDocx(original, payload)));
-    blob = writeZip(entries); mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    entries.set("word/document.xml", {
+      name: "word/document.xml",
+      data: UTF8.encode(replaceDocx(original, payload)),
+      changed: true
+    });
+    blob = await writeZip(entries); mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   } else if (attachment.kind === "xlsx") {
-    const entries = await readZip(new Uint8Array(await attachment.file.arrayBuffer())), sheets = workbookSheets(entries);
+    const entries = readZip(new Uint8Array(await attachment.file.arrayBuffer()));
+    const budget = { total: 0 };
+    for (const path of ["xl/workbook.xml", "xl/_rels/workbook.xml.rels"]) await loadZipEntry(entries, path, budget);
+    const sheets = workbookSheets(entries);
     if (!sheets.length) throw new Error("The original XLSX workbook could not be reopened.");
-    entries.set(sheets[0].path, UTF8.encode(replaceWorksheet(zipText(entries, sheets[0].path), payload)));
-    blob = writeZip(entries); mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    await loadZipEntry(entries, sheets[0].path, budget);
+    entries.set(sheets[0].path, {
+      name: sheets[0].path,
+      data: UTF8.encode(replaceWorksheet(zipText(entries, sheets[0].path), payload)),
+      changed: true
+    });
+    blob = await writeZip(entries); mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   } else blob = new Blob([payload], { type: mimeType });
   return { blob, filename: editedName(attachment.name), mimeType };
 }
