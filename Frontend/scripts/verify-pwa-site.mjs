@@ -25,7 +25,10 @@ assert(html.includes('rel="manifest"'), "PWA manifest is not linked from index.h
 assert(html.includes('http-equiv="Content-Security-Policy"'), "PWA must ship a Content Security Policy.");
 assert(html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'), "Model-download privacy disclosure is missing beside the model controls.");
-assert(html.includes("Error categories. No device settings."), "Diagnostics must disclose the reduced error-detail policy.");
+assert(html.includes("error categories; raw error text is withheld") &&
+  html.includes("No chats, prompts, generated code") &&
+  html.includes("device identifiers"),
+  "Diagnostics must disclose the reduced error-detail policy and privacy boundaries.");
 assert(html.includes("jimmy-icon.svg") && html.includes("brand-mark"), "Jimmy brand mark is missing.");
 assert(html.includes('id="app-version"') && html.includes("Jimmy " + appVersion),
   "The app version must appear beside Jimmy's name and in the browser title.");
@@ -70,10 +73,14 @@ assert(html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Enable diagnostics") &&
-  html.includes("Startup and load stages.") &&
-  html.includes("Your choice is saved here.") &&
-  html.includes("Nothing is sent."),
-  "Startup, loading, and generation diagnostics must share one clearly disclosed Settings control.");
+  html.includes("kept in this page session") &&
+  html.includes("Startup and model-load stage names and relative elapsed time.") &&
+  html.includes("GGUF metadata: architecture, native context length, and metadata-read status.") &&
+  html.includes("K/V cache types and flash attention.") &&
+  html.includes("Token context, prompt tokens, output allowance, generated and reasoning tokens, stop reason, attempts, and continuations.") &&
+  html.includes("Your opt-in choice is saved in this browser.") &&
+  html.includes("Nothing is sent automatically."),
+  "Startup, loading, and generation diagnostics must share one Settings control with a complete, accurate data disclosure.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
   "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
 assert(html.indexOf('<header class="header">') < html.indexOf('<aside class="settings-drawer"') &&
