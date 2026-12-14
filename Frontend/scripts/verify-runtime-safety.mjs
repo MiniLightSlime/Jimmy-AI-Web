@@ -83,6 +83,30 @@ assert.equal(meta.contextLength, 262144);
 assert.equal(meta.truncated, false);
 assert.equal((await inspectGgufMetadata(asFile(bytes.slice(0, 30)))).truncated, true);
 
+const unsupportedType = makeGguf([["general.architecture", 13, 0]]);
+assert.equal((await inspectGgufMetadata(asFile(unsupportedType))).truncated, true,
+  "Unknown GGUF metadata types must fail closed without throwing into model selection.");
+
+const excessiveEntries = new Uint8Array([
+  ...new TextEncoder().encode("GGUF"), ...u32(3), ...u64(0), ...u64(100001)
+]);
+assert.equal((await inspectGgufMetadata(asFile(excessiveEntries))).truncated, true,
+  "GGUF metadata entry counts above the parser limit must be rejected.");
+
+let metadataReadEnd = null;
+const boundedMetadataFile = {
+  size: 20 * 1024 * 1024,
+  async slice(start, end) {
+    assert.equal(start, 0);
+    metadataReadEnd = end;
+    return new Blob([bytes]);
+  }
+};
+const boundedMetadata = await inspectGgufMetadata(boundedMetadataFile);
+assert.equal(metadataReadEnd, 2 * 1024 * 1024,
+  "GGUF metadata inspection must never read beyond its 2 MiB metadata budget.");
+assert.equal(boundedMetadata.contextLength, 262144);
+
 const pieces = [];
 const stream = (async function* () {
   yield { choices: [{ delta: { content: "Jimmy " } }] };
