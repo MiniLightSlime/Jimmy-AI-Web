@@ -8,7 +8,8 @@
 
 ### Model loading and session lifecycle
 
-- The PWA smoke test now gives its deliberately malformed test model a short, test-only load deadline. Normal production load and cleanup timeouts are unchanged.
+- Fixed the actual browser-check hang: the extracted model-session controller used the elapsed-load display without receiving it as an injected dependency. The resulting `ReferenceError` occurred before its guarded load lifecycle, leaving the UI stuck. `main.js` now injects `loadElapsed` explicitly.
+- The PWA smoke test also gives its deliberately malformed test model a short, test-only load deadline. Normal production load and cleanup timeouts are unchanged.
 - The browser test now verifies that malformed-model loading reaches the unavailable state and leaves either a retry or safe-reload action.
 - Added controller tests for successful model installation, preflight failure recovery, and prevention of a competing load attempt.
 - Existing runtime-helper tests continue to cover GPU fallback and timeout behavior.
