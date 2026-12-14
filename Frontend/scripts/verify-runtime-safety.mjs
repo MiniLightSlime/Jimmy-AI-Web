@@ -149,8 +149,8 @@ assert.ok(source.includes('setStatus(getEngine() ? "Ready · generation error" :
 assert.ok(source.includes("collectChatStream") && source.includes("createStreamBatcher"));
 assert.ok(source.includes("getModelLoadBlockReason") && source.includes("Multi-threading required"), "Gemma must be blocked with a clear multi-threading explanation when only one CPU thread is configured.");
 assert.ok(source.includes("preservePartialReply") && source.includes("error?.partialReply"), "Unexpected stream failures must preserve generated partial text.");
-assert.ok(source.includes("applyModelGenerationPreset(selectedModel);"));
-assert.ok(source.indexOf("applyModelGenerationPreset(selectedModel);") < source.indexOf("const performance = getPerformanceConfig();"));
+assert.ok(source.includes("applyModelGenerationPreset(getSelectedModel());"));
+assert.ok(source.indexOf("applyModelGenerationPreset(getSelectedModel());") < source.indexOf("const performance = getPerformanceConfig();"));
 assert.ok(!source.includes("responseLevel"), "Gemstone selection must not control response limits");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_KEYS = new Set("), "Diagnostics must use an explicit field allowlist");
 assert.ok(source.includes('"cache_type_k", "cache_type_v", "flash_attn"'), "Diagnostics may expose only the explicit KV-cache configuration fields");
