@@ -3,6 +3,7 @@ import { createRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import { loadModelWithFallback } from "./model-loader.js";
 import { fitPromptMessages, getPromptSafeResponseLimit } from "./prompt-budget.js";
 import { createConversationScrollController } from "./conversation-scroll.js";
+import { createWorkspaceState } from "./workspace-state.js";
 import { createSamplingOptions } from "./sampling-options.js";
 import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
@@ -141,10 +142,7 @@ for (const downloadSelect of document.querySelectorAll("[data-model-download-sou
 let loadStartedAt = 0;
 let elapsedInterval = null;
 let engine = null;
-let conversation = [systemPrompt];
-let codingConversation = [codingSystemPrompt];
-let chatTranscript = [];
-let codingTranscript = [];
+const workspaceState = createWorkspaceState(systemPrompt, codingSystemPrompt);
 let savedChatStore = loadChatStore();
 let pendingAttachments = { chat: [], coding: [] };
 let activeGenerationUI = null;
@@ -786,8 +784,8 @@ async function loadModel() {
     codingInput.disabled = false;
     codingSendButton.disabled = false;
     codingLoadModel.hidden = true;
-    if (chatTranscript.length) welcome.hidden = true;
-    if (codingTranscript.length) codingWelcome.hidden = true;
+    if (getWorkspaceTranscript("chat").length) welcome.hidden = true;
+    if (getWorkspaceTranscript("coding").length) codingWelcome.hidden = true;
     codingModelNote.textContent = "Using the same model. Separate coding chat.";
     input.placeholder = "Message Jimmy…";
     loadButton.hidden = true;
@@ -1079,11 +1077,10 @@ function addEditedFileActions(output, attachments, reply) {
   output.append(actions);
 }
 function getWorkspaceConversation(mode) {
-  return mode === "coding" ? codingConversation : conversation;
+  return workspaceState.getConversation(mode);
 }
 function setWorkspaceConversation(mode, next) {
-  if (mode === "coding") codingConversation = next;
-  else conversation = next;
+  workspaceState.setConversation(mode, next);
 }
 function setActiveWorkspace(mode) {
   const coding = mode === "coding";
@@ -1097,11 +1094,10 @@ function setActiveWorkspace(mode) {
 chatTabButton.addEventListener("click", () => setActiveWorkspace("chat"));
 codingTabButton.addEventListener("click", () => setActiveWorkspace("coding"));
 function getWorkspaceTranscript(mode) {
-  return mode === "coding" ? codingTranscript : chatTranscript;
+  return workspaceState.getTranscript(mode);
 }
 function setWorkspaceTranscript(mode, messages) {
-  if (mode === "coding") codingTranscript = messages;
-  else chatTranscript = messages;
+  workspaceState.setTranscript(mode, messages);
 }
 function updateWorkspaceModelContext(mode) {
   const ui = getWorkspaceUI(mode);
