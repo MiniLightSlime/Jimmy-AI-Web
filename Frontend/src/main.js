@@ -170,8 +170,8 @@ function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(selectedModel?.name);
 }
-function getSelectedModelChatTemplateKwargs() {
-  return getModelChatTemplateKwargs(getSelectedModelPreset(), generationSettings.reasoningMode);
+function getSelectedModelChatTemplateKwargs(reasoningMode = generationSettings.reasoningMode) {
+  return getModelChatTemplateKwargs(getSelectedModelPreset(), reasoningMode);
 }
 function getModelNativeContextLimit() {
   const metadataContext = Number(selectedModelMetadata?.contextLength);
@@ -252,6 +252,8 @@ function updatePerformanceUI() {
   memoryOverrideGB.disabled = runtimeSettingsBusy || !performanceSettings.memoryOverrideEnabled;
   gpuAcceleration.disabled = runtimeSettingsBusy;
   updateReasoningControl();
+  updateGenerationControlAvailability();
+  updateCodingControlAvailability();
   updateModelProfileUI();
   performanceMode.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
@@ -308,6 +310,18 @@ function updateModelProfileUI() {
   const preset = getSelectedModelPreset();
   modelProfileSummary.textContent = preset?.label || "Default model settings.";
 }
+function updateGenerationControlAvailability() {
+  const busy = isGenerating || isLoadingModel;
+  for (const control of [generationTemperature, generationTopK, generationTopP, generationRepeat, generationReasoning]) {
+    control.disabled = busy || (control === generationReasoning && !getSelectedModelPreset()?.reasoningConfig);
+  }
+}
+function updateCodingControlAvailability() {
+  const busy = isGenerating || isLoadingModel;
+  for (const control of [codingTemperature, codingAutoContinue, codingAutoFix, codingFullReview]) {
+    control.disabled = busy;
+  }
+}
 function updateGenerationControls() {
   generationTemperature.value = String(generationSettings.temperature);
   generationTopK.value = String(generationSettings.topK);
@@ -315,6 +329,7 @@ function updateGenerationControls() {
   generationRepeat.value = String(generationSettings.repeatPenalty);
   document.querySelector("#temperature-value").textContent = generationSettings.temperature.toFixed(1);
   generationSummary.textContent = "";
+  updateGenerationControlAvailability();
   updateModelProfileUI();
 }
 function saveGenerationSettings() {
@@ -337,6 +352,7 @@ function updateCodingSettingsUI() {
   codingAutoContinue.checked = codingSettings.autoContinue;
   codingAutoFix.checked = codingSettings.autoFix;
   codingFullReview.checked = codingSettings.fullReview;
+  updateCodingControlAvailability();
 }
 
 function applyModelGenerationPreset(modelFile) {
@@ -583,14 +599,17 @@ async function runPreflightChecks(deadlineAt) {
         }
       }
 
-      const [defaultWasm, compatWasm] = await Promise.all([
-        inspectWasm("Default WebAssembly", window.JIMMY_WASM_DEFAULT),
-        inspectWasm("Compatibility WebAssembly", window.JIMMY_WASM_COMPAT)
-      ]);
-      if (!defaultWasm.valid && !compatWasm.valid) {
-        throw new Error("Neither embedded WebAssembly build passed browser validation. This Chrome version may lack the required WebAssembly features, or the package may be damaged.");
+      const defaultWasm = await inspectWasm("Default WebAssembly", window.JIMMY_WASM_DEFAULT);
+      if (defaultWasm.valid) {
+        addDiagnostic("WebAssembly preflight", "Default build passed; compatibility build was not downloaded");
+      } else {
+        addDiagnostic("Default WebAssembly", "Validation failed; checking compatibility build");
+        const compatWasm = await inspectWasm("Compatibility WebAssembly", window.JIMMY_WASM_COMPAT);
+        if (!compatWasm.valid) {
+          throw new Error("Neither embedded WebAssembly build passed browser validation. This Chrome version may lack the required WebAssembly features, or the package may be damaged.");
+        }
+        addDiagnostic("WebAssembly preflight", "Compatibility build passed; validation will be reused for this page session");
       }
-      addDiagnostic("WebAssembly preflight", "Passed; validation will be reused for this page session");
     })().catch(error => {
       wasmPreflightPromise = null;
       throw error;
@@ -616,12 +635,12 @@ function installRuntimeDiagnostics() {
   window.addEventListener("unhandledrejection", () => addDiagnostic("Unhandled promise rejection", "Details withheld"));
 }
 
-function addMessage(text, role, targetMessages = messagesElement, targetScroll = conversationScroll) {
+function addMessage(text, role, targetMessages = messagesElement, targetScroll = conversationScroll, shouldScroll = true) {
   const message = document.createElement("div");
   message.className = `message message--${role}`;
   message.textContent = text;
   targetMessages.append(message);
-  targetScroll.scrollToBottom("auto");
+  if (shouldScroll) targetScroll.scrollToBottom("auto");
   return message;
 }
 
@@ -806,14 +825,70 @@ function updateWorkspaceModelContext(mode) {
   if (recent[0]?.role === "assistant") recent.shift();
   setWorkspaceConversation(mode, [ui.systemPrompt, ...recent]);
 }
-function persistSavedChatStore() {
-  const saved = saveChatStore(savedChatStore);
+function persistSavedChatStore({
+  changedChatId = null,
+  changedMessageIndex = null,
+  removedChatIds = [],
+  renderList = true
+} = {}) {
+  const saved = saveChatStore(savedChatStore, null, {
+    normalized: true,
+    writeAll: false,
+    changedChatId,
+    changedMessageIndex,
+    removedChatIds
+  });
   chatSaveStatus.textContent = saved
     ? "Chats stay on this device. Attachments aren't saved."
     : "Could not save chats. Browser storage may be unavailable or full.";
   chatSaveStatus.dataset.saveState = saved ? "saved" : "error";
-  renderSavedChatList();
+  if (renderList) renderSavedChatList();
+  else if (changedChatId) {
+    const changedChat = savedChatStore.chats.find(chat => chat.id === changedChatId);
+    if (changedChat) upsertSavedChatListItem(changedChat);
+  }
   return saved;
+}
+function createSavedChatListItem(chat) {
+  const item = document.createElement("li");
+  item.className = "saved-chat-item";
+  item.dataset.chatId = chat.id;
+  item.dataset.updatedAt = String(chat.updatedAt || 0);
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "saved-chat-open";
+  open.dataset.active = String(savedChatStore.activeChatIds[chat.mode] === chat.id);
+  const title = document.createElement("span");
+  title.className = "saved-chat-name";
+  title.textContent = chat.title;
+  const details = document.createElement("span");
+  details.className = "saved-chat-details";
+  const date = Number.isFinite(chat.updatedAt) && chat.updatedAt > 0
+    ? new Date(chat.updatedAt).toLocaleDateString()
+    : "";
+  details.textContent = (chat.mode === "coding" ? "Coding" : "Chat") + (date ? " · " + date : "");
+  open.append(title, details);
+  open.addEventListener("click", () => openSavedChat(chat.id));
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "saved-chat-delete";
+  remove.textContent = "×";
+  remove.setAttribute("aria-label", "Delete " + chat.title);
+  remove.addEventListener("click", () => deleteSavedChat(chat.id));
+  item.append(open, remove);
+  return item;
+}
+function upsertSavedChatListItem(chat) {
+  const existing = [...savedChatList.children].find(item => item.dataset.chatId === chat.id);
+  existing?.remove();
+  const empty = savedChatList.querySelector(".saved-chat-empty");
+  empty?.remove();
+  const item = createSavedChatListItem(chat);
+  const nextOlder = [...savedChatList.children].find(child =>
+    child.classList.contains("saved-chat-item") &&
+    Number(child.dataset.updatedAt || 0) < Number(chat.updatedAt || 0)
+  );
+  savedChatList.insertBefore(item, nextOlder || null);
 }
 function renderSavedChatList() {
   savedChatList.replaceChildren();
@@ -825,33 +900,7 @@ function renderSavedChatList() {
     savedChatList.append(empty);
     return;
   }
-  for (const chat of chats) {
-    const item = document.createElement("li");
-    item.className = "saved-chat-item";
-    const open = document.createElement("button");
-    open.type = "button";
-    open.className = "saved-chat-open";
-    open.dataset.active = String(savedChatStore.activeChatIds[chat.mode] === chat.id);
-    const title = document.createElement("span");
-    title.className = "saved-chat-name";
-    title.textContent = chat.title;
-    const details = document.createElement("span");
-    details.className = "saved-chat-details";
-    const date = Number.isFinite(chat.updatedAt) && chat.updatedAt > 0
-      ? new Date(chat.updatedAt).toLocaleDateString()
-      : "";
-    details.textContent = (chat.mode === "coding" ? "Coding" : "Chat") + (date ? " · " + date : "");
-    open.append(title, details);
-    open.addEventListener("click", () => openSavedChat(chat.id));
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "saved-chat-delete";
-    remove.textContent = "×";
-    remove.setAttribute("aria-label", "Delete " + chat.title);
-    remove.addEventListener("click", () => deleteSavedChat(chat.id));
-    item.append(open, remove);
-    savedChatList.append(item);
-  }
+  for (const chat of chats) savedChatList.append(createSavedChatListItem(chat));
 }
 function saveWorkspaceTranscript(mode) {
   const messages = getWorkspaceTranscript(mode);
@@ -871,10 +920,29 @@ function saveWorkspaceTranscript(mode) {
     savedChatStore.chats.push(chat);
     savedChatStore.activeChatIds[mode] = chat.id;
   }
-  chat.messages = messages.map(message => ({ role: message.role, content: message.content }));
-  chat.title = getChatTitle(chat.messages);
+
+  const latest = messages[messages.length - 1];
+  let changedMessageIndex = null;
+  if (messages.length === chat.messages.length + 1) {
+    chat.messages.push({ role: latest.role, content: latest.content });
+    changedMessageIndex = chat.messages.length - 1;
+  } else if (messages.length === chat.messages.length && messages.length > 0) {
+    const lastIndex = messages.length - 1;
+    const previous = chat.messages[lastIndex];
+    if (previous?.role !== latest.role || previous?.content !== latest.content) {
+      chat.messages[lastIndex] = { role: latest.role, content: latest.content };
+      changedMessageIndex = lastIndex;
+    }
+  } else {
+    chat.messages = messages.map(message => ({ role: message.role, content: message.content }));
+  }
+  if (chat.title === "New chat") chat.title = getChatTitle(chat.messages);
   chat.updatedAt = now;
-  return persistSavedChatStore();
+  return persistSavedChatStore({
+    changedChatId: chat.id,
+    changedMessageIndex,
+    renderList: false
+  });
 }
 function renderWorkspaceTranscript(mode) {
   const ui = getWorkspaceUI(mode);
@@ -883,7 +951,7 @@ function renderWorkspaceTranscript(mode) {
   const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
   workspaceWelcome.hidden = transcript.length > 0 && Boolean(engine);
   for (const message of transcript) {
-    const element = addMessage(message.content, message.role, ui.messages, ui.scroll);
+    const element = addMessage(message.content, message.role, ui.messages, ui.scroll, false);
     if (message.role === "assistant") renderAssistantMarkdown(element, message.content);
   }
   ui.scroll.scrollToBottom("auto");
@@ -928,7 +996,7 @@ function deleteSavedChat(id) {
     renderPendingAttachments(chat.mode);
     renderWorkspaceTranscript(chat.mode);
   }
-  persistSavedChatStore();
+  persistSavedChatStore({ removedChatIds: [id] });
 }
 function restoreSavedChatWorkspaces() {
   for (const mode of ["chat", "coding"]) {
@@ -1014,7 +1082,7 @@ function mergeTokenStats(target, source) {
   target.truncated = target.truncated || source.truncated;
   target.continuationFailed = target.continuationFailed || source.continuationFailed;
 }
-async function requestGeneration(messages, mode, signal, onChunk, onStreamReady) {
+async function requestGeneration(messages, mode, signal, onChunk, onStreamReady, settingsSnapshot) {
   const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
     ? activePerformanceConfig.n_ctx
     : getPerformanceConfig().config.n_ctx;
@@ -1025,10 +1093,12 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady)
     reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
     minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
   });
+  const generationOptions = settingsSnapshot?.generation || generationSettings;
+  const codingOptions = settingsSnapshot?.coding || codingSettings;
   const samplingSettings = mode === "coding"
-    ? { ...generationSettings, temperature: codingSettings.temperature }
-    : generationSettings;
-  const templateKwargs = getSelectedModelChatTemplateKwargs();
+    ? { ...generationOptions, temperature: codingOptions.temperature }
+    : generationOptions;
+  const templateKwargs = getSelectedModelChatTemplateKwargs(generationOptions.reasoningMode);
   const stream = await engine.createChatCompletion({
     messages: fittedPrompt.messages,
     max_tokens: fittedPrompt.responseTokens,
@@ -1039,9 +1109,10 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady)
   });
   if (onStreamReady) onStreamReady();
   const streamResult = await collectChatStream(stream, { signal, onChunk: onChunk });
+  const shouldCountForContinuation = mode === "coding" && codingOptions.autoContinue && !streamResult.finishReason;
   const generatedTokens = Number.isFinite(streamResult.usage && streamResult.usage.completionTokens)
     ? streamResult.usage.completionTokens
-    : (runtimeDiagnosticsEnabled || (mode === "coding" && codingSettings.autoContinue))
+    : (runtimeDiagnosticsEnabled || shouldCountForContinuation)
       ? await countTextTokens(streamResult.reply)
       : null;
   return { fittedPrompt, streamResult, generatedTokens, contextSize };
@@ -1049,6 +1120,10 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady)
 async function generateWithContinuations(options) {
   const mode = options.mode;
   const signal = options.signal;
+  const settingsSnapshot = options.settingsSnapshot || {
+    generation: { ...generationSettings },
+    coding: { ...codingSettings }
+  };
   const maxContinuations = Number.isFinite(options.maxContinuations)
     ? Math.max(0, options.maxContinuations)
     : Infinity;
@@ -1062,7 +1137,7 @@ async function generateWithContinuations(options) {
   for (let attempt = 0; attempt <= maxContinuations; attempt++) {
     let request;
     try {
-      request = await requestGeneration(currentMessages, mode, signal, options.onChunk, options.onStreamReady);
+      request = await requestGeneration(currentMessages, mode, signal, options.onChunk, options.onStreamReady, settingsSnapshot);
     } catch (error) {
       error = preservePartialReply(error, reply);
       if (typeof error?.partialReply === "string") reply = error.partialReply;
@@ -1106,7 +1181,7 @@ function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
-async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.", reviewMode = "full") {
+async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.", reviewMode = "full", settingsSnapshot = null) {
   const priorContext = conversationHistory
     .filter(message => message && (message.role === "user" || message.role === "assistant"))
     .slice(-MAX_HISTORY_MESSAGES);
@@ -1127,8 +1202,9 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     mode: "coding",
     signal: signal,
     onChunk: () => {},
-    maxContinuations: codingSettings.autoContinue ? null : 0,
-    originalRequest: originalRequest
+    maxContinuations: (settingsSnapshot?.coding || codingSettings).autoContinue ? null : 0,
+    originalRequest: originalRequest,
+    settingsSnapshot
   });
 }
 const submitWorkspaceMessage = createWorkspaceSubmissionController({
@@ -1156,7 +1232,8 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   isRuntimeDiagnosticsEnabled: () => runtimeDiagnosticsEnabled,
   maxHistoryMessages: MAX_HISTORY_MESSAGES,
   generateWithContinuations,
-  getCodingSettings: () => codingSettings,
+  getCodingSettings: () => ({ ...codingSettings }),
+  getGenerationSettings: () => ({ ...generationSettings }),
   runHtmlInSandbox,
   reviewCodingOutput,
   mergeTokenStats,
