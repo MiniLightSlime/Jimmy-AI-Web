@@ -19,7 +19,6 @@ export function createWorkspaceSubmissionController(dependencies) {
     setActiveGenerationUI,
     getActiveGenerationController,
     setActiveGenerationController,
-    setActiveGenerationController,
     createTokenStats,
     getActivePerformanceConfig,
     createStreamBatcher,
