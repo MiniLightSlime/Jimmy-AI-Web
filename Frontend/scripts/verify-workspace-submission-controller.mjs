@@ -17,6 +17,7 @@ class FakeElement {
   append(...items) { this.children.push(...items); }
   replaceChildren(...items) { this.children = [...items]; }
   remove() { this.removed = true; }
+  focus() { this.focused = true; }
   scrollToBottom() {}
 }
 
