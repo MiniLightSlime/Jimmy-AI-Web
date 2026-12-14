@@ -100,11 +100,12 @@ The first low-risk extraction pass has been applied:
 - `theme.js` now owns crystal theme definitions, safe theme persistence, and CSS variable application.
 - `settings-storage.js` now owns settings defaults, validation, localStorage reads/writes, and the existing GPU-default migration.
 - `workspace-state.js` now owns the separate chat/coding conversation contexts and visible transcript arrays.
-- `main.js` delegates to those modules while retaining UI orchestration and runtime coordination.
+- `attachment-controller.js` now owns pending-attachment rendering, file attachment processing, and edited-file download actions.
+- `main.js` delegates to those modules while retaining workspace and model lifecycle orchestration.
 - `verify-settings.mjs` and `verify-workspace-state.mjs` cover the extracted modules; both are included in the normal test and pre-build checks.
 - The prompt-budget verification now reads the Amethyst default from `theme.js`, reflecting the new module boundary rather than assuming theme data lives in `main.js`.
 
-The entry point has been reduced by roughly 4.5 KB through extraction. This is an initial step, not the end state: model-session and chat/coding controller extraction remain separate follow-up work because they have broader lifecycle and UI dependencies.
+The entry point has been reduced by roughly 10 KB and close to 200 lines through extraction. This is an initial step, not the end state: model-session and chat/coding controller extraction remain separate follow-up work because they have broader lifecycle and UI dependencies.
 
 ## Efficiency guidance
 
