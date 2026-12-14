@@ -133,10 +133,15 @@ export function createWorkspaceSubmissionController(dependencies) {
         backend: getActiveRuntimeBackend() || "unknown",
         mode,
         modelPresetId: getModelPresetId() || "unknown",
+        codingSettings: mode === "coding" ? {
+          autoContinue: Boolean(codingSettingsSnapshot.autoContinue),
+          autoFix: codingSettingsSnapshot.autoFix !== false,
+          fullReview: codingSettingsSnapshot.fullReview === true
+        } : null,
         finalStatus: diagnosticFinalStatus,
         pipelineMs: Math.max(0, performance.now() - diagnosticsStartedAt),
         output: {
-          words: visibleText.trim() ? visibleText.trim().split(/\\s+/).filter(Boolean).length : 0,
+          words: visibleText.trim() ? visibleText.trim().split(/\s+/).filter(Boolean).length : 0,
           characters: visibleText.length
         },
         stages: diagnosticStages,
@@ -210,6 +215,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       }
       reply = generation.reply;
       tokenStats = generation.stats;
+      if (tokenStats.truncated) diagnosticFinalStatus = "truncated";
       finishDiagnosticStage(
         "generation",
         generationController.signal.aborted ? "stopped" : tokenStats.truncated ? "truncated" : "completed",
@@ -376,7 +382,21 @@ export function createWorkspaceSubmissionController(dependencies) {
             verificationStageRecorded = true;
           }
         } catch (error) {
-          if (generationController.signal.aborted || error?.name === "AbortError") throw error;
+          if (generationController.signal.aborted || error?.name === "AbortError") {
+            if (!sandboxStageRecorded) {
+              finishDiagnosticStage("sandbox-test", "stopped", sandboxStartedAt, { errorCategory: "aborted" });
+              sandboxStageRecorded = true;
+            }
+            if (!reviewStageRecorded) {
+              finishDiagnosticStage("ai-review", "skipped", null, { reason: "aborted" });
+              reviewStageRecorded = true;
+            }
+            if (!verificationStageRecorded) {
+              finishDiagnosticStage("final-verification", "skipped", null, { reason: "aborted" });
+              verificationStageRecorded = true;
+            }
+            throw error;
+          }
           if (!sandboxStageRecorded) {
             finishDiagnosticStage("sandbox-test", "failed", sandboxStartedAt, {
               errorCount: 0,
@@ -460,6 +480,20 @@ export function createWorkspaceSubmissionController(dependencies) {
     } catch (error) {
       diagnosticFinalStatus = generationController.signal.aborted || error?.name === "AbortError" ? "stopped" : "failed";
       if (error?.generationStats) tokenStats = error.generationStats;
+      if (mode === "coding") {
+        const skippedReason = generationController.signal.aborted || error?.name === "AbortError"
+          ? "aborted"
+          : "generation_failed";
+        if (!diagnosticStages.some(stage => stage.name === "sandbox-test")) {
+          finishDiagnosticStage("sandbox-test", "skipped", null, { reason: skippedReason });
+        }
+        if (!diagnosticStages.some(stage => stage.name === "ai-review")) {
+          finishDiagnosticStage("ai-review", "skipped", null, { reason: skippedReason });
+        }
+        if (!diagnosticStages.some(stage => stage.name === "final-verification")) {
+          finishDiagnosticStage("final-verification", "skipped", null, { reason: "no_reviewed_change" });
+        }
+      }
       if (generationController.signal.aborted || error?.name === "AbortError") {
         const partialReply = reply.trim();
         reply = partialReply;
