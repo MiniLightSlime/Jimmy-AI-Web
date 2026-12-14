@@ -325,7 +325,13 @@ export function createWorkspaceSubmissionController(dependencies) {
                   try {
                     correctedSandbox = await runHtmlInSandbox(reviewedReply);
                   } catch (error) {
-                    if (generationController.signal.aborted || error?.name === "AbortError") throw error;
+                    if (generationController.signal.aborted || error?.name === "AbortError") {
+                      finishDiagnosticStage("final-verification", "stopped", verificationStartedAt, {
+                        errorCategory: "aborted"
+                      });
+                      verificationStageRecorded = true;
+                      throw error;
+                    }
                     correctedSandbox = { status: "failed", errors: [] };
                   }
                   finishDiagnosticStage("final-verification", correctedSandbox.status, verificationStartedAt, {
@@ -349,6 +355,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   } else {
                     reply = reviewedReply;
                     reviewOutcome = "corrected";
+                    reviewReason = "corrected";
                     fullReviewCompleted = fullReviewEnabled;
                     correctionCompleted = !fullReviewEnabled;
                     sandboxResult = correctedSandbox;
