@@ -213,22 +213,22 @@ const reopenedEmptyXlsx = await prepareFileAttachment(new File([emptyXlsxEdited.
 assert.match(reopenedEmptyXlsx.content, /Name,Value\nAda,1/, "Editing an empty worksheet must insert new rows instead of silently returning the original workbook.");
 
 const makeXlsxFile = (worksheetXml, name) => new File([makeStoredZip({
-  "xl/workbook.xml": "<workbook xmlns:r=\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\\"><sheets><sheet name=\\"Data\\" sheetId=\\"1\\" r:id=\\"rId1\\"/></sheets></workbook>",
-  "xl/_rels/workbook.xml.rels": "<Relationships><Relationship Id=\\"rId1\\" Target=\\"worksheets/sheet1.xml\\" Type=\\"worksheet\\"/></Relationships>",
+  "xl/workbook.xml": '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml" Type="worksheet"/></Relationships>',
   "xl/worksheets/sheet1.xml": worksheetXml
 })], name);
 await assert.rejects(
-  prepareFileAttachment(makeXlsxFile("<worksheet><sheetData><row r=\\"1000000000\\"><c r=\\"A1000000000\\"><v>1</v></c></row></sheetData></worksheet>", "huge-row.xlsx")),
+  prepareFileAttachment(makeXlsxFile('<worksheet><sheetData><row r="1000000000"><c r="A1000000000"><v>1</v></c></row></sheetData></worksheet>', "huge-row.xlsx")),
   /safe spreadsheet structure budget/,
   "A tiny XLSX with a huge row index must be rejected before sparse-array expansion."
 );
 await assert.rejects(
-  prepareFileAttachment(makeXlsxFile("<worksheet><sheetData><row r=\\"1\\"><c r=\\"XFE1\\"><v>1</v></c></row></sheetData></worksheet>", "huge-column.xlsx")),
+  prepareFileAttachment(makeXlsxFile('<worksheet><sheetData><row r="1"><c r="XFE1"><v>1</v></c></row></sheetData></worksheet>', "huge-column.xlsx")),
   /safe spreadsheet structure budget/,
   "An XLSX cell beyond Excel's column range must be rejected before array allocation."
 );
 await assert.rejects(
-  prepareFileAttachment(makeXlsxFile("<worksheet><sheetData><row r=\\"50000\\"><c r=\\"XFD50000\\"><v>1</v></c></row></sheetData></worksheet>", "wide-sparse.xlsx")),
+  prepareFileAttachment(makeXlsxFile('<worksheet><sheetData><row r="50000"><c r="XFD50000"><v>1</v></c></row></sheetData></worksheet>', "wide-sparse.xlsx")),
   /safe spreadsheet structure budget/,
   "A sparse cell whose rectangular CSV expansion exceeds the cell budget must be rejected."
 );
