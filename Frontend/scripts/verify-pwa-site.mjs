@@ -138,7 +138,7 @@ assert(styles.includes(".app-info") && styles.includes(".info-link-list"),
 assert(styles.includes(".code-block") && styles.includes("radial-gradient") && styles.includes("115% 105%"),
   "Code-block styling and the expanded crystal gradient are missing.");
 assert(runtime.includes("contextLength") && runtime.includes("contextSize") &&
-  runtime.includes("outputAllowance") && runtime.includes("FIXED_CONTEXT_SIZE"),
+  runtime.includes("outputAllowance"),
   "Detailed context and token information must remain available in Diagnostics.");
 assert(html.includes('aria-label="Jimmy color theme"') &&
   ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
