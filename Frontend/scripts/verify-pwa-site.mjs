@@ -79,7 +79,7 @@ assert(html.includes('id="runtime-diagnostics-panel"') &&
   html.includes("Reasoning text is never stored.") &&
   html.includes("browser capability details") &&
   html.includes("device settings or IDs") &&
-  html.includes("Nothing is sent."),
+  html.includes("nothing is sent."),
   "Startup, loading, and generation diagnostics must share one clearly disclosed Settings control.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
   "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
