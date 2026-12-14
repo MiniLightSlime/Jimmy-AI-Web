@@ -173,6 +173,8 @@ await assert.rejects(
 
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
+const app = main + "\\n" + submission;
 const attachmentController = await readFile(new URL("../src/attachment-controller.js", import.meta.url), "utf8");
 assert.match(implementation, /function parsePdfCMap/);
 assert.match(implementation, /function replaceDocx/);
