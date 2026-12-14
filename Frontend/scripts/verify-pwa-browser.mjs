@@ -269,7 +269,7 @@ try {
       geometry.composerLeft >= -1 && geometry.composerRight <= geometry.width + 1 &&
       geometry.headerLeft >= -1 && geometry.headerRight <= geometry.width + 1 &&
       geometry.composerTop >= -1 && geometry.composerBottom <= geometry.viewportHeight + 1,
-      "Responsive layout overflowed or clipped the composer/header at " + viewport.width + "x" + viewport.height + ".");
+      "Responsive layout overflowed or clipped the composer/header at " + viewport.width + "x" + viewport.height + ": " + JSON.stringify(geometry));
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   const markdownSafety = await page.evaluate(async () => {
