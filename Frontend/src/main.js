@@ -1524,7 +1524,7 @@ function setSettingsOpen(open) {
   settingsPanel.inert = !open;
   settingsPanel.setAttribute("aria-hidden", String(!open));
   if (open) {
-    settingsPanel.querySelector("select, input, button")?.focus();
+    settingsPanel.querySelector("summary, select, input, button")?.focus();
   } else {
     settingsToggle.focus();
   }
