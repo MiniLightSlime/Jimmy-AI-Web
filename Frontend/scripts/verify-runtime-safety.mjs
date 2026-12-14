@@ -83,6 +83,30 @@ assert.equal(meta.contextLength, 262144);
 assert.equal(meta.truncated, false);
 assert.equal((await inspectGgufMetadata(asFile(bytes.slice(0, 30)))).truncated, true);
 
+const unsupportedType = makeGguf([["general.architecture", 13, 0]]);
+assert.equal((await inspectGgufMetadata(asFile(unsupportedType))).truncated, true,
+  "Unknown GGUF metadata types must fail closed without throwing into model selection.");
+
+const excessiveEntries = new Uint8Array([
+  ...new TextEncoder().encode("GGUF"), ...u32(3), ...u64(0), ...u64(100001)
+]);
+assert.equal((await inspectGgufMetadata(asFile(excessiveEntries))).truncated, true,
+  "GGUF metadata entry counts above the parser limit must be rejected.");
+
+let metadataReadEnd = null;
+const boundedMetadataFile = {
+  size: 20 * 1024 * 1024,
+  slice(start, end) {
+    assert.equal(start, 0);
+    metadataReadEnd = end;
+    return new Blob([bytes]);
+  }
+};
+const boundedMetadata = await inspectGgufMetadata(boundedMetadataFile);
+assert.equal(metadataReadEnd, 2 * 1024 * 1024,
+  "GGUF metadata inspection must never read beyond its 2 MiB metadata budget.");
+assert.equal(boundedMetadata.contextLength, 262144);
+
 const pieces = [];
 const stream = (async function* () {
   yield { choices: [{ delta: { content: "Jimmy " } }] };
@@ -139,13 +163,18 @@ batcher.push("x");
 batcher.clear();
 assert.deepEqual(batches, ["abc", "d"]);
 
-const source = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
-assert.ok(source.includes('setStatus(engine ? "Ready · generation error" : "Model unavailable", engine ? "connected" : "offline")'));
+const sourceFiles = await Promise.all([
+  "main.js",
+  "model-session-controller.js",
+  "workspace-submission-controller.js"
+].map(file => readFile(new URL("../src/" + file, import.meta.url), "utf8")));
+const source = sourceFiles.join("\\n");
+assert.ok(source.includes('setStatus(getEngine() ? "Ready · generation error" : "Model unavailable", getEngine() ? "connected" : "offline")'));
 assert.ok(source.includes("collectChatStream") && source.includes("createStreamBatcher"));
 assert.ok(source.includes("getModelLoadBlockReason") && source.includes("Multi-threading required"), "Gemma must be blocked with a clear multi-threading explanation when only one CPU thread is configured.");
 assert.ok(source.includes("preservePartialReply") && source.includes("error?.partialReply"), "Unexpected stream failures must preserve generated partial text.");
-assert.ok(source.includes("applyModelGenerationPreset(selectedModel);"));
-assert.ok(source.indexOf("applyModelGenerationPreset(selectedModel);") < source.indexOf("const performance = getPerformanceConfig();"));
+assert.ok(source.includes("applyModelGenerationPreset(getSelectedModel());"));
+assert.ok(source.indexOf("applyModelGenerationPreset(getSelectedModel());") < source.indexOf("const performance = getPerformanceConfig();"));
 assert.ok(!source.includes("responseLevel"), "Gemstone selection must not control response limits");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_KEYS = new Set("), "Diagnostics must use an explicit field allowlist");
 assert.ok(source.includes('"cache_type_k", "cache_type_v", "flash_attn"'), "Diagnostics may expose only the explicit KV-cache configuration fields");

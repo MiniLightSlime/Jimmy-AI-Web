@@ -85,6 +85,7 @@ assert.equal(trimmed.messages.at(-1).content, "latest question");
 assert.ok(trimmed.trimmedMessages > 0, "Old conversation history should be trimmed before rejecting the current prompt");
 
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+const theme = await readFile(new URL("../src/theme.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 assert.ok(!main.includes("maxTokens") && !main.includes("maxOutputTokens"), "The app must not apply a fixed output-token target");
 assert.ok(main.includes("getPromptSafeResponseLimit"), "The app must calculate the automatic context-based reply ceiling");
@@ -96,7 +97,7 @@ assert.throws(() => getPromptSafeResponseLimit(500, 500, { reserveTokens: 384, m
 assert.ok(main.includes("minimumResponseTokens: MINIMUM_RESPONSE_TOKENS"), "The app must reserve a minimum reply and adapt to actual prompt size");
 assert.ok(main.includes("max_tokens: fittedPrompt.responseTokens"), "Generation must use the prompt-adjusted output allowance");
 assert.ok(!main.includes("MINIMUM_PROMPT_BUDGET_TOKENS"), "A fixed 1,280-token prompt reservation must not restrict every request");
-assert.ok(main.includes('return "amethyst";'), "Amethyst must be the default gemstone theme");
+assert.ok(theme.includes('return "amethyst";'), "Amethyst must be the default gemstone theme");
 assert.ok(!main.includes("responseLevel"), "Gemstone themes must not set output-token limits");
 assert.ok(html.includes('id="crystal-theme"'), "The UI must expose gemstone theme selection");
 assert.ok(html.includes("Fixed at 4,096 tokens for consistent model testing."), "The UI must disclose the fixed testing context.");

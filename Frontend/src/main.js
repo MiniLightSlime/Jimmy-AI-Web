@@ -3,6 +3,10 @@ import { createRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import { loadModelWithFallback } from "./model-loader.js";
 import { fitPromptMessages, getPromptSafeResponseLimit } from "./prompt-budget.js";
 import { createConversationScrollController } from "./conversation-scroll.js";
+import { createWorkspaceState } from "./workspace-state.js";
+import { createAttachmentController } from "./attachment-controller.js";
+import { createWorkspaceSubmissionController } from "./workspace-submission-controller.js";
+import { createModelSessionController } from "./model-session-controller.js";
 import { createSamplingOptions } from "./sampling-options.js";
 import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
@@ -14,6 +18,21 @@ import { runHtmlInSandbox } from "./code-sandbox.js";
 import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import { loadChatStore, saveChatStore, createChatId, getChatTitle } from "./chat-storage.js";
+import { applyCrystalTheme, CRYSTAL_THEMES, readCrystalTheme, saveCrystalTheme } from "./theme.js";
+import {
+  clampInteger,
+  clampNumber,
+  DEFAULT_GENERATION_SETTINGS,
+  migrateGpuPreferenceToCpuDefault,
+  readCodingSettings,
+  readDiagnosticsPreference,
+  readGenerationSettingsByModel,
+  readPerformanceSettings,
+  saveCodingSettings as persistCodingSettings,
+  saveDiagnosticsPreference,
+  saveGenerationSettingsByModel,
+  savePerformanceSettings as persistPerformanceSettings
+} from "./settings-storage.js";
 import "./styles.css";
 
 // Resolve bundled WebAssembly builds without inline script, keeping the app compatible with its Content Security Policy.
@@ -33,16 +52,6 @@ const MODEL_LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 const PROMPT_TEMPLATE_RESERVE_TOKENS = 384;
 const MINIMUM_RESPONSE_TOKENS = 128;
 const appStartedAt = performance.now();
-const DIAGNOSTICS_STORAGE_KEY = "jimmyRuntimeDiagnosticsEnabled";
-
-function readDiagnosticsPreference() {
-  try {
-    return localStorage.getItem(DIAGNOSTICS_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
 const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message-input");
 const messagesElement = document.querySelector("#messages");
@@ -134,10 +143,7 @@ for (const downloadSelect of document.querySelectorAll("[data-model-download-sou
 let loadStartedAt = 0;
 let elapsedInterval = null;
 let engine = null;
-let conversation = [systemPrompt];
-let codingConversation = [codingSystemPrompt];
-let chatTranscript = [];
-let codingTranscript = [];
+const workspaceState = createWorkspaceState(systemPrompt, codingSystemPrompt);
 let savedChatStore = loadChatStore();
 let pendingAttachments = { chat: [], coding: [] };
 let activeGenerationUI = null;
@@ -151,102 +157,11 @@ let runtimeCleanupFailed = false;
 let loadingDiagnosticsEnabled = readDiagnosticsPreference();
 let runtimeDiagnosticsEnabled = loadingDiagnosticsEnabled;
 
-const PERFORMANCE_STORAGE_KEY = "jimmyPerformanceSettings";
-
-const CRYSTAL_THEMES = {
-  quartz: { name: "quartz", accent: "#aebbd0", bright: "#e8eef8", deep: "#3c4b62", rgb: "174, 187, 208", gradientStart: "#71829c" },
-  amethyst: { name: "amethyst", accent: "#a987e8", bright: "#e4d5ff", deep: "#4b3675", rgb: "169, 135, 232", gradientStart: "#7655ad" },
-  sapphire: { name: "sapphire", accent: "#5f9af0", bright: "#c5dcff", deep: "#244c84", rgb: "95, 154, 240", gradientStart: "#3a6eae" },
-  topaz: { name: "topaz", accent: "#e4ae55", bright: "#ffe0a0", deep: "#70501f", rgb: "228, 174, 85", gradientStart: "#996722" },
-  emerald: { name: "emerald", accent: "#56c58b", bright: "#b7f0cd", deep: "#235b42", rgb: "86, 197, 139", gradientStart: "#347c59" },
-  ruby: { name: "ruby", accent: "#e96a7e", bright: "#ffc1cb", deep: "#733143", rgb: "233, 106, 126", gradientStart: "#a14156" }
-};
-
-const CRYSTAL_THEME_STORAGE_KEY = "jimmyCrystalTheme";
-function readCrystalTheme() {
-  try {
-    const saved = localStorage.getItem(CRYSTAL_THEME_STORAGE_KEY);
-    return Object.hasOwn(CRYSTAL_THEMES, saved) ? saved : "amethyst";
-  } catch {
-    return "amethyst";
-  }
-}
-let selectedCrystalTheme = readCrystalTheme();
-
-function updateCrystalTheme() {
-  const theme = CRYSTAL_THEMES[selectedCrystalTheme] || CRYSTAL_THEMES.amethyst;
-  const root = document.documentElement;
-  root.dataset.crystal = theme.name;
-  root.style.setProperty("--crystal", theme.accent);
-  root.style.setProperty("--crystal-bright", theme.bright);
-  root.style.setProperty("--crystal-deep", theme.deep);
-  root.style.setProperty("--crystal-rgb", theme.rgb);
-  root.style.setProperty("--crystal-gradient-start", theme.gradientStart);
-}
-
-function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32 };
-  try {
-    const saved = JSON.parse(localStorage.getItem(PERFORMANCE_STORAGE_KEY) || "null");
-    if (!saved || typeof saved !== "object") return defaults;
-    return {
-      mode: ["conservative", "balanced", "performance"].includes(saved.mode) ? saved.mode : defaults.mode,
-      useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
-      memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
-      memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB)
-    };
-  } catch {
-    return defaults;
-  }
-}
-
-function clampInteger(value, minimum, maximum, fallback) {
-  const number = Number.parseInt(value, 10);
-  return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
-}
-
 let performanceSettings = readPerformanceSettings();
-const GPU_DEFAULT_MIGRATION_KEY = "jimmyGpuDefaultMigrationV043";
-function migrateGpuPreferenceToCpuDefault() {
-  try {
-    if (localStorage.getItem(GPU_DEFAULT_MIGRATION_KEY) === "complete") return;
-    // Existing installs may have saved GPU=true before CPU became the recommended default.
-    performanceSettings.useGPU = false;
-    localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify(performanceSettings));
-    localStorage.setItem(GPU_DEFAULT_MIGRATION_KEY, "complete");
-  } catch {
-    // Keep this session CPU-only even when browser storage is unavailable.
-    performanceSettings.useGPU = false;
-  }
-}
-migrateGpuPreferenceToCpuDefault();
-const GENERATION_STORAGE_KEY = "jimmyGenerationSettingsByModel";
-const DEFAULT_GENERATION_SETTINGS = Object.freeze({ temperature: 0.7, topK: 40, topP: 0.9, repeatPenalty: 1.05 });
-function clampNumber(value, minimum, maximum, fallback) {
-  const number = Number(value);
-  return Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, number)) : fallback;
-}
-function readGenerationSettingsByModel() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(GENERATION_STORAGE_KEY) || "null");
-    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
-  } catch { return {}; }
-}
-let generationSettingsByModel = readGenerationSettingsByModel();
+migrateGpuPreferenceToCpuDefault(performanceSettings);
+let selectedCrystalTheme = readCrystalTheme();
 let generationSettings = { ...DEFAULT_GENERATION_SETTINGS };
-const CODING_SETTINGS_STORAGE_KEY = "jimmyCodingSettings";
-function readCodingSettings() {
-  const defaults = { temperature: 0.3, autoContinue: true, autoReview: true };
-  try {
-    const saved = JSON.parse(localStorage.getItem(CODING_SETTINGS_STORAGE_KEY) || "null");
-    if (!saved || typeof saved !== "object") return defaults;
-    return {
-      temperature: clampNumber(saved.temperature, 0, 1, defaults.temperature),
-      autoContinue: typeof saved.autoContinue === "boolean" ? saved.autoContinue : defaults.autoContinue,
-      autoReview: typeof saved.autoReview === "boolean" ? saved.autoReview : defaults.autoReview
-    };
-  } catch { return defaults; }
-}
+let generationSettingsByModel = readGenerationSettingsByModel();
 let codingSettings = readCodingSettings();
 function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
@@ -311,11 +226,7 @@ function updateResponseUI() {
   responseNote.textContent = "Context " + activeContext.toLocaleString() + " · reply limit " + effectiveLimit.toLocaleString() + state + ".";
 }
 function savePerformanceSettings() {
-  try {
-    localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify(performanceSettings));
-  } catch {
-    // Settings still work for this page session if local storage is unavailable.
-  }
+  persistPerformanceSettings(performanceSettings);
 }
 
 function detectHardwareProfile() {
@@ -451,10 +362,10 @@ function saveGenerationSettings() {
     repeatPenalty: generationSettings.repeatPenalty,
     ...(generationSettings.reasoningMode ? { reasoningMode: generationSettings.reasoningMode } : {})
   };
-  try { localStorage.setItem(GENERATION_STORAGE_KEY, JSON.stringify(generationSettingsByModel)); } catch {}
+  saveGenerationSettingsByModel(generationSettingsByModel);
 }
 function saveCodingSettings() {
-  try { localStorage.setItem(CODING_SETTINGS_STORAGE_KEY, JSON.stringify(codingSettings)); } catch {}
+  persistCodingSettings(codingSettings);
 }
 function updateCodingSettingsUI() {
   codingTemperature.value = String(codingSettings.temperature);
@@ -754,252 +665,78 @@ function getLoadErrorMessage(error) {
   return message;
 }
 
-async function loadModel() {
-  if (engine || isLoadingModel || runtimeCleanupFailed) return;
-  if (!selectedModel) {
-    modelPicker.click();
-    return;
-  }
-
-  const loadBlockReason = getModelLoadBlockReason(selectedModel, getPerformanceConfig());
-  if (loadBlockReason) {
-    modelNote.hidden = false;
-    modelNote.textContent = loadBlockReason;
-    codingModelNote.textContent = loadBlockReason;
-    loadProgress.hidden = true;
-    loadWarning.hidden = true;
-    loadButton.disabled = false;
-    loadButton.textContent = "Load selected model";
-    changeModelButton.hidden = false;
-    changeModelButton.disabled = false;
-    input.disabled = true;
-    sendButton.disabled = true;
-    codingInput.disabled = true;
-    codingSendButton.disabled = true;
-    codingLoadModel.hidden = false;
-    setStatus("Multi-threading required", "offline");
-    return;
-  }
-
-  const warning = getModelMemoryWarning(selectedModel.size, getPerformanceConfig().hardware.memory);
-  if (warning && !window.confirm(warning + "\n\nContinue loading this model?")) return;
-
-  isLoadingModel = true;
-  const attemptId = ++loadAttemptId;
-  let attemptEngine = null;
-
-  loadButton.disabled = true;
-  changeModelButton.disabled = true;
-  loadButton.textContent = "Loading model…";
-  modelNote.textContent = "Running compatibility checks before loading the model.";
-  loadProgress.hidden = false;
-  loadWarning.hidden = true;
-  loadStartedAt = Date.now();
-  const loadDeadlineAt = performance.now() + MODEL_LOAD_TIMEOUT_MS;
-  currentLoadStage = "Starting";
-  loadElapsed.textContent = "Elapsed: 0:00";
-  updateProgress(null, "Starting diagnostics…");
-  addDiagnostic("Load attempt started", "Attempt " + attemptId);
-  elapsedInterval = setInterval(() => {
-    const seconds = Math.floor((Date.now() - loadStartedAt) / 1000);
-    loadElapsed.textContent = "Elapsed: " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-    if (seconds >= 120) loadWarning.hidden = false;
-  }, 1000);
-
-  try {
-    await runPreflightChecks(loadDeadlineAt);
-    if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
-
-    // Apply this model's preset before runtime sizing, not after load.
-    applyModelGenerationPreset(selectedModel);
-    const performance = getPerformanceConfig();
-    const modelPreset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
-      getModelGenerationPreset(selectedModel?.name);
-    const modelRuntimeConfig = {
-      ...performance.config,
-      ...(modelPreset?.reasoning ? { reasoning: generationSettings.reasoningMode !== "direct" } : {})
-    };
-;
-    const runtimeLogger = {
-      debug: () => addDiagnostic("Wllama debug event"),
-      log: () => addDiagnostic("Wllama log event"),
-      warn: () => addDiagnostic("Wllama warning event"),
-      error: () => addDiagnostic("Wllama worker error event")
-    };
-    const createAttemptEngine = () => {
-      setLoadStage("Creating Wllama instance…");
-      const instance = new Wllama(
-        { default: window.JIMMY_WASM_DEFAULT },
-        { logger: runtimeLogger }
-      );
-      addDiagnostic("Wllama constructor", "Completed");
-      setLoadStage("Configuring compatibility runtime…");
-      instance.setCompat({ wasm: window.JIMMY_WASM_COMPAT });
-      addDiagnostic("Compatibility runtime", "Configured; Wllama selects the supported build");
-      return instance;
-    };
-
-    setLoadStage("Starting model runtime…", "Starting local WebAssembly runtime…");
-    addDiagnostic("Runtime handoff", "Calling Wllama loadModel() with the selected runtime policy");
-    const loadResult = await loadModelWithFallback({
-      createEngine: createAttemptEngine,
-      model: selectedModel,
-      runtimeConfig: modelRuntimeConfig,
-      useGPU: performanceSettings.useGPU,
-      adapterAvailable: webGPUAdapterAvailable,
-      withTimeout,
-      timeoutMs: Math.max(0, loadDeadlineAt - window.performance.now()),
-      timeoutMessage: () => "Model loading exceeded the 10-minute overall limit, including compatibility checks and GPU/CPU attempts. Last stage: " + currentLoadStage + ".",
-      onEngine: (instance) => { attemptEngine = instance; },
-      onDiagnostic: addDiagnostic
-    });
-    const runtimeConfig = loadResult.config;
-    addDiagnostic("Model load", "Wllama loadModel() completed");
-
-    if (attemptId !== loadAttemptId) throw new Error("This model-load attempt was superseded.");
-    engine = loadResult.engine;
-    activePerformanceConfig = { ...runtimeConfig, useGPU: performanceSettings.useGPU };
-    activeRuntimeBackend = loadResult.backend;
-
-    attemptEngine = null;
-    updatePerformanceUI();
-    addDiagnostic("Model load", "Promise resolved");
-    stopLoadTimer();
-    updateProgress(100, "Model loaded");
-    loadProgress.hidden = true;
-    changeModelButton.hidden = false;
-    // Keep the model status visible so users can tell which backend loaded.
-    modelNote.hidden = false;
-    input.disabled = false;
-    sendButton.disabled = false;
-    codingInput.disabled = false;
-    codingSendButton.disabled = false;
-    codingLoadModel.hidden = true;
-    if (chatTranscript.length) welcome.hidden = true;
-    if (codingTranscript.length) codingWelcome.hidden = true;
-    codingModelNote.textContent = "Using the same model. Separate coding chat.";
-    input.placeholder = "Message Jimmy…";
-    loadButton.hidden = true;
-    modelNote.textContent = (activeRuntimeBackend === "webgpu-requested"
-      ? "WebGPU requested. GPU use may vary."
-      : activeRuntimeBackend === "cpu-fallback"
-        ? "GPU unavailable. Using CPU."
-        : performanceSettings.useGPU
-          ? "No compatible GPU. Using CPU."
-          : "Using CPU.") + getSelectedModelContextNote();
-    setStatus(activeRuntimeBackend === "webgpu-requested"
-      ? "Ready · WebGPU requested"
-      : activeRuntimeBackend === "cpu-fallback"
-        ? "Ready · CPU fallback"
-        : "Ready · CPU", "connected");
-    addDiagnostic("Ready", "Model loaded successfully");
-    input.focus();
-  } catch (error) {
-    addDiagnostic("Load failed", error);
-    addDiagnostic("Failure stage", currentLoadStage);
-    stopLoadTimer();
-    loadProgress.hidden = false;
-    updateProgress(null, "Loading failed");
-    loadWarning.hidden = false;
-    modelNote.textContent = getLoadErrorMessage(error);
-
-    let cleanupSucceeded = !error.cleanupFailed;
-    if (error.cleanupFailed) {
-      runtimeCleanupFailed = true;
-      attemptEngine = null;
-      addDiagnostic("Cleanup failed", "The GPU runtime could not be stopped safely; reload this page before retrying");
-    }
-    if (attemptEngine) {
-      addDiagnostic("Cleanup", "Requesting shutdown of this load attempt");
-      try {
-        await withTimeout(attemptEngine.exit(), 5000, "Wllama shutdown did not finish within 5 seconds.");
-        addDiagnostic("Cleanup", "Wllama shutdown completed");
-      } catch (cleanupError) {
-        cleanupSucceeded = false;
-        runtimeCleanupFailed = true;
-        addDiagnostic("Cleanup failed", cleanupError);
-      }
-      attemptEngine = null;
-    }
-
-    if (attemptId === loadAttemptId) {
-      engine = null;
-      activePerformanceConfig = null;
-      activeRuntimeBackend = null;
-      isLoadingModel = false;
-      if (cleanupSucceeded) {
-        loadButton.disabled = false;
-        loadButton.textContent = "Try loading again";
-        changeModelButton.hidden = false;
-        changeModelButton.disabled = false;
-      } else {
-        loadButton.disabled = true;
-        loadButton.textContent = "Reload page to retry";
-        changeModelButton.hidden = false;
-        changeModelButton.disabled = true;
-        modelNote.textContent = "Jimmy could not confirm that the old runtime stopped. Reload this page before trying again, to avoid overlapping WebAssembly workers.";
-      }
-      input.disabled = true;
-      sendButton.disabled = true;
-      codingInput.disabled = true;
-      codingSendButton.disabled = true;
-      codingLoadModel.hidden = false;
-      codingModelNote.textContent = "No model is currently loaded. Choose one from the Chat tab or here.";
-      setStatus("Model unavailable", "offline");
-      addMessage("I couldn't load the local model: " + getLoadErrorMessage(error), "error");
-    }
-  } finally {
-    if (attemptId === loadAttemptId) {
-      isLoadingModel = false;
-      updatePerformanceUI();
-    }
-  }
-}
-async function switchLoadedModel(file) {
-  if (!engine || isGenerating || isLoadingModel || runtimeCleanupFailed) return;
-
-  const previousEngine = engine;
-  engine = null;
-  activePerformanceConfig = null;
-  activeRuntimeBackend = null;
-  input.disabled = true;
-  sendButton.disabled = true;
-  codingInput.disabled = true;
-  codingSendButton.disabled = true;
-  clearButton.disabled = true;
-  codingClearButton.disabled = true;
-  changeModelButton.disabled = true;
-  setStatus("Switching local model…", "loading");
-  modelNote.textContent = "Stopping the current model before loading the replacement…";
-
-  try {
-    await withTimeout(previousEngine.exit(), 10000, "The current model runtime did not shut down within 10 seconds.");
-    addDiagnostic("Model switch", "Previous model stopped cleanly; loading the replacement");
-  } catch (error) {
-    runtimeCleanupFailed = true;
-    addDiagnostic("Model switch cleanup failed", error);
-    setStatus("Model switch failed · reload required", "offline");
-    modelNote.textContent = "Jimmy could not confirm that the current runtime stopped safely. Reload this page before trying another model.";
-    loadButton.hidden = false;
-    loadButton.disabled = true;
-    loadButton.textContent = "Reload page to recover";
-    changeModelButton.disabled = true;
-    clearButton.disabled = false;
-    codingClearButton.disabled = false;
-    updatePerformanceUI();
-    return;
-  }
-
-  loadButton.hidden = false;
-  loadButton.disabled = false;
-  loadButton.textContent = "Load selected model";
-  clearButton.disabled = false;
-  codingClearButton.disabled = false;
-  await loadModel();
-}
+const { loadModel, switchLoadedModel } = createModelSessionController({
+  Wllama,
+  loadModelWithFallback,
+  MODEL_LOAD_TIMEOUT_MS,
+  getEngine: () => engine,
+  setEngine: value => { engine = value; },
+  getIsLoadingModel: () => isLoadingModel,
+  setIsLoadingModel: value => { isLoadingModel = value; },
+  getIsGenerating: () => isGenerating,
+  isRuntimeCleanupFailed: () => runtimeCleanupFailed,
+  setRuntimeCleanupFailed: value => { runtimeCleanupFailed = value; },
+  getSelectedModel: () => selectedModel,
+  getSelectedModelMetadata: () => selectedModelMetadata,
+  getGenerationSettings: () => generationSettings,
+  getPerformanceSettings: () => performanceSettings,
+  getActivePerformanceConfig: () => activePerformanceConfig,
+  setActivePerformanceConfig: value => { activePerformanceConfig = value; },
+  getActiveRuntimeBackend: () => activeRuntimeBackend,
+  setActiveRuntimeBackend: value => { activeRuntimeBackend = value; },
+  isWebGPUAdapterAvailable: () => webGPUAdapterAvailable,
+  getLoadAttemptId: () => loadAttemptId,
+  nextLoadAttemptId: () => ++loadAttemptId,
+  getLoadStartedAt: () => loadStartedAt,
+  setLoadStartedAt: value => { loadStartedAt = value; },
+  getCurrentLoadStage: () => currentLoadStage,
+  setCurrentLoadStage: value => { currentLoadStage = value; },
+  getElapsedInterval: () => elapsedInterval,
+  setElapsedInterval: value => { elapsedInterval = value; },
+  getPerformanceConfig,
+  getModelLoadBlockReason,
+  getModelMemoryWarning,
+  getModelGenerationPreset,
+  getLoadErrorMessage,
+  modelPicker,
+  modelNote,
+  codingModelNote,
+  loadProgress,
+  loadWarning,
+  loadElapsed,
+  loadButton,
+  changeModelButton,
+  input,
+  sendButton,
+  codingInput,
+  codingSendButton,
+  codingLoadModel,
+  clearButton,
+  codingClearButton,
+  setStatus,
+  setLoadStage,
+  applyModelGenerationPreset,
+  addDiagnostic,
+  updateProgress,
+  runPreflightChecks,
+  stopLoadTimer,
+  getWorkspaceTranscript,
+  welcome,
+  codingWelcome,
+  getSelectedModelContextNote,
+  updatePerformanceUI,
+  withTimeout,
+  addMessage
+});
 
 modelPicker.addEventListener("change", async () => {
   const file = modelPicker.files?.[0];
+  if (isLoadingModel) {
+    modelPicker.value = "";
+    modelNote.textContent = "A model is already loading. Wait for it to finish before selecting another.";
+    codingModelNote.textContent = "A model is already loading. Wait for it to finish before selecting another.";
+    return;
+  }
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".gguf")) {
     modelNote.textContent = engine
@@ -1042,6 +779,10 @@ modelPicker.addEventListener("change", async () => {
   loadButton.disabled = isLoadingModel || runtimeCleanupFailed;
   changeModelButton.hidden = false;
   changeModelButton.disabled = isLoadingModel || runtimeCleanupFailed;
+
+  // Selecting a GGUF is the load action: initialize the model now so the
+  // first chat message does not have to wait for model startup.
+  await loadModel();
 });
 
 
@@ -1058,121 +799,22 @@ function getWorkspaceUI(mode) {
     attachButton: chatAttachButton, filePicker: chatFilePicker, attachmentList: chatAttachmentList
   };
 }
-function formatAttachmentSize(bytes) {
-  if (bytes < 1024) return bytes + " B";
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
-}
-function renderPendingAttachments(mode) {
-  const ui = getWorkspaceUI(mode);
-  ui.attachmentList.replaceChildren();
-  for (const attachment of pendingAttachments[mode]) {
-    const item = document.createElement("div");
-    item.className = "attachment-item";
-    const details = document.createElement("div");
-    details.className = "attachment-details";
-    const name = document.createElement("span");
-    name.className = "attachment-name";
-    name.textContent = attachment.name;
-    const status = document.createElement("span");
-    status.className = "attachment-status";
-    status.textContent = attachment.state === "loading" ? "Reading…" :
-      attachment.state === "error" ? "Could not attach: " + attachment.error :
-      formatAttachmentSize(attachment.size);
-    details.append(name, status);
-    if (attachment.warning) {
-      const warning = document.createElement("p");
-      warning.className = "attachment-warning";
-      warning.textContent = attachment.warning;
-      details.append(warning);
-    }
-    if (attachment.formatNote) {
-      const note = document.createElement("p");
-      note.className = "attachment-info";
-      note.textContent = attachment.formatNote;
-      details.append(note);
-    }
-    item.append(details);
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "attachment-remove";
-    remove.textContent = "Remove";
-    remove.disabled = isGenerating;
-    remove.addEventListener("click", () => {
-      pendingAttachments[mode] = pendingAttachments[mode].filter(entry => entry.id !== attachment.id);
-      renderPendingAttachments(mode);
-    });
-    item.append(remove);
-    ui.attachmentList.append(item);
-  }
-  if (pendingAttachments[mode].length) {
-    const privacyNote = document.createElement("p");
-    privacyNote.className = "attachment-disclosure";
-    privacyNote.textContent = "Files stay on this device.";
-    ui.attachmentList.append(privacyNote);
-  }
-  ui.attachmentList.hidden = pendingAttachments[mode].length === 0;
-}
-async function addFilesToWorkspace(mode, files) {
-  if (isGenerating) return;
-  for (const file of Array.from(files || [])) {
-    const pending = { id: crypto.randomUUID(), file, name: file.name, size: file.size, state: "loading", warning: file.size > LARGE_FILE_WARNING_BYTES ? "Large file (" + (file.size / 1048576).toFixed(1) + " MB). There is no size cutoff, but reading it uses extra memory and its contents may exceed the model context." : "" };
-    pendingAttachments[mode].push(pending);
-    renderPendingAttachments(mode);
-    try {
-      const prepared = await prepareFileAttachment(file);
-      Object.assign(pending, prepared, { state: "ready" });
-    } catch (error) {
-      pending.state = "error";
-      pending.error = error?.message || String(error);
-    }
-    renderPendingAttachments(mode);
-  }
-  if (engine && !isGenerating) setStatus("Ready", "connected");
-}
-function addEditedFileActions(output, attachments, reply) {
-  const actions = document.createElement("div");
-  actions.className = "message-file-actions";
-  const label = document.createElement("span");
-  label.textContent = "Edited copies";
-  actions.append(label);
-  for (const attachment of attachments) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "edited-file-button";
-    button.textContent = "Download " + attachment.name;
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      button.textContent = "Preparing…";
-      try {
-        const result = await createEditedFile(attachment, reply, attachments.length);
-        const url = URL.createObjectURL(result.blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = result.filename;
-        link.hidden = true;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        button.textContent = "Download again: " + attachment.name;
-      } catch (error) {
-        button.textContent = "Export failed";
-        button.title = error?.message || String(error);
-      } finally {
-        button.disabled = false;
-      }
-    });
-    actions.append(button);
-  }
-  output.append(actions);
-}
+const { renderPendingAttachments, addFilesToWorkspace, addEditedFileActions } = createAttachmentController({
+  getWorkspaceUI,
+  pendingAttachments,
+  isGenerating: () => isGenerating,
+  getEngine: () => engine,
+  setStatus,
+  prepareFileAttachment,
+  createEditedFile,
+  largeFileWarningBytes: LARGE_FILE_WARNING_BYTES
+});
+
 function getWorkspaceConversation(mode) {
-  return mode === "coding" ? codingConversation : conversation;
+  return workspaceState.getConversation(mode);
 }
 function setWorkspaceConversation(mode, next) {
-  if (mode === "coding") codingConversation = next;
-  else conversation = next;
+  workspaceState.setConversation(mode, next);
 }
 function setActiveWorkspace(mode) {
   const coding = mode === "coding";
@@ -1186,11 +828,10 @@ function setActiveWorkspace(mode) {
 chatTabButton.addEventListener("click", () => setActiveWorkspace("chat"));
 codingTabButton.addEventListener("click", () => setActiveWorkspace("coding"));
 function getWorkspaceTranscript(mode) {
-  return mode === "coding" ? codingTranscript : chatTranscript;
+  return workspaceState.getTranscript(mode);
 }
 function setWorkspaceTranscript(mode, messages) {
-  if (mode === "coding") codingTranscript = messages;
-  else chatTranscript = messages;
+  workspaceState.setTranscript(mode, messages);
 }
 function updateWorkspaceModelContext(mode) {
   const ui = getWorkspaceUI(mode);
@@ -1519,289 +1160,45 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     originalRequest: originalRequest
   });
 }
-async function submitWorkspaceMessage(event, mode) {
-  event.preventDefault();
-  const ui = getWorkspaceUI(mode);
-  const text = ui.input.value.trim();
-  if (!text || !engine || isGenerating) return;
-  if (pendingAttachments[mode].some(item => item.state === "loading")) {
-    setStatus("Still reading attached files…", "loading");
-    return;
-  }
-  const sentAttachments = pendingAttachments[mode].filter(item => item.state === "ready");
-  const messageContent = buildAttachmentPrompt(text, sentAttachments);
-  for (const attachment of sentAttachments) attachment.content = "";
-  const visibleText = text + (sentAttachments.length
-    ? "\n\nAttached: " + sentAttachments.map(item => item.name).join(", ")
-    : "");
-  const workspaceWelcome = mode === "coding" ? codingWelcome : welcome;
-  workspaceWelcome.hidden = true;
+const submitWorkspaceMessage = createWorkspaceSubmissionController({
+  getWorkspaceUI,
+  getEngine: () => engine,
+  getIsGenerating: () => isGenerating,
+  setIsGenerating: value => { isGenerating = value; },
+  getPendingAttachments: () => pendingAttachments,
+  setStatus,
+  buildAttachmentPrompt,
+  codingWelcome,
+  welcome,
+  addMessage,
+  getWorkspaceTranscript,
+  saveWorkspaceTranscript,
+  renderPendingAttachments,
+  updatePerformanceUI,
+  setActiveGenerationUI: value => { activeGenerationUI = value; },
+  getActiveGenerationController: () => activeGenerationController,
+  setActiveGenerationController: value => { activeGenerationController = value; },
+  createTokenStats,
+  getActivePerformanceConfig: () => activePerformanceConfig,
+  createStreamBatcher,
+  isRuntimeDiagnosticsEnabled: () => runtimeDiagnosticsEnabled,
+  maxHistoryMessages: MAX_HISTORY_MESSAGES,
+  generateWithContinuations,
+  getCodingSettings: () => codingSettings,
+  runHtmlInSandbox,
+  reviewCodingOutput,
+  mergeTokenStats,
+  looksLikeCode,
+  renderRuntimeDiagnostics,
+  getActiveRuntimeBackend: () => activeRuntimeBackend,
+  addDiagnostic,
+  getWorkspaceConversation,
+  setWorkspaceConversation,
+  renderAssistantMarkdown,
+  hasEditedFilePayload,
+  addEditedFileActions
+});
 
-  addMessage(visibleText, "user", ui.messages, ui.scroll);
-  getWorkspaceTranscript(mode).push({ role: "user", content: visibleText });
-  saveWorkspaceTranscript(mode);
-  pendingAttachments[mode] = pendingAttachments[mode].filter(item => item.state === "error");
-  renderPendingAttachments(mode);
-  ui.input.value = "";
-  isGenerating = true;
-  activeGenerationUI = ui;
-  updatePerformanceUI();
-  const generationController = new AbortController();
-  activeGenerationController = generationController;
-  ui.sendButton.hidden = true;
-  ui.stopButton.hidden = false;
-  ui.stopButton.disabled = false;
-  ui.stopButton.textContent = "Stop";
-  ui.sendButton.disabled = true;
-  ui.attachButton.disabled = true;
-  ui.clearButton.disabled = true;
-  const otherUI = getWorkspaceUI(mode === "coding" ? "chat" : "coding");
-  otherUI.sendButton.disabled = true;
-  otherUI.attachButton.disabled = true;
-  otherUI.input.disabled = true;
-  otherUI.clearButton.disabled = true;
-
-  const output = addMessage("Thinking…", "thinking", ui.messages, ui.scroll);
-  const workspaceConversation = getWorkspaceConversation(mode);
-  workspaceConversation.push({ role: "user", content: messageContent });
-  const generationStartedAt = runtimeDiagnosticsEnabled ? performance.now() : 0;
-  let streamReadyAt = null;
-  let firstTokenAt = null;
-  let streamedChunks = 0;
-  let reply = "";
-  let tokenStats = createTokenStats(activePerformanceConfig ? activePerformanceConfig.n_ctx : 0);
-  let reviewCompleted = false;
-  let reviewUnavailable = false;
-  const streamFadeDurationMs = 135;
-  const streamBatcher = createStreamBatcher({
-    onBatch: batchText => {
-      const batch = document.createElement("span");
-      batch.className = "message-text-batch";
-      batch.textContent = batchText;
-      output.append(batch);
-      ui.scroll.scrollToBottom("auto");
-    }
-  });
-
-  try {
-    setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
-    const recentMessages = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-    if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
-    const generation = await generateWithContinuations({
-      messages: [ui.systemPrompt, ...recentMessages],
-      mode: mode,
-      signal: generationController.signal,
-      onStreamReady: () => {
-        if (runtimeDiagnosticsEnabled && streamReadyAt === null) streamReadyAt = performance.now();
-      },
-      onChunk: piece => {
-        if (runtimeDiagnosticsEnabled && firstTokenAt === null) firstTokenAt = performance.now();
-        if (runtimeDiagnosticsEnabled) streamedChunks += 1;
-        if (output.classList.contains("message--thinking")) {
-          output.className = "message message--assistant";
-          output.replaceChildren();
-          setStatus(mode === "coding" ? "Generating code…" : "Replying…", "loading");
-        }
-        streamBatcher.push(piece);
-      },
-      maxContinuations: mode === "coding" && codingSettings.autoContinue ? null : 0,
-      originalRequest: messageContent
-    });
-    reply = generation.reply;
-    tokenStats = generation.stats;
-    streamBatcher.flush();
-    if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-    if (!reply.trim()) throw new Error("The model returned an empty response.");
-
-    let sandboxResult = null;
-    if (mode === "coding" && codingSettings.autoReview && !tokenStats.truncated && looksLikeCode(reply)) {
-      const originalReply = reply;
-      output.className = "message message--thinking";
-      output.textContent = "Checking code…";
-      setStatus("Checking code…", "loading");
-      try {
-        sandboxResult = await runHtmlInSandbox(originalReply);
-        if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-        const needsModelReview = sandboxResult.status === "failed" || sandboxResult.status === "timeout" || sandboxResult.status === "skipped";
-        if (needsModelReview) {
-          output.textContent = "Reviewing code…";
-          setStatus("Reviewing code…", "loading");
-          const review = await reviewCodingOutput(
-            messageContent, originalReply, recentMessages, generationController.signal,
-            sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing. Review the implementation against the user's requirements and inspect it for syntax, logic, and completeness issues. " + JSON.stringify(sandboxResult.errors || []) :
-              "Browser sandbox findings: " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || [])
-          );
-          mergeTokenStats(tokenStats, review.stats);
-          if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-          if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
-            output.textContent = "Verifying correction…";
-            setStatus("Verifying correction…", "loading");
-            const correctedSandbox = await runHtmlInSandbox(review.reply);
-            if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-            const originalWasRunnable = sandboxResult.status === "failed" || sandboxResult.status === "timeout";
-            const correctionFailed = correctedSandbox.status === "failed" ||
-              correctedSandbox.status === "timeout" ||
-              (correctedSandbox.errors?.length || 0) > 0 ||
-              (originalWasRunnable && correctedSandbox.status !== "passed");
-            if (correctionFailed) {
-              reviewUnavailable = true;
-              reply = originalReply;
-            } else {
-              reply = review.reply;
-              reviewCompleted = true;
-              sandboxResult = correctedSandbox;
-            }
-          } else {
-            reviewUnavailable = true;
-            reply = originalReply;
-          }
-        } else {
-          reviewCompleted = true;
-        }
-      } catch (error) {
-        if (generationController.signal.aborted || error.name === "AbortError") throw error;
-        reviewUnavailable = true;
-        reply = originalReply;
-      }
-    }
-
-    if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-    if (reply && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      await new Promise(resolve => window.setTimeout(resolve, streamFadeDurationMs));
-    }
-    if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-    const completedReply = reply.trim();
-    if (!completedReply) throw new Error("The model returned an empty response.");
-
-    if (runtimeDiagnosticsEnabled) {
-      const generationFinishedAt = performance.now();
-      const words = completedReply.split(/\s+/).filter(Boolean).length;
-      const generationMs = firstTokenAt === null ? 0 : generationFinishedAt - firstTokenAt;
-      const diagnosticTokens = {
-        contextSize: tokenStats.contextSize,
-        promptTokens: tokenStats.promptTokens,
-        outputAllowance: tokenStats.outputAllowance,
-        generatedTokens: tokenStats.generatedTokensKnown ? tokenStats.generatedTokens : null,
-        reasoningTokens: tokenStats.reasoningTokensReported ? tokenStats.reasoningTokens : null,
-        finishReason: tokenStats.finishReason,
-        attempts: tokenStats.attempts,
-        continuations: tokenStats.continuations
-      };
-      renderRuntimeDiagnostics({
-        backend: activeRuntimeBackend || "unknown",
-        streamSetupMs: (streamReadyAt === null ? generationFinishedAt : streamReadyAt) - generationStartedAt,
-        firstTokenMs: firstTokenAt === null ? generationFinishedAt - generationStartedAt : firstTokenAt - generationStartedAt,
-        generationMs: generationMs,
-        totalMs: generationFinishedAt - generationStartedAt,
-        words: words,
-        characters: completedReply.length,
-        chunks: streamedChunks,
-        wordsPerSecond: generationMs > 0 ? words / (generationMs / 1000) : 0,
-        tokens: diagnosticTokens
-      });
-      addDiagnostic("Generation token usage", diagnosticTokens);
-    }
-
-    workspaceConversation.push({ role: "assistant", content: completedReply });
-    getWorkspaceTranscript(mode).push({ role: "assistant", content: completedReply });
-    saveWorkspaceTranscript(mode);
-    const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-    if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
-    setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
-    output.className = "message message--assistant";
-    renderAssistantMarkdown(output, completedReply);
-    const editableAttachments = sentAttachments.filter(attachment =>
-      hasEditedFilePayload(completedReply, attachment, sentAttachments.length)
-    );
-    if (editableAttachments.length) addEditedFileActions(output, editableAttachments, completedReply);
-    if (reviewCompleted || reviewUnavailable || tokenStats.truncated) {
-      const note = document.createElement("span");
-      note.className = "message-stopped-note";
-      note.textContent = reviewCompleted
-        ? sandboxResult?.status === "passed"
-          ? "Sandbox execution passed. Feature correctness is not guaranteed."
-          : "AI review complete. Code not executed."
-        : reviewUnavailable
-          ? "AI self-review could not be completed; the original generated response was kept."
-          : tokenStats.continuationFailed
-            ? "A continuation failed; the partial response was kept."
-            : "The response reached its output limit and may be incomplete.";
-      output.append(note);
-    }
-    ui.scroll.scrollToBottom("auto");
-    setStatus("Ready", "connected");
-  } catch (error) {
-    if (generationController.signal.aborted || error?.name === "AbortError") {
-      const partialReply = reply.trim();
-      if (partialReply) {
-        workspaceConversation.push({ role: "assistant", content: partialReply });
-        getWorkspaceTranscript(mode).push({ role: "assistant", content: partialReply });
-        saveWorkspaceTranscript(mode);
-        const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-        if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
-        setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
-        output.className = "message message--assistant";
-        renderAssistantMarkdown(output, partialReply);
-        const stoppedNote = document.createElement("span");
-        stoppedNote.className = "message-stopped-note";
-        stoppedNote.textContent = "Stopped";
-        output.append(stoppedNote);
-      } else {
-        output.remove();
-      }
-      addDiagnostic("Generation", "Stopped by user");
-      setStatus("Stopped", "connected");
-    } else {
-      const partialReply = (reply.trim()
-        ? reply
-        : (typeof error?.partialReply === "string" ? error.partialReply : "")).trim();
-      streamBatcher.flush();
-      if (partialReply) {
-        const lastMessage = workspaceConversation.at(-1);
-        if (lastMessage?.role !== "assistant" || lastMessage.content !== partialReply) {
-          workspaceConversation.push({ role: "assistant", content: partialReply });
-          const transcript = getWorkspaceTranscript(mode);
-          if (transcript.at(-1)?.role !== "assistant" || transcript.at(-1).content !== partialReply) {
-            transcript.push({ role: "assistant", content: partialReply });
-          }
-          saveWorkspaceTranscript(mode);
-        }
-        const recentHistory = workspaceConversation.slice(1).slice(-MAX_HISTORY_MESSAGES);
-        if (recentHistory[0] && recentHistory[0].role === "assistant") recentHistory.shift();
-        setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
-        output.className = "message message--assistant";
-        renderAssistantMarkdown(output, partialReply);
-        const partialNote = document.createElement("span");
-        partialNote.className = "message-stopped-note";
-        partialNote.textContent = "Generation was interrupted by an error. The partial response was saved.";
-        output.append(partialNote);
-      } else {
-        workspaceConversation.pop();
-        setWorkspaceConversation(mode, workspaceConversation);
-        output.remove();
-      }
-      addMessage("Error: " + (error?.message || error), "error", ui.messages, ui.scroll);
-      setStatus(engine ? "Ready · generation error" : "Model unavailable", engine ? "connected" : "offline");
-    }
-  } finally {
-    streamBatcher.clear();
-    if (activeGenerationController === generationController) activeGenerationController = null;
-    activeGenerationUI = null;
-    isGenerating = false;
-    for (const workspace of [getWorkspaceUI("chat"), getWorkspaceUI("coding")]) {
-      workspace.sendButton.hidden = false;
-      workspace.stopButton.hidden = true;
-      workspace.stopButton.disabled = true;
-      workspace.stopButton.textContent = "Stop";
-      workspace.input.disabled = !engine;
-      workspace.sendButton.disabled = !engine;
-      workspace.attachButton.disabled = false;
-      workspace.clearButton.disabled = false;
-    }
-    updatePerformanceUI();
-    ui.input.focus();
-  }
-}
 form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
 for (const mode of ["chat", "coding"]) {
@@ -1939,10 +1336,10 @@ crystalThemeSelect.addEventListener("change", () => {
   selectedCrystalTheme = Object.hasOwn(CRYSTAL_THEMES, crystalThemeSelect.value)
     ? crystalThemeSelect.value
     : "amethyst";
-  try { localStorage.setItem(CRYSTAL_THEME_STORAGE_KEY, selectedCrystalTheme); } catch {}
-  updateCrystalTheme();
+  selectedCrystalTheme = saveCrystalTheme(selectedCrystalTheme);
+  applyCrystalTheme(selectedCrystalTheme);
 });
-updateCrystalTheme();
+applyCrystalTheme(selectedCrystalTheme);
 updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
 updatePerformanceUI();
@@ -1990,11 +1387,7 @@ runtimeDiagnosticsToggle.addEventListener("change", () => {
   const enabled = runtimeDiagnosticsToggle.checked;
   runtimeDiagnosticsEnabled = enabled;
   loadingDiagnosticsEnabled = enabled;
-  try {
-    localStorage.setItem(DIAGNOSTICS_STORAGE_KEY, String(enabled));
-  } catch {
-    // Diagnostics still work for this page session if local storage is unavailable.
-  }
+  saveDiagnosticsPreference(enabled);
 
   if (enabled) {
     diagnosticEntries.length = 0;

@@ -618,11 +618,6 @@ try {
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
 
-  await page.locator("#model-picker").setInputFiles({
-    name: "gemma-4-12B-it-Q4_0.gguf",
-    mimeType: "application/octet-stream",
-    buffer: Buffer.from("GGUF")
-  });
   const contextBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   await page.locator("#crystal-theme").selectOption("quartz");
   const contextAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
@@ -637,21 +632,63 @@ try {
     /4 CPU threads/.test(performance || ""),
     "Performance mode changed the fixed context or failed to use the expected four CPU threads.");
 
+  let unexpectedDialog = "";
+  page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
   await page.locator("#model-picker").setInputFiles({
     name: "worker-smoke-test.gguf", mimeType: "application/octet-stream", buffer: Buffer.from("GGUF")
   });
-  let unexpectedDialog = "";
-  page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
-  await page.locator("#load-model").click();
-  await page.waitForFunction(() => {
+  // The smoke test intentionally uses a truncated GGUF. Bound the app's
+  // production 10-minute model deadline to a short test-only deadline so a
+  // broken worker cannot stall CI for ten minutes. This affects only the
+  // deliberately malformed model probe at the end of this test.
+  await page.evaluate(() => {
+    const nativeSetTimeout = window.setTimeout;
+    window.__jimmyRestoreSetTimeout = () => {
+      window.setTimeout = nativeSetTimeout;
+      delete window.__jimmyRestoreSetTimeout;
+    };
+    window.setTimeout = (callback, delay, ...args) =>
+      nativeSetTimeout(callback, Number(delay) > 1000 ? 1000 : delay, ...args);
+  });
+  // Selecting a valid model should begin preflight/loading without a second click.
+  const runtimeHandoffState = await page.waitForFunction(() => {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
     return log.includes("Runtime handoff") || log.includes("Load failed");
-  }, null, { timeout: 30000 });
-  await page.waitForFunction(() => {
+  }, null, { timeout: 30000 }).then(() => null).catch(async error => ({
+    ...(await page.evaluate(() => ({
+      status: document.querySelector("#status")?.textContent || "",
+      loadButton: document.querySelector("#load-model")?.textContent || "",
+      loadProgress: document.querySelector("#load-progress")?.textContent || "",
+      modelNote: document.querySelector("#model-note")?.textContent || "",
+      diagnostics: document.querySelector("#diagnostic-log")?.textContent || ""
+    }))),
+    timeout: error.message
+  }));
+  assert(!runtimeHandoffState,
+    "Selecting the malformed model did not reach runtime handoff or a terminal load failure: " +
+    JSON.stringify(runtimeHandoffState));
+  const loadFailureState = await page.waitForFunction(() => {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
-    return log.includes("Load failed") || document.querySelector("#status")?.textContent.includes("Model unavailable");
-  }, null, { timeout: 30000 });
+    const status = document.querySelector("#status")?.textContent || "";
+    return log.includes("Load failed") || status.includes("Model unavailable");
+  }, null, { timeout: 10000 }).then(() => null).catch(async error => ({
+    ...(await page.evaluate(() => ({
+      status: document.querySelector("#status")?.textContent || "",
+      loadButton: document.querySelector("#load-model")?.textContent || "",
+      loadProgress: document.querySelector("#load-progress")?.textContent || "",
+      diagnostics: document.querySelector("#diagnostic-log")?.textContent || ""
+    }))),
+    timeout: error.message
+  }));
+  await page.evaluate(() => window.__jimmyRestoreSetTimeout?.());
+  assert(!loadFailureState,
+    "Malformed model loading did not reach a terminal failure state: " + JSON.stringify(loadFailureState));
   assert(!unexpectedDialog, "Loading diagnostics requested separate consent instead of using the Settings toggle.");
+  assert((await page.locator("#status").textContent()).includes("Model unavailable"),
+    "A malformed test model did not reach the expected failed-load state.");
+  assert((await page.locator("#load-model").textContent()).includes("Try loading again") ||
+    (await page.locator("#load-model").textContent()).includes("Reload page"),
+    "Failed model loading did not restore a retry or safe-reload action.");
 
   const diagnostics = await page.locator("#diagnostic-log").textContent();
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);

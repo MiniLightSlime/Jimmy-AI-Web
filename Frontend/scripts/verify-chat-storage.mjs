@@ -78,4 +78,17 @@ assert.equal(saveChatStore(store, {
   setItem() { throw new Error("Quota exceeded"); }
 }), false, "A storage quota error should be reported to the caller.");
 
+const largeChatList = Array.from({ length: 5000 }, (_, index) => ({
+  id: "history-" + index,
+  mode: index % 2 ? "coding" : "chat",
+  messages: [{ role: "user", content: "Conversation " + index }]
+}));
+const largeStore = normalizeChatStore({
+  chats: largeChatList,
+  activeChatIds: { chat: "history-4998", coding: "history-4999" }
+});
+assert.equal(largeStore.chats.length, 5000, "Large saved histories should retain all valid conversations.");
+assert.deepEqual(largeStore.activeChatIds, { chat: "history-4998", coding: "history-4999" },
+  "Active chat lookup should remain correct with a large saved history.");
+
 console.log("Chat storage tests passed.");
