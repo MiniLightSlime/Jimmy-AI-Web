@@ -371,11 +371,11 @@ function applyModelGenerationPreset(modelFile) {
   updateGenerationControls();
   updateReasoningControl();
   if (!preset) {
-    generationPresetNote.textContent = "Default model settings applied.";
+    generationPresetNote.textContent = "Reply length adjusts automatically.";
     addDiagnostic("Generation preset", "Default settings applied");
     return false;
   }
-  generationPresetNote.textContent = "Model defaults applied.";
+  generationPresetNote.textContent = "Reply length adjusts automatically.";
   addDiagnostic("Generation preset applied", preset.label, {
     ...preset.settings,
     contextLength: preset.contextLength

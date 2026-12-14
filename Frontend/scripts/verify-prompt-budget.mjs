@@ -89,7 +89,7 @@ const theme = await readFile(new URL("../src/theme.js", import.meta.url), "utf8"
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 assert.ok(!main.includes("maxTokens") && !main.includes("maxOutputTokens"), "The app must not apply a fixed output-token target");
 assert.ok(main.includes("getPromptSafeResponseLimit"), "The app must calculate the automatic context-based reply ceiling");
-assert.ok(main.includes("Model settings and reply length are automatic."), "The UI must explain automatic per-prompt output budgeting");
+assert.ok(main.includes("Reply length adjusts automatically."), "The UI must briefly explain automatic per-prompt output budgeting");
 const presets = await readFile(new URL("../src/model-generation-presets.js", import.meta.url), "utf8");
 assert.ok(!presets.includes("maxOutputTokens") && !presets.includes("outputTokensSource"), "Model presets must not impose output caps");
 assert.equal(getPromptSafeResponseLimit(2048, 2048, { reserveTokens: 384, minimumResponseTokens: 128 }), 1664);
@@ -100,7 +100,7 @@ assert.ok(!main.includes("MINIMUM_PROMPT_BUDGET_TOKENS"), "A fixed 1,280-token p
 assert.ok(theme.includes('return "amethyst";'), "Amethyst must be the default gemstone theme");
 assert.ok(!main.includes("responseLevel"), "Gemstone themes must not set output-token limits");
 assert.ok(html.includes('id="crystal-theme"'), "The UI must expose gemstone theme selection");
-assert.ok(html.includes("Fixed at 4,096 tokens for consistent model testing."), "The UI must disclose the fixed testing context.");
+assert.ok(html.includes("Context stays fixed for consistent testing."), "The UI must disclose the fixed testing context.");
 assert.ok(!html.includes('id="extended-context-toggle"'), "The temporary fixed-context test configuration must not expose an ineffective extended-context toggle.");
 assert.ok(!html.includes('id="response-level"'), "The old response-tier selector must be removed");
 

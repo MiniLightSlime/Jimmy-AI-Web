@@ -183,7 +183,7 @@ assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"'
   html.includes('id="coding-auto-continue"') && html.includes('id="coding-auto-fix"') &&
   html.includes('id="coding-full-review"') && html.includes('id="coding-progress"'),
   "The separate Coding workspace and its continuation, auto-fix, and full-review controls are missing.");
-assert(html.includes("Fixed at 4,096 tokens for consistent model testing.") &&
+assert(html.includes("Context stays fixed for consistent testing.") &&
   !html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
