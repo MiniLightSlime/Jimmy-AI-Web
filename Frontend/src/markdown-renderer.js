@@ -69,7 +69,12 @@ export function renderAssistantMarkdown(message, markdown) {
   message.replaceChildren();
   let index = 0;
 
-  const isBlockStart = (line) =>
+  const isTableStart = lineIndex =>
+    lineIndex + 1 < lines.length &&
+    lines[lineIndex].includes("|") &&
+    /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[lineIndex + 1]);
+  const isBlockStart = (line, lineIndex = index) =>
+    isTableStart(lineIndex) ||
     /^\s{0,3}(`{3,}|~{3,})/.test(line) ||
     /^\s{0,3}#{1,6}\s+/.test(line) ||
     /^\s{0,3}>/.test(line) ||
@@ -80,6 +85,36 @@ export function renderAssistantMarkdown(message, markdown) {
     const line = lines[index];
     if (!line.trim()) {
       index += 1;
+      continue;
+    }
+
+    if (isTableStart(index)) {
+      const headers = splitTableRow(lines[index]);
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      for (const value of headers) {
+        const cell = document.createElement("th");
+        appendInlineMarkdown(cell, value);
+        headerRow.append(cell);
+      }
+      thead.append(headerRow);
+      table.append(thead);
+      const tbody = document.createElement("tbody");
+      index += 2;
+      while (index < lines.length && lines[index].trim() && lines[index].includes("|")) {
+        const values = splitTableRow(lines[index]);
+        const row = document.createElement("tr");
+        for (let column = 0; column < headers.length; column += 1) {
+          const cell = document.createElement("td");
+          appendInlineMarkdown(cell, values[column] || "");
+          row.append(cell);
+        }
+        tbody.append(row);
+        index += 1;
+      }
+      table.append(tbody);
+      message.append(table);
       continue;
     }
 
@@ -193,7 +228,7 @@ export function renderAssistantMarkdown(message, markdown) {
     }
 
     const paragraphLines = [];
-    while (index < lines.length && lines[index].trim() && !isBlockStart(lines[index])) {
+    while (index < lines.length && lines[index].trim() && !isBlockStart(lines[index], index)) {
       paragraphLines.push(lines[index]);
       index += 1;
     }
