@@ -521,14 +521,15 @@ async function extractPdf(file) {
   const budget = { total: 0 };
   const cmaps = [];
 
-  for (const stream of readPdfStreams(binary, cmapReferences.size ? cmapReferences : null)) {
-    if (!cmapReferences.size || !cmapReferences.has(stream.objectId)) continue;
-    const remaining = MAX_PDF_EXPANDED_BYTES - budget.total;
-    const data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
-    if (!data) continue;
-    budget.total += data.byteLength;
-    const cmap = parsePdfCMap(latin1(data));
-    if (cmap) cmaps.push(cmap);
+  if (cmapReferences.size) {
+    for (const stream of readPdfStreams(binary, cmapReferences)) {
+      const remaining = MAX_PDF_EXPANDED_BYTES - budget.total;
+      const data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+      if (!data) continue;
+      budget.total += data.byteLength;
+      const cmap = parsePdfCMap(latin1(data));
+      if (cmap) cmaps.push(cmap);
+    }
   }
 
   const pieces = [];
