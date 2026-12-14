@@ -161,6 +161,7 @@ let performanceSettings = readPerformanceSettings();
 migrateGpuPreferenceToCpuDefault(performanceSettings);
 let selectedCrystalTheme = readCrystalTheme();
 let generationSettings = { ...DEFAULT_GENERATION_SETTINGS };
+let generationSettingsByModel = readGenerationSettingsByModel();
 let codingSettings = readCodingSettings();
 function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
