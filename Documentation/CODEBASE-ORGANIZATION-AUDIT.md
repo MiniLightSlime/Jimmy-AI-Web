@@ -2,7 +2,7 @@
 
 **Audited revision:** `main` at `ca2393277f56e062b25cd70d8dbb2962a6be3ece`  
 **Scope:** Frontend source layout, module boundaries, maintainability, and low-risk efficiency opportunities.  
-**Status:** Audit and refactor plan; no runtime behavior or prompts changed in this pass.
+**Status:** Initial structural refactor implemented on the audit branch; CI verification is in progress. No prompt or inference behavior changes are intended.
 
 ## Executive summary
 
@@ -92,6 +92,19 @@ The repository contains source under `Frontend/src` and generated assets under t
 5. **Feature controllers:** Extract chat and coding orchestration separately, then attachments and diagnostics where boundaries are clear.
 6. **Model session:** Extract lifecycle orchestration last, after its state transitions and cleanup paths are mapped.
 7. **Verification:** Run `npm test`, `npm run build`, and the existing browser/release workflows. Compare behavior and generated output before merging.
+
+## Implementation progress
+
+The first low-risk extraction pass has been applied:
+
+- `theme.js` now owns crystal theme definitions, safe theme persistence, and CSS variable application.
+- `settings-storage.js` now owns settings defaults, validation, localStorage reads/writes, and the existing GPU-default migration.
+- `workspace-state.js` now owns the separate chat/coding conversation contexts and visible transcript arrays.
+- `main.js` delegates to those modules while retaining UI orchestration and runtime coordination.
+- `verify-settings.mjs` and `verify-workspace-state.mjs` cover the extracted modules; both are included in the normal test and pre-build checks.
+- The prompt-budget verification now reads the Amethyst default from `theme.js`, reflecting the new module boundary rather than assuming theme data lives in `main.js`.
+
+The entry point has been reduced by roughly 4.5 KB through extraction. This is an initial step, not the end state: model-session and chat/coding controller extraction remain separate follow-up work because they have broader lifecycle and UI dependencies.
 
 ## Efficiency guidance
 
