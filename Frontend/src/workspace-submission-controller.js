@@ -105,12 +105,14 @@ export function createWorkspaceSubmissionController(dependencies) {
     let tokenStats = createTokenStats(getActivePerformanceConfig() ? getActivePerformanceConfig().n_ctx : 0);
 
     const startDiagnosticStage = () => diagnosticsEnabled ? performance.now() : null;
-    const finishDiagnosticStage = (name, status, startedAt, details = {}) => {
+    const finishDiagnosticStage = (name, status, startedAt, details = {}, finishedAt = null) => {
       if (!diagnosticsEnabled) return;
+      const completedAt = Number.isFinite(finishedAt) ? finishedAt : performance.now();
       diagnosticStages.push({
         name,
         status,
-        durationMs: startedAt === null ? null : Math.max(0, performance.now() - startedAt),
+        startedAtMs: startedAt === null ? null : Math.max(0, startedAt - diagnosticsStartedAt),
+        durationMs: startedAt === null ? null : Math.max(0, completedAt - startedAt),
         ...details
       });
     };
@@ -144,7 +146,11 @@ export function createWorkspaceSubmissionController(dependencies) {
           words: visibleText.trim() ? visibleText.trim().split(/\s+/).filter(Boolean).length : 0,
           characters: visibleText.length
         },
-        stages: diagnosticStages,
+        stages: [...diagnosticStages].sort((a, b) => {
+          if (a.startedAtMs === null) return b.startedAtMs === null ? 0 : 1;
+          if (b.startedAtMs === null) return -1;
+          return a.startedAtMs - b.startedAtMs;
+        }),
         requests,
         omittedRequestRecords: tokenStats.omittedRequestRecords || 0,
         tokens: {
@@ -286,6 +292,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             setStatus(output.textContent, "loading");
             setCodingProgress(output.textContent);
             const reviewStartedAt = startDiagnosticStage();
+            let reviewFinishedAt = null;
             let reviewStatus = "completed";
             let reviewOutcome = "unchanged";
             let reviewReason = "none";
@@ -293,6 +300,7 @@ export function createWorkspaceSubmissionController(dependencies) {
               const review = await reviewCodingOutput(
                 messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode, settingsSnapshot
               );
+              reviewFinishedAt = diagnosticsEnabled ? performance.now() : null;
               if (review?.stats) mergeTokenStats(tokenStats, review.stats);
               if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
@@ -385,7 +393,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 mode: reviewMode,
                 outcome: reviewOutcome,
                 reason: reviewReason
-              });
+              }, reviewFinishedAt);
               reviewStageRecorded = true;
             }
           } else {
