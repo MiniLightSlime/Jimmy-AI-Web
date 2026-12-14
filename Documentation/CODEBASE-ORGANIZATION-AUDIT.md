@@ -2,7 +2,7 @@
 
 **Audited revision:** `main` at `ca2393277f56e062b25cd70d8dbb2962a6be3ece`  
 **Scope:** Frontend source layout, module boundaries, maintainability, and low-risk efficiency opportunities.  
-**Status:** The organization passes are implemented on the audit branch. Static/unit checks and the production build have passed on the previous revision; the latest browser workflow is being re-run after controller extraction. No prompt, sampling, context, or inference behavior changes are intended.
+**Status:** Historical organization audit. The controller extraction described here was integrated into main with v0.8.0. The v0.8.1 main-branch regression and browser checks passed; this document records the earlier refactor rather than current outstanding work.
 
 ## Executive summary
 
