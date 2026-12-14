@@ -2,11 +2,11 @@
 
 **Audited revision:** `main` at `ca2393277f56e062b25cd70d8dbb2962a6be3ece`  
 **Scope:** Frontend source layout, module boundaries, maintainability, and low-risk efficiency opportunities.  
-**Status:** Two low-risk organization passes are implemented on the audit branch; browser integration verification remains in progress. No prompt, sampling, context, or inference behavior changes are intended.
+**Status:** The organization passes are implemented on the audit branch. Static/unit checks and the production build have passed on the previous revision; the latest browser workflow is being re-run after controller extraction. No prompt, sampling, context, or inference behavior changes are intended.
 
 ## Executive summary
 
-Jimmy already has useful feature modules, but the frontend's main entry point remains the main organization bottleneck. `Frontend/src/main.js` is approximately 95 KB and currently owns DOM lookup, application state, settings persistence, model/runtime coordination, chat and coding workflows, attachment handling, rendering, and event wiring. This makes changes harder to isolate and increases the chance that an apparently local edit affects an unrelated workflow.
+Jimmy already has useful feature modules, but the frontend's main entry point remains the main organization bottleneck. `Frontend/src/main.js` began at approximately 95 KB and still owns DOM lookup, application state, settings/UI wiring, and application startup. The extracted controllers now own model-session orchestration and shared chat/coding submission. The entry point is now approximately 66 KB. This makes changes harder to isolate and increases the chance that an apparently local edit affects an unrelated workflow.
 
 The best improvement is a gradual extraction of cohesive responsibilities into small modules, not a wholesale rewrite or a new framework. Keep the existing vanilla JavaScript + Vite architecture and preserve the current browser/WASM runtime.
 
@@ -109,21 +109,24 @@ The repository contains source under `Frontend/src` and generated assets under t
 
 ## Implementation progress
 
-The first low-risk extraction pass has been applied:
+The organization passes have been applied:
 
 - `theme.js` now owns crystal theme definitions, safe theme persistence, and CSS variable application.
 - `settings-storage.js` now owns settings defaults, validation, localStorage reads/writes, and the existing GPU-default migration.
 - `workspace-state.js` now owns the separate chat/coding conversation contexts and visible transcript arrays.
 - `attachment-controller.js` now owns pending-attachment rendering, file attachment processing, and edited-file download actions.
-- `main.js` delegates to those modules while retaining workspace and model lifecycle orchestration.
+- `main.js` delegates to those modules and retains application startup, DOM ownership, settings UI, and event wiring.
 - `verify-settings.mjs` and `verify-workspace-state.mjs` cover the extracted modules; both are included in the normal test and pre-build checks.
 - The prompt-budget verification now reads the Amethyst default from `theme.js`, reflecting the new module boundary rather than assuming theme data lives in `main.js`.
 - Reformat `stream-batcher.js` without changing its 70 ms batching delay or 14-character flush threshold, and add deterministic unit tests for its timer and flush lifecycle.
 - Update the browser test to select one model and expect automatic loading rather than selecting a second model and manually clicking Load.
 - Prevent a second model selection from replacing `selectedModel` while a load attempt is active; this avoids a race between the selected file and the in-progress preflight/runtime load.
+- Extract model loading, switching, and cleanup into `model-session-controller.js`; mutable state is accessed through explicit getters/setters supplied by `main.js`.
+- Extract the shared chat/coding submit, stream, review, partial-response, and cleanup lifecycle into `workspace-submission-controller.js`; workspace UI and state dependencies are injected rather than imported from the entry point.
+- Keep `main.js` as the composition root: it creates controllers, supplies dependencies, and wires events.
 
 
-The entry point has been reduced by roughly 10 KB and close to 200 lines through extraction. This is an initial step, not the end state: model-session and chat/coding controller extraction remain separate follow-up work because they have broader lifecycle and UI dependencies.
+The entry point has been reduced from approximately 95 KB to 66 KB (about 30%) through the completed extraction passes. `model-session-controller.js` now owns model loading, model switching, runtime cleanup, and failure recovery through explicit state accessors and UI dependencies. `workspace-submission-controller.js` now owns the shared chat/coding submit lifecycle, including streaming, coding-only sandbox/review behavior, partial-response recovery, and final UI cleanup. Workspace differences remain explicit through the supplied workspace adapter and settings. These controllers intentionally retain the existing runtime and prompt behavior.
 
 ## Efficiency guidance
 
