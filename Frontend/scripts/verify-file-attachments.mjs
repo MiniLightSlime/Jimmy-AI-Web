@@ -140,13 +140,23 @@ const literalPdfText = "BT (The words endobj and endstream are part of this sent
 const literalPdf = "%PDF-1.4\n1 0 obj\n<< /Length " + literalPdfText.length + " >>\nstream\n" + literalPdfText + "\nendstream\nendobj\n%%EOF";
 const literalPdfAttachment = await prepareFileAttachment(new File([literalPdf], "literal.pdf", { type: "application/pdf" }));
 assert.match(literalPdfAttachment.content, /endobj and endstream are part of this sentence/);
-const streamingPdfFile = new File([literalPdf], "streaming.pdf", { type: "application/pdf" });
+const streamingPdfFile = new File([literalPdf + "\n" + " ".repeat(300000)], "streaming.pdf", { type: "application/pdf" });
+let largestPdfRead = 0;
+const originalPdfSlice = streamingPdfFile.slice.bind(streamingPdfFile);
+Object.defineProperty(streamingPdfFile, "slice", {
+  value: (start, end) => {
+    largestPdfRead = Math.max(largestPdfRead, end - start);
+    return originalPdfSlice(start, end);
+  }
+});
 Object.defineProperty(streamingPdfFile, "arrayBuffer", {
-  value: async () => { throw new Error("PDF parser should use the file stream."); }
+  value: async () => { throw new Error("PDF parser must not read the whole file into one ArrayBuffer."); }
 });
 const streamingPdfAttachment = await prepareFileAttachment(streamingPdfFile);
 assert.match(streamingPdfAttachment.content, /endobj and endstream are part of this sentence/,
-  "PDF text extraction should work from streamed file chunks without a full-file ArrayBuffer copy.");
+  "PDF text extraction should read selected content from bounded file ranges.");
+assert.ok(largestPdfRead < streamingPdfFile.size,
+  "PDF scanning should not read the entire uploaded file as a single range.");
 
 
 const markdownFile = await prepareFileAttachment(new File(["# Markdown"], "notes.markdown", { type: "text/markdown" }));
@@ -289,7 +299,7 @@ const app = main + "\\n" + submission;
 const attachmentController = await readFile(new URL("../src/attachment-controller.js", import.meta.url), "utf8");
 assert.match(implementation, /extractPdfText/);
 assert.match(pdfExtractor, /function parsePdfCMap/);
-assert.ok(pdfExtractor.includes("file.stream()"), "PDF input should be streamed instead of copied into a second full-file ArrayBuffer.");
+assert.ok(pdfExtractor.includes("file.slice(") && pdfExtractor.includes("PDF_SCAN_CHUNK_BYTES"), "PDF input should be scanned in bounded file ranges instead of copied into a full-file ArrayBuffer.");
 assert.match(officeArchive, /function replaceDocx/);
 assert.match(officeArchive, /function replaceWorksheet/);
 assert.ok(decompression.includes("new DecompressionStream(format)"));
