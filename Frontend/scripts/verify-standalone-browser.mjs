@@ -86,12 +86,14 @@ try {
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   const consent = await page.locator(".diagnostics-consent").textContent();
   const consentText = (consent || "").toLowerCase();
-  assert(consentText.includes("stores local startup, model, timing, error, and token data") &&
-    consentText.includes("error categories. no device settings") &&
-    consentText.includes("no chats, prompts, model files, or device ids") &&
-    consentText.includes("your choice is saved here") &&
+  assert(consentText.includes("records the model preset, active sampling settings, per-request timing and token usage") &&
+    consentText.includes("reasoning counts and separate reasoning-field metadata") &&
+    consentText.includes("reasoning text is never stored") &&
+    consentText.includes("no chats, prompts, generated code, file contents") &&
+    consentText.includes("browser capability details") &&
+    consentText.includes("device settings or ids") &&
     consentText.includes("nothing is sent"),
-    "Standalone inline diagnostics disclosure does not cover the information collected.");
+    "Standalone diagnostics disclosure does not match the expanded local-only data collection.");
 
   let diagnosticsPromptShown = false;
   const diagnosticsPromptHandler = async dialog => {
