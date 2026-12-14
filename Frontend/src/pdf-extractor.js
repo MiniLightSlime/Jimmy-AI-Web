@@ -3,31 +3,126 @@ import { decompressBytes } from "./decompression.js";
 const WINDOWS_1252 = new TextDecoder("windows-1252");
 const MAX_PDF_STREAM_BYTES = 64 * 1024 * 1024;
 const MAX_PDF_EXPANDED_BYTES = 128 * 1024 * 1024;
+const PDF_SCAN_CHUNK_BYTES = 256 * 1024;
+const MAX_PDF_OBJECTS = 200_000;
+const MAX_PDF_OBJECT_HEADER_BYTES = 4 * 1024 * 1024;
 
 function latin1(bytes) {
   let value = "";
   for (let i = 0; i < bytes.length; i += 0x8000) value += String.fromCharCode(...bytes.subarray(i, Math.min(bytes.length, i + 0x8000)));
   return value;
 }
-function bytesFromLatin1(value) {
-  return Uint8Array.from(value, character => character.charCodeAt(0) & 255);
-}
-async function readPdfBinary(file) {
-  if (typeof file.stream !== "function") {
-    return latin1(new Uint8Array(await file.arrayBuffer()));
-  }
-  const reader = file.stream().getReader();
-  let binary = "";
-  try {
-    while (true) {
-      const result = await reader.read();
-      if (result.done) break;
-      binary += latin1(result.value);
+async function findPdfMarker(file, start, markers) {
+  const longestMarker = Math.max(...markers.map(marker => marker.length));
+  let offset = start;
+  let carry = "";
+  while (offset < file.size) {
+    const end = Math.min(file.size, offset + PDF_SCAN_CHUNK_BYTES);
+    const bytes = new Uint8Array(await file.slice(offset, end).arrayBuffer());
+    const combined = carry + latin1(bytes);
+    let found = null;
+    for (const marker of markers) {
+      const index = combined.indexOf(marker);
+      if (index >= 0 && (!found || index < found.index)) found = { index, marker };
     }
-  } finally {
-    reader.releaseLock?.();
+    if (found) return { index: offset - carry.length + found.index, marker: found.marker };
+    carry = combined.slice(-(longestMarker - 1));
+    offset = end;
   }
-  return binary;
+  return null;
+}
+async function findPdfObject(file, start) {
+  const pattern = /(?:^|[\\s])(\\d+)\\s+\\d+\\s+obj\\b/g;
+  let offset = start;
+  let carry = "";
+  while (offset < file.size) {
+    const end = Math.min(file.size, offset + PDF_SCAN_CHUNK_BYTES);
+    const bytes = new Uint8Array(await file.slice(offset, end).arrayBuffer());
+    const combined = carry + latin1(bytes);
+    pattern.lastIndex = 0;
+    const match = pattern.exec(combined);
+    if (match) {
+      return {
+        objectId: Number(match[1]),
+        bodyStart: offset - carry.length + match.index + match[0].length
+      };
+    }
+    carry = combined.slice(-64);
+    offset = end;
+  }
+  return null;
+}
+async function readPdfRangeText(file, start, end, maxBytes = MAX_PDF_OBJECT_HEADER_BYTES) {
+  const length = end - start;
+  if (length < 0 || length > maxBytes) {
+    throw new Error("PDF object metadata exceeded the safe structural scan budget.");
+  }
+  return latin1(new Uint8Array(await file.slice(start, end).arrayBuffer()));
+}
+async function readPdfRangeBytes(file, start, end) {
+  const length = end - start;
+  if (length < 0 || length > MAX_PDF_STREAM_BYTES) {
+    throw new Error("PDF stream input exceeded the safe decompression budget.");
+  }
+  return new Uint8Array(await file.slice(start, end).arrayBuffer());
+}
+function collectPdfReferences(header, cmapReferences, contentReferences) {
+  for (const match of header.matchAll(/\\/ToUnicode\\s+(\\d+)\\s+\\d+\\s+R/g)) {
+    cmapReferences.add(Number(match[1]));
+  }
+  for (const match of header.matchAll(/\\/Contents\\s*(?:\\[\\s*([\\s\\S]*?)\\s*\\]|(\\d+\\s+\\d+\\s+R))/g)) {
+    const value = match[1] || match[2] || "";
+    for (const reference of value.matchAll(/(\\d+)\\s+\\d+\\s+R/g)) {
+      contentReferences.add(Number(reference[1]));
+    }
+  }
+}
+async function scanPdfObjects(file) {
+  const streams = new Map();
+  const cmapReferences = new Set();
+  const contentReferences = new Set();
+  let cursor = 0;
+  let objectCount = 0;
+  while (cursor < file.size) {
+    const object = await findPdfObject(file, cursor);
+    if (!object) break;
+    objectCount += 1;
+    if (objectCount > MAX_PDF_OBJECTS) {
+      throw new Error("PDF contains more objects than the safe structural scan budget.");
+    }
+    const marker = await findPdfMarker(file, object.bodyStart, ["stream\\r\\n", "stream\\n", "endobj"]);
+    if (!marker) break;
+    const header = await readPdfRangeText(file, object.bodyStart, marker.index);
+    collectPdfReferences(header, cmapReferences, contentReferences);
+    if (marker.marker === "endobj") {
+      cursor = marker.index + 6;
+      continue;
+    }
+    const streamStart = marker.index + marker.marker.length;
+    const declaredLength = Number((header.match(/\\/Length\\s+(\\d+)\\b/) || [])[1]);
+    let streamEnd;
+    let nextObject;
+    if (Number.isSafeInteger(declaredLength) && declaredLength >= 0 && streamStart + declaredLength <= file.size) {
+      streamEnd = streamStart + declaredLength;
+      nextObject = await findPdfMarker(file, streamEnd, ["endobj"]);
+    } else {
+      const endStream = await findPdfMarker(file, streamStart, ["endstream"]);
+      if (!endStream) break;
+      streamEnd = endStream.index;
+      const trailing = new Uint8Array(await file.slice(Math.max(streamStart, streamEnd - 2), streamEnd).arrayBuffer());
+      if (trailing.at(-1) === 10) {
+        streamEnd -= 1;
+        if (trailing.length > 1 && trailing.at(-2) === 13) streamEnd -= 1;
+      } else if (trailing.at(-1) === 13) {
+        streamEnd -= 1;
+      }
+      nextObject = await findPdfMarker(file, endStream.index + 9, ["endobj"]);
+    }
+    if (!nextObject) break;
+    streams.set(object.objectId, { objectId: object.objectId, header, start: streamStart, end: streamEnd });
+    cursor = nextObject.index + 6;
+  }
+  return { streams, cmapReferences, contentReferences };
 }
 function parsePdfCMap(source) {
   const map = new Map();
@@ -114,39 +209,7 @@ function pdfString(token, cmaps) {
   }
   return decodePdfBytes(new Uint8Array(bytes), cmaps);
 }
-function* readPdfStreams(binary, objectIds = null) {
-  const objects = /(\d+)\s+\d+\s+obj\b/g;
-  let match;
-  while ((match = objects.exec(binary)) !== null) {
-    const objectId = Number(match[1]);
-    const bodyStart = objects.lastIndex;
-    const nextEndObject = binary.indexOf("endobj", bodyStart);
-    if (objectIds && !objectIds.has(objectId)) {
-      if (nextEndObject >= 0) objects.lastIndex = nextEndObject + 6;
-      continue;
-    }
-    const marker = /stream\r?\n/.exec(binary.slice(bodyStart, nextEndObject < 0 ? binary.length : nextEndObject));
-    if (!marker) {
-      if (nextEndObject >= 0) objects.lastIndex = nextEndObject + 6;
-      continue;
-    }
-    const markerStart = bodyStart + marker.index;
-    const dataStart = markerStart + marker[0].length;
-    const header = binary.slice(bodyStart, markerStart);
-    const declaredLength = Number((header.match(/\/Length\s+(\d+)\b/) || [])[1]);
-    const streamEnd = binary.indexOf("endstream", dataStart);
-    const hasLength = Number.isFinite(declaredLength) && declaredLength >= 0 && dataStart + declaredLength <= binary.length;
-    if (!hasLength && streamEnd < 0) {
-      if (nextEndObject >= 0) objects.lastIndex = nextEndObject + 6;
-      continue;
-    }
-    let dataEnd = hasLength ? dataStart + declaredLength : streamEnd;
-    if (!hasLength) while (dataEnd > dataStart && /[\r\n]/.test(binary[dataEnd - 1])) dataEnd -= 1;
-    yield { objectId, header, bytes: bytesFromLatin1(binary.slice(dataStart, dataEnd)) };
-    const endObject = binary.indexOf("endobj", dataEnd);
-    objects.lastIndex = endObject >= 0 ? endObject + 6 : dataEnd;
-  }
-}
+
 async function decodePdfStream(stream, maxOutputBytes) {
   let data = stream.bytes;
   if (/\/FlateDecode\b/.test(stream.header)) {
@@ -165,30 +228,26 @@ async function decodePdfStream(stream, maxOutputBytes) {
   }
   return data;
 }
-function pdfObjectReferences(source) {
-  const references = new Set();
-  for (const match of source.matchAll(/\/(?:Contents)\s*(?:\[\s*([\s\S]*?)\s*\]|(\d+\s+\d+\s+R))/g)) {
-    const value = match[1] || match[2] || "";
-    for (const reference of value.matchAll(/(\d+)\s+\d+\s+R/g)) references.add(Number(reference[1]));
-  }
-  return references;
-}
+
 export async function extractPdfText(file) {
-  const binary = await readPdfBinary(file);
-  const cmapReferences = new Set(
-    [...binary.matchAll(/\/ToUnicode\s+(\d+)\s+\d+\s+R/g)].map(match => Number(match[1]))
-  );
-  const contentReferences = pdfObjectReferences(binary);
+  const { streams, cmapReferences, contentReferences } = await scanPdfObjects(file);
   const budget = { total: 0 };
   const cmaps = [];
   let expansionLimitError = null;
 
+  async function decodeObject(objectId, remaining) {
+    const stream = streams.get(objectId);
+    if (!stream) return null;
+    const bytes = await readPdfRangeBytes(file, stream.start, stream.end);
+    return decodePdfStream({ ...stream, bytes }, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+  }
+
   if (cmapReferences.size) {
-    for (const stream of readPdfStreams(binary, cmapReferences)) {
+    for (const objectId of cmapReferences) {
       const remaining = MAX_PDF_EXPANDED_BYTES - budget.total;
       let data;
       try {
-        data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+        data = await decodeObject(objectId, remaining);
       } catch (error) {
         if (/safe decompression budget/i.test(String(error?.message || error))) expansionLimitError = error;
         continue;
@@ -201,13 +260,13 @@ export async function extractPdfText(file) {
   }
 
   const pieces = [];
-  const selectedContent = contentReferences.size ? contentReferences : null;
-  for (const stream of readPdfStreams(binary, selectedContent)) {
-    if (cmapReferences.has(stream.objectId)) continue;
+  const contentObjectIds = contentReferences.size ? contentReferences : streams.keys();
+  for (const objectId of contentObjectIds) {
+    if (cmapReferences.has(objectId)) continue;
     const remaining = MAX_PDF_EXPANDED_BYTES - budget.total;
     let data;
     try {
-      data = await decodePdfStream(stream, Math.min(MAX_PDF_STREAM_BYTES, remaining));
+      data = await decodeObject(objectId, remaining);
     } catch (error) {
       if (/safe decompression budget/i.test(String(error?.message || error))) expansionLimitError = error;
       continue;
@@ -215,21 +274,21 @@ export async function extractPdfText(file) {
     if (!data) continue;
     budget.total += data.byteLength;
     const streamText = latin1(data);
-    for (const block of streamText.matchAll(/BT([\s\S]*?)ET/g)) {
-      const operations = /(<[\da-f\s]+>|\((?:\\.|[^\\)])*\))\s*Tj|\[((?:.|\r|\n)*?)\]\s*TJ|[-+\d.]+\s+[-+\d.]+\s+Td|\bT\*/gi;
+    for (const block of streamText.matchAll(/BT([\\s\\S]*?)ET/g)) {
+      const operations = /(<[\\da-f\\s]+>|\\((?:\\\\.|[^\\\\)])*\\))\\s*Tj|\\[((?:.|\\r|\\n)*?)\\]\\s*TJ|[-+\\d.]+\\s+[-+\\d.]+\\s+Td|\\bT\\*/gi;
       let operation;
       while ((operation = operations.exec(block[1])) !== null) {
         if (operation[1]) pieces.push(pdfString(operation[1], cmaps));
         else if (operation[2] !== undefined) {
-          for (const token of operation[2].matchAll(/<[\da-f\s]+>|\((?:\\.|[^\\)])*\)/gi)) {
+          for (const token of operation[2].matchAll(/<[\\da-f\\s]+>|\\((?:\\\\.|[^\\\\)])*\\)/gi)) {
             pieces.push(pdfString(token[0], cmaps));
           }
-        } else pieces.push("\n");
+        } else pieces.push("\\n");
       }
     }
   }
 
-  const result = pieces.join("").replace(/[ \t]+\n/g, "\n").trim();
+  const result = pieces.join("").replace(/[ \\t]+\\n/g, "\\n").trim();
   if (!result) {
     if (expansionLimitError) throw expansionLimitError;
     throw new Error("No selectable text could be extracted. This PDF may be scanned, encrypted, or use an unsupported font encoding; image OCR is not available.");
