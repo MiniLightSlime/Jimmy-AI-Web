@@ -340,8 +340,10 @@ try {
     "Attaching a local file must not make a network request.");
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Coding composer must use the same concise prompt instruction as the current interface.");
-  assert(await page.locator("#coding-auto-review").isChecked(),
-    "Automatic Coding review must be enabled by default.");
+  assert(await page.locator("#coding-auto-fix").isChecked(),
+    "Automatic correction after sandbox failures must be enabled by default.");
+  assert(await page.locator("#coding-full-review").isChecked() === false,
+    "Full AI review must be disabled by default.");
   await page.evaluate(() => {
     window.__jimmyCodingSubmitEvents = 0;
     document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);

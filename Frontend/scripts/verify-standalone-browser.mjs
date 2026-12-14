@@ -110,8 +110,10 @@ try {
   await page.locator("#coding-tab").click();
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Standalone Coding composer prompt is incorrect.");
-  assert(await page.locator("#coding-auto-review").isChecked(),
-    "Standalone automatic Coding review must be enabled by default.");
+  assert(await page.locator("#coding-auto-fix").isChecked(),
+    "Standalone automatic correction after sandbox failures must be enabled by default.");
+  assert(await page.locator("#coding-full-review").isChecked() === false,
+    "Standalone full AI review must be disabled by default.");
   await page.evaluate(() => {
     window.__jimmyCodingSubmitEvents = 0;
     document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);
