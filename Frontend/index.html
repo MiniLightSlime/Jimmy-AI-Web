@@ -14,27 +14,53 @@
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy <span class="brand-version" id="app-version">v%APP_VERSION%</span></h1><p>Local AI</p></div>
+        <div class="brand-copy">
+          <h1>Jimmy <span class="brand-version" id="app-version">v%APP_VERSION%</span></h1>
+          <p>Local AI workspace</p>
+        </div>
       </div>
+      
       <div class="header-actions">
         <span class="status" id="status" role="status">Not loaded</span>
         <span class="sr-only" id="response-announcement" role="status" aria-live="polite" aria-atomic="true"></span>
-        <button class="clear-button" id="clear-chat" type="button">New chat</button>
       </div>
     </header>
     <aside class="settings-drawer" id="settings-drawer" data-open="false" aria-label="Saved chats and Jimmy settings">
       <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false" aria-controls="performance-panel" aria-label="Open chats and settings">›</button>
       <div class="settings-drawer-panel">
-                    <section class="advanced-settings" id="performance-panel" aria-label="Saved chats and Jimmy settings">
-              <section class="saved-chats" aria-labelledby="saved-chats-title">
+        <section class="advanced-settings" id="performance-panel" aria-label="Saved chats and Jimmy settings">
+          <div class="settings-panel-heading">
+            <span class="settings-kicker">JIMMY</span>
+            <h2>Workspace</h2>
+            <p>Your chats and controls, all in one place.</p>
+          </div>
+          <section class="saved-chats" aria-labelledby="saved-chats-title">
                 <h2 class="saved-chats-title" id="saved-chats-title">Saved chats</h2>
                 <p class="chat-save-status" id="chat-save-status" role="status">Chats stay on this device. Attachments aren't saved.</p>
                 <ul class="saved-chat-list" id="saved-chat-list" aria-label="Saved conversations"></ul>
               </section>
-              <h2 class="settings-title">Settings</h2>
+          <h2 class="settings-title">Settings</h2>
+          <details class="settings-group">
+            <summary><span>Appearance</span><small>Crystal color</small></summary>
+            <div class="settings-group-content">
+              <label class="settings-field" for="crystal-theme">Accent theme</label>
+              <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
+          <option value="quartz">Quartz</option>
+          <option value="amethyst" selected>Amethyst</option>
+          <option value="sapphire">Sapphire</option>
+          <option value="topaz">Topaz</option>
+          <option value="emerald">Emerald</option>
+          <option value="ruby">Ruby</option>
+        </select>
+              <p class="performance-note">Choose the color used across Jimmy.</p>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary><span>Performance</span><small>Memory and acceleration</small></summary>
+            <div class="settings-group-content">
               <section class="performance-settings" aria-labelledby="performance-title">
                 <div class="performance-heading">
-                  <h3 id="performance-title">Performance</h3>
+                  <h3 id="performance-title">Runtime</h3>
                   <label for="performance-mode">Mode</label>
                   <select id="performance-mode">
                     <option value="conservative">Conservative</option>
@@ -56,8 +82,15 @@
                 <p class="performance-note">Context uses a shared 6,144-token target across devices and models.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
-                <div class="generation-settings">
-                  <h3>Generation</h3>
+                
+              </section>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary><span>Generation</span><small>Sampling and reasoning</small></summary>
+            <div class="settings-group-content">
+              <div class="generation-settings">
+                  <h3>Sampling</h3>
                   <div class="generation-controls">
                     <label>Temperature <output id="temperature-value">0.1</output>
                       <input id="generation-temperature" type="range" min="0" max="2" step="0.1">
@@ -73,9 +106,13 @@
                   <p class="performance-summary" id="generation-summary"></p>
                   <p class="performance-note" id="generation-preset-note">Model settings are automatic. Sampling can be changed.</p>
                 </div>
-              </section>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary><span>Diagnostics</span><small>Optional troubleshooting</small></summary>
+            <div class="settings-group-content">
               <section class="runtime-diagnostics" aria-label="Diagnostics">
-                <h3>Diagnostics</h3>
+                <h3>Local data collection</h3>
                 <div class="diagnostics-consent">
                   <p class="performance-note">Optional. Records the model preset, active sampling settings, per-request timing and token usage, stream metadata, and Coding test/review results.</p>
                   <p class="performance-note">Reasoning counts and separate reasoning-field metadata appear only when the runtime exposes them. Reasoning text is never stored.</p>
@@ -101,12 +138,14 @@
                   </section>
                 </div>
               </section>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary><span>About and licenses</span><small>Model information</small></summary>
+            <div class="settings-group-content">
               <section class="app-info" id="app-info" aria-labelledby="app-info-title">
-                <h3 id="app-info-title">Info</h3>
-                <section class="info-block" aria-labelledby="model-download-info-title">
-                  <h4 id="model-download-info-title">Model downloads</h4>
-                  <p>Choose a download source. Gemma 4 12B (7.22 GB) is Hugging Face only; a PC is recommended.</p>
-                </section>
+                <h3 id="app-info-title">About Jimmy</h3>
+                
                 <section class="info-block" aria-labelledby="model-license-info-title">
                   <h4 id="model-license-info-title">Licenses</h4>
                   <ul class="info-link-list">
@@ -117,10 +156,12 @@
                 </section>
                 <section class="info-block" aria-labelledby="model-loading-info-title">
                   <h4 id="model-loading-info-title">Loading a model</h4>
-                  <p>Download a GGUF, then select it below.</p>
+                  <p>Load a GGUF from your device or use the download menu above.</p>
                 </section>
               </section>
-            </section>
+            </div>
+          </details>
+        </section>
       </div>
     </aside>
     <div class="app-screen">
@@ -209,11 +250,19 @@
       <button class="workspace-tab" id="coding-tab" type="button" role="tab" aria-selected="false" aria-controls="coding-workspace" tabindex="-1">Coding</button>
     </nav>
     <section class="workspace-panel" id="chat-workspace" role="tabpanel" aria-labelledby="chat-tab">
+      <div class="workspace-heading">
+        <div>
+          <span class="workspace-eyebrow">WORKSPACE</span>
+          <h2>Chat</h2>
+        </div>
+        <button class="clear-button" id="clear-chat" type="button">New chat</button>
+      </div>
     <section class="conversation" aria-label="Conversation">
       <div class="welcome" id="welcome">
+        <span class="welcome-mark" aria-hidden="true">J</span>
+        <span class="welcome-eyebrow">PRIVATE · ON-DEVICE AI</span>
         <h2>Hello. I'm Jimmy.</h2>
-        <p>Chats stay local.</p>
-
+        <p>Ask a question, explore an idea, or work through a problem.</p>
       </div>
       <div class="messages" id="messages"></div>
     </section>
@@ -229,15 +278,7 @@
       <input id="chat-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
       <div class="attachment-list" id="chat-attachments" aria-live="polite" hidden></div>
       <div class="composer-options">
-        <label class="response-label" for="crystal-theme">Theme</label>
-        <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
-          <option value="quartz">Quartz</option>
-          <option value="amethyst" selected>Amethyst</option>
-          <option value="sapphire">Sapphire</option>
-          <option value="topaz">Topaz</option>
-          <option value="emerald">Emerald</option>
-          <option value="ruby">Ruby</option>
-        </select>
+        <span class="composer-local-note">Conversations stay on this device</span>
         <span id="response-note" class="response-note" hidden></span>
       </div>
     </form>
@@ -250,7 +291,10 @@
       </div>
       <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
         <div class="welcome" id="coding-welcome">
+          <span class="welcome-mark" aria-hidden="true">J</span>
+          <span class="welcome-eyebrow">CODING WORKSPACE</span>
           <h2>What are we building?</h2>
+          <p>Describe the result you want. Jimmy will create a complete file.</p>
         </div>
         <div class="messages" id="coding-messages"></div>
       </section>
