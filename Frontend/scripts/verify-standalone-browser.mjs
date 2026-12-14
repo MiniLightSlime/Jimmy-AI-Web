@@ -72,10 +72,10 @@ try {
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   const consent = await page.locator(".diagnostics-consent").textContent();
   const consentText = (consent || "").toLowerCase();
-  assert(consentText.includes("startup and load stages") &&
-    consentText.includes("model metadata and generation settings") &&
+  assert(consentText.includes("stores local startup, model, timing, error, and token data") &&
+    consentText.includes("error categories. no device settings") &&
     consentText.includes("no chats, prompts, model files, or device ids") &&
-    consentText.includes("runtime mode, cache settings, timing, output stats, and token counts") &&
+    consentText.includes("your choice is saved here") &&
     consentText.includes("nothing is sent"),
     "Standalone inline diagnostics disclosure does not cover the information collected.");
 

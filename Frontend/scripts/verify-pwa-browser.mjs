@@ -580,11 +580,10 @@ try {
   await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
   const disclosureText = (consentDisclosure || "").toLowerCase();
-  assert(disclosureText.includes("startup and load stages") &&
-    disclosureText.includes("model metadata and generation settings") &&
-    disclosureText.includes("runtime mode, cache settings, timing, output stats, and token counts") &&
-    disclosureText.includes("continuation counts. no generated text") &&
+  assert(disclosureText.includes("stores local startup, model, timing, error, and token data") &&
+    disclosureText.includes("error categories. no device settings") &&
     disclosureText.includes("no chats, prompts, model files, or device ids") &&
+    disclosureText.includes("your choice is saved here") &&
     disclosureText.includes("nothing is sent"),
     "The inline diagnostics disclosure does not describe the limited information collected.");
 
