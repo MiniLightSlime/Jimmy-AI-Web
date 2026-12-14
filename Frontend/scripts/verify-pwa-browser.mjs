@@ -651,10 +651,22 @@ try {
       nativeSetTimeout(callback, Number(delay) > 1000 ? 1000 : delay, ...args);
   });
   // Selecting a valid model should begin preflight/loading without a second click.
-  await page.waitForFunction(() => {
+  const runtimeHandoffState = await page.waitForFunction(() => {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
     return log.includes("Runtime handoff") || log.includes("Load failed");
-  }, null, { timeout: 30000 });
+  }, null, { timeout: 30000 }).then(() => null).catch(async error => ({
+    ...(await page.evaluate(() => ({
+      status: document.querySelector("#status")?.textContent || "",
+      loadButton: document.querySelector("#load-model")?.textContent || "",
+      loadProgress: document.querySelector("#load-progress")?.textContent || "",
+      modelNote: document.querySelector("#model-note")?.textContent || "",
+      diagnostics: document.querySelector("#diagnostic-log")?.textContent || ""
+    }))),
+    timeout: error.message
+  }));
+  assert(!runtimeHandoffState,
+    "Selecting the malformed model did not reach runtime handoff or a terminal load failure: " +
+    JSON.stringify(runtimeHandoffState));
   const loadFailureState = await page.waitForFunction(() => {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
     const status = document.querySelector("#status")?.textContent || "";
