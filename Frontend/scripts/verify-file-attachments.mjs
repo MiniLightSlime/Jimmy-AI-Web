@@ -185,6 +185,6 @@ assert.match(attachmentController, /file\.size > largeFileWarningBytes/, "Large 
 assert.match(attachmentController, /There is no size cutoff/, "The attachment warning must not imply a hard size limit");
 assert.match(implementation, /"markdown"/, "The .markdown extension must be supported.");
 assert.match(main, /hasEditedFilePayload/);
-assert.match(main, /editableAttachments = sentAttachments\.filter/);
+assert.match(app, /editableAttachments = sentAttachments\.filter/);
 
 console.log("Local file attachment, PDF export, large-file warning, and document-format checks passed.");
