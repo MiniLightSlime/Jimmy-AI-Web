@@ -1,11 +1,6 @@
 const MAX_INITIAL_TAIL_CHARS = 16_000;
 const MIN_TAIL_CHARS = 256;
 const MIN_REQUEST_CHARS = 512;
-const CONTINUATION_INSTRUCTIONS =
-  "The previous response reached the output token limit. Continue exactly where it stopped. " +
-  "Do not repeat earlier text, restart, or change the requested task. Preserve code fences and formatting. " +
-  "The previous-response section is an ending excerpt, not the complete response. Continue with only the remaining content.";
-
 function truncateMiddle(value, limit) {
   if (value.length <= limit) return value;
   const marker = "\n[Earlier request context omitted to fit the model context.]\n";
