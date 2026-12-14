@@ -32,7 +32,7 @@ async function findPdfMarker(file, start, markers) {
   return null;
 }
 async function findPdfObject(file, start) {
-  const pattern = /(?:^|[\\s])(\\d+)\\s+\\d+\\s+obj\\b/g;
+  const pattern = /(?:^|[\s])(\d+)\s+\d+\s+obj\b/g;
   let offset = start;
   let carry = "";
   while (offset < file.size) {
@@ -67,12 +67,12 @@ async function readPdfRangeBytes(file, start, end) {
   return new Uint8Array(await file.slice(start, end).arrayBuffer());
 }
 function collectPdfReferences(header, cmapReferences, contentReferences) {
-  for (const match of header.matchAll(/\\/ToUnicode\\s+(\\d+)\\s+\\d+\\s+R/g)) {
+  for (const match of header.matchAll(/\/ToUnicode\s+(\d+)\s+\d+\s+R/g)) {
     cmapReferences.add(Number(match[1]));
   }
-  for (const match of header.matchAll(/\\/Contents\\s*(?:\\[\\s*([\\s\\S]*?)\\s*\\]|(\\d+\\s+\\d+\\s+R))/g)) {
+  for (const match of header.matchAll(/\/Contents\s*(?:\[\s*([\s\S]*?)\s*\]|(\d+\s+\d+\s+R))/g)) {
     const value = match[1] || match[2] || "";
-    for (const reference of value.matchAll(/(\\d+)\\s+\\d+\\s+R/g)) {
+    for (const reference of value.matchAll(/(\d+)\s+\d+\s+R/g)) {
       contentReferences.add(Number(reference[1]));
     }
   }
@@ -90,7 +90,7 @@ async function scanPdfObjects(file) {
     if (objectCount > MAX_PDF_OBJECTS) {
       throw new Error("PDF contains more objects than the safe structural scan budget.");
     }
-    const marker = await findPdfMarker(file, object.bodyStart, ["stream\\r\\n", "stream\\n", "endobj"]);
+    const marker = await findPdfMarker(file, object.bodyStart, ["stream\r\n", "stream\n", "endobj"]);
     if (!marker) break;
     const header = await readPdfRangeText(file, object.bodyStart, marker.index);
     collectPdfReferences(header, cmapReferences, contentReferences);
@@ -99,7 +99,7 @@ async function scanPdfObjects(file) {
       continue;
     }
     const streamStart = marker.index + marker.marker.length;
-    const declaredLength = Number((header.match(/\\/Length\\s+(\\d+)\\b/) || [])[1]);
+    const declaredLength = Number((header.match(/\/Length\s+(\d+)\b/) || [])[1]);
     let streamEnd;
     let nextObject;
     if (Number.isSafeInteger(declaredLength) && declaredLength >= 0 && streamStart + declaredLength <= file.size) {
@@ -274,21 +274,21 @@ export async function extractPdfText(file) {
     if (!data) continue;
     budget.total += data.byteLength;
     const streamText = latin1(data);
-    for (const block of streamText.matchAll(/BT([\\s\\S]*?)ET/g)) {
-      const operations = /(<[\\da-f\\s]+>|\\((?:\\\\.|[^\\\\)])*\\))\\s*Tj|\\[((?:.|\\r|\\n)*?)\\]\\s*TJ|[-+\\d.]+\\s+[-+\\d.]+\\s+Td|\\bT\\*/gi;
+    for (const block of streamText.matchAll(/BT([\s\S]*?)ET/g)) {
+      const operations = /(<[\da-f\s]+>|\((?:\\.|[^\\)])*\))\s*Tj|\[((?:.|\r|\n)*?)\]\s*TJ|[-+\d.]+\s+[-+\d.]+\s+Td|\bT\*/gi;
       let operation;
       while ((operation = operations.exec(block[1])) !== null) {
         if (operation[1]) pieces.push(pdfString(operation[1], cmaps));
         else if (operation[2] !== undefined) {
-          for (const token of operation[2].matchAll(/<[\\da-f\\s]+>|\\((?:\\\\.|[^\\\\)])*\\)/gi)) {
+          for (const token of operation[2].matchAll(/<[\da-f\s]+>|\((?:\\.|[^\\)])*\)/gi)) {
             pieces.push(pdfString(token[0], cmaps));
           }
-        } else pieces.push("\\n");
+        } else pieces.push("\n");
       }
     }
   }
 
-  const result = pieces.join("").replace(/[ \\t]+\\n/g, "\\n").trim();
+  const result = pieces.join("").replace(/[ \t]+\n/g, "\n").trim();
   if (!result) {
     if (expansionLimitError) throw expansionLimitError;
     throw new Error("No selectable text could be extracted. This PDF may be scanned, encrypted, or use an unsupported font encoding; image OCR is not available.");
