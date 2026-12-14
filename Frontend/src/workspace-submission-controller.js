@@ -280,6 +280,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           sandboxChecked = true;
           finishDiagnosticStage("sandbox-test", sandboxResult.status, sandboxStartedAt, {
+            scope: "load_and_runtime_errors_only",
             errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
             errorCategory: sandboxResult.status === "failed" ? "runtime_error" : null
           });
@@ -354,6 +355,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                     correctedSandbox = { status: "failed", errors: [] };
                   }
                   finishDiagnosticStage("final-verification", correctedSandbox.status, verificationStartedAt, {
+                    scope: "load_and_runtime_errors_only",
                     errorCount: Array.isArray(correctedSandbox.errors) ? correctedSandbox.errors.length : 0,
                     errorCategory: correctedSandbox.status === "failed" ? "runtime_error" : null
                   });
