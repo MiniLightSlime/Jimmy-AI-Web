@@ -186,7 +186,7 @@ const diagnosticAllowlistEnd = source.indexOf("]);", diagnosticAllowlistStart);
 const diagnosticAllowlist = source.slice(diagnosticAllowlistStart, diagnosticAllowlistEnd);
 assert.ok(!/secureContext|crossOriginIsolated|sharedArrayBufferAvailable|webGPUApiAvailable|requestedCpuThreads|runtimeConfig|n_threads|deviceMemory|hardwareConcurrency/.test(diagnosticAllowlist), "Diagnostics must not collect browser capability or device/runtime configuration details");
 assert.ok(!source.includes('addDiagnostic("Environment"') && !source.includes('addDiagnostic("Performance profile and runtime configuration"'), "Startup diagnostics must not record device environment or CPU configuration");
-assert.ok(source.includes('async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.", reviewMode = "full")'), "Coding review must receive prior conversation context and an explicit review mode");
+assert.ok(source.includes('async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.", reviewMode = "full", settingsSnapshot = null)'), "Coding review must receive prior conversation context, an explicit review mode, and the active request settings snapshot");
 assert.ok(source.includes('reviewMode === "correction"') && source.includes("Perform a full AI review"),
   "Targeted sandbox correction and optional full review must remain distinct");
 assert.ok(source.includes("const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxFailed)"),
