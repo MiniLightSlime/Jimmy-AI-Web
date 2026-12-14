@@ -1,6 +1,6 @@
-// Keep the same context across models on each device, while scaling the cap to installed memory.
-export const DEFAULT_CONTEXT_SIZE = 4096;
-export const MAX_CONTEXT_SIZE = 8192;
+// Use one context target across devices and models; memory profiles still tune batch size and threads.
+export const DEFAULT_CONTEXT_SIZE = 6144;
+export const MAX_CONTEXT_SIZE = 6144;
 
 // Quantized KV cache reduces context memory compared with the default F16 cache.
 export const KV_CACHE_CONFIG = Object.freeze({ cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
@@ -31,7 +31,7 @@ export function getMemorySafetyLimits(memoryGB) {
   };
   else if (memory <= 4) limits = {
     memoryClass: "moderate", maxBatch: 64, maxMicrobatch: 32, maxThreads: 2,
-    maxContext: 6144
+    maxContext: DEFAULT_CONTEXT_SIZE
   };
   else if (memory <= 8) limits = {
     memoryClass: "higher", maxBatch: 256, maxMicrobatch: 128, maxThreads: 8,
