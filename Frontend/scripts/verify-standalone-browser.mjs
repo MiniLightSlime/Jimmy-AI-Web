@@ -41,6 +41,10 @@ try {
     Math.abs(closedToggle.top + closedToggle.height / 2 - closedToggle.viewportHeight / 2) < 1 &&
     closedToggle.width === 30 && closedToggle.height === 112,
     "Standalone collapsed sidebar tab must be slim, tall, and flush against the left edge.");
+  const composerBeforeDrawer = await page.locator("#chat-form").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width };
+  });
   await page.locator("#settings-toggle").click();
   try {
     await page.waitForFunction(() => {
@@ -79,9 +83,9 @@ try {
     Math.abs(drawerGeometry.panelTop - drawerGeometry.headerBottom) < 1 &&
     Math.abs(drawerGeometry.panelBottom - drawerGeometry.viewportHeight) < 1,
     "Standalone settings drawer must overlay below the full-width header.");
-  assert(Math.abs(drawerGeometry.composerLeft) < 1 &&
-    Math.abs(drawerGeometry.composerRight - drawerGeometry.viewport) < 1 &&
-    Math.abs(drawerGeometry.composerWidth - drawerGeometry.viewport) < 1,
+  assert(Math.abs(drawerGeometry.composerLeft - composerBeforeDrawer.left) < 1 &&
+    Math.abs(drawerGeometry.composerRight - composerBeforeDrawer.right) < 1 &&
+    Math.abs(drawerGeometry.composerWidth - composerBeforeDrawer.width) < 1,
     "Standalone settings drawer should overlay the chat composer without pushing or shrinking it.");
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   const consent = await page.locator(".diagnostics-consent").textContent();
