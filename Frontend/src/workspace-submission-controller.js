@@ -118,8 +118,16 @@ export function createWorkspaceSubmissionController(dependencies) {
       if (!diagnosticsEnabled || diagnosticsPublished) return;
       diagnosticsPublished = true;
       const requests = Array.isArray(tokenStats.requests) ? tokenStats.requests : [];
-      const sumRequestField = key => requests.reduce((total, request) =>
-        total + (Number.isFinite(request?.[key]) ? request[key] : 0), 0);
+      const sumRequestField = key => {
+        let total = 0;
+        let found = false;
+        for (const request of requests) {
+          if (!Number.isFinite(request?.[key])) continue;
+          total += request[key];
+          found = true;
+        }
+        return found ? total : null;
+      };
       const visibleText = typeof finalReply === "string" ? finalReply : "";
       renderRuntimeDiagnostics({
         backend: getActiveRuntimeBackend() || "unknown",
