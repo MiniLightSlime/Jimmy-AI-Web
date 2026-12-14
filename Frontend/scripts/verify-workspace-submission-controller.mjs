@@ -78,7 +78,7 @@ function makeHarness(generate, overrides = {}) {
     isRuntimeDiagnosticsEnabled: () => false,
     maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
-    getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoReview: false },
+    getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoFix: true, fullReview: false },
     runHtmlInSandbox: overrides.runHtmlInSandbox || (async () => ({ status: "passed", errors: [] })),
     reviewCodingOutput: overrides.reviewCodingOutput || (async () => ({ reply: "", stats: {} })),
     mergeTokenStats: overrides.mergeTokenStats || (() => {}),
@@ -312,5 +312,23 @@ await skippedSandbox.submit({ preventDefault() {} }, "coding");
 assert.equal(skippedReviewCalls, 0, "An unexecutable snippet must not trigger AI review unless full review is enabled.");
 assert.equal(skippedSandbox.state.conversations.coding.at(-1).content, "const answer = 42;");
 assert.match(thinkingOutput(skippedSandbox).children.at(-1).textContent, /Sandbox test skipped/i);
+
+let disabledAutoFixCalls = 0;
+const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, autoFix: false, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "failed", errors: [{ message: "runtime error" }] }),
+  reviewCodingOutput: async () => {
+    disabledAutoFixCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await disabledAutoFix.submit({ preventDefault() {} }, "coding");
+assert.equal(disabledAutoFixCalls, 0, "Disabling auto-fix should keep a failed sandbox test from starting AI generation.");
+assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, originalHtml);
+assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /Auto-fix and full AI review are off/i);
 
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");

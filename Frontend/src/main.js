@@ -119,6 +119,7 @@ const codingWorkspacePanel = document.querySelector("#coding-workspace");
 const codingTemperature = document.querySelector("#coding-temperature");
 const codingTemperatureValue = document.querySelector("#coding-temperature-value");
 const codingAutoContinue = document.querySelector("#coding-auto-continue");
+const codingAutoFix = document.querySelector("#coding-auto-fix");
 const codingFullReview = document.querySelector("#coding-full-review");
 const chatAttachButton = document.querySelector("#chat-attach-button");
 const chatFilePicker = document.querySelector("#chat-file-picker");
@@ -372,6 +373,7 @@ function updateCodingSettingsUI() {
   codingTemperature.value = String(codingSettings.temperature);
   codingTemperatureValue.textContent = codingSettings.temperature.toFixed(2);
   codingAutoContinue.checked = codingSettings.autoContinue;
+  codingAutoFix.checked = codingSettings.autoFix;
   codingFullReview.checked = codingSettings.fullReview;
 }
 
@@ -1313,6 +1315,10 @@ codingTemperature.addEventListener("change", () => {
 });
 codingAutoContinue.addEventListener("change", () => {
   codingSettings.autoContinue = codingAutoContinue.checked;
+  saveCodingSettings();
+});
+codingAutoFix.addEventListener("change", () => {
+  codingSettings.autoFix = codingAutoFix.checked;
   saveCodingSettings();
 });
 codingFullReview.addEventListener("change", () => {

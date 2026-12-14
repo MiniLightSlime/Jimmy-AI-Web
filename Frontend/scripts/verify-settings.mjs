@@ -48,17 +48,22 @@ assert.deepEqual(readGenerationSettingsByModel(), { modelA: { temperature: 0.4 }
 saveGenerationSettingsByModel({ modelB: { topK: 20 } });
 assert.deepEqual(JSON.parse(values.get("jimmyGenerationSettingsByModel")), { modelB: { topK: 20 } });
 
-assert.deepEqual(readCodingSettings(), { temperature: 0.3, autoContinue: true, fullReview: false });
+assert.deepEqual(readCodingSettings(), { temperature: 0.3, autoContinue: true, autoFix: true, fullReview: false });
 values.set("jimmyCodingSettings", JSON.stringify({
   temperature: 3, autoContinue: false, autoReview: true
 }));
-assert.deepEqual(readCodingSettings(), { temperature: 1, autoContinue: false, fullReview: false },
-  "Legacy autoReview preferences must not re-enable the slower full review by default.");
+assert.deepEqual(readCodingSettings(), { temperature: 1, autoContinue: false, autoFix: true, fullReview: false },
+  "Legacy autoReview should preserve automatic failure correction without enabling full review.");
+values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: false, autoReview: false }));
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: false, autoFix: false, fullReview: false },
+  "A previously disabled auto-review preference should keep automatic AI correction disabled.");
+values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true }));
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true });
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, fullReview: true }));
 assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, fullReview: true });
-saveCodingSettings({ temperature: 0.2, autoContinue: true, fullReview: false });
+saveCodingSettings({ temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false });
 assert.deepEqual(JSON.parse(values.get("jimmyCodingSettings")), {
-  temperature: 0.2, autoContinue: true, fullReview: false
+  temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false
 });
 
 assert.equal(readDiagnosticsPreference(), false);

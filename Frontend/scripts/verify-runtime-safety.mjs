@@ -221,7 +221,8 @@ const workspaceStyles = await readFile(new URL("../src/styles.css", import.meta.
 assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id="coding-tab"') &&
   workspaceHtml.includes('id="chat-workspace"') && workspaceHtml.includes('id="coding-workspace"'),
   "Separate Chat and Coding workspaces are missing.");
-assert.ok(workspaceHtml.includes('id="coding-auto-continue"') && workspaceHtml.includes('id="coding-full-review"') &&
+assert.ok(workspaceHtml.includes('id="coding-auto-continue"') && workspaceHtml.includes('id="coding-auto-fix"') &&
+  workspaceHtml.includes('id="coding-full-review"') &&
   workspaceHtml.includes('id="generation-reasoning"') &&
   workspaceHtml.includes("Fixed at 4,096 tokens for consistent model testing.") &&
   !workspaceHtml.includes('id="extended-context-toggle"'),

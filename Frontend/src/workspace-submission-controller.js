@@ -140,7 +140,9 @@ export function createWorkspaceSubmissionController(dependencies) {
       let sandboxChecked = false;
       if (mode === "coding" && !tokenStats.truncated && looksLikeCode(reply)) {
         const originalReply = reply;
-        const fullReviewEnabled = getCodingSettings().fullReview === true;
+        const codingSettings = getCodingSettings();
+        const autoFixEnabled = codingSettings.autoFix !== false;
+        const fullReviewEnabled = codingSettings.fullReview === true;
         output.className = "message message--thinking";
         output.textContent = "Testing code…";
         setStatus("Testing code…", "loading");
@@ -159,7 +161,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
           const sandboxFailed = sandboxResult.status !== "passed" && sandboxResult.status !== "skipped";
-          const shouldRunAiReview = fullReviewEnabled || sandboxFailed;
+          const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxFailed);
           if (shouldRunAiReview) {
             const reviewMode = fullReviewEnabled ? "full" : "correction";
             const reviewContext = sandboxResult.status === "passed"
@@ -299,7 +301,9 @@ export function createWorkspaceSubmissionController(dependencies) {
               : sandboxChecked
                 ? sandboxResult?.status === "passed"
                   ? "Sandbox test passed. Full AI review is off; feature completeness and interactions were not checked."
-                  : "Sandbox test skipped. Full AI review is off; only complete HTML documents can be executed."
+                  : sandboxResult?.status === "skipped"
+                    ? "Sandbox test skipped. Full AI review is off; only complete HTML documents can be executed."
+                    : "Sandbox test failed. Auto-fix and full AI review are off."
                 : tokenStats.continuationFailed
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";
