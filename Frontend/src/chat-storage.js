@@ -19,9 +19,13 @@ function normalizeMessages(messages) {
 }
 
 export function getChatTitle(messages) {
-  const firstUserMessage = normalizeMessages(messages).find(message => message.role === "user");
+  const firstUserMessage = Array.isArray(messages)
+    ? messages.find(message =>
+      message && message.role === "user" && typeof message.content === "string"
+    )
+    : null;
   const title = (firstUserMessage?.content || "")
-    .replace(/\s+/g, " ")
+    .replace(/\\s+/g, " ")
     .trim();
   if (!title) return "New chat";
   return title.length > 48 ? title.slice(0, 45).trimEnd() + "…" : title;
@@ -54,10 +58,13 @@ export function normalizeChatStore(value) {
     });
   }
 
+  // Build this once rather than scanning the entire chat list for each
+  // active-workspace reference. This keeps restoration linear as history grows.
+  const validChatModes = new Map(chats.map(chat => [chat.id, chat.mode]));
   const activeChatIds = { chat: null, coding: null };
   for (const mode of ["chat", "coding"]) {
     const id = value.activeChatIds?.[mode];
-    if (typeof id === "string" && chats.some(chat => chat.id === id && chat.mode === mode)) {
+    if (typeof id === "string" && validChatModes.get(id) === mode) {
       activeChatIds[mode] = id;
     }
   }
