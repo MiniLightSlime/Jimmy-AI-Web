@@ -33,9 +33,9 @@ jobs:
           cache: npm
           cache-dependency-path: Frontend/package-lock.json
 
-      - name: Verify memory, metadata, streaming, and batching safeguards
+      - name: Run frontend regression suite
         working-directory: Frontend
-        run: npm run verify:runtime-safety
+        run: npm test
 
       - name: Verify model generation presets and reasoning modes
         working-directory: Frontend
@@ -65,6 +65,12 @@ jobs:
         run: npm run prepare:runtime
       - name: Generate installable app icons
         run: |
+          # The hosted runner's Microsoft package feed can intermittently return
+          # 403 and block apt-get update. ImageMagick is available from Ubuntu;
+          # disable only the unrelated Microsoft feed for this ephemeral job.
+          while IFS= read -r source; do
+            sudo mv "$source" "$source.disabled"
+          done < <(grep -ril 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
           sudo apt-get update
           sudo apt-get install -y imagemagick
           cd Frontend
