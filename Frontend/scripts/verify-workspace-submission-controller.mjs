@@ -11,7 +11,7 @@ class FakeElement {
     this.disabled = false;
     this.children = [];
     this.classList = {
-      contains: name => this.className.split(/\\s+/).includes(name)
+      contains: name => this.className.split(/\s+/).includes(name)
     };
   }
   append(...items) { this.children.push(...items); }
