@@ -12,9 +12,9 @@ function makeElement() {
   };
 }
 
-function createHarness({ preflight = async () => {}, load = null } = {}) {
+function createHarness({ preflight = async () => {}, load = null, initialEngine = null, withTimeout = promise => promise } = {}) {
   const state = {
-    engine: null,
+    engine: initialEngine,
     loading: false,
     cleanupFailed: false,
     attemptId: 0,
@@ -79,7 +79,7 @@ function createHarness({ preflight = async () => {}, load = null } = {}) {
     codingWelcome: makeElement(),
     getSelectedModelContextNote: () => " Context: 4,096 tokens.",
     updatePerformanceUI: () => {},
-    withTimeout: promise => promise,
+    withTimeout,
     addMessage: () => {}
   };
   return { controller: createModelSessionController(dependencies), state, elements };
@@ -121,5 +121,35 @@ selectedDuringLoad.elements.modelPicker.value = "replacement.gguf";
 await selectedDuringLoad.controller.loadModel();
 assert.equal(selectedDuringLoad.state.attemptId, 0,
   "A second load request must not create a competing model-load attempt.");
+
+const unsafeEngine = {
+  async exit() { throw new Error("Synthetic worker shutdown failure"); }
+};
+const unsafeFailure = createHarness({
+  load: async ({ onEngine }) => {
+    onEngine(unsafeEngine);
+    throw new Error("Synthetic runtime initialization failure");
+  }
+});
+await unsafeFailure.controller.loadModel();
+assert.equal(unsafeFailure.state.cleanupFailed, true,
+  "A failed worker shutdown must permanently block another load attempt in this page session.");
+assert.equal(unsafeFailure.elements.loadButton.disabled, true);
+assert.equal(unsafeFailure.elements.loadButton.textContent, "Reload page to retry");
+assert.match(unsafeFailure.elements.modelNote.textContent, /Reload this page/);
+
+const switchEngine = {
+  async exit() { throw new Error("Synthetic previous-model shutdown failure"); }
+};
+const unsafeSwitch = createHarness({
+  initialEngine: switchEngine,
+  withTimeout: promise => promise
+});
+await unsafeSwitch.controller.switchLoadedModel({ name: "replacement.gguf" });
+assert.equal(unsafeSwitch.state.cleanupFailed, true,
+  "A model switch must stop if the previous runtime cannot be confirmed shut down.");
+assert.equal(unsafeSwitch.state.engine, null);
+assert.match(unsafeSwitch.state.status, /reload required/);
+assert.equal(unsafeSwitch.elements.changeModelButton.disabled, true);
 
 console.log("Model session controller lifecycle tests passed.");
