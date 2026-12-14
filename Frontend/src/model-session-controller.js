@@ -122,7 +122,7 @@ export function createModelSessionController(dependencies) {
     addDiagnostic("Model load", "Wllama loadModel() completed");
 
     if (attemptId !== getLoadAttemptId()) throw new Error("This model-load attempt was superseded.");
-    getEngine() = loadResult.engine;
+    setEngine(loadResult.engine);
     setActivePerformanceConfig({ ...runtimeConfig, useGPU: getPerformanceSettings().useGPU });
     setActiveRuntimeBackend(loadResult.backend);
 
