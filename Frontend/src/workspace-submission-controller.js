@@ -225,7 +225,12 @@ export function createWorkspaceSubmissionController(dependencies) {
           "generation",
           error?.name === "AbortError" ? "stopped" : "failed",
           generationStageStartedAt,
-          { errorCategory: error?.name === "AbortError" ? "aborted" : "request_error" }
+          {
+            attempts: tokenStats.attempts || 1,
+            continuations: tokenStats.continuations || 0,
+            errorCategory: error?.requestDiagnostics?.errorCategory ||
+              (error?.name === "AbortError" ? "aborted" : "request_error")
+          }
         );
         throw error;
       }
@@ -296,6 +301,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             let reviewStatus = "completed";
             let reviewOutcome = "unchanged";
             let reviewReason = "none";
+            let reviewErrorCategory = null;
             try {
               const review = await reviewCodingOutput(
                 messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode, settingsSnapshot
@@ -380,6 +386,7 @@ export function createWorkspaceSubmissionController(dependencies) {
               if (generationController.signal.aborted || error?.name === "AbortError") {
                 reviewStatus = "stopped";
                 reviewReason = "aborted";
+                reviewErrorCategory = "aborted";
                 throw error;
               }
               if (error?.generationStats) mergeTokenStats(tokenStats, error.generationStats);
@@ -387,12 +394,14 @@ export function createWorkspaceSubmissionController(dependencies) {
               reviewUnavailableReason = "generation_error";
               reviewStatus = "failed";
               reviewReason = "generation_error";
+              reviewErrorCategory = error?.requestDiagnostics?.errorCategory || "request_error";
               reply = originalReply;
             } finally {
               finishDiagnosticStage("ai-review", reviewStatus, reviewStartedAt, {
                 mode: reviewMode,
                 outcome: reviewOutcome,
-                reason: reviewReason
+                reason: reviewReason,
+                errorCategory: reviewErrorCategory
               }, reviewFinishedAt);
               reviewStageRecorded = true;
             }
