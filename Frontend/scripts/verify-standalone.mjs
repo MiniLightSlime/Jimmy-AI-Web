@@ -198,5 +198,7 @@ assert(html.includes("Context uses a shared 6,144-token target across devices an
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
   "The memory-aware test context and model-specific reasoning/profile controls are missing.");
-assert(html.includes("token counts") && html.includes("No browser capability details"),
-  "Local token diagnostics and their privacy disclosure are missing.");
+assert(html.includes("per-request timing and token usage") &&
+  html.includes("Reasoning text is never stored.") &&
+  html.includes("No chats, prompts, generated code, file contents, device IDs, or raw error messages."),
+  "Detailed local diagnostics and their privacy disclosure are missing.");
