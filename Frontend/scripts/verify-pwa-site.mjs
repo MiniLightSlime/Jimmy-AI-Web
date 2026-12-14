@@ -41,10 +41,12 @@ assert(worker.includes("key !== CACHE_NAME") && worker.includes("caches.delete(k
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Choose a download source.") &&
+  html.includes("Download a model") &&
+  html.includes("Hugging Face") &&
+  html.includes("GitHub mirror") &&
   html.includes("SHA-256 checksums") &&
-  html.includes("Download a GGUF, then select it below."),
-  "Model source guidance, licenses/checksums, and file-loading instructions must live in the sidebar information section.");
+  html.includes("Load a GGUF from your device or use the download menu above."),
+  "Model download choices, licenses/checksums, and file-loading instructions must remain available in the refreshed layout.");
 assert(runtime.includes("JIMMY_WASM_DEFAULT") && runtime.includes("JIMMY_WASM_COMPAT"),
   "WebAssembly runtime URLs are not configured in the application bundle.");
 
