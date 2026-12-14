@@ -950,6 +950,10 @@ modelPicker.addEventListener("change", async () => {
   loadButton.disabled = isLoadingModel || runtimeCleanupFailed;
   changeModelButton.hidden = false;
   changeModelButton.disabled = isLoadingModel || runtimeCleanupFailed;
+
+  // Selecting a GGUF is the load action: initialize the model now so the
+  // first chat message does not have to wait for model startup.
+  await loadModel();
 });
 
 
