@@ -84,7 +84,6 @@ export function createModelSessionController(dependencies) {
         ...performance.config,
         ...(modelPreset?.reasoning ? { reasoning: getGenerationSettings().reasoningMode !== "direct" } : {})
       };
-  ;
       const runtimeLogger = {
         debug: () => addDiagnostic("Wllama debug event"),
         log: () => addDiagnostic("Wllama log event"),
