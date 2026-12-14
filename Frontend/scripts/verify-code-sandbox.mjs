@@ -20,7 +20,7 @@ assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*5000/, "sandbox must have a boun
 assert.match(sandbox, /event\.source\s*!==\s*iframe\.contentWindow/, "sandbox messages must be source-checked");
 assert.match(sandbox, /event\.data\?\.nonce\s*!==\s*nonce/, "sandbox messages must be nonce-checked");
 assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding HTML must be sandbox-tested automatically");
-assert.match(app, /const shouldRunAiReview = fullReviewEnabled \|\| sandboxFailed/,
+assert.match(app, /const shouldRunAiReview = fullReviewEnabled \|\| \(autoFixEnabled && sandboxFailed\)/,
   "AI review should run only when explicitly enabled or when the sandbox fails");
 assert.match(app, /const sandboxFailed = sandboxResult\.status !== "passed" && sandboxResult\.status !== "skipped"/,
   "Only actual sandbox failures should trigger automatic correction");
