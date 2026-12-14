@@ -80,7 +80,7 @@ render({
   stages: [
     { name: "generation", status: "completed", durationMs: 1700, attempts: 1, continuations: 0 },
     { name: "sandbox-test", status: "failed", durationMs: 40, errorCount: 1, errorCategory: "runtime_error" },
-    { name: "ai-review", status: "completed", durationMs: 600, mode: "correction", outcome: "corrected", reason: "none" },
+    { name: "ai-review", status: "completed", durationMs: 600, mode: "correction", outcome: "corrected", reason: "corrected" },
     { name: "final-verification", status: "passed", durationMs: 35, errorCount: 0 }
   ],
   requests: [{
