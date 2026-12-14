@@ -38,7 +38,9 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
     empty_response: "review returned no usable response",
     generation_error: "review request failed",
     sandbox_error: "sandbox could not complete",
-    aborted: "stopped by user"
+    aborted: "stopped by user",
+    generation_failed: "generation failed before Coding checks",
+    none: "no correction was needed"
   };
   const finishLabels = {
     stop: "natural stop",
@@ -77,6 +79,11 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
       "Runtime mode: " + backend,
       "Model preset: " + (typeof stats.modelPresetId === "string" ? stats.modelPresetId : "not reported"),
       "Overall pipeline time: " + duration(stats.pipelineMs),
+      ...(stats.codingSettings ? [
+        "Coding options: auto-continue " + (stats.codingSettings.autoContinue ? "on" : "off") +
+          " · auto-fix " + (stats.codingSettings.autoFix ? "on" : "off") +
+          " · full AI review " + (stats.codingSettings.fullReview ? "on" : "off")
+      ] : []),
       "Final result: " + finalStatus,
       "Final visible output: " + number(stats.output?.words) + " words · " + number(stats.output?.characters) + " characters",
       "",
@@ -142,6 +149,9 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         "Context size: " + number(request.contextSize),
         "Prompt tokens: estimated " + number(request.promptTokensEstimate) +
           " · runtime reported " + number(request.promptTokensReported),
+        "Prompt history messages trimmed: " + number(request.promptMessagesTrimmed),
+        "Prompt budget after reserve: " + number(request.promptBudget),
+        "Requested response target: " + number(request.requestedResponseTokens),
         "Maximum output tokens for this request: " + number(request.responseAllowance),
         "Completion tokens reported by runtime: " + number(request.completionTokensReported),
         "Visible-output tokens estimated locally: " + number(request.outputTokensEstimated),
