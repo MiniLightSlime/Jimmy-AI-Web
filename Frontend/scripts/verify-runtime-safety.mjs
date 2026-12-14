@@ -31,8 +31,11 @@ assert.deepEqual(KV_CACHE_CONFIG, { cache_type_k: "q8_0", cache_type_v: "q8_0", 
 
 const fourB = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768 });
 const fourP = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 131072 });
+const conservative = buildPerformanceConfig({ profile: "conservative", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.deepEqual([fourB.config.n_ctx, fourB.config.n_batch, fourB.config.n_ubatch, fourB.config.n_threads], [4096, 64, 32, 2]);
 assert.deepEqual([fourP.config.n_ctx, fourP.config.n_batch, fourP.config.n_ubatch, fourP.config.n_threads], [4096, 64, 32, 2]);
+assert.deepEqual([conservative.config.n_ctx, conservative.config.n_batch, conservative.config.n_ubatch, conservative.config.n_threads], [4096, 128, 64, 2],
+  "Conservative mode must preserve the fixed 4,096-token context.");
 
 const eight = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [4096, 256, 128, 8]);
