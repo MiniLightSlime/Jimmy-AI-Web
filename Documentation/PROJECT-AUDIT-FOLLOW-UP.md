@@ -48,3 +48,36 @@
 ## Verification still required
 
 The complete frontend test suite, production build, PWA package checks, PWA browser smoke test, and standalone browser smoke test must pass against the final branch head before this PR is considered ready. A CI failure must be investigated rather than waived or described as a pass.
+
+## Second audit: organization, functionality, and performance
+
+### Organizational review
+
+- Rechecked the extracted module boundaries and composition-root role. `main.js` now delegates settings/theme persistence, workspace state, attachments, model-session lifecycle, and shared submission lifecycle to focused modules.
+- The remaining large entry point still owns DOM lookup, page startup, settings UI, event wiring, and the application-specific composition of controllers. This is an intentional boundary for now; further splitting should follow actual feature ownership rather than creating thin wrapper files.
+- Confirmed that the extracted controllers use explicit dependency injection rather than importing application globals.
+- No new runtime dependencies or prompt changes were introduced.
+
+### Functional review
+
+- Rechecked model preflight, model load/fallback/cleanup, chat and coding submission, cancellation, partial-response persistence, saved-chat restoration, attachment warnings/export, and sandbox execution paths.
+- The regular frontend regression suite passes on the audited revision, including model-session, workspace-submission, settings, workspace-state, stream-batcher, attachment, storage, prompt-budget, metadata, and sandbox checks.
+- The PWA browser smoke test remains a known failure: its malformed-model probe times out before observing either the runtime-handoff diagnostic or a terminal load failure. The test now captures the UI status, selected-model note, load progress, and diagnostics at that earlier timeout so the next run identifies which stage is stalled. This is not being waived; the browser-level issue remains open until the new diagnostic is reviewed and the test passes.
+- PWA packaging and static package validation pass. The standalone browser test is skipped when the PWA browser step fails, so it is not yet considered verified on this revision.
+
+### Performance review and low-risk optimization
+
+- Found an avoidable repeated scan in saved-chat normalization: validating the two active-chat references used `Array.some()` over the full history for each reference. This is now a single `Map` lookup after the chat list is normalized.
+- Avoided normalizing the same already-normalized message array again just to derive a fallback chat title.
+- Added a 5,000-conversation regression case to exercise large saved-history normalization and active-chat selection.
+- Kept attachment file processing sequential. Parallelizing large file reads would reduce wall-clock wait for multiple files but could substantially increase peak memory use, which is a worse tradeoff for a browser-based local inference app.
+- Kept stream batching, Markdown finalization, prompt budgeting, and inference configuration unchanged. No measured evidence currently justifies changing their behavior or adding a dependency.
+
+### Current verification status
+
+- Frontend regression suite: passed in the latest completed workflow.
+- Production Vite build: passed.
+- PWA packaging and static verification: passed.
+- PWA browser smoke test: failed at the malformed-model runtime-handoff wait; diagnostic capture has been improved for the next run.
+- Standalone browser smoke test: skipped after the PWA browser step failed.
+- No merge, release, or deployment has been performed.
