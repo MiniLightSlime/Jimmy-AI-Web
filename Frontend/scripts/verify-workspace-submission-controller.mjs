@@ -81,6 +81,9 @@ function makeHarness(generate, overrides = {}) {
     maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
     getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoFix: true, fullReview: false },
+    getGenerationSettings: () => overrides.generationSettings || {
+      temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
+    },
     runHtmlInSandbox: overrides.runHtmlInSandbox || (async () => ({ status: "passed", errors: [] })),
     reviewCodingOutput: overrides.reviewCodingOutput || (async () => ({ reply: "", stats: {} })),
     mergeTokenStats: overrides.mergeTokenStats || (() => {}),
@@ -203,6 +206,41 @@ assert.ok(autoCorrected.state.codingProgress.includes("Fixing sandbox errors…"
 assert.ok(autoCorrected.state.codingProgress.includes("Rechecking HTML…"), "The Coding workspace should show when corrected HTML is being verified.");
 assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /corrected.*passed verification/i);
+
+const mutableCodingSettings = { autoContinue: false, autoFix: false, fullReview: false };
+const mutableGenerationSettings = {
+  temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
+};
+let observedSnapshot = null;
+let observedContinuationLimit = null;
+let snapshotReviewCalls = 0;
+const settingsSnapshot = makeHarness(() => async options => {
+  observedSnapshot = options.settingsSnapshot;
+  observedContinuationLimit = options.maxContinuations;
+  mutableCodingSettings.autoContinue = true;
+  mutableCodingSettings.autoFix = true;
+  mutableCodingSettings.fullReview = true;
+  mutableGenerationSettings.temperature = 1.8;
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: mutableCodingSettings,
+  generationSettings: mutableGenerationSettings,
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "failed", reason: "The sandbox runtime was unavailable.", errors: [] }),
+  reviewCodingOutput: async () => {
+    snapshotReviewCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await settingsSnapshot.submit({ preventDefault() {} }, "coding");
+assert.equal(observedContinuationLimit, 0, "Continuation behavior must use the settings captured when submission starts.");
+assert.deepEqual(observedSnapshot.coding, {
+  autoContinue: false, autoFix: false, fullReview: false
+}, "Coding settings must be snapshotted before asynchronous generation.");
+assert.equal(observedSnapshot.generation.temperature, 0.2,
+  "Sampling settings must be snapshotted before asynchronous generation.");
+assert.equal(snapshotReviewCalls, 0,
+  "Changing auto-fix and full-review controls during generation must not alter the active response.");
 
 let fullReviewMode = "";
 sandboxCalls = 0;
