@@ -618,11 +618,6 @@ try {
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
 
-  await page.locator("#model-picker").setInputFiles({
-    name: "gemma-4-12B-it-Q4_0.gguf",
-    mimeType: "application/octet-stream",
-    buffer: Buffer.from("GGUF")
-  });
   const contextBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   await page.locator("#crystal-theme").selectOption("quartz");
   const contextAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
@@ -637,12 +632,12 @@ try {
     /4 CPU threads/.test(performance || ""),
     "Performance mode changed the fixed context or failed to use the expected four CPU threads.");
 
+  let unexpectedDialog = "";
+  page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
   await page.locator("#model-picker").setInputFiles({
     name: "worker-smoke-test.gguf", mimeType: "application/octet-stream", buffer: Buffer.from("GGUF")
   });
-  let unexpectedDialog = "";
-  page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
-  await page.locator("#load-model").click();
+  // Selecting a valid model should begin preflight/loading without a second click.
   await page.waitForFunction(() => {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
     return log.includes("Runtime handoff") || log.includes("Load failed");
