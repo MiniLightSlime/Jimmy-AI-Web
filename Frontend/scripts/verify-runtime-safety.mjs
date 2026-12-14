@@ -258,7 +258,7 @@ assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id=
 assert.ok(workspaceHtml.includes('id="coding-auto-continue"') && workspaceHtml.includes('id="coding-auto-fix"') &&
   workspaceHtml.includes('id="coding-full-review"') &&
   workspaceHtml.includes('id="generation-reasoning"') &&
-  workspaceHtml.includes("Context is shared across models and scales with device memory.") &&
+  workspaceHtml.includes("Context uses a shared 6,144-token target across devices and models.") &&
   !workspaceHtml.includes('id="extended-context-toggle"'),
   "Coding automation, reasoning, or the memory-aware testing context notice is missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
