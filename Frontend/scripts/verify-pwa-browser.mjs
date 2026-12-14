@@ -656,6 +656,40 @@ try {
   assert(Math.abs(headerGeometry.left) < 1 && Math.abs(headerGeometry.width - headerGeometry.viewport) < 1,
     "The top header did not remain full-width while the settings drawer was open.");
 
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForFunction(() => {
+    const header = document.querySelector(".header")?.getBoundingClientRect();
+    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
+    return header && panel && Math.abs(panel.top - header.bottom) < 1 &&
+      Math.abs(panel.bottom - innerHeight) < 1;
+  });
+  const mobileDrawerGeometry = await page.evaluate(() => {
+    const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
+    const header = document.querySelector(".header").getBoundingClientRect();
+    const composer = document.querySelector("#chat-form").getBoundingClientRect();
+    return {
+      panelLeft: panel.left,
+      panelRight: panel.right,
+      headerBottom: header.bottom,
+      panelTop: panel.top,
+      composerLeft: composer.left,
+      composerRight: composer.right,
+      viewport: document.documentElement.clientWidth
+    };
+  });
+  assert(Math.abs(mobileDrawerGeometry.panelLeft) < 1 &&
+    Math.abs(mobileDrawerGeometry.panelTop - mobileDrawerGeometry.headerBottom) < 1 &&
+    mobileDrawerGeometry.panelRight <= mobileDrawerGeometry.viewport &&
+    Math.abs(mobileDrawerGeometry.composerLeft) < 1 &&
+    Math.abs(mobileDrawerGeometry.composerRight - mobileDrawerGeometry.viewport) < 1,
+    "The overlay drawer must track the wrapped mobile header without shrinking the mobile composer.");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForFunction(() => {
+    const header = document.querySelector(".header")?.getBoundingClientRect();
+    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
+    return header && panel && Math.abs(panel.top - header.bottom) < 1;
+  });
+
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
