@@ -36,6 +36,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     looksLikeCode,
     renderRuntimeDiagnostics,
     getActiveRuntimeBackend,
+    getModelPresetId = () => "unknown",
     addDiagnostic,
     getWorkspaceConversation,
     setWorkspaceConversation,
@@ -95,12 +96,60 @@ export function createWorkspaceSubmissionController(dependencies) {
     const output = addMessage("Thinking…", "thinking", ui.messages, ui.scroll);
     const workspaceConversation = getWorkspaceConversation(mode);
     workspaceConversation.push({ role: "user", content: messageContent });
-    const generationStartedAt = isRuntimeDiagnosticsEnabled() ? performance.now() : 0;
-    let streamReadyAt = null;
-    let firstTokenAt = null;
-    let streamedChunks = 0;
+    const diagnosticsEnabled = isRuntimeDiagnosticsEnabled();
+    const diagnosticsStartedAt = diagnosticsEnabled ? performance.now() : null;
+    const diagnosticStages = [];
+    let diagnosticsPublished = false;
+    let diagnosticFinalStatus = "completed";
     let reply = "";
     let tokenStats = createTokenStats(getActivePerformanceConfig() ? getActivePerformanceConfig().n_ctx : 0);
+
+    const startDiagnosticStage = () => diagnosticsEnabled ? performance.now() : null;
+    const finishDiagnosticStage = (name, status, startedAt, details = {}) => {
+      if (!diagnosticsEnabled) return;
+      diagnosticStages.push({
+        name,
+        status,
+        durationMs: startedAt === null ? null : Math.max(0, performance.now() - startedAt),
+        ...details
+      });
+    };
+    const publishDiagnostics = finalReply => {
+      if (!diagnosticsEnabled || diagnosticsPublished) return;
+      diagnosticsPublished = true;
+      const requests = Array.isArray(tokenStats.requests) ? tokenStats.requests : [];
+      const sumRequestField = key => requests.reduce((total, request) =>
+        total + (Number.isFinite(request?.[key]) ? request[key] : 0), 0);
+      const visibleText = typeof finalReply === "string" ? finalReply : "";
+      renderRuntimeDiagnostics({
+        backend: getActiveRuntimeBackend() || "unknown",
+        mode,
+        modelPresetId: getModelPresetId() || "unknown",
+        finalStatus: diagnosticFinalStatus,
+        pipelineMs: Math.max(0, performance.now() - diagnosticsStartedAt),
+        output: {
+          words: visibleText.trim() ? visibleText.trim().split(/\\s+/).filter(Boolean).length : 0,
+          characters: visibleText.length
+        },
+        stages: diagnosticStages,
+        requests,
+        omittedRequestRecords: tokenStats.omittedRequestRecords || 0,
+        tokens: {
+          contextSize: tokenStats.contextSize,
+          promptTokensEstimate: tokenStats.promptTokens,
+          promptTokensReported: sumRequestField("promptTokensReported"),
+          outputAllowance: tokenStats.outputAllowance,
+          completionTokensReported: sumRequestField("completionTokensReported"),
+          outputTokensEstimated: sumRequestField("outputTokensEstimated"),
+          totalTokensReported: sumRequestField("totalTokensReported"),
+          reasoningTokensReported: sumRequestField("reasoningTokens"),
+          attempts: tokenStats.attempts || requests.length,
+          continuations: tokenStats.continuations || 0,
+          truncated: Boolean(tokenStats.truncated),
+          continuationFailed: Boolean(tokenStats.continuationFailed)
+        }
+      });
+    };
     let fullReviewCompleted = false;
     let correctionCompleted = false;
     let reviewUnavailable = false;
@@ -121,36 +170,53 @@ export function createWorkspaceSubmissionController(dependencies) {
       if (mode === "coding") setCodingProgress("Writing code…");
       const recentMessages = workspaceConversation.slice(1).slice(-maxHistoryMessages);
       if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
-      const generation = await generateWithContinuations({
-        messages: [ui.systemPrompt, ...recentMessages],
-        mode: mode,
-        signal: generationController.signal,
-        settingsSnapshot,
-        onStreamReady: () => {
-          if (isRuntimeDiagnosticsEnabled() && streamReadyAt === null) streamReadyAt = performance.now();
-        },
-        onChunk: piece => {
-          if (isRuntimeDiagnosticsEnabled() && firstTokenAt === null) firstTokenAt = performance.now();
-          if (isRuntimeDiagnosticsEnabled()) streamedChunks += 1;
-          if (output.classList.contains("message--thinking")) {
-            output.className = "message message--assistant";
-            output.replaceChildren();
-            setStatus(mode === "coding" ? "Generating code…" : "Replying…", "loading");
-            if (mode === "coding") setCodingProgress("Generating code…");
-          }
-          streamBatcher.push(piece);
-        },
-        maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? null : 0,
-        originalRequest: messageContent
-      });
+      const generationStageStartedAt = startDiagnosticStage();
+      let generation;
+      try {
+        generation = await generateWithContinuations({
+          messages: [ui.systemPrompt, ...recentMessages],
+          mode: mode,
+          signal: generationController.signal,
+          settingsSnapshot,
+          onChunk: piece => {
+            if (output.classList.contains("message--thinking")) {
+              output.className = "message message--assistant";
+              output.replaceChildren();
+              setStatus(mode === "coding" ? "Generating code…" : "Replying…", "loading");
+              if (mode === "coding") setCodingProgress("Generating code…");
+            }
+            streamBatcher.push(piece);
+          },
+          maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? null : 0,
+          originalRequest: messageContent
+        });
+      } catch (error) {
+        if (error?.generationStats) tokenStats = error.generationStats;
+        finishDiagnosticStage(
+          "generation",
+          error?.name === "AbortError" ? "stopped" : "failed",
+          generationStageStartedAt,
+          { errorCategory: error?.name === "AbortError" ? "aborted" : "request_error" }
+        );
+        throw error;
+      }
       reply = generation.reply;
       tokenStats = generation.stats;
+      finishDiagnosticStage(
+        "generation",
+        generationController.signal.aborted ? "stopped" : tokenStats.truncated ? "truncated" : "completed",
+        generationStageStartedAt,
+        { attempts: tokenStats.attempts || 0, continuations: tokenStats.continuations || 0 }
+      );
       streamBatcher.flush();
       if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
       if (!reply.trim()) throw new Error("The model returned an empty response.");
   
       let sandboxResult = null;
       let sandboxChecked = false;
+      let sandboxStageRecorded = false;
+      let reviewStageRecorded = false;
+      let verificationStageRecorded = false;
       if (mode === "coding" && !tokenStats.truncated && looksLikeCode(reply)) {
         const originalReply = reply;
         const codingSettings = codingSettingsSnapshot;
@@ -159,7 +225,8 @@ export function createWorkspaceSubmissionController(dependencies) {
         output.className = "message message--thinking";
         output.textContent = "Testing HTML…";
         setStatus("Testing HTML…", "loading");
-        if (mode === "coding") setCodingProgress("Testing HTML…");
+        setCodingProgress("Testing HTML…");
+        const sandboxStartedAt = startDiagnosticStage();
         try {
           try {
             sandboxResult = await runHtmlInSandbox(originalReply);
@@ -172,6 +239,11 @@ export function createWorkspaceSubmissionController(dependencies) {
             };
           }
           sandboxChecked = true;
+          finishDiagnosticStage("sandbox-test", sandboxResult.status, sandboxStartedAt, {
+            errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
+            errorCategory: sandboxResult.status === "failed" ? "runtime_error" : null
+          });
+          sandboxStageRecorded = true;
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
           const sandboxFailed = sandboxResult.status !== "passed" && sandboxResult.status !== "skipped";
@@ -188,63 +260,139 @@ export function createWorkspaceSubmissionController(dependencies) {
 
             output.textContent = fullReviewEnabled ? "Full AI review…" : "Fixing sandbox errors…";
             setStatus(output.textContent, "loading");
-            if (mode === "coding") setCodingProgress(output.textContent);
-            const review = await reviewCodingOutput(
-              messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode, settingsSnapshot
-            );
-            if (review?.stats) mergeTokenStats(tokenStats, review.stats);
-            if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+            setCodingProgress(output.textContent);
+            const reviewStartedAt = startDiagnosticStage();
+            let reviewStatus = "completed";
+            let reviewOutcome = "unchanged";
+            let reviewReason = "none";
+            try {
+              const review = await reviewCodingOutput(
+                messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode, settingsSnapshot
+              );
+              if (review?.stats) mergeTokenStats(tokenStats, review.stats);
+              if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
-            const reviewedReply = typeof review?.reply === "string" ? review.reply.trim() : "";
-            if (review?.stats?.truncated) {
-              reviewUnavailable = true;
-              reviewUnavailableReason = "output_limit";
-              reply = originalReply;
-            } else if (reviewedReply && looksLikeCode(reviewedReply)) {
-              if (reviewedReply === originalReply) {
-                if (sandboxResult.status === "passed" || sandboxResult.status === "skipped") {
-                  fullReviewCompleted = fullReviewEnabled;
-                  reply = originalReply;
+              const reviewedReply = typeof review?.reply === "string" ? review.reply.trim() : "";
+              if (review?.stats?.truncated) {
+                reviewUnavailable = true;
+                reviewUnavailableReason = "output_limit";
+                reviewStatus = "failed";
+                reviewReason = "output_limit";
+                reply = originalReply;
+              } else if (reviewedReply && looksLikeCode(reviewedReply)) {
+                if (reviewedReply === originalReply) {
+                  if (sandboxResult.status === "passed" || sandboxResult.status === "skipped") {
+                    fullReviewCompleted = fullReviewEnabled;
+                    reviewOutcome = "unchanged";
+                    reply = originalReply;
+                  } else {
+                    reviewUnavailable = true;
+                    reviewUnavailableReason = "no_correction";
+                    reviewStatus = "failed";
+                    reviewReason = "no_correction";
+                    reply = originalReply;
+                  }
                 } else {
-                  reviewUnavailable = true;
-                  reviewUnavailableReason = "no_correction";
-                  reply = originalReply;
+                  output.textContent = "Rechecking HTML…";
+                  setStatus("Rechecking HTML…", "loading");
+                  setCodingProgress("Rechecking HTML…");
+                  const verificationStartedAt = startDiagnosticStage();
+                  let correctedSandbox;
+                  try {
+                    correctedSandbox = await runHtmlInSandbox(reviewedReply);
+                  } catch (error) {
+                    if (generationController.signal.aborted || error?.name === "AbortError") throw error;
+                    correctedSandbox = { status: "failed", errors: [] };
+                  }
+                  finishDiagnosticStage("final-verification", correctedSandbox.status, verificationStartedAt, {
+                    errorCount: Array.isArray(correctedSandbox.errors) ? correctedSandbox.errors.length : 0,
+                    errorCategory: correctedSandbox.status === "failed" ? "runtime_error" : null
+                  });
+                  verificationStageRecorded = true;
+                  if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+
+                  const originalWasRunnable = sandboxResult.status !== "skipped";
+                  const correctionFailed = !["passed", "skipped"].includes(correctedSandbox.status) ||
+                    (correctedSandbox.errors?.length || 0) > 0 ||
+                    (originalWasRunnable && correctedSandbox.status !== "passed");
+
+                  if (correctionFailed) {
+                    reviewUnavailable = true;
+                    reviewUnavailableReason = "verification_failed";
+                    reviewStatus = "failed";
+                    reviewReason = "verification_failed";
+                    reply = originalReply;
+                  } else {
+                    reply = reviewedReply;
+                    reviewOutcome = "corrected";
+                    fullReviewCompleted = fullReviewEnabled;
+                    correctionCompleted = !fullReviewEnabled;
+                    sandboxResult = correctedSandbox;
+                  }
                 }
               } else {
-                output.textContent = "Rechecking HTML…";
-                setStatus("Rechecking HTML…", "loading");
-                if (mode === "coding") setCodingProgress("Rechecking HTML…");
-                const correctedSandbox = await runHtmlInSandbox(reviewedReply);
-                if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-
-                const originalWasRunnable = sandboxResult.status !== "skipped";
-                const correctionFailed = !["passed", "skipped"].includes(correctedSandbox.status) ||
-                  (correctedSandbox.errors?.length || 0) > 0 ||
-                  (originalWasRunnable && correctedSandbox.status !== "passed");
-
-                if (correctionFailed) {
-                  reviewUnavailable = true;
-                  reviewUnavailableReason = "verification_failed";
-                  reply = originalReply;
-                } else {
-                  reply = reviewedReply;
-                  fullReviewCompleted = fullReviewEnabled;
-                  correctionCompleted = !fullReviewEnabled;
-                  sandboxResult = correctedSandbox;
-                }
+                reviewUnavailable = true;
+                reviewUnavailableReason = reviewedReply ? "incomplete_response" : "empty_response";
+                reviewStatus = "failed";
+                reviewReason = reviewUnavailableReason;
+                reply = originalReply;
               }
-            } else {
+            } catch (error) {
+              if (generationController.signal.aborted || error?.name === "AbortError") {
+                reviewStatus = "stopped";
+                reviewReason = "aborted";
+                throw error;
+              }
+              if (error?.generationStats) mergeTokenStats(tokenStats, error.generationStats);
               reviewUnavailable = true;
-              reviewUnavailableReason = reviewedReply ? "incomplete_response" : "empty_response";
+              reviewUnavailableReason = "generation_error";
+              reviewStatus = "failed";
+              reviewReason = "generation_error";
               reply = originalReply;
+            } finally {
+              finishDiagnosticStage("ai-review", reviewStatus, reviewStartedAt, {
+                mode: reviewMode,
+                outcome: reviewOutcome,
+                reason: reviewReason
+              });
+              reviewStageRecorded = true;
             }
+          } else {
+            finishDiagnosticStage("ai-review", "skipped", null, {
+              reason: sandboxFailed ? "disabled" : sandboxResult.status === "skipped" ? "not_runnable" : "not_needed"
+            });
+            reviewStageRecorded = true;
+          }
+          if (!verificationStageRecorded) {
+            finishDiagnosticStage("final-verification", "skipped", null, { reason: "no_reviewed_change" });
+            verificationStageRecorded = true;
           }
         } catch (error) {
           if (generationController.signal.aborted || error?.name === "AbortError") throw error;
+          if (!sandboxStageRecorded) {
+            finishDiagnosticStage("sandbox-test", "failed", sandboxStartedAt, {
+              errorCount: 0,
+              errorCategory: "sandbox_error"
+            });
+            sandboxStageRecorded = true;
+          }
+          if (!reviewStageRecorded) {
+            finishDiagnosticStage("ai-review", "skipped", null, { reason: "sandbox_error" });
+            reviewStageRecorded = true;
+          }
+          if (!verificationStageRecorded) {
+            finishDiagnosticStage("final-verification", "skipped", null, { reason: "no_reviewed_change" });
+            verificationStageRecorded = true;
+          }
           reviewUnavailable = true;
           reviewUnavailableReason = "generation_error";
           reply = originalReply;
         }
+      } else if (mode === "coding") {
+        const skipReason = tokenStats.truncated ? "generation_truncated" : "not_code";
+        finishDiagnosticStage("sandbox-test", "skipped", null, { reason: skipReason });
+        finishDiagnosticStage("ai-review", "skipped", null, { reason: "not_run" });
+        finishDiagnosticStage("final-verification", "skipped", null, { reason: "no_reviewed_change" });
       }
       if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
       if (reply && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -253,35 +401,6 @@ export function createWorkspaceSubmissionController(dependencies) {
       if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
       const completedReply = reply.trim();
       if (!completedReply) throw new Error("The model returned an empty response.");
-  
-      if (isRuntimeDiagnosticsEnabled()) {
-        const generationFinishedAt = performance.now();
-        const words = completedReply.split(/\s+/).filter(Boolean).length;
-        const generationMs = firstTokenAt === null ? 0 : generationFinishedAt - firstTokenAt;
-        const diagnosticTokens = {
-          contextSize: tokenStats.contextSize,
-          promptTokens: tokenStats.promptTokens,
-          outputAllowance: tokenStats.outputAllowance,
-          generatedTokens: tokenStats.generatedTokensKnown ? tokenStats.generatedTokens : null,
-          reasoningTokens: tokenStats.reasoningTokensReported ? tokenStats.reasoningTokens : null,
-          finishReason: tokenStats.finishReason,
-          attempts: tokenStats.attempts,
-          continuations: tokenStats.continuations
-        };
-        renderRuntimeDiagnostics({
-          backend: getActiveRuntimeBackend() || "unknown",
-          streamSetupMs: (streamReadyAt === null ? generationFinishedAt : streamReadyAt) - generationStartedAt,
-          firstTokenMs: firstTokenAt === null ? generationFinishedAt - generationStartedAt : firstTokenAt - generationStartedAt,
-          generationMs: generationMs,
-          totalMs: generationFinishedAt - generationStartedAt,
-          words: words,
-          characters: completedReply.length,
-          chunks: streamedChunks,
-          wordsPerSecond: generationMs > 0 ? words / (generationMs / 1000) : 0,
-          tokens: diagnosticTokens
-        });
-        addDiagnostic("Generation token usage", diagnosticTokens);
-      }
   
       workspaceConversation.push({ role: "assistant", content: completedReply });
       getWorkspaceTranscript(mode).push({ role: "assistant", content: completedReply });
@@ -331,8 +450,11 @@ export function createWorkspaceSubmissionController(dependencies) {
       setStatus("Ready", "connected");
       announceCompletion();
     } catch (error) {
+      diagnosticFinalStatus = generationController.signal.aborted || error?.name === "AbortError" ? "stopped" : "failed";
+      if (error?.generationStats) tokenStats = error.generationStats;
       if (generationController.signal.aborted || error?.name === "AbortError") {
         const partialReply = reply.trim();
+        reply = partialReply;
         if (partialReply) {
           workspaceConversation.push({ role: "assistant", content: partialReply });
           getWorkspaceTranscript(mode).push({ role: "assistant", content: partialReply });
@@ -355,6 +477,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         const partialReply = (reply.trim()
           ? reply
           : (typeof error?.partialReply === "string" ? error.partialReply : "")).trim();
+        reply = partialReply;
         streamBatcher.flush();
         if (partialReply) {
           const lastMessage = workspaceConversation.at(-1);
@@ -384,6 +507,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         setStatus(getEngine() ? "Ready · generation error" : "Model unavailable", getEngine() ? "connected" : "offline");
       }
     } finally {
+      publishDiagnostics(reply.trim());
       streamBatcher.clear();
       if (getActiveGenerationController() === generationController) setActiveGenerationController(null);
       setActiveGenerationUI(null);
