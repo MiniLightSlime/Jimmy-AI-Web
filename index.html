@@ -7,16 +7,16 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
-  <title>Jimmy v0.8.2</title>
-  <script type="module" crossorigin src="./assets/index-CDNVWaTC.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CvC0-P2A.css">
+  <title>Jimmy v0.8.3</title>
+  <script type="module" crossorigin src="./assets/index-CUvJrCM6.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-p_5Fk_0R.css">
 </head>
 <body>
   <main class="app" data-settings-open="false">
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
-        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.8.2</span></h1><p>Local AI</p></div>
+        <div><h1>Jimmy <span class="brand-version" id="app-version">v0.8.3</span></h1><p>Local AI</p></div>
       </div>
       <div class="header-actions">
         <span class="status" id="status" role="status">Not loaded</span>
@@ -55,7 +55,7 @@
                   <input id="memory-override-gb" type="number" min="1" max="256" step="1" value="32" disabled>
                 </label>
                 <p class="performance-note">Enter installed RAM, not free RAM.</p>
-                <p class="performance-note">Context stays fixed for consistent testing.</p>
+                <p class="performance-note">Context uses a shared 6,144-token target across devices and models.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
                 <div class="generation-settings">
@@ -138,29 +138,65 @@
         </div>
         <div class="model-toolbar-downloads">
           <details class="model-download-details">
-            <summary>Download a model</summary>
-            <div class="model-downloads" aria-label="Model download sources">
-          <label class="model-download-group" for="huggingface-model-download">
-            <span>Hugging Face</span>
-            <select class="model-download-select" id="huggingface-model-download" data-model-download-source aria-label="Download a model from Hugging Face">
-              <option value="">Choose model…</option>
-              <option value="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true">LFM2.5-350M QAD · 219 MB</option>
-              <option value="https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true">MiniCPM5-1B · 688 MB</option>
-              <option value="https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true">LFM2.5-1.2B Thinking · 731 MB</option>
-              <option value="https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true">Gemma 4 12B IT · 7.22 GB · PC recommended</option>
-            </select>
-          </label>
-          <label class="model-download-group" for="github-model-download">
-            <span>GitHub</span>
-            <select class="model-download-select" id="github-model-download" data-model-download-source aria-label="Download a model from the GitHub mirror">
-              <option value="">Choose model…</option>
-              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-350M-QAD-Q4_0.gguf">LFM2.5-350M QAD · 219 MB</option>
-              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/MiniCPM5-1B-Q4_K_M.gguf">MiniCPM5-1B · 688 MB</option>
-              <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-1.2B-Thinking-Q4_K_M.gguf">LFM2.5-1.2B Thinking · 731 MB</option>
-            </select>
-          </label>
-        </div>
-            <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
+            <summary>
+              <span class="model-download-summary-icon" aria-hidden="true">↓</span>
+              <span class="model-download-summary-copy">
+                <strong>Download a model</strong>
+                <small>Choose a model and source</small>
+              </span>
+              <span class="model-download-summary-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="model-download-panel">
+              <div class="model-download-heading">
+                <div>
+                  <h3>Choose a download source</h3>
+                  <p>Pick a model, then start its download.</p>
+                </div>
+                <span class="model-download-count">4 models · 3 mirrors</span>
+              </div>
+              <div class="model-downloads" aria-label="Model download sources">
+                <section class="model-download-card" aria-label="Hugging Face downloads">
+                  <div class="model-download-provider">
+                    <span class="model-download-provider-mark" aria-hidden="true">HF</span>
+                    <span class="model-download-provider-copy">
+                      <strong>Hugging Face</strong>
+                      <small>Official model files</small>
+                    </span>
+                  </div>
+                  <label class="model-download-group" for="huggingface-model-download">
+                    <span>Model</span>
+                    <select class="model-download-select" id="huggingface-model-download" data-model-download-source aria-label="Choose a model from Hugging Face">
+                      <option value="">Choose model…</option>
+                      <option value="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true">LFM2.5-350M QAD · 219 MB</option>
+                      <option value="https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true">MiniCPM5-1B · 688 MB</option>
+                      <option value="https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true">LFM2.5-1.2B Thinking · 731 MB</option>
+                      <option value="https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true">Gemma 4 12B IT · 7.22 GB · PC recommended</option>
+                    </select>
+                  </label>
+                  <button class="model-download-button" type="button" data-model-download-button="huggingface-model-download" disabled>Download</button>
+                </section>
+                <section class="model-download-card" aria-label="GitHub mirror downloads">
+                  <div class="model-download-provider">
+                    <span class="model-download-provider-mark" aria-hidden="true">GH</span>
+                    <span class="model-download-provider-copy">
+                      <strong>GitHub mirror</strong>
+                      <small>Alternative download source</small>
+                    </span>
+                  </div>
+                  <label class="model-download-group" for="github-model-download">
+                    <span>Model</span>
+                    <select class="model-download-select" id="github-model-download" data-model-download-source aria-label="Choose a model from the GitHub mirror">
+                      <option value="">Choose model…</option>
+                      <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-350M-QAD-Q4_0.gguf">LFM2.5-350M QAD · 219 MB</option>
+                      <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/MiniCPM5-1B-Q4_K_M.gguf">MiniCPM5-1B · 688 MB</option>
+                      <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-1.2B-Thinking-Q4_K_M.gguf">LFM2.5-1.2B Thinking · 731 MB</option>
+                    </select>
+                  </label>
+                  <button class="model-download-button" type="button" data-model-download-button="github-model-download" disabled>Download</button>
+                </section>
+              </div>
+              <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local.</p>
+            </div>
           </details>
         </div>
       </div>
@@ -216,10 +252,7 @@
       </div>
       <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
         <div class="welcome" id="coding-welcome">
-          <h2>Build with Jimmy.</h2>
-          <p>Build or fix a project.</p>
-          <button class="load-button" id="coding-load-model" type="button">Load model</button>
-          <p class="model-note" id="coding-model-note" aria-live="polite">No model loaded.</p>
+          <h2>What are we building?</h2>
         </div>
         <div class="messages" id="coding-messages"></div>
       </section>
@@ -233,15 +266,18 @@
         </div>
         <input id="coding-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
         <div class="attachment-list" id="coding-attachments" aria-live="polite" hidden></div>
-        <div class="composer-options coding-options">
-          <label class="coding-creativity" for="coding-temperature">Creativity <output id="coding-temperature-value">0.3</output>
-            <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
-          </label>
-          <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Auto-continue</label>
-          <label class="coding-option" for="coding-auto-fix"><input id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox failures</label>
-          <label class="coding-option" for="coding-full-review"><input id="coding-full-review" type="checkbox"> Full AI review</label>
-        </div>
-        <p class="performance-note coding-disclosure">Complete HTML is tested in a sandbox. Auto-fix runs after failures; Full AI review is optional. Other languages are not run.</p>
+        <details class="coding-settings" id="coding-settings">
+          <summary>Options</summary>
+          <div class="composer-options coding-options">
+            <label class="coding-creativity" for="coding-temperature">Creativity <output id="coding-temperature-value">0.3</output>
+              <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
+            </label>
+            <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Auto-continue</label>
+            <label class="coding-option" for="coding-auto-fix"><input id="coding-auto-fix" type="checkbox" checked> Auto-fix HTML errors</label>
+            <label class="coding-option" for="coding-full-review"><input id="coding-full-review" type="checkbox"> Full AI review</label>
+          </div>
+          <p class="performance-note coding-disclosure">Only complete HTML documents are sandbox-tested. Other languages aren't executed.</p>
+        </details>
       </form>
       <p class="notice"></p>
     </section>
