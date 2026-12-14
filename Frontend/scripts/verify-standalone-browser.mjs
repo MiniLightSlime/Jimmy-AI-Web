@@ -141,6 +141,14 @@ try {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
     return log.includes("Wllama worker error: gguf_init_from_reader: failed to read header") || log.includes("Load failed");
   }, null, { timeout: 30000 });
+  // The diagnostic is emitted before the controller finishes cleanup. Wait for
+  // the terminal UI state before selecting another model.
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#status")?.textContent || "";
+    const loadButton = document.querySelector("#load-model")?.textContent || "";
+    return status.includes("Model unavailable") &&
+      (loadButton.includes("Try loading again") || loadButton.includes("Reload page"));
+  }, null, { timeout: 30000 });
 
   const diagnostics = await page.locator("#diagnostic-log").textContent();
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
