@@ -1282,6 +1282,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   looksLikeCode,
   renderRuntimeDiagnostics,
   getActiveRuntimeBackend: () => activeRuntimeBackend,
+  getModelPresetId: () => getSelectedModelPreset()?.id || "unrecognized",
   addDiagnostic,
   getWorkspaceConversation,
   setWorkspaceConversation,
