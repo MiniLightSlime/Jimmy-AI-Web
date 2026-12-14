@@ -45,7 +45,8 @@ if (window.isSecureContext && "serviceWorker" in navigator) {
     .catch(error => console.warn("Jimmy could not register its offline service worker:", error));
 }
 
-const MAX_HISTORY_MESSAGES = 4;
+// Retain more recent turns for multi-step work; prompt fitting trims older turns when context is tight.
+const MAX_HISTORY_MESSAGES = 8;
 const MODEL_LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 // Wllama applies the GGUF chat template during completion; leave a safety
 // cushion because this estimate tokenizes role/content text, not the template.
@@ -109,6 +110,7 @@ const codingSendButton = document.querySelector("#coding-send-button");
 const codingStopButton = document.querySelector("#coding-stop-button");
 const codingClearButton = document.querySelector("#coding-clear-chat");
 const codingWelcome = document.querySelector("#coding-welcome");
+const codingProgress = document.querySelector("#coding-progress");
 const codingLoadModel = document.querySelector("#coding-load-model");
 const codingModelNote = document.querySelector("#coding-model-note");
 const chatTabButton = document.querySelector("#chat-tab");
@@ -118,7 +120,8 @@ const codingWorkspacePanel = document.querySelector("#coding-workspace");
 const codingTemperature = document.querySelector("#coding-temperature");
 const codingTemperatureValue = document.querySelector("#coding-temperature-value");
 const codingAutoContinue = document.querySelector("#coding-auto-continue");
-const codingAutoReview = document.querySelector("#coding-auto-review");
+const codingAutoFix = document.querySelector("#coding-auto-fix");
+const codingFullReview = document.querySelector("#coding-full-review");
 const chatAttachButton = document.querySelector("#chat-attach-button");
 const chatFilePicker = document.querySelector("#chat-file-picker");
 const chatAttachmentList = document.querySelector("#chat-attachments");
@@ -181,16 +184,6 @@ function getModelNativeContextLimit() {
   if (Number.isFinite(metadataContext) && metadataContext > 0) return metadataContext;
   return Number.isFinite(presetContext) && presetContext > 0 ? presetContext : null;
 }
-function getSelectedModelContextNote() {
-  const context = getModelNativeContextLimit();
-  const preset = getModelGenerationPreset(selectedModelMetadata?.identity) || getModelGenerationPreset(selectedModel?.name);
-  const source = selectedModelMetadata?.contextLength ? "GGUF metadata" : (preset?.contextSource || "model guidance");
-  const runtimeContext = activePerformanceConfig?.n_ctx ?? getPerformanceConfig().config.n_ctx;
-  const nativeNote = context
-    ? " Native context: " + context.toLocaleString() + " tokens (" + source + ")."
-    : " Native context: unknown.";
-  return nativeNote + " Jimmy runtime context: " + runtimeContext.toLocaleString() + " tokens.";
-}
 let activePerformanceConfig = null;
 let activeRuntimeBackend = null;
 let webGPUAdapterAvailable = false;
@@ -212,18 +205,8 @@ function hasPendingRuntimeChanges() {
 }
 
 function updateResponseUI() {
-  const selected = getPerformanceConfig().config;
-  const activeContext = activePerformanceConfig?.n_ctx ?? selected.n_ctx;
-  const effectiveLimit = getPromptSafeResponseLimit(
-    activeContext,
-    activeContext,
-    { reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS, minimumResponseTokens: MINIMUM_RESPONSE_TOKENS }
-  );
-  const state = engine
-    ? (hasPendingRuntimeChanges() ? " · restart required to apply" : " · active")
-    : " · used on next load";
-  responseNote.hidden = false;
-  responseNote.textContent = "Context " + activeContext.toLocaleString() + " · reply limit " + effectiveLimit.toLocaleString() + state + ".";
+  responseNote.hidden = true;
+  responseNote.textContent = "";
 }
 function savePerformanceSettings() {
   persistPerformanceSettings(performanceSettings);
@@ -260,7 +243,7 @@ function updatePerformanceUI() {
     balanced: "Balanced",
     performance: "Performance"
   };
-  performanceSummary.textContent = `${names[selected.profile]} · ${selected.config.n_threads} CPU threads · ${selected.config.n_ctx.toLocaleString()} context`;
+  performanceSummary.textContent = `${names[selected.profile]} mode`;
   const runtimeSettingsBusy = isLoadingModel || isGenerating || runtimeCleanupFailed;
   gpuAcceleration.checked = performanceSettings.useGPU;
   memoryOverrideEnabled.checked = performanceSettings.memoryOverrideEnabled;
@@ -273,14 +256,7 @@ function updatePerformanceUI() {
   performanceMode.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
-  const memoryText = selected.hardware.memory
-    ? `${selected.hardware.memory} GB ${performanceSettings.memoryOverrideEnabled ? "manual installed-RAM setting" : "browser RAM estimate"}`
-    : "memory estimate unavailable";
-  const threadingText = selected.hardware.multithreadingAvailable
-    ? `Browser multi-threading is available; this profile requests up to ${selected.requestedThreads} thread(s).`
-    : "This launch does not expose cross-origin isolation and SharedArrayBuffer, so CPU inference is limited to one thread regardless of profile.";
-  const limits = selected.memoryLimits;
-  performanceNote.textContent = `${selected.hardware.cores} CPU threads · ${memoryText}. ${threadingText} Limits: ${limits.maxContext.toLocaleString()} context, batch ${limits.maxBatch}, up to ${limits.maxThreads} CPU threads. Limits scale with the RAM estimate, not model file size. Model settings and reply length are automatic. Themes only change colors.`;
+  performanceNote.textContent = "Limits adjust automatically based on available memory.";
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
 }
@@ -330,19 +306,7 @@ function updateReasoningControl() {
 }
 function updateModelProfileUI() {
   const preset = getSelectedModelPreset();
-  if (!preset) {
-    modelProfileSummary.textContent = "Default model settings.";
-    return;
-  }
-  const native = getModelNativeContextLimit();
-  const selectedRuntime = getPerformanceConfig().config.n_ctx;
-  const activeRuntime = activePerformanceConfig?.n_ctx;
-  const runtimeText = activeRuntime
-    ? "Active runtime context " + activeRuntime.toLocaleString() +
-      (selectedRuntime !== activeRuntime ? " · next-load context " + selectedRuntime.toLocaleString() : "")
-    : "Runtime context on next load " + selectedRuntime.toLocaleString();
-  const reasoning = preset.reasoningConfig ? "model-specific reasoning controls available" : "model-default reasoning";
-  modelProfileSummary.textContent = preset.label + " · Native context " + (native ? native.toLocaleString() : "unknown") + " · " + runtimeText;
+  modelProfileSummary.textContent = preset?.label || "Default model settings.";
 }
 function updateGenerationControls() {
   generationTemperature.value = String(generationSettings.temperature);
@@ -350,7 +314,7 @@ function updateGenerationControls() {
   generationTopP.value = String(generationSettings.topP);
   generationRepeat.value = String(generationSettings.repeatPenalty);
   document.querySelector("#temperature-value").textContent = generationSettings.temperature.toFixed(1);
-  generationSummary.textContent = "Next reply · Temp " + generationSettings.temperature.toFixed(1) + " · Top-k " + generationSettings.topK + " · Top-p " + generationSettings.topP.toFixed(2) + " · Repeat " + generationSettings.repeatPenalty.toFixed(2);
+  generationSummary.textContent = "";
   updateModelProfileUI();
 }
 function saveGenerationSettings() {
@@ -371,7 +335,8 @@ function updateCodingSettingsUI() {
   codingTemperature.value = String(codingSettings.temperature);
   codingTemperatureValue.textContent = codingSettings.temperature.toFixed(2);
   codingAutoContinue.checked = codingSettings.autoContinue;
-  codingAutoReview.checked = codingSettings.autoReview;
+  codingAutoFix.checked = codingSettings.autoFix;
+  codingFullReview.checked = codingSettings.fullReview;
 }
 
 function applyModelGenerationPreset(modelFile) {
@@ -396,12 +361,11 @@ function applyModelGenerationPreset(modelFile) {
   updateGenerationControls();
   updateReasoningControl();
   if (!preset) {
-    generationPresetNote.textContent = "Using default settings for this model.";
+    generationPresetNote.textContent = "Reply length adjusts automatically.";
     addDiagnostic("Generation preset", "Default settings applied");
     return false;
   }
-  const templateNote = preset.reasoningConfig ? " Its reasoning mode can be adjusted separately." : "";
-  generationPresetNote.textContent = "Using " + preset.label + " defaults. You can adjust sampling settings." + templateNote;
+  generationPresetNote.textContent = "Reply length adjusts automatically.";
   addDiagnostic("Generation preset applied", preset.label, {
     ...preset.settings,
     contextLength: preset.contextLength
@@ -419,6 +383,10 @@ function updateGenerationSetting(key, value) {
 function setStatus(message, state = "loading") {
   statusElement.textContent = message;
   statusElement.dataset.state = state;
+}
+function setCodingProgress(message = "") {
+  codingProgress.textContent = message;
+  codingProgress.hidden = !message;
 }
 
 function stopGeneration() {
@@ -723,7 +691,6 @@ const { loadModel, switchLoadedModel } = createModelSessionController({
   getWorkspaceTranscript,
   welcome,
   codingWelcome,
-  getSelectedModelContextNote,
   updatePerformanceUI,
   withTimeout,
   addMessage
@@ -765,7 +732,7 @@ modelPicker.addEventListener("change", async () => {
   selectedModel = file;
   selectedModelMetadata = null;
   applyModelGenerationPreset(file);
-  codingModelNote.textContent = file.name + " selected. Load it from the Chat tab or the Coding tab.";
+  codingModelNote.textContent = "Model selected.";
   codingLoadModel.hidden = false;
   updatePerformanceUI();
   if (engine) {
@@ -774,7 +741,7 @@ modelPicker.addEventListener("change", async () => {
   }
 
   const selectionMemoryWarning = getModelMemoryWarning(file.size, getPerformanceConfig().hardware.memory);
-  modelNote.textContent = `${file.name} selected · ${(file.size / 1024 / 1024).toFixed(0)} MB.${getSelectedModelContextNote()}${selectionMemoryWarning ? " Memory warning: " + selectionMemoryWarning : ""}${loadBlockReason ? " " + loadBlockReason : " Select Load local AI model to start."}`;
+  modelNote.textContent = `${file.name} selected.${selectionMemoryWarning ? " " + selectionMemoryWarning : ""}${loadBlockReason ? " " + loadBlockReason : ""}`;
   loadButton.textContent = "Load selected model";
   loadButton.disabled = isLoadingModel || runtimeCleanupFailed;
   changeModelButton.hidden = false;
@@ -842,7 +809,7 @@ function updateWorkspaceModelContext(mode) {
 function persistSavedChatStore() {
   const saved = saveChatStore(savedChatStore);
   chatSaveStatus.textContent = saved
-    ? "Chats save on this device. Attached files are not stored."
+    ? "Chats stay on this device. Attachments aren't saved."
     : "Could not save chats. Browser storage may be unavailable or full.";
   chatSaveStatus.dataset.saveState = saved ? "saved" : "error";
   renderSavedChatList();
@@ -1139,18 +1106,22 @@ function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
-async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.") {
+async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.", reviewMode = "full") {
   const priorContext = conversationHistory
     .filter(message => message && (message.role === "user" || message.role === "assistant"))
     .slice(-MAX_HISTORY_MESSAGES);
   if (priorContext.at(-1)?.role === "user" && priorContext.at(-1).content === originalRequest) {
     priorContext.pop();
   }
+  const reviewInstructions = reviewMode === "correction"
+    ? "This is a targeted sandbox-failure correction, not a full feature review. Focus on the reported browser runtime error(s). Fix only the concrete issue(s) needed to make the document load without errors while preserving the requested behavior. Avoid unrelated refactors or feature additions."
+    : "Perform a full AI review for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements.";
   const reviewPrompt =
     "Latest user request:\n" + originalRequest +
     "\n\nGenerated response to review:\n" + generatedReply +
     "\n\nAutomated review context:\n" + reviewContext +
-    "\n\nReview the response for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements. Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
+    "\n\n" + reviewInstructions +
+    " Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
   return generateWithContinuations({
     messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
     mode: "coding",
@@ -1167,6 +1138,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   setIsGenerating: value => { isGenerating = value; },
   getPendingAttachments: () => pendingAttachments,
   setStatus,
+  setCodingProgress,
   buildAttachmentPrompt,
   codingWelcome,
   welcome,
@@ -1310,8 +1282,12 @@ codingAutoContinue.addEventListener("change", () => {
   codingSettings.autoContinue = codingAutoContinue.checked;
   saveCodingSettings();
 });
-codingAutoReview.addEventListener("change", () => {
-  codingSettings.autoReview = codingAutoReview.checked;
+codingAutoFix.addEventListener("change", () => {
+  codingSettings.autoFix = codingAutoFix.checked;
+  saveCodingSettings();
+});
+codingFullReview.addEventListener("change", () => {
+  codingSettings.fullReview = codingFullReview.checked;
   saveCodingSettings();
 });
 codingLoadModel.addEventListener("click", () => {

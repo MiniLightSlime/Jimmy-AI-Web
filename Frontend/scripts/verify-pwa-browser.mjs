@@ -340,8 +340,12 @@ try {
     "Attaching a local file must not make a network request.");
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Coding composer must use the same concise prompt instruction as the current interface.");
-  assert(await page.locator("#coding-auto-review").isChecked(),
-    "Automatic Coding review must be enabled by default.");
+  assert(await page.locator("#coding-auto-fix").isChecked(),
+    "Automatic correction after sandbox failures must be enabled by default.");
+  assert(await page.locator("#coding-full-review").isChecked() === false,
+    "Full AI review must be disabled by default.");
+  assert(await page.locator("#coding-progress").count() === 1,
+    "The Coding workspace should include a live review-status line.");
   await page.evaluate(() => {
     window.__jimmyCodingSubmitEvents = 0;
     document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);
@@ -576,11 +580,10 @@ try {
   await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
   const disclosureText = (consentDisclosure || "").toLowerCase();
-  assert(disclosureText.includes("startup and load stages") &&
-    disclosureText.includes("model metadata and generation settings") &&
-    disclosureText.includes("runtime mode, cache settings, timing, output stats, and token counts") &&
-    disclosureText.includes("continuation counts. no generated text") &&
+  assert(disclosureText.includes("stores local startup, model, timing, error, and token data") &&
+    disclosureText.includes("error categories. no device settings") &&
     disclosureText.includes("no chats, prompts, model files, or device ids") &&
+    disclosureText.includes("your choice is saved here") &&
     disclosureText.includes("nothing is sent"),
     "The inline diagnostics disclosure does not describe the limited information collected.");
 
@@ -618,19 +621,19 @@ try {
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
 
-  const contextBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
+  const modeBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   await page.locator("#crystal-theme").selectOption("quartz");
-  const contextAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
-  assert(contextBeforeThemeChange === contextAfterThemeChange,
-    "Changing gemstone colors must not change runtime context.");
+  const modeAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
+  assert(modeBeforeThemeChange === modeAfterThemeChange,
+    "Changing gemstone colors must not change performance mode.");
   await page.locator("#performance-mode").selectOption("conservative");
-  const conservative = await page.locator("#performance-summary").textContent();
-  assert((conservative || "").includes("4,096 context"), "Conservative mode changed the fixed 4,096-token testing context.");
+  const conservative = (await page.locator("#performance-summary").textContent()) || "";
+  assert(conservative === "Conservative mode",
+    "Conservative mode must be selected without exposing detailed runtime settings in the normal UI.");
   await page.locator("#performance-mode").selectOption("performance");
-  const performance = await page.locator("#performance-summary").textContent();
-  assert((performance || "").includes("4,096 context") &&
-    /4 CPU threads/.test(performance || ""),
-    "Performance mode changed the fixed context or failed to use the expected four CPU threads.");
+  const performance = (await page.locator("#performance-summary").textContent()) || "";
+  assert(performance === "Performance mode",
+    "Performance mode must be selected without exposing detailed runtime settings in the normal UI.");
 
   let unexpectedDialog = "";
   page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });

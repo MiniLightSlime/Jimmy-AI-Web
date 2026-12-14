@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createWorkspaceSubmissionController } from "../src/workspace-submission-controller.js";
 import { createStreamBatcher } from "../src/stream-batcher.js";
 
@@ -21,18 +22,20 @@ class FakeElement {
   scrollToBottom() {}
 }
 
-function makeHarness(generate) {
+function makeHarness(generate, overrides = {}) {
   const state = {
     generating: false,
     activeController: null,
     status: "",
+    codingProgress: [],
     conversations: {
       chat: [{ role: "system", content: "Chat prompt" }],
       coding: [{ role: "system", content: "Coding prompt" }]
     },
     transcripts: { chat: [], coding: [] },
     saves: 0,
-    diagnostics: []
+    diagnostics: [],
+    outputs: []
   };
   const workspace = mode => ({
     input: Object.assign(new FakeElement(), { value: "test request" }),
@@ -53,12 +56,15 @@ function makeHarness(generate) {
     setIsGenerating: value => { state.generating = value; },
     getPendingAttachments: () => pending,
     setStatus: value => { state.status = value; },
-    buildAttachmentPrompt: (text) => text,
+    setCodingProgress: value => { state.codingProgress.push(value); },
+    buildAttachmentPrompt: text => text,
     codingWelcome: new FakeElement(),
     welcome: new FakeElement(),
     addMessage: (_text, role) => {
       const element = new FakeElement();
+      element.role = role;
       if (role === "thinking") element.className = "message--thinking";
+      state.outputs.push(element);
       return element;
     },
     getWorkspaceTranscript: mode => state.transcripts[mode],
@@ -72,13 +78,13 @@ function makeHarness(generate) {
     getActivePerformanceConfig: () => ({ n_ctx: 4096 }),
     createStreamBatcher,
     isRuntimeDiagnosticsEnabled: () => false,
-    maxHistoryMessages: 4,
+    maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
-    getCodingSettings: () => ({ autoContinue: false, autoReview: false }),
-    runHtmlInSandbox: async () => ({ status: "passed", errors: [] }),
-    reviewCodingOutput: async () => ({ reply: "", stats: {} }),
-    mergeTokenStats: () => {},
-    looksLikeCode: () => false,
+    getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoFix: true, fullReview: false },
+    runHtmlInSandbox: overrides.runHtmlInSandbox || (async () => ({ status: "passed", errors: [] })),
+    reviewCodingOutput: overrides.reviewCodingOutput || (async () => ({ reply: "", stats: {} })),
+    mergeTokenStats: overrides.mergeTokenStats || (() => {}),
+    looksLikeCode: overrides.looksLikeCode || (() => false),
     renderRuntimeDiagnostics: () => {},
     getActiveRuntimeBackend: () => "cpu",
     addDiagnostic: (...entry) => state.diagnostics.push(entry),
@@ -91,11 +97,19 @@ function makeHarness(generate) {
   return { submit: controller, state, ui };
 }
 
+function thinkingOutput(harness) {
+  return harness.state.outputs.find(element => element.role === "thinking");
+}
+
 globalThis.document = { createElement: () => new FakeElement() };
 globalThis.window = {
   matchMedia: () => ({ matches: true }),
   setTimeout
 };
+
+const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+assert.match(mainSource, /const MAX_HISTORY_MESSAGES = 8;/,
+  "Jimmy should retain up to eight recent messages across workspaces.");
 
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
@@ -126,4 +140,203 @@ assert.equal(interrupted.state.generating, false);
 assert.equal(interrupted.state.activeController, null);
 assert.ok(interrupted.state.saves >= 2, "User and partial assistant turns should both be persisted.");
 
-console.log("Workspace submission lifecycle tests passed.");
+const originalHtml = "<!doctype html><html><body><button>Original</button></body></html>";
+const correctedHtml = "<!doctype html><html><body><button>Corrected</button></body></html>";
+
+let sandboxCalls = 0;
+let reviewCalls = 0;
+const fastPass = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  maxHistoryMessages: 8,
+  codingSettings: { autoContinue: false, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    sandboxCalls += 1;
+    return { status: "passed", errors: [] };
+  },
+  reviewCodingOutput: async () => {
+    reviewCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await fastPass.submit({ preventDefault() {} }, "coding");
+assert.equal(sandboxCalls, 1, "Generated HTML must be sandbox-tested automatically.");
+assert.equal(reviewCalls, 0, "A successful sandbox test must not trigger a second model generation by default.");
+assert.equal(fastPass.state.conversations.coding.at(-1).content, originalHtml,
+  "The original response should be kept when the sandbox passes and full review is disabled.");
+assert.ok(fastPass.state.codingProgress.includes("Testing HTML…"), "The Coding workspace should show the sandbox-test step.");
+assert.equal(fastPass.state.codingProgress.at(-1), "", "The progress line should clear when testing finishes.");
+assert.match(thinkingOutput(fastPass).children.at(-1).textContent, /Sandbox test passed/i);
+
+let correctionContext = "";
+let correctionMode = "";
+sandboxCalls = 0;
+reviewCalls = 0;
+const autoCorrected = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    sandboxCalls += 1;
+    return sandboxCalls === 1
+      ? { status: "failed", errors: [{ message: "ReferenceError: score is not defined" }] }
+      : { status: "passed", errors: [] };
+  },
+  reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
+    reviewCalls += 1;
+    correctionContext = context;
+    correctionMode = mode;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await autoCorrected.submit({ preventDefault() {} }, "coding");
+assert.equal(reviewCalls, 1, "A sandbox runtime failure must trigger an AI correction.");
+assert.equal(correctionMode, "correction", "Sandbox failures should use the focused correction mode.");
+assert.match(correctionContext, /Browser sandbox findings/i);
+assert.equal(sandboxCalls, 2, "Corrected HTML must be sandbox-verified before replacing the original.");
+assert.equal(autoCorrected.state.conversations.coding.at(-1).content, correctedHtml);
+assert.ok(autoCorrected.state.codingProgress.includes("Fixing sandbox errors…"), "The Coding workspace should show when AI correction is running.");
+assert.ok(autoCorrected.state.codingProgress.includes("Rechecking HTML…"), "The Coding workspace should show when corrected HTML is being verified.");
+assert.equal(autoCorrected.state.codingProgress.at(-1), "");
+assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /corrected.*passed verification/i);
+
+let fullReviewMode = "";
+sandboxCalls = 0;
+reviewCalls = 0;
+const fullReview = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, fullReview: true },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    sandboxCalls += 1;
+    return { status: "passed", errors: [] };
+  },
+  reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
+    fullReviewMode = mode;
+    reviewCalls += 1;
+    assert.match(context, /does not prove feature completeness/i);
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await fullReview.submit({ preventDefault() {} }, "coding");
+assert.equal(reviewCalls, 1, "Enabling full AI review must run it even when the sandbox passes.");
+assert.equal(fullReviewMode, "full");
+assert.ok(fullReview.state.codingProgress.includes("Full AI review…"), "The Coding workspace should show when full AI review is running.");
+assert.equal(sandboxCalls, 2, "Changed output from a full review must be sandbox-verified.");
+assert.equal(fullReview.state.conversations.coding.at(-1).content, correctedHtml);
+assert.match(thinkingOutput(fullReview).children.at(-1).textContent, /Full AI review complete/i);
+
+sandboxCalls = 0;
+reviewCalls = 0;
+const unchangedFullReview = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, fullReview: true },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    sandboxCalls += 1;
+    return { status: "passed", errors: [] };
+  },
+  reviewCodingOutput: async () => {
+    reviewCalls += 1;
+    return { reply: originalHtml, stats: { truncated: false } };
+  }
+});
+await unchangedFullReview.submit({ preventDefault() {} }, "coding");
+assert.equal(reviewCalls, 1);
+assert.equal(sandboxCalls, 1, "An unchanged review should not trigger a redundant second sandbox run.");
+assert.equal(unchangedFullReview.state.conversations.coding.at(-1).content, originalHtml);
+assert.match(thinkingOutput(unchangedFullReview).children.at(-1).textContent, /Full AI review complete/i);
+
+const proseReview = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, fullReview: true },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "passed", errors: [] }),
+  reviewCodingOutput: async () => ({ reply: "The code looks fine.", stats: { truncated: false } })
+});
+await proseReview.submit({ preventDefault() {} }, "coding");
+assert.equal(proseReview.state.conversations.coding.at(-1).content, originalHtml,
+  "A prose-only review must never replace the original code.");
+assert.match(thinkingOutput(proseReview).children.at(-1).textContent, /did not return a complete code response/i);
+
+sandboxCalls = 0;
+const failedVerification = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    sandboxCalls += 1;
+    return sandboxCalls === 1
+      ? { status: "failed", errors: [{ message: "syntax error" }] }
+      : { status: "failed", errors: [{ message: "syntax error remains" }] };
+  },
+  reviewCodingOutput: async () => ({ reply: correctedHtml, stats: { truncated: false } })
+});
+await failedVerification.submit({ preventDefault() {} }, "coding");
+assert.equal(failedVerification.state.conversations.coding.at(-1).content, originalHtml,
+  "A correction that fails sandbox verification must not replace the original code.");
+assert.match(thinkingOutput(failedVerification).children.at(-1).textContent, /failed sandbox verification/i);
+
+const truncatedReview = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, fullReview: true },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "passed", errors: [] }),
+  reviewCodingOutput: async () => ({ reply: correctedHtml, stats: { truncated: true } })
+});
+await truncatedReview.submit({ preventDefault() {} }, "coding");
+assert.equal(truncatedReview.state.conversations.coding.at(-1).content, originalHtml,
+  "A truncated review must preserve the original code.");
+assert.match(thinkingOutput(truncatedReview).children.at(-1).textContent, /reached its output limit/i);
+
+let skippedReviewCalls = 0;
+const skippedSandbox = makeHarness(() => async ({ onChunk }) => {
+  onChunk("const answer = 42;");
+  return { reply: "const answer = 42;", stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, fullReview: false },
+  looksLikeCode: value => /const answer/.test(value),
+  runHtmlInSandbox: async () => ({ status: "skipped", reason: "No complete HTML document was found.", errors: [] }),
+  reviewCodingOutput: async () => {
+    skippedReviewCalls += 1;
+    return { reply: "const answer = 43;", stats: { truncated: false } };
+  }
+});
+await skippedSandbox.submit({ preventDefault() {} }, "coding");
+assert.equal(skippedReviewCalls, 0, "An unexecutable snippet must not trigger AI review unless full review is enabled.");
+assert.equal(skippedSandbox.state.conversations.coding.at(-1).content, "const answer = 42;");
+assert.match(thinkingOutput(skippedSandbox).children.at(-1).textContent, /Sandbox test skipped/i);
+
+let disabledAutoFixCalls = 0;
+const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, autoFix: false, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "failed", errors: [{ message: "runtime error" }] }),
+  reviewCodingOutput: async () => {
+    disabledAutoFixCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await disabledAutoFix.submit({ preventDefault() {} }, "coding");
+assert.equal(disabledAutoFixCalls, 0, "Disabling auto-fix should keep a failed sandbox test from starting AI generation.");
+assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, originalHtml);
+assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /Auto-fix and full AI review are off/i);
+
+console.log("Workspace submission and sandbox-review lifecycle tests passed.");

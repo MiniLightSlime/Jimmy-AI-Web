@@ -72,10 +72,10 @@ try {
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   const consent = await page.locator(".diagnostics-consent").textContent();
   const consentText = (consent || "").toLowerCase();
-  assert(consentText.includes("startup and load stages") &&
-    consentText.includes("model metadata and generation settings") &&
+  assert(consentText.includes("stores local startup, model, timing, error, and token data") &&
+    consentText.includes("error categories. no device settings") &&
     consentText.includes("no chats, prompts, model files, or device ids") &&
-    consentText.includes("runtime mode, cache settings, timing, output stats, and token counts") &&
+    consentText.includes("your choice is saved here") &&
     consentText.includes("nothing is sent"),
     "Standalone inline diagnostics disclosure does not cover the information collected.");
 
@@ -110,8 +110,12 @@ try {
   await page.locator("#coding-tab").click();
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Standalone Coding composer prompt is incorrect.");
-  assert(await page.locator("#coding-auto-review").isChecked(),
-    "Standalone automatic Coding review must be enabled by default.");
+  assert(await page.locator("#coding-auto-fix").isChecked(),
+    "Standalone automatic correction after sandbox failures must be enabled by default.");
+  assert(await page.locator("#coding-full-review").isChecked() === false,
+    "Standalone full AI review must be disabled by default.");
+  assert(await page.locator("#coding-progress").count() === 1,
+    "The Coding workspace should include a live review-status line.");
   await page.evaluate(() => {
     window.__jimmyCodingSubmitEvents = 0;
     document.querySelector("#coding-form").addEventListener("submit", () => { window.__jimmyCodingSubmitEvents += 1; }, true);
@@ -174,8 +178,11 @@ try {
     crossOriginIsolated: window.crossOriginIsolated,
     sharedArrayBuffer: typeof SharedArrayBuffer
   }));
-  assert(standaloneThreadState.summary.includes("1 CPU threads"),
-    "Standalone Gemma preflight test did not establish a one-thread profile: " + JSON.stringify(standaloneThreadState));
+  assert(standaloneThreadState.summary === "Conservative mode" &&
+    standaloneThreadState.crossOriginIsolated === false &&
+    standaloneThreadState.sharedArrayBuffer === "undefined",
+    "Standalone Gemma preflight test did not select conservative mode without cross-origin isolation: " +
+    JSON.stringify(standaloneThreadState));
   const handoffsBeforeGemma = (diagnostics.match(/Runtime handoff/g) || []).length;
   await page.locator("#model-picker").setInputFiles({
     name: "gemma-4-12B-it-Q4_0.gguf",
@@ -192,6 +199,7 @@ try {
     "one logical cpu thread"
   ].some(guidance => gemmaLoadNote.toLowerCase().includes(guidance));
   assert(gemmaLoadNote?.includes("Gemma 4 12B requires WebAssembly multi-threading") &&
+    gemmaLoadNote.includes("Jimmy currently has 1 CPU thread configured.") &&
     hasAccurateThreadGuidance &&
     gemmaLoadNote.includes("The model was not loaded."),
     "Standalone Gemma loading must explain why its one-thread profile is insufficient: " +

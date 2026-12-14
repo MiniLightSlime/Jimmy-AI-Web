@@ -64,13 +64,13 @@ assert(worker.includes("wllama/wasm/wllama.wasm") && worker.includes("wllama-com
   "Service worker does not precache both WebAssembly runtimes.");
 assert(html.includes("model-picker"), "Local GGUF file selection is missing.");
 assert(html.includes('id="saved-chat-list"') && html.includes('id="chat-save-status"') &&
-  runtime.includes("jimmySavedChatsV1") && runtime.includes("Attached files are not stored."),
+  runtime.includes("jimmySavedChatsV1") && runtime.includes("Chats stay on this device. Attachments aren't saved."),
   "The PWA must include local saved chat history controls and restore logic.");
 assert(html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Enable diagnostics") &&
-  html.includes("Startup and load stages.") &&
+  html.includes("Stores local startup, model, timing, error, and token data.") &&
   html.includes("Your choice is saved here.") &&
   html.includes("Nothing is sent."),
   "Startup, loading, and generation diagnostics must share one clearly disclosed Settings control.");
@@ -123,7 +123,7 @@ assert(html.includes("data-model-download-source") &&
   !html.includes("K2-Horizon-1B-Q4_K_M.gguf"),
   "The model menus must contain only the four selected models, with Gemma 4 Hugging Face only.");
 assert(runtime.includes("The active context is too small") &&
-  runtime.includes("Model settings and reply length are automatic.") &&
+  runtime.includes("Reply length adjusts automatically.") &&
   runtime.includes("Your message and Jimmy\u0027s instructions need approximately"),
   "The published bundle must include automatic prompt-aware reply budgeting and context safety.");
 assert(runtime.includes("document.createTextNode") &&
@@ -137,11 +137,9 @@ assert(styles.includes(".app-info") && styles.includes(".info-link-list"),
   "The sidebar information section styling is missing.");
 assert(styles.includes(".code-block") && styles.includes("radial-gradient") && styles.includes("115% 105%"),
   "Code-block styling and the expanded crystal gradient are missing.");
-assert(runtime.includes("Native context:") &&
-  runtime.includes("Jimmy runtime context:") &&
-  runtime.includes("GGUF metadata") &&
-  runtime.includes("Gemma 4 GGUF metadata / model guidance"),
-  "Model-native context and the fixed runtime context must be explained in the browser app.");
+assert(runtime.includes("contextLength") && runtime.includes("contextSize") &&
+  runtime.includes("outputAllowance"),
+  "Detailed context and token information must remain available in Diagnostics.");
 assert(html.includes('aria-label="Jimmy color theme"') &&
   ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(tier => html.includes(">" + tier + "</option>")) &&
   html.includes('value="amethyst" selected') &&

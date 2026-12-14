@@ -1,5 +1,29 @@
 # Jimmy AI Web — Changelog
 
+
+## [0.8.2] - 2026-12-14
+
+### Added
+- Automatically test generated HTML in an isolated browser sandbox and show the active Coding step while testing, repairing, reviewing, and rechecking.
+- Add automatic AI repair after sandbox failures, followed by another sandbox run.
+- Keep Full AI review as a separate optional setting that is off by default.
+
+### Improved
+- Retain up to eight recent conversation messages for follow-up work while preserving prompt-aware fitting within the fixed 4,096-token context.
+- Simplify repeated settings, workspace, and status text; keep detailed runtime information in Diagnostics.
+- Shorten the public README and frontend development guide.
+
+### Fixed
+- Keep the original generated response when a repair or review is empty, truncated, invalid, fails generation, or does not pass sandbox verification.
+- Preserve the original response if the automatic repair cannot be verified.
+
+### Tests
+- Expand regression and browser coverage for sandbox success/failure, automatic repair, optional review defaults, Coding progress states, and concise interface copy.
+- Verify the fixed context across performance modes and retain prompt-budget, runtime-safety, model-preset, PWA, and standalone checks.
+
+### Notes
+- System prompts, model presets, sampling settings, benchmark prompts, and the 4,096-token context are unchanged. No idle-game-specific prompt tuning was added.
+
 ## [0.8.1] - 2026-12-14
 
 ### Improved

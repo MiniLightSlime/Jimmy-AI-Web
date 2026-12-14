@@ -87,15 +87,20 @@ assert(html.includes('id="gpu-acceleration" type="checkbox"') &&
   "Standalone build must keep GPU opt-in by default and report the selected inference backend.");
 assert(html.includes("requestAdapter()"), "WebGPU adapter detection is missing from the standalone build.");
 assert(html.includes("n_gpu_layers"), "CPU-only mode must explicitly disable GPU layers in the runtime configuration.");
-assert(html.includes("restart required to apply"), "Runtime restart handling for GPU/context/batch changes is missing.");
+assert(mainSource.includes("async function applyPerformanceSettings") &&
+  mainSource.includes("await withTimeout(previousEngine.exit()") &&
+  mainSource.includes("await loadModel();") &&
+  mainSource.includes("Restarting Jimmy to apply runtime settings"),
+  "Runtime restart handling for GPU/context/batch changes is missing.");
 assert(html.includes('<option value="conservative">Conservative</option>') &&
   html.includes('<option value="balanced">Balanced</option>') &&
   html.includes('<option value="performance">Performance</option>'), "Distinct CPU resource profiles are missing.");
 assert(mainSource.includes("navigator.deviceMemory") && runtimeConfigSource.includes("maxContext") && runtimeConfigSource.includes("maxThreads"), "Memory-aware CPU resource limits are missing.");
 assert(runtimeConfigSource.includes("n_ubatch") && runtimeConfigSource.includes("maxMicrobatch"), "Profile-specific microbatch limits are missing.");
 assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
-assert(html.includes("crossOriginIsolated") && html.includes("This launch does not expose cross-origin isolation and SharedArrayBuffer"),
-  "Browser threading capability detection is missing.");
+assert(mainSource.includes('window.crossOriginIsolated && typeof SharedArrayBuffer === "function"') &&
+  html.includes("Cross-origin isolation and SharedArrayBuffer must be available"),
+  "Browser threading capability detection and its current recovery guidance are missing.");
 assert(html.includes('id="crystal-theme"') &&
   ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(theme => html.includes(">" + theme + "</option>")) &&
   html.includes('value="amethyst" selected') &&
@@ -135,10 +140,10 @@ assert(html.includes("document.createTextNode") &&
   html.includes(".code-block") &&
   html.includes("115% 105%"),
   "Assistant Markdown code rendering and the expanded crystal gradient must be included in the standalone app.");
-assert(mainSource.includes("contextLength") && mainSource.includes("Native context:") &&
-  mainSource.includes("Jimmy runtime context:") && runtimeConfigSource.includes("FIXED_CONTEXT_SIZE") &&
+assert(mainSource.includes("contextLength") && mainSource.includes("contextSize") &&
+  mainSource.includes("outputAllowance") && runtimeConfigSource.includes("FIXED_CONTEXT_SIZE") &&
   html.includes("Gemma 4 GGUF metadata / model guidance"),
-  "Model-native context and the fixed 4,096-token runtime context must be represented in the standalone app.");
+  "Detailed context and token information must remain available in Diagnostics.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
@@ -180,9 +185,10 @@ assert(html.includes('id="chat-tab"') && html.includes('id="coding-tab"') &&
   html.includes('id="chat-workspace"') && html.includes('id="coding-workspace"'),
   "The standalone app must contain separate Chat and Coding tabs.");
 assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"') &&
-  html.includes('id="coding-auto-continue"') && html.includes('id="coding-auto-review"'),
-  "The separate Coding workspace and its optional continuation/review controls are missing.");
-assert(html.includes("Fixed at 4,096 tokens for consistent model testing.") &&
+  html.includes('id="coding-auto-continue"') && html.includes('id="coding-auto-fix"') &&
+  html.includes('id="coding-full-review"') && html.includes('id="coding-progress"'),
+  "The separate Coding workspace and its continuation, auto-fix, and full-review controls are missing.");
+assert(html.includes("Context stays fixed for consistent testing.") &&
   !html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),

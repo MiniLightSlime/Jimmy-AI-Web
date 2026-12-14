@@ -5,6 +5,7 @@ import { buildSandboxDocument, extractRunnableHtml, runHtmlInSandbox } from "../
 const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
+const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const app = main + "\\n" + submission;
 
 assert.match(sandbox, /setAttribute\("sandbox",\s*"allow-scripts"\)/, "sandbox must not grant same-origin access");
@@ -18,15 +19,27 @@ assert.match(sandbox, /navigation-blocked/, "Sandbox navigation attempts must be
 assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*5000/, "sandbox must have a bounded execution timeout");
 assert.match(sandbox, /event\.source\s*!==\s*iframe\.contentWindow/, "sandbox messages must be source-checked");
 assert.match(sandbox, /event\.data\?\.nonce\s*!==\s*nonce/, "sandbox messages must be nonce-checked");
-assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding review must execute full HTML in the sandbox");
-assert.match(app, /sandboxResult\.status\s*===\s*"failed"/, "runtime failures must trigger AI review");
-assert.match(app, /Automated review context/, "AI review must receive the general review context.");
-assert.match(sandbox, /match => match \+ csp \+ bridge/, "The error bridge must be installed in the document head before generated scripts run");
-assert.doesNotMatch(sandbox, /<\/script>/i, "The bundled JavaScript must not contain a literal closing script tag");
-assert.match(app, /const correctedSandbox = await runHtmlInSandbox\(review\.reply\)/, "Corrected HTML must be sandboxed before it replaces the original");
-assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original response");
-assert.match(app, /originalWasRunnable && correctedSandbox\.status !== "passed"/, "Corrected runnable HTML must pass before replacing the original");
-assert.match(app, /Sandbox execution passed\. Feature correctness is not guaranteed\./, "A sandbox pass must not be described as proof of feature correctness");
+assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding HTML must be sandbox-tested automatically");
+assert.match(app, /const shouldRunAiReview = fullReviewEnabled \|\| \(autoFixEnabled && sandboxFailed\)/,
+  "AI review should run only when explicitly enabled or when the sandbox fails");
+assert.match(app, /const sandboxFailed = sandboxResult\.status !== "passed" && sandboxResult\.status !== "skipped"/,
+  "Only actual sandbox failures should trigger automatic correction");
+assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "correction"/,
+  "The optional full review must be distinct from targeted failure correction");
+assert.match(app, /Automated review context/, "AI review must receive the sandbox context");
+assert.match(app, /reviewMode === "correction"/, "Automatic correction must use focused sandbox-failure instructions");
+assert.match(app, /Perform a full AI review/, "Full AI review must remain available as a separate mode");
+assert.match(app, /const correctedSandbox = await runHtmlInSandbox\(reviewedReply\)/,
+  "Corrected HTML must be sandbox-verified before it replaces the original");
+assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original");
+assert.match(app, /originalWasRunnable && correctedSandbox\.status !== "passed"/,
+  "Corrected runnable HTML must pass before replacing the original");
+assert.match(app, /Full AI review complete\. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed\./,
+  "A successful full review must not be described as proof of feature correctness");
+assert.match(appHtml, /id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox failures/,
+  "Automatic correction after sandbox failures must be enabled by default");
+assert.match(appHtml, /id="coding-full-review" type="checkbox"> Full AI review/,
+  "The full AI review checkbox must be present and unchecked by default");
 
 const strippedRefresh = buildSandboxDocument(
   "<!doctype html><html><head><meta http-equiv=\"refresh\" content=\"0;url=https://example.invalid\"></head><body>ok</body></html>",

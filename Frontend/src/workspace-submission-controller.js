@@ -8,6 +8,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     setIsGenerating,
     getPendingAttachments,
     setStatus,
+    setCodingProgress = () => {},
     buildAttachmentPrompt,
     codingWelcome,
     welcome,
@@ -91,8 +92,10 @@ export function createWorkspaceSubmissionController(dependencies) {
     let streamedChunks = 0;
     let reply = "";
     let tokenStats = createTokenStats(getActivePerformanceConfig() ? getActivePerformanceConfig().n_ctx : 0);
-    let reviewCompleted = false;
+    let fullReviewCompleted = false;
+    let correctionCompleted = false;
     let reviewUnavailable = false;
+    let reviewUnavailableReason = null;
     const streamFadeDurationMs = 135;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
@@ -135,57 +138,100 @@ export function createWorkspaceSubmissionController(dependencies) {
       if (!reply.trim()) throw new Error("The model returned an empty response.");
   
       let sandboxResult = null;
-      if (mode === "coding" && getCodingSettings().autoReview && !tokenStats.truncated && looksLikeCode(reply)) {
+      let sandboxChecked = false;
+      if (mode === "coding" && !tokenStats.truncated && looksLikeCode(reply)) {
         const originalReply = reply;
+        const codingSettings = getCodingSettings();
+        const autoFixEnabled = codingSettings.autoFix !== false;
+        const fullReviewEnabled = codingSettings.fullReview === true;
         output.className = "message message--thinking";
-        output.textContent = "Checking code…";
-        setStatus("Checking code…", "loading");
+        output.textContent = "Testing HTML…";
+        setStatus("Testing HTML…", "loading");
+        if (mode === "coding") setCodingProgress("Testing HTML…");
         try {
-          sandboxResult = await runHtmlInSandbox(originalReply);
+          try {
+            sandboxResult = await runHtmlInSandbox(originalReply);
+          } catch (error) {
+            if (generationController.signal.aborted || error?.name === "AbortError") throw error;
+            sandboxResult = {
+              status: "failed",
+              reason: "Sandbox test could not complete: " + (error?.message || String(error)),
+              errors: []
+            };
+          }
+          sandboxChecked = true;
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-          const needsModelReview = sandboxResult.status === "failed" || sandboxResult.status === "timeout" || sandboxResult.status === "skipped";
-          if (needsModelReview) {
-            output.textContent = "Reviewing code…";
-            setStatus("Reviewing code…", "loading");
+
+          const sandboxFailed = sandboxResult.status !== "passed" && sandboxResult.status !== "skipped";
+          const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxFailed);
+          if (shouldRunAiReview) {
+            const reviewMode = fullReviewEnabled ? "full" : "correction";
+            const reviewContext = sandboxResult.status === "passed"
+              ? "The HTML document loaded in the browser sandbox without reported runtime errors. This does not prove feature completeness or interaction correctness."
+              : sandboxResult.status === "skipped"
+                ? "The browser sandbox could not execute this response: " + (sandboxResult.reason || "No complete HTML document was available.") + " Review the implementation without claiming it was executed."
+                : "Browser sandbox findings (" + sandboxResult.status + "): " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || []);
+
+            output.textContent = fullReviewEnabled ? "Full AI review…" : "Fixing sandbox errors…";
+            setStatus(output.textContent, "loading");
+            if (mode === "coding") setCodingProgress(output.textContent);
             const review = await reviewCodingOutput(
-              messageContent, originalReply, recentMessages, generationController.signal,
-              sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing. Review the implementation against the user's requirements and inspect it for syntax, logic, and completeness issues. " + JSON.stringify(sandboxResult.errors || []) :
-                "Browser sandbox findings: " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || [])
+              messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode
             );
-            mergeTokenStats(tokenStats, review.stats);
+            if (review?.stats) mergeTokenStats(tokenStats, review.stats);
             if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-            if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
-              output.textContent = "Verifying correction…";
-              setStatus("Verifying correction…", "loading");
-              const correctedSandbox = await runHtmlInSandbox(review.reply);
-              if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-              const originalWasRunnable = sandboxResult.status === "failed" || sandboxResult.status === "timeout";
-              const correctionFailed = correctedSandbox.status === "failed" ||
-                correctedSandbox.status === "timeout" ||
-                (correctedSandbox.errors?.length || 0) > 0 ||
-                (originalWasRunnable && correctedSandbox.status !== "passed");
-              if (correctionFailed) {
-                reviewUnavailable = true;
-                reply = originalReply;
+
+            const reviewedReply = typeof review?.reply === "string" ? review.reply.trim() : "";
+            if (review?.stats?.truncated) {
+              reviewUnavailable = true;
+              reviewUnavailableReason = "output_limit";
+              reply = originalReply;
+            } else if (reviewedReply && looksLikeCode(reviewedReply)) {
+              if (reviewedReply === originalReply) {
+                if (sandboxResult.status === "passed" || sandboxResult.status === "skipped") {
+                  fullReviewCompleted = fullReviewEnabled;
+                  reply = originalReply;
+                } else {
+                  reviewUnavailable = true;
+                  reviewUnavailableReason = "no_correction";
+                  reply = originalReply;
+                }
               } else {
-                reply = review.reply;
-                reviewCompleted = true;
-                sandboxResult = correctedSandbox;
+                output.textContent = "Rechecking HTML…";
+                setStatus("Rechecking HTML…", "loading");
+                if (mode === "coding") setCodingProgress("Rechecking HTML…");
+                const correctedSandbox = await runHtmlInSandbox(reviewedReply);
+                if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+
+                const originalWasRunnable = sandboxResult.status !== "skipped";
+                const correctionFailed = !["passed", "skipped"].includes(correctedSandbox.status) ||
+                  (correctedSandbox.errors?.length || 0) > 0 ||
+                  (originalWasRunnable && correctedSandbox.status !== "passed");
+
+                if (correctionFailed) {
+                  reviewUnavailable = true;
+                  reviewUnavailableReason = "verification_failed";
+                  reply = originalReply;
+                } else {
+                  reply = reviewedReply;
+                  fullReviewCompleted = fullReviewEnabled;
+                  correctionCompleted = !fullReviewEnabled;
+                  sandboxResult = correctedSandbox;
+                }
               }
             } else {
               reviewUnavailable = true;
+              reviewUnavailableReason = reviewedReply ? "incomplete_response" : "empty_response";
               reply = originalReply;
             }
-          } else {
-            reviewCompleted = true;
           }
         } catch (error) {
-          if (generationController.signal.aborted || error.name === "AbortError") throw error;
+          if (generationController.signal.aborted || error?.name === "AbortError") throw error;
           reviewUnavailable = true;
+          reviewUnavailableReason = "generation_error";
           reply = originalReply;
         }
       }
-  
       if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
       if (reply && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         await new Promise(resolve => window.setTimeout(resolve, streamFadeDurationMs));
@@ -235,18 +281,36 @@ export function createWorkspaceSubmissionController(dependencies) {
         hasEditedFilePayload(completedReply, attachment, sentAttachments.length)
       );
       if (editableAttachments.length) addEditedFileActions(output, editableAttachments, completedReply);
-      if (reviewCompleted || reviewUnavailable || tokenStats.truncated) {
+      if (fullReviewCompleted || correctionCompleted || reviewUnavailable || sandboxChecked || tokenStats.truncated) {
         const note = document.createElement("span");
         note.className = "message-stopped-note";
-        note.textContent = reviewCompleted
+        note.textContent = fullReviewCompleted
           ? sandboxResult?.status === "passed"
-            ? "Sandbox execution passed. Feature correctness is not guaranteed."
-            : "AI review complete. Code not executed."
-          : reviewUnavailable
-            ? "AI self-review could not be completed; the original generated response was kept."
-            : tokenStats.continuationFailed
-              ? "A continuation failed; the partial response was kept."
-              : "The response reached its output limit and may be incomplete.";
+            ? "Full AI review complete. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed."
+            : "Full AI review complete. Code was not executable in the browser sandbox."
+          : correctionCompleted
+            ? "Sandbox errors were corrected; the updated HTML passed verification."
+            : reviewUnavailable
+              ? reviewUnavailableReason === "output_limit"
+                ? "AI review reached its output limit; the original code was kept."
+                : reviewUnavailableReason === "verification_failed"
+                  ? "AI correction failed sandbox verification; the original code was kept."
+                  : reviewUnavailableReason === "no_correction"
+                    ? "AI correction did not resolve the sandbox failure; the original code was kept."
+                    : reviewUnavailableReason === "incomplete_response"
+                      ? "AI review did not return a complete code response; the original code was kept."
+                      : reviewUnavailableReason === "empty_response"
+                        ? "AI review returned no usable response; the original code was kept."
+                        : "AI review could not finish; the original code was kept."
+              : sandboxChecked
+                ? sandboxResult?.status === "passed"
+                  ? "Sandbox test passed. Full AI review is off; feature completeness and interactions were not checked."
+                  : sandboxResult?.status === "skipped"
+                    ? "Sandbox test skipped. Full AI review is off; only complete HTML documents can be executed."
+                    : "Sandbox test failed. Auto-fix and full AI review are off."
+                : tokenStats.continuationFailed
+                  ? "A continuation failed; the partial response was kept."
+                  : "The response reached its output limit and may be incomplete.";
         output.append(note);
       }
       ui.scroll.scrollToBottom("auto");
@@ -308,6 +372,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       streamBatcher.clear();
       if (getActiveGenerationController() === generationController) setActiveGenerationController(null);
       setActiveGenerationUI(null);
+      if (mode === "coding") setCodingProgress("");
       setIsGenerating(false);
       for (const workspace of [getWorkspaceUI("chat"), getWorkspaceUI("coding")]) {
         workspace.sendButton.hidden = false;
