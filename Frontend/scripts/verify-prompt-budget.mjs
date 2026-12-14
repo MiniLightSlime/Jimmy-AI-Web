@@ -17,6 +17,16 @@ const profiles = [
 ].map(profile => ({ ...profile, expectedHeadroom: profile.expectedContext - 384 }));
 
 for (const profile of profiles) {
+  for (const mode of ["conservative", "balanced", "performance"]) {
+    const modeRuntime = buildPerformanceConfig({
+      profile: mode,
+      cores: 8,
+      memory: profile.memory,
+      multithreadingAvailable: true,
+      modelContextLength: profile.native
+    });
+    assert.equal(modeRuntime.config.n_ctx, profile.expectedContext, profile.name + " context in " + mode + " mode");
+  }
   const runtime = buildPerformanceConfig({
     profile: "balanced",
     cores: 8,
@@ -43,6 +53,15 @@ for (const profile of profiles) {
   assert.equal(fitted.requestedResponseTokens, safeResponse, profile.name + " must not apply a hidden per-model output cap");
   console.log(profile.name + ": context " + runtime.config.n_ctx + ", automatic maximum before prompt " + safeResponse + ", actual reply " + fitted.responseTokens + ", prompt " + fitted.promptTokens + "/" + fitted.promptBudget);
 }
+
+const nativeLimited = buildPerformanceConfig({
+  profile: "balanced",
+  cores: 8,
+  memory: 8,
+  multithreadingAvailable: true,
+  modelContextLength: 2048
+});
+assert.equal(nativeLimited.config.n_ctx, 2048, "Runtime context must never exceed the model's native context.");
 
 // Regression for the reported failure: a 1,423-token prompt must not be rejected
 // merely because Jimmy initially reserved the entire maximum reply allowance.
