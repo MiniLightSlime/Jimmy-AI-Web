@@ -98,8 +98,9 @@ assert(html.includes('<option value="conservative">Conservative</option>') &&
 assert(mainSource.includes("navigator.deviceMemory") && runtimeConfigSource.includes("maxContext") && runtimeConfigSource.includes("maxThreads"), "Memory-aware CPU resource limits are missing.");
 assert(runtimeConfigSource.includes("n_ubatch") && runtimeConfigSource.includes("maxMicrobatch"), "Profile-specific microbatch limits are missing.");
 assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
-assert(html.includes("crossOriginIsolated") && html.includes("This launch does not expose cross-origin isolation and SharedArrayBuffer"),
-  "Browser threading capability detection is missing.");
+assert(mainSource.includes('window.crossOriginIsolated && typeof SharedArrayBuffer === "function"') &&
+  html.includes("Cross-origin isolation and SharedArrayBuffer must be available"),
+  "Browser threading capability detection and its current recovery guidance are missing.");
 assert(html.includes('id="crystal-theme"') &&
   ["Quartz", "Amethyst", "Sapphire", "Topaz", "Emerald", "Ruby"].every(theme => html.includes(">" + theme + "</option>")) &&
   html.includes('value="amethyst" selected') &&
