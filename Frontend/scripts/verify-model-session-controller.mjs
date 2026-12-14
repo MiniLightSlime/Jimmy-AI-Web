@@ -58,7 +58,7 @@ function createHarness({ preflight = async () => {}, load = null } = {}) {
     setCurrentLoadStage: () => {},
     getElapsedInterval: () => state.interval,
     setElapsedInterval: value => { state.interval = value; },
-    getPerformanceConfig: () => ({ config: { n_ctx: 4096 } }),
+    getPerformanceConfig: () => ({ config: { n_ctx: 4096 }, hardware: { memory: 8 } }),
     getModelLoadBlockReason: () => null,
     getModelMemoryWarning: () => null,
     getModelGenerationPreset: () => null,
