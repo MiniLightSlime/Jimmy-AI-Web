@@ -13,6 +13,7 @@ class MemoryStorage {
   values = new Map();
   getItem(key) { return this.values.get(key) ?? null; }
   setItem(key, value) { this.values.set(key, String(value)); }
+  removeItem(key) { this.values.delete(key); }
 }
 
 const storage = new MemoryStorage();
@@ -43,7 +44,8 @@ const store = {
   activeChatIds: { chat: "chat-1", coding: "coding-1" }
 };
 assert.equal(saveChatStore(store, storage), true, "A valid chat store should save.");
-assert.ok(storage.getItem(CHAT_STORAGE_KEY), "Chat data should be written under the stable storage key.");
+assert.ok(storage.getItem(CHAT_STORAGE_KEY), "Chat metadata should be written under the versioned index key.");
+assert.ok(storage.getItem("jimmySavedChatV2:chat-1:0"), "Messages should be stored as independent records.");
 
 const restored = loadChatStore(storage);
 assert.equal(restored.chats.length, 2, "Chat and Coding histories should both be restored.");
@@ -57,6 +59,36 @@ assert.equal(getChatTitle([{ role: "assistant", content: "No user prompt" }]), "
 assert.equal(getChatTitle([{ role: "user", content: "x".repeat(60) }]).length, 46,
   "Long chat titles should be shortened for the history list.");
 assert.match(createChatId(123, 0.5), /^3f-zik0zk$/);
+
+const incrementalStorage = new MemoryStorage();
+const incremental = normalizeChatStore({
+  chats: [{
+    id: "incremental",
+    mode: "chat",
+    title: "Incremental",
+    createdAt: 1,
+    updatedAt: 1,
+    messages: [{ role: "user", content: "First message" }]
+  }],
+  activeChatIds: { chat: "incremental", coding: null }
+});
+assert.equal(saveChatStore(incremental, incrementalStorage), true);
+incremental.chats[0].messages.push({ role: "assistant", content: "Second message" });
+incremental.chats[0].updatedAt = 2;
+assert.equal(saveChatStore(incremental, incrementalStorage, {
+  normalized: true,
+  writeAll: false,
+  changedChatId: "incremental",
+  changedMessageIndex: 1
+}), true, "Appending one message should persist only that message and the small index.");
+assert.deepEqual(loadChatStore(incrementalStorage).chats[0].messages, incremental.chats[0].messages);
+
+const legacyStorage = new MemoryStorage();
+legacyStorage.setItem("jimmySavedChatsV1", JSON.stringify(store));
+const migrated = loadChatStore(legacyStorage);
+assert.equal(migrated.chats.length, 2, "Legacy saved chats should migrate without data loss.");
+assert.ok(legacyStorage.getItem(CHAT_STORAGE_KEY), "Migration should write the new index.");
+assert.equal(legacyStorage.getItem("jimmySavedChatsV1"), null, "The legacy record should be removed after successful migration.");
 
 const malformed = normalizeChatStore({
   chats: [
