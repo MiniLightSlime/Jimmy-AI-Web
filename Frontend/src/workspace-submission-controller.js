@@ -200,50 +200,6 @@ export function createWorkspaceSubmissionController(dependencies) {
         }
       }
       if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-          const needsModelReview = sandboxResult.status === "failed" || sandboxResult.status === "timeout" || sandboxResult.status === "skipped";
-          if (needsModelReview) {
-            output.textContent = "Reviewing code…";
-            setStatus("Reviewing code…", "loading");
-            const review = await reviewCodingOutput(
-              messageContent, originalReply, recentMessages, generationController.signal,
-              sandboxResult.status === "skipped" ? "No executable HTML document was available for browser testing. Review the implementation against the user's requirements and inspect it for syntax, logic, and completeness issues. " + JSON.stringify(sandboxResult.errors || []) :
-                "Browser sandbox findings: " + JSON.stringify(sandboxResult.errors || sandboxResult.reason || [])
-            );
-            mergeTokenStats(tokenStats, review.stats);
-            if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-            if (review.reply.trim() && looksLikeCode(review.reply) && !review.stats.truncated) {
-              output.textContent = "Verifying correction…";
-              setStatus("Verifying correction…", "loading");
-              const correctedSandbox = await runHtmlInSandbox(review.reply);
-              if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
-              const originalWasRunnable = sandboxResult.status === "failed" || sandboxResult.status === "timeout";
-              const correctionFailed = correctedSandbox.status === "failed" ||
-                correctedSandbox.status === "timeout" ||
-                (correctedSandbox.errors?.length || 0) > 0 ||
-                (originalWasRunnable && correctedSandbox.status !== "passed");
-              if (correctionFailed) {
-                reviewUnavailable = true;
-                reply = originalReply;
-              } else {
-                reply = review.reply;
-                reviewCompleted = true;
-                sandboxResult = correctedSandbox;
-              }
-            } else {
-              reviewUnavailable = true;
-              reply = originalReply;
-            }
-          } else {
-            reviewCompleted = true;
-          }
-        } catch (error) {
-          if (generationController.signal.aborted || error.name === "AbortError") throw error;
-          reviewUnavailable = true;
-          reply = originalReply;
-        }
-      }
-  
-      if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
       if (reply && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         await new Promise(resolve => window.setTimeout(resolve, streamFadeDurationMs));
       }
