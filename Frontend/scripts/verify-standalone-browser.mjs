@@ -155,6 +155,19 @@ try {
   assert(!diagnostics.includes("crossOriginIsolated") && !diagnostics.includes('"n_threads":1'),
     "Standalone file:// mode did not report its expected single-thread configuration.");
 
+  // Use a deterministic one-thread profile. Balanced mode can request multiple
+  // threads on some CI hosts, so it is not a reliable way to test Gemma's
+  // single-thread safety gate.
+  await page.locator("#performance-mode").selectOption("conservative");
+  const standaloneThreadState = await page.evaluate(() => ({
+    summary: document.querySelector("#performance-summary")?.textContent || "",
+    hardwareConcurrency: navigator.hardwareConcurrency,
+    deviceMemory: navigator.deviceMemory,
+    crossOriginIsolated: window.crossOriginIsolated,
+    sharedArrayBuffer: typeof SharedArrayBuffer
+  }));
+  assert(standaloneThreadState.summary.includes("1 CPU threads"),
+    "Standalone Gemma preflight test did not establish a one-thread profile: " + JSON.stringify(standaloneThreadState));
   const handoffsBeforeGemma = (diagnostics.match(/Runtime handoff/g) || []).length;
   await page.locator("#model-picker").setInputFiles({
     name: "gemma-4-12B-it-Q4_0.gguf",
@@ -164,10 +177,17 @@ try {
   await page.locator("#load-model").click();
   const gemmaLoadNote = await page.locator("#model-note").textContent();
   const gemmaDiagnostics = await page.locator("#diagnostic-log").textContent();
+  const hasAccurateThreadGuidance = [
+    "cross-origin isolation and sharedarraybuffer",
+    "switch settings → performance to performance mode",
+    "memory safety limit",
+    "one logical cpu thread"
+  ].some(guidance => gemmaLoadNote.toLowerCase().includes(guidance));
   assert(gemmaLoadNote?.includes("Gemma 4 12B requires WebAssembly multi-threading") &&
-    gemmaLoadNote.toLowerCase().includes("cross-origin isolation and sharedarraybuffer") &&
+    hasAccurateThreadGuidance &&
     gemmaLoadNote.includes("The model was not loaded."),
-    "Standalone Gemma loading must explain that multi-threading is unavailable.");
+    "Standalone Gemma loading must explain why its one-thread profile is insufficient: " +
+    JSON.stringify({ gemmaLoadNote, standaloneThreadState }));
   assert((gemmaDiagnostics.match(/Runtime handoff/g) || []).length === handoffsBeforeGemma,
     "Gemma must be blocked before Wllama starts when standalone mode has only one thread.");
   assert(await page.locator("#status").getAttribute("data-state") === "offline",
