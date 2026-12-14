@@ -99,7 +99,8 @@ async function scanPdfObjects(file) {
       continue;
     }
     const streamStart = marker.index + marker.marker.length;
-    const declaredLength = Number((header.match(/\/Length\s+(\d+)\b/) || [])[1]);
+    const lengthMatch = header.match(/\/Length\s+(\d+)\b(?!\s+\d+\s+R)/);
+    const declaredLength = lengthMatch ? Number(lengthMatch[1]) : Number.NaN;
     let streamEnd;
     let nextObject;
     if (Number.isSafeInteger(declaredLength) && declaredLength >= 0 && streamStart + declaredLength <= file.size) {
