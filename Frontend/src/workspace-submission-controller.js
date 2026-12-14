@@ -102,11 +102,12 @@ export function createWorkspaceSubmissionController(dependencies) {
     let diagnosticsPublished = false;
     let diagnosticFinalStatus = "completed";
     let reply = "";
+    const isDiagnosticsActive = () => diagnosticsEnabled && isRuntimeDiagnosticsEnabled();
     let tokenStats = createTokenStats(getActivePerformanceConfig() ? getActivePerformanceConfig().n_ctx : 0);
 
-    const startDiagnosticStage = () => diagnosticsEnabled ? performance.now() : null;
+    const startDiagnosticStage = () => isDiagnosticsActive() ? performance.now() : null;
     const finishDiagnosticStage = (name, status, startedAt, details = {}, finishedAt = null) => {
-      if (!diagnosticsEnabled) return;
+      if (!isDiagnosticsActive()) return;
       const completedAt = Number.isFinite(finishedAt) ? finishedAt : performance.now();
       diagnosticStages.push({
         name,
@@ -117,7 +118,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       });
     };
     const publishDiagnostics = finalReply => {
-      if (!diagnosticsEnabled || diagnosticsPublished) return;
+      if (!isDiagnosticsActive() || diagnosticsPublished) return;
       diagnosticsPublished = true;
       const requests = Array.isArray(tokenStats.requests) ? tokenStats.requests : [];
       const sumRequestField = key => {
@@ -131,7 +132,8 @@ export function createWorkspaceSubmissionController(dependencies) {
         return found ? total : null;
       };
       const visibleText = typeof finalReply === "string" ? finalReply : "";
-      renderRuntimeDiagnostics({
+      try {
+        renderRuntimeDiagnostics({
         backend: getActiveRuntimeBackend() || "unknown",
         mode,
         modelPresetId: getModelPresetId() || "unknown",
@@ -177,7 +179,10 @@ export function createWorkspaceSubmissionController(dependencies) {
           truncated: Boolean(tokenStats.truncated),
           continuationFailed: Boolean(tokenStats.continuationFailed)
         }
-      });
+        });
+      } catch {
+        // Diagnostics must never interrupt generation or cleanup.
+      }
     };
     let fullReviewCompleted = false;
     let correctionCompleted = false;
