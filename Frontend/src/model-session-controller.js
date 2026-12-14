@@ -11,7 +11,7 @@ export function createModelSessionController(dependencies) {
     getLoadAttemptId, nextLoadAttemptId, getLoadStartedAt, setLoadStartedAt,
     getCurrentLoadStage, setCurrentLoadStage, getElapsedInterval, setElapsedInterval,
     getPerformanceConfig, getModelLoadBlockReason, getModelMemoryWarning, getModelGenerationPreset, getLoadErrorMessage,
-    modelPicker, modelNote, codingModelNote, loadProgress, loadWarning, loadButton,
+    modelPicker, modelNote, codingModelNote, loadProgress, loadWarning, loadElapsed, loadButton,
     changeModelButton, input, sendButton, codingInput, codingSendButton, codingLoadModel,
     clearButton, codingClearButton,
     setStatus, setLoadStage, applyModelGenerationPreset, addDiagnostic, updateProgress,
