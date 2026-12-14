@@ -1,3 +1,5 @@
+import { getChatTitle } from "./chat-storage.js";
+
 export function createSavedChatController(dependencies) {
   const {
     store,
