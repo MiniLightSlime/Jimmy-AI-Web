@@ -76,15 +76,17 @@
               <section class="runtime-diagnostics" aria-label="Diagnostics">
                 <h3>Diagnostics</h3>
                 <div class="diagnostics-consent">
-                  <p class="performance-note">Optional. Stored in this browser:</p>
+                  <p class="performance-note">Optional. Collected only while enabled and kept in this page session:</p>
                   <ul class="diagnostics-data-list">
-                    <li>Startup and load stages.</li>
-                                        <li>Model metadata and generation settings.</li>
-                    <li>Error categories. No device settings.</li>
-                    <li>Runtime mode, cache settings, timing, output stats, and token counts.</li>
-                    <li>Continuation counts. No generated text.</li>
+                    <li>Startup and model-load stage names and relative elapsed time.</li>
+                    <li>GGUF metadata: architecture, native context length, and metadata-read status.</li>
+                    <li>Generation settings: temperature, top-k, top-p, and repeat penalty.</li>
+                    <li>Runtime backend and KV-cache configuration, including K/V cache types and flash attention.</li>
+                    <li>Response timing, words, characters, streamed chunks, and word rate.</li>
+                    <li>Token context, prompt tokens, output allowance, generated and reasoning tokens, stop reason, attempts, and continuations.</li>
+                    <li>Application-authored status stages and error categories; raw error text is withheld.</li>
                   </ul>
-                  <p class="performance-note">No chats, prompts, model files, or device IDs. Nothing is sent. Your choice is saved here.</p>
+                  <p class="performance-note">No chats, prompts, generated code, file names, model contents, browser capabilities, or device identifiers. Nothing is sent automatically. Your opt-in choice is saved in this browser.</p>
                 </div>
                 <label class="diagnostics-toggle" for="runtime-diagnostics-toggle">
                   <input id="runtime-diagnostics-toggle" type="checkbox" role="switch" aria-controls="runtime-diagnostics-panel">
