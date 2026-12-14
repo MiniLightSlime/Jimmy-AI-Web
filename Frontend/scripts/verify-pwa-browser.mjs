@@ -637,6 +637,19 @@ try {
   await page.locator("#model-picker").setInputFiles({
     name: "worker-smoke-test.gguf", mimeType: "application/octet-stream", buffer: Buffer.from("GGUF")
   });
+  // The smoke test intentionally uses a truncated GGUF. Bound the app's
+  // production 10-minute model deadline to a short test-only deadline so a
+  // broken worker cannot stall CI for ten minutes. Keep normal short timers
+  // (including the 5-second cleanup deadline) unchanged.
+  await page.evaluate(() => {
+    const nativeSetTimeout = window.setTimeout;
+    window.__jimmyRestoreSetTimeout = () => {
+      window.setTimeout = nativeSetTimeout;
+      delete window.__jimmyRestoreSetTimeout;
+    };
+    window.setTimeout = (callback, delay, ...args) =>
+      nativeSetTimeout(callback, Number(delay) > 30000 ? 1500 : delay, ...args);
+  });
   // Selecting a valid model should begin preflight/loading without a second click.
   await page.waitForFunction(() => {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
@@ -646,7 +659,13 @@ try {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
     return log.includes("Load failed") || document.querySelector("#status")?.textContent.includes("Model unavailable");
   }, null, { timeout: 30000 });
+  await page.evaluate(() => window.__jimmyRestoreSetTimeout?.());
   assert(!unexpectedDialog, "Loading diagnostics requested separate consent instead of using the Settings toggle.");
+  assert((await page.locator("#status").textContent()).includes("Model unavailable"),
+    "A malformed test model did not reach the expected failed-load state.");
+  assert((await page.locator("#load-model").textContent()).includes("Try loading again") ||
+    (await page.locator("#load-model").textContent()).includes("Reload page"),
+    "Failed model loading did not restore a retry or safe-reload action.");
 
   const diagnostics = await page.locator("#diagnostic-log").textContent();
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
