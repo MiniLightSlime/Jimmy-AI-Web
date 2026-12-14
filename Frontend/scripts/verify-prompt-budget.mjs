@@ -5,14 +5,14 @@ import { fitPromptMessages, getPromptSafeResponseLimit } from "../src/prompt-bud
 import { systemPrompt } from "../src/prompts.js";
 
 const tokenizeWords = async text => text.trim().split(/\s+/).filter(Boolean);
-assert.equal(DEFAULT_CONTEXT_SIZE, 4096);
-assert.equal(MAX_CONTEXT_SIZE, 8192);
+assert.equal(DEFAULT_CONTEXT_SIZE, 6144);
+assert.equal(MAX_CONTEXT_SIZE, 6144);
 const profiles = [
   { name: "2 GB LFM2.5-350M", memory: 2, native: 32768, expectedContext: DEFAULT_CONTEXT_SIZE },
-  { name: "4 GB LFM2.5 Thinking", memory: 4, native: 32768, expectedContext: 6144 },
-  { name: "8 GB MiniCPM5", memory: 8, native: 131072, expectedContext: MAX_CONTEXT_SIZE },
-  { name: "16 GB Gemma 4", memory: 16, native: 262144, expectedContext: MAX_CONTEXT_SIZE },
-  { name: "32 GB Gemma 4", memory: 32, native: 262144, expectedContext: MAX_CONTEXT_SIZE },
+  { name: "4 GB LFM2.5 Thinking", memory: 4, native: 32768, expectedContext: DEFAULT_CONTEXT_SIZE },
+  { name: "8 GB MiniCPM5", memory: 8, native: 131072, expectedContext: DEFAULT_CONTEXT_SIZE },
+  { name: "16 GB Gemma 4", memory: 16, native: 262144, expectedContext: DEFAULT_CONTEXT_SIZE },
+  { name: "32 GB Gemma 4", memory: 32, native: 262144, expectedContext: DEFAULT_CONTEXT_SIZE },
   { name: "Unknown memory", memory: null, native: 32768, expectedContext: DEFAULT_CONTEXT_SIZE }
 ].map(profile => ({ ...profile, expectedHeadroom: profile.expectedContext - 384 }));
 
@@ -121,8 +121,8 @@ assert.ok(!main.includes("MINIMUM_PROMPT_BUDGET_TOKENS"), "A fixed 1,280-token p
 assert.ok(theme.includes('return "amethyst";'), "Amethyst must be the default gemstone theme");
 assert.ok(!main.includes("responseLevel"), "Gemstone themes must not set output-token limits");
 assert.ok(html.includes('id="crystal-theme"'), "The UI must expose gemstone theme selection");
-assert.ok(html.includes("Context is shared across models and scales with device memory."), "The UI must explain memory-scaled context shared across models.");
+assert.ok(html.includes("Context uses a shared 6,144-token target across devices and models."), "The UI must explain memory-scaled context shared across models.");
 assert.ok(!html.includes('id="extended-context-toggle"'), "The temporary fixed-context test configuration must not expose an ineffective extended-context toggle.");
 assert.ok(!html.includes('id="response-level"'), "The old response-tier selector must be removed");
 
-console.log("Prompt-budget verification passed with RAM-aware context from 4,096 to 8,192 tokens and automatic prompt-aware generation budgets.");
+console.log("Prompt-budget verification passed with a shared 6,144-token context target and automatic prompt-aware generation budgets.");
