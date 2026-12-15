@@ -51,16 +51,20 @@ assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.tes
   "Compatibility WebAssembly data URL was not embedded.");
 assert(html.includes("PIPELINE STAGES") && html.includes("MODEL REQUESTS") &&
   html.includes("Enable diagnostics") &&
-  html.includes("Your choice is saved here.") &&
-  html.includes("Nothing is sent") &&
+  html.includes("Optional. Records the model preset, active sampling settings, per-request timing and token usage") &&
+  html.includes("Reasoning text is never stored.") &&
+  html.includes("No chats, prompts, generated code, file contents") &&
+  html.includes("raw error messages") &&
+  html.includes("Diagnostics stay in this browser; nothing is sent.") &&
   html.includes('id="runtime-diagnostics-panel"') &&
+  html.includes('id="runtime-diagnostics-log"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Jimmy startup") &&
   !html.includes("Startup environment") &&
   !html.includes("Startup runtime configuration") &&
   html.includes("jimmyRuntimeDiagnosticsEnabled"),
-  "Startup, model-loading, and generation diagnostics must share one disclosed and persistent Settings control.");
+  "Startup, model-loading, and generation diagnostics must share one disclosed, local-only Settings control.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
   "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
 assert(html.includes("penalty_repeat"), "Repeat penalty must use Wllama's penalty_repeat sampling option.");
