@@ -73,13 +73,15 @@ assert(html.includes('id="saved-chat-list"') && html.includes('id="chat-save-sta
   runtime.includes("jimmySavedChatsV1") && runtime.includes("Chats stay on this device. Attachments aren't saved."),
   "The PWA must include local saved chat history controls and restore logic.");
 assert(html.includes('id="runtime-diagnostics-panel"') &&
+  html.includes('id="runtime-diagnostics-log"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Enable diagnostics") &&
-  html.includes("Stores local startup, model, timing, error, and token data.") &&
-  html.includes("Your choice is saved here.") &&
-  html.includes("Nothing is sent."),
-  "Startup, loading, and generation diagnostics must share one clearly disclosed Settings control.");
+  html.includes("Optional. Records the model preset, active sampling settings, per-request timing and token usage") &&
+  html.includes("Reasoning text is never stored.") &&
+  html.includes("No chats, prompts, generated code, file contents") &&
+  html.includes("Diagnostics stay in this browser; nothing is sent."),
+  "Startup, loading, and generation diagnostics must share one clearly disclosed local-only Settings control.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
   "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
 assert(html.indexOf('<header class="header">') < html.indexOf('<aside class="settings-drawer"') &&
