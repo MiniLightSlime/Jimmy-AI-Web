@@ -952,7 +952,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
       ...createSamplingOptions(samplingSettings),
       ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
       abortSignal: signal,
-      timings_per_token: diagnosticsEnabled,
+      timings_per_token: diagnosticsEnabled || (mode === "coding" && codingOptions.autoContinue),
       stream: true
     });
     streamReadyAt = diagnosticsEnabled ? performance.now() : null;
@@ -973,7 +973,9 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     }
     const generatedTokens = Number.isFinite(streamResult.usage?.completionTokens)
       ? streamResult.usage.completionTokens
-      : shouldCountForContinuation ? outputTokensEstimated : null;
+      : Number.isFinite(streamResult.timings?.predicted_n)
+        ? streamResult.timings.predicted_n
+        : shouldCountForContinuation ? outputTokensEstimated : null;
 
     let diagnostics = null;
     if (diagnosticsEnabled) {
@@ -994,6 +996,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
         totalTokensReported: streamResult.usage?.totalTokens ?? null,
         reasoningTokens: streamResult.usage?.reasoningTokens ?? null,
         runtimeTimings: streamResult.timings ?? null,
+        generatedTokensFromTimings: Number.isFinite(streamResult.timings?.predicted_n) ? streamResult.timings.predicted_n : null,
         finishReason: getSafeFinishReason(streamResult.finishReason),
         stopped: Boolean(streamResult.stopped),
         errorCategory: null,
@@ -1037,6 +1040,9 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
         outputTokensEstimated,
         totalTokensReported: usage.totalTokens ?? null,
         reasoningTokens: usage.reasoningTokens ?? null,
+        runtimeTimings: streamResult?.timings ?? error?.streamTimings ?? null,
+        generatedTokensFromTimings: Number.isFinite((streamResult?.timings ?? error?.streamTimings)?.predicted_n)
+          ? (streamResult?.timings ?? error?.streamTimings).predicted_n : null,
         finishReason: getSafeFinishReason(streamResult?.finishReason),
         stopped: Boolean(signal?.aborted),
         errorCategory: getDiagnosticErrorCategory(error),
