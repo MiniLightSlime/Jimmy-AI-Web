@@ -1,6 +1,30 @@
 # Jimmy AI Web — Changelog
 
 
+## [0.9.0] - 2026-12-15
+
+### Added
+- Add opt-in, per-request and per-stage diagnostics for generation, continuation, sandbox testing, AI review/correction, and final verification.
+- Record timing, token usage, finish reasons, and privacy-safe reasoning metadata without storing reasoning text, prompts, generated code, or file contents.
+
+### Improved
+- Refresh the Chat and Coding workspaces with centered navigation, a shared model toolbar, a streamlined composer, grouped settings, crystal appearance controls, and an overlay drawer.
+- Organize the frontend into focused diagnostics and settings modules, with separate base and workspace CSS layers.
+- Protect sandbox completion signaling and preserve explicit model finish reasons when deciding whether Coding should continue.
+- Bound attachment sizes and reduce PDF/Office document expansion budgets to limit memory use.
+
+### Fixed
+- Keep the composer in place when the mobile settings drawer opens and update responsive, PWA, and standalone regression coverage.
+- Use the active model context size in large-file warnings and enforce aggregate attachment limits across both workspaces.
+
+### Tests
+- Expand regression coverage for diagnostics privacy, stream metrics, sandbox integrity, attachment budgets, settings behavior, responsive layouts, PWA operation, and standalone builds.
+
+### Notes
+- Diagnostics are opt-in and remain local to the browser.
+- The same-tab sandbox watchdog cannot interrupt synchronous JavaScript that blocks the browser thread.
+- No system prompts, benchmark prompts, model presets, sampling defaults, or context budgets were changed.
+
 ## [0.8.3] - 2026-12-14
 
 ### Improved
