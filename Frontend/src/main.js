@@ -60,6 +60,7 @@ if (window.isSecureContext && "serviceWorker" in navigator) {
 
 // Retain more recent turns for multi-step work; prompt fitting trims older turns when context is tight.
 const MAX_HISTORY_MESSAGES = 8;
+const MAX_AUTO_CONTINUATIONS = 2;
 const MODEL_LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 // Wllama applies the GGUF chat template during completion; leave a safety
 // cushion because this estimate tokenizes role/content text, not the template.
@@ -1191,7 +1192,7 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     mode: "coding",
     signal: signal,
     onChunk: () => {},
-    maxContinuations: (settingsSnapshot?.coding || codingSettings).autoContinue ? null : 0,
+    maxContinuations: (settingsSnapshot?.coding || codingSettings).autoContinue ? MAX_AUTO_CONTINUATIONS : 0,
     originalRequest: originalRequest,
     settingsSnapshot,
     stage: "ai-review",
