@@ -24,6 +24,7 @@ async function* makeStream() {
   };
   yield {
     choices: [{ delta: {}, finish_reason: "stop" }],
+    timings: { prompt_ms: 200, predicted_ms: 800, predicted_n: 18, predicted_per_second: 12.5 },
     usage: {
       prompt_tokens: 24,
       completion_tokens: 18,
@@ -45,6 +46,7 @@ const result = await collectChatStream(makeStream(), {
 });
 assert.equal(result.reply, "Visible reply", "Only visible content should be returned as the assistant reply.");
 assert.equal(result.finishReason, "stop");
+assert.deepEqual(result.timings, { prompt_ms: 200, predicted_ms: 800, predicted_n: 18, predicted_per_second: 12.5 });
 assert.deepEqual(result.usage, {
   promptTokens: 24,
   completionTokens: 18,
