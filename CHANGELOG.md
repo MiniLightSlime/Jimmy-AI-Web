@@ -195,6 +195,177 @@
 ### Changed
 - Enable automatic code review and repair by default for users without a saved preference; existing saved choices remain respected.
 
+## [0.4.9] - 2026-12-04
+
+### Added
+- Document native context windows and recommended generation settings for all six supported models.
+- Add prompt-budget safeguards that reserve room for Jimmy's system prompt and chat-template overhead before generation.
+- Expand real-model inference checks to cover instruction following, arithmetic, and a simple code-generation benchmark.
+
+### Improved
+- Keep Amethyst as the default appearance theme; gemstone themes no longer control response length. Model-specific presets and prompt-budget safeguards set output targets within device-memory limits.
+- Use model-card context ceilings for LFM2.5, Qwen2.5-Coder, and OpenCoder, while keeping device-memory limits as a separate runtime constraint.
+- Split safe assistant Markdown rendering into its own module.
+- Rebase generated Pages commits on the latest main branch before pushing, preventing non-fast-forward deployment failures.
+- Upgrade GitHub Actions to current Node.js 24-compatible major versions.
+
+### Verification
+- Add prompt-budget regression tests using Jimmy's complete system prompt and representative 2 GB, 4 GB, and 8 GB runtime profiles.
+- Expand real-model tests to all six model choices; check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets basic requirements, independently of appearance themes.
+
+### Notes
+- Model-card context windows are theoretical ceilings, not recommended Chromebook runtime settings. Actual context and response sizes remain constrained by device memory.
+- OpenCoder-1.5B-Instruct has a 4K sequence length; Jimmy also reads GGUF metadata when available.
+
+## [0.4.8] - 2026-12-04
+
+### Added
+- Publish the complete frontend source, build scripts, automated tests, model documentation, and GPLv3 license in the public repository.
+- Read GGUF metadata to identify model families and native context lengths, preventing a renamed OpenCoder file from bypassing its 4,096-token context limit.
+- Add adaptive memory ceilings for context, batch, microbatch, and worker counts across every resource profile.
+- Warn before loading very large model files on devices with a low or unavailable memory estimate.
+
+### Improved
+- Preserve the local-model-ready status after a generation error when the model runtime is still loaded.
+- Extract stream reading and batching into testable helpers, with regression checks for cancellation and partial-response retention.
+- Make GitHub Pages rebuild the deployed static app from the public source tree.
+- Replace stale PWA and standalone release-tag defaults with version-derived tags.
+
+### Verification
+- Add runtime tests for low-memory and unknown-memory configurations, large-model safeguards, GGUF metadata detection, stream cancellation, and batching.
+- Update browser regression checks for the new memory ceilings and keep PWA/standalone packaging checks in CI.
+
+### Notes
+- Model weights remain separate downloads; inference and conversation processing stay in the browser.
+- The public repository now contains the corresponding Jimmy source and build scripts. Internal privacy-audit notes and private repository history are not included.
+
+## [0.4.7] - 2026-12-04
+
+### Added
+- Add a Stop control that cancels in-progress generation while preserving any partial response already received.
+- Smooth streamed replies by displaying short text batches with a subtle fade-in.
+
+### Improved
+- Strengthen coding guidance so Jimmy builds ordinary, actionable programming requests directly, uses sensible defaults, and avoids generic coding refusals.
+- Reduce unnecessary clarification questions and keep explanations concise while preserving privacy and honesty safeguards.
+
+### Verification
+- Add automated checks for required system-prompt behavior and run them before frontend builds.
+- Pass the GitHub Pages PWA and standalone browser regression workflows for the updated prompt and generation interface.
+
+### Notes
+- Model weights remain separate downloads; local inference and conversations remain in the browser.
+
+## [0.4.6] - 2026-12-03
+
+### Added
+- Apply model-specific recommended generation settings when a supported GGUF model loads, including Top-p sampling and greedy decoding for OpenCoder.
+
+### Improved
+- Make the sidebar tab slimmer and taller, centered vertically along the left edge.
+- Resize the chat area before the sidebar finishes opening so the message box stays fully visible.
+- Condense sidebar explanations and spacing while preserving the full diagnostics and privacy disclosure.
+
+### Verification
+- Added regression checks for all four model presets, Top-p sampling, sidebar tab dimensions, drawer animation, and composer visibility.
+- Verified the updated PWA and standalone builds in Chromium and passed the GitHub Pages build workflow.
+
+### Notes
+- Model weights remain separate downloads; local inference and conversations remain in the browser.
+
+## [0.4.5] - 2026-12-03
+
+### Added
+- Display the current app version beside Jimmy's name and in the browser tab title.
+- Move model-download guidance, model license and checksum links, and GGUF loading instructions into a dedicated Information section in the sidebar.
+
+### Improved
+- Attach the collapsed sidebar toggle to the left edge so it remains visually connected to the sidebar when closed.
+
+### Verification
+- The merged development changes include PWA, standalone, and browser regression checks for the version label, sidebar Information section, and attached drawer toggle.
+- The final development build and browser runtime checks passed on commit 7081ba9.
+- Imported the verified static site build from development commit `7081ba9` and removed superseded hashed assets before packaging.
+
+### Notes
+- Model weights remain separate downloads; local inference and conversations remain in the browser.
+
+## [0.4.4] - 2026-12-03
+
+### Added
+- Added Qwen2.5-Coder-0.5B-Instruct and OpenCoder-1.5B-Instruct model downloads.
+- Added separate Hugging Face and GitHub mirror dropdowns, sorted from smallest to largest, with model licenses and SHA-256 checksums.
+
+### Improved
+- Rendered Jimmy's Markdown replies, including fenced code blocks, inline code, headings, lists, and quotes, with copy buttons for code blocks.
+- Kept generated code safely displayed as text instead of executing it.
+- Expanded the selected-crystal chat gradient so it remains visible behind wider messages.
+
+### Verification
+- Removed superseded hashed JavaScript and CSS bundles during publication to keep the public asset directory consistent.
+- Verified the updated app package and browser checks, including both model-source dropdowns and all four model choices.
+- Checked the public release packaging workflow against the updated dropdown and Markdown UI.
+
+### Notes
+- Model weights remain separate downloads; local inference and conversations remain in the browser.
+
+## [0.4.3] - 2026-12-03
+
+### Improved
+- Consolidated startup, model-loading, and generation diagnostics behind one optional local diagnostics setting.
+- Kept the application header full-width while the Settings drawer is open.
+- Published the updated installable static app, offline service worker, and matching runtime assets from the verified v0.4.3 build.
+- Kept CPU-only inference as the default and avoided initializing WebGPU when GPU acceleration is disabled.
+- Clarified WebGPU runtime reporting and CPU fallback behavior, including one overall ten-minute model-loading deadline.
+- Expanded Jimmy's response guidance for direct answers, clear explanations, useful structure, and evidence-based troubleshooting.
+
+### Verification
+- Added browser regression checks for diagnostics, drawer layout, CPU-first behavior, GPU preference migration, GPU fallback, model-loading timeout, and backend reporting.
+- Verified the public release archive and application behavior in Chromium before publication, including the refreshed offline app cache.
+
+### Notes
+- Model weights and the upstream inference runtime are unchanged.
+- Model inference and conversations remain in the browser; model files are never uploaded by the app.
+- The public site and release archive are generated from the verified v0.4.3 development build.
+- The release archive contains the deployable app and license notices, not development source or internal audit documents.
+
+## [0.4.2] - 2026-12-02
+
+### Improved
+- Expanded Jimmy's coding guidance to favor complete, runnable programs, follow the requested mechanics, and check code paths before responding.
+- Improved targeted debugging guidance and clarified that Jimmy must not claim code was executed or tested when it was not.
+- Added explicit handling for requests to reveal hidden system or developer instructions.
+
+### Verification
+- Added browser checks for the embedded coding guidance and prompt privacy rules.
+
+### Notes
+- Model weights remain separate downloads.
+- The local inference runtime and model weights were not changed in this release.
+
+## [0.4.1] - 2026-12-02
+
+### Added
+- Added GitHub Release mirrors for the 1.2B and 350M QAD GGUF models alongside the upstream Hugging Face downloads.
+- Published the model license and SHA-256 checksums with the model mirrors.
+- Added browser verification for the model download sources and gemstone themes.
+
+### Improved
+- Added live crystal-colored gradients and accents for Quartz, Amethyst, Topaz, Sapphire, Emerald, and Ruby.
+- Corrected the Ruby response-tier behavior and refreshed the offline app cache for the updated interface.
+- Strengthened release packaging checks before publishing.
+
+## [0.4.0] - 2026-12-02
+
+### Added
+- First public static web distribution of Jimmy AI for GitHub Pages.
+- Local GGUF model loading and browser-based inference using WebAssembly and Wllama.
+- Initial installable/offline app shell and local model-selection workflow.
+
+### Notes
+- Model weights are not bundled with the application.
+- Conversation processing and inference are designed to run in the browser rather than through a hosted AI inference service.
+
 ## [0.5.0] - 2026-12-07
 
 ### Beta milestone
