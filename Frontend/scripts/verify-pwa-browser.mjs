@@ -805,6 +805,14 @@ try {
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
 
+  const appearanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Appearance" });
+  if (!(await appearanceSettingsGroup.evaluate(element => element.open))) {
+    await appearanceSettingsGroup.locator("summary").click();
+  }
+  const performanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Performance" });
+  if (!(await performanceSettingsGroup.evaluate(element => element.open))) {
+    await performanceSettingsGroup.locator("summary").click();
+  }
   const modeBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   await page.locator("#crystal-theme").selectOption("quartz");
   const modeAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
