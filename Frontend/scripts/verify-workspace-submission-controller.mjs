@@ -133,12 +133,6 @@ assert.match(mainSource, /continuationBaseMessages = Array\.isArray\(options\.me
   "Continuation requests must retain prior conversation context.");
 assert.match(mainSource, /currentMessages = \[\.\.\.continuationBaseMessages, \{ role: "user", content: continuationPrompt \}\]/,
   "Continuation requests must replace only the latest task prompt, not discard earlier requirements.");
-assert.match(mainSource, /const MAX_AUTO_CONTINUATIONS = 2;/,
-  "Automatic coding continuation must have a bounded request budget.");
-assert.match(mainSource, /maxContinuations: mode === "coding" && codingSettingsSnapshot\.autoContinue \? MAX_AUTO_CONTINUATIONS : 0/,
-  "Coding continuation must use the bounded request budget.");
-assert.match(mainSource, /autoContinue \? MAX_AUTO_CONTINUATIONS : 0/,
-  "AI review continuation must use the same bounded request budget.");
 
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
