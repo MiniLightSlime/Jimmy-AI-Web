@@ -1201,11 +1201,14 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     : reviewMode === "requirements"
       ? "Perform a mandatory implementation audit against the latest user request and relevant conversation requirements. Check every requested feature individually, including working controls and event handlers, state-to-UI updates, timers and loops, progression and purchase rules, and requested automatic behavior. Reject placeholders, setup-only scaffolding, unused canvas elements, dead code, invented packages, and claims unsupported by the implementation. Do not use external libraries, frameworks, packages, CDNs, remote scripts/stylesheets, or network imports unless the user explicitly requested the specific dependency or external libraries. If the implementation is incomplete, return a complete corrected response that fills the missing requirements. If it is already complete, return it unchanged. Treat a sandbox timeout or bridge failure as inconclusive, not proof of a code defect."
       : "Perform a comprehensive AI review for missing requested features, syntax and logic mistakes, broken event/state flow, incomplete placeholders, and unnecessary dependencies. Treat the preceding conversation as requirements and enforce the strict no-external-dependency policy unless explicitly requested.";
+  const runtimeFixRule = settingsSnapshot?.coding?.autoFix === false
+    ? " Automatic sandbox runtime auto-fix is disabled; do not change code solely to address sandbox runtime findings, but still fix missing requested features and prohibited dependencies."
+    : " Automatic sandbox runtime auto-fix is enabled; correct concrete runtime problems when safely possible.";
   const reviewPrompt =
     "Latest user request:\n" + originalRequest +
     "\n\nGenerated response to review:\n" + generatedReply +
     "\n\nAutomated review context:\n" + reviewContext +
-    "\n\n" + reviewInstructions +
+    "\n\n" + reviewInstructions + runtimeFixRule +
     " Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
   return generateWithContinuations({
     messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
