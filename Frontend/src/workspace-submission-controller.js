@@ -522,7 +522,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                     ? "Sandbox test skipped. Full AI review is off; only complete HTML documents can be executed."
                     : sandboxResult?.status === "timeout"
                       ? "Sandbox test timed out; no code defect was confirmed, so automatic correction was skipped."
-                      : "Sandbox test failed without actionable runtime details; automatic correction was skipped."
+                      : Array.isArray(sandboxResult?.errors) && sandboxResult.errors.length > 0
+                        ? "Sandbox found runtime errors. Auto-fix and full AI review are off."
+                        : "Sandbox test failed without actionable runtime details; automatic correction was skipped."
                 : tokenStats.continuationFailed
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";
