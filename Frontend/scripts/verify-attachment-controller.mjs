@@ -55,7 +55,10 @@ assert.equal(pendingAttachments.chat[0].state, "ready");
 assert.equal(pendingAttachments.chat[0].content, "read content");
 assert.equal(status, "Ready");
 
-const aggregatePending = { chat: [], coding: [] };
+const aggregatePending = {
+  chat: [],
+  coding: [{ id: "existing", name: "existing.txt", size: 14 * 1024 * 1024, state: "ready" }]
+};
 const aggregateCalls = [];
 const aggregateController = createAttachmentController({
   getWorkspaceUI: () => ({ attachmentList: new FakeElement() }),
@@ -74,13 +77,11 @@ const aggregateController = createAttachmentController({
   getContextSize: () => 8192
 });
 await aggregateController.addFilesToWorkspace("chat", [
-  { name: "first.txt", size: 14 * 1024 * 1024 },
   { name: "second.txt", size: 12 * 1024 * 1024 }
 ]);
-assert.deepEqual(aggregateCalls, ["first.txt"],
-  "A workspace must not start reading a file that would exceed its combined attachment budget.");
-assert.equal(aggregatePending.chat[0].state, "ready");
-assert.equal(aggregatePending.chat[1].state, "error");
-assert.match(aggregatePending.chat[1].error, /combined attachment limit/i);
+assert.deepEqual(aggregateCalls, [],
+  "Chat and Coding attachments must share one combined memory budget.");
+assert.equal(aggregatePending.chat[0].state, "error");
+assert.match(aggregatePending.chat[0].error, /combined attachment limit/i);
 
 console.log("Attachment controller pre-read warnings, aggregate limits, and completion tests passed.");

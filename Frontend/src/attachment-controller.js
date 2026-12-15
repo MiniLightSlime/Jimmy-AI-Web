@@ -86,16 +86,17 @@ export function createAttachmentController({
       pendingAttachments[mode].push(pending);
       renderPendingAttachments(mode);
 
-      const workspaceBytes = pendingAttachments[mode].reduce((total, entry) =>
-        entry.state === "error" ? total : total + (Number.isFinite(entry.size) ? Math.max(0, entry.size) : 0), 0);
+      const combinedAttachmentBytes = Object.values(pendingAttachments).reduce((total, entries) =>
+        total + entries.reduce((subtotal, entry) =>
+          entry.state === "error" ? subtotal : subtotal + (Number.isFinite(entry.size) ? Math.max(0, entry.size) : 0), 0), 0);
       if (fileSize > maxFileBytes) {
         pending.state = "error";
         pending.error = "This file exceeds Jimmy's " + Math.round(maxFileBytes / 1048576) +
           " MB per-file attachment limit.";
-      } else if (workspaceBytes > maxTotalAttachmentBytes) {
+      } else if (combinedAttachmentBytes > maxTotalAttachmentBytes) {
         pending.state = "error";
         pending.error = "Adding this file would exceed the combined attachment limit of " +
-          Math.round(maxTotalAttachmentBytes / 1048576) + " MB for this workspace.";
+          Math.round(maxTotalAttachmentBytes / 1048576) + " MB across Chat and Coding combined.";
       } else {
         try {
           const prepared = await prepareFileAttachment(file, { contextSize: getContextSize() });
