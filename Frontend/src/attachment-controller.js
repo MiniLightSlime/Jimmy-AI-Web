@@ -1,3 +1,5 @@
+import { LARGE_FILE_WARNING_BYTES, MAX_ATTACHMENT_FILE_BYTES, MAX_TOTAL_ATTACHMENT_BYTES } from "./file-attachments.js";
+
 // Attachment UI orchestration is isolated from chat/model lifecycle code.
 export function createAttachmentController({
   getWorkspaceUI,
@@ -7,7 +9,10 @@ export function createAttachmentController({
   setStatus,
   prepareFileAttachment,
   createEditedFile,
-  largeFileWarningBytes
+  largeFileWarningBytes = LARGE_FILE_WARNING_BYTES,
+  maxFileBytes = MAX_ATTACHMENT_FILE_BYTES,
+  maxTotalAttachmentBytes = MAX_TOTAL_ATTACHMENT_BYTES,
+  getContextSize = () => null
 }) {
   function formatAttachmentSize(bytes) {
     if (bytes < 1024) return bytes + " B";
@@ -67,15 +72,38 @@ export function createAttachmentController({
   async function addFilesToWorkspace(mode, files) {
     if (isGenerating()) return;
     for (const file of Array.from(files || [])) {
-      const pending = { id: crypto.randomUUID(), file, name: file.name, size: file.size, state: "loading", warning: file.size > largeFileWarningBytes ? "Large file (" + (file.size / 1048576).toFixed(1) + " MB). There is no size cutoff, but reading it uses extra memory and its contents may exceed the model context." : "" };
+      const fileSize = Number.isFinite(file?.size) ? Math.max(0, file.size) : 0;
+      const pending = {
+        id: crypto.randomUUID(),
+        file,
+        name: file.name,
+        size: fileSize,
+        state: "loading",
+        warning: fileSize > largeFileWarningBytes
+          ? "Large file (" + (fileSize / 1048576).toFixed(1) + " MB). Reading it may use extra memory."
+          : ""
+      };
       pendingAttachments[mode].push(pending);
       renderPendingAttachments(mode);
-      try {
-        const prepared = await prepareFileAttachment(file);
-        Object.assign(pending, prepared, { state: "ready" });
-      } catch (error) {
+
+      const workspaceBytes = pendingAttachments[mode].reduce((total, entry) =>
+        entry.state === "error" ? total : total + (Number.isFinite(entry.size) ? Math.max(0, entry.size) : 0), 0);
+      if (fileSize > maxFileBytes) {
         pending.state = "error";
-        pending.error = error?.message || String(error);
+        pending.error = "This file exceeds Jimmy's " + Math.round(maxFileBytes / 1048576) +
+          " MB per-file attachment limit.";
+      } else if (workspaceBytes > maxTotalAttachmentBytes) {
+        pending.state = "error";
+        pending.error = "Adding this file would exceed the combined attachment limit of " +
+          Math.round(maxTotalAttachmentBytes / 1048576) + " MB for this workspace.";
+      } else {
+        try {
+          const prepared = await prepareFileAttachment(file, { contextSize: getContextSize() });
+          Object.assign(pending, prepared, { state: "ready" });
+        } catch (error) {
+          pending.state = "error";
+          pending.error = error?.message || String(error);
+        }
       }
       renderPendingAttachments(mode);
     }

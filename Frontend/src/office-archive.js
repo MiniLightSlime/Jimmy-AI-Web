@@ -2,8 +2,8 @@ import { decompressBytes } from "./decompression.js";
 
 const UTF8 = new TextEncoder();
 const DECODER = new TextDecoder("utf-8");
-const MAX_EXPANDED_ENTRY_BYTES = 64 * 1024 * 1024;
-const MAX_EXPANDED_ARCHIVE_BYTES = 128 * 1024 * 1024;
+const MAX_EXPANDED_ENTRY_BYTES = 16 * 1024 * 1024;
+const MAX_EXPANDED_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const MAX_XLSX_ROWS = 100_000;
 const MAX_XLSX_COLUMNS = 16_384;
 const MAX_XLSX_CELLS = 250_000;

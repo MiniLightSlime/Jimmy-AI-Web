@@ -3,6 +3,8 @@ import { extractPdfText } from "./pdf-extractor.js";
 const TEXT_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "tsv", "json", "xml", "html", "htm", "css", "js", "mjs", "ts", "tsx", "jsx", "py", "java", "c", "cpp", "h", "rs", "go", "sh", "sql", "yaml", "yml", "toml", "ini", "log", "svg", "srt", "vtt", "tex"]);
 const WINDOWS_1252 = new TextDecoder("windows-1252");
 export const LARGE_FILE_WARNING_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENT_FILE_BYTES = 15 * 1024 * 1024;
+export const MAX_TOTAL_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
 function extensionOf(name) {
   return String(name || "").toLowerCase().split(".").pop();
@@ -143,9 +145,19 @@ function editedName(name) {
   return dot > 0 ? name.slice(0, dot) + "-edited" + name.slice(dot) : name + "-edited";
 }
 
-export async function prepareFileAttachment(file) {
+export async function prepareFileAttachment(file, options = {}) {
+  const fileSize = Number.isFinite(file?.size) ? Math.max(0, file.size) : null;
+  if (fileSize === null) throw new Error("Jimmy could not determine the attachment size.");
+  if (fileSize > MAX_ATTACHMENT_FILE_BYTES) {
+    throw new Error("This file exceeds Jimmy's 15 MB attachment limit. Split it into smaller files and try again.");
+  }
+  const contextSize = Number.isFinite(options.contextSize) && options.contextSize > 0
+    ? Math.floor(options.contextSize)
+    : null;
   const extension = extensionOf(file.name);
-  const warning = file.size > LARGE_FILE_WARNING_BYTES ? "Large file (" + (file.size / 1048576).toFixed(1) + " MB). There is no size cutoff, but reading it uses extra memory and its contents may exceed the model context." : "";
+  const warning = fileSize > LARGE_FILE_WARNING_BYTES
+    ? "Large file (" + (fileSize / 1048576).toFixed(1) + " MB). Reading it may use extra memory."
+    : "";
   let kind = "text", content = "";
   if (TEXT_EXTENSIONS.has(extension)) content = await file.text();
   else if (extension === "rtf") { kind = "rtf"; content = stripRtf(await file.text()); }
@@ -159,7 +171,9 @@ export async function prepareFileAttachment(file) {
   } else throw new Error("Unsupported file type. Jimmy supports text/code, Markdown, CSV/TSV, JSON, XML, PDF, RTF, DOCX, and XLSX.");
   if (!content.trim()) content = "[This file is empty.]";
   const textWarning = content.length > 12000
-    ? "The extracted text is very large (" + content.length.toLocaleString() + " characters) and may exceed Jimmy's 4,096-token context after instructions and conversation history are included."
+    ? "The extracted text is very large (" + content.length.toLocaleString() + " characters) and may exceed " +
+      (contextSize ? "Jimmy's " + contextSize.toLocaleString() + "-token context" : "Jimmy's active model context") +
+      " after instructions and conversation history are included."
     : "";
   const formatNote = kind === "pdf"
     ? "PDF export rebuilds text, does not preserve the original page layout or images, and may replace unsupported Unicode characters."
@@ -170,7 +184,7 @@ export async function prepareFileAttachment(file) {
         : kind === "rtf"
           ? "RTF export rebuilds plain text; rich formatting may change."
           : "";
-  return { id: crypto.randomUUID(), file, name: file.name, size: file.size, extension, kind, content, warning: [warning, textWarning].filter(Boolean).join(" "), formatNote };
+  return { id: crypto.randomUUID(), file, name: file.name, size: fileSize, extension, kind, content, warning: [warning, textWarning].filter(Boolean).join(" "), formatNote };
 }
 
 export function buildAttachmentPrompt(userText, attachments) {

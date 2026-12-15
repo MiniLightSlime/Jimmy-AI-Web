@@ -801,7 +801,8 @@ const { renderPendingAttachments, addFilesToWorkspace, addEditedFileActions } = 
   setStatus,
   prepareFileAttachment,
   createEditedFile,
-  largeFileWarningBytes: LARGE_FILE_WARNING_BYTES
+  largeFileWarningBytes: LARGE_FILE_WARNING_BYTES,
+  getContextSize: () => activePerformanceConfig?.n_ctx || getPerformanceConfig().config.n_ctx
 });
 
 function getWorkspaceConversation(mode) {

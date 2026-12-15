@@ -1,11 +1,11 @@
 import { decompressBytes } from "./decompression.js";
 
 const WINDOWS_1252 = new TextDecoder("windows-1252");
-const MAX_PDF_STREAM_BYTES = 64 * 1024 * 1024;
-const MAX_PDF_EXPANDED_BYTES = 128 * 1024 * 1024;
+const MAX_PDF_STREAM_BYTES = 16 * 1024 * 1024;
+const MAX_PDF_EXPANDED_BYTES = 32 * 1024 * 1024;
 const PDF_SCAN_CHUNK_BYTES = 256 * 1024;
-const MAX_PDF_OBJECTS = 200_000;
-const MAX_PDF_OBJECT_HEADER_BYTES = 4 * 1024 * 1024;
+const MAX_PDF_OBJECTS = 50_000;
+const MAX_PDF_OBJECT_HEADER_BYTES = 2 * 1024 * 1024;
 
 function latin1(bytes) {
   let value = "";
