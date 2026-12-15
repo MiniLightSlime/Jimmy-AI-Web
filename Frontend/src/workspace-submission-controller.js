@@ -288,7 +288,11 @@ export function createWorkspaceSubmissionController(dependencies) {
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
           const sandboxFailed = sandboxResult.status !== "passed" && sandboxResult.status !== "skipped";
-          const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxFailed);
+          const sandboxHasActionableErrors = sandboxResult.status === "failed" &&
+            Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0;
+          // Timeouts and sandbox infrastructure failures are inconclusive. Do not
+          // spend another long model request trying to "fix" code without a finding.
+          const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxHasActionableErrors);
           if (shouldRunAiReview) {
             const reviewMode = fullReviewEnabled ? "full" : "correction";
             const reviewContext = sandboxResult.status === "passed"
@@ -415,7 +419,9 @@ export function createWorkspaceSubmissionController(dependencies) {
             }
           } else {
             finishDiagnosticStage("ai-review", "skipped", null, {
-              reason: sandboxFailed ? "disabled" : sandboxResult.status === "skipped" ? "not_runnable" : "not_needed"
+              reason: sandboxResult.status === "timeout" ? "sandbox_timeout" :
+                sandboxFailed && !sandboxHasActionableErrors ? "no_actionable_errors" :
+                sandboxFailed ? "disabled" : sandboxResult.status === "skipped" ? "not_runnable" : "not_needed"
             });
             reviewStageRecorded = true;
           }
@@ -514,7 +520,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                   ? "Sandbox test passed. Full AI review is off; feature completeness and interactions were not checked."
                   : sandboxResult?.status === "skipped"
                     ? "Sandbox test skipped. Full AI review is off; only complete HTML documents can be executed."
-                    : "Sandbox test failed. Auto-fix and full AI review are off."
+                    : sandboxResult?.status === "timeout"
+                      ? "Sandbox test timed out; no code defect was confirmed, so automatic correction was skipped."
+                      : "Sandbox test failed without actionable runtime details; automatic correction was skipped."
                 : tokenStats.continuationFailed
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";
