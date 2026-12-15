@@ -1,4 +1,4 @@
-const CACHE_NAME = "jimmy-pwa-v0.9.1-1e3befed01";
+const CACHE_NAME = "jimmy-pwa-v0.9.2-4542ca9252";
 const PRECACHE_URLS = [
   "./",
   "./assets/index-B4sNIGNO.css",
