@@ -123,6 +123,12 @@ globalThis.window = {
 const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 assert.match(mainSource, /const MAX_HISTORY_MESSAGES = 8;/,
   "Jimmy should retain up to eight recent messages across workspaces.");
+assert.match(mainSource, /const MAX_AUTO_CONTINUATIONS = 2;/,
+  "Automatic coding continuation must have a bounded request budget.");
+assert.match(mainSource, /maxContinuations: mode === "coding" && codingSettingsSnapshot\.autoContinue \? MAX_AUTO_CONTINUATIONS : 0/,
+  "Coding continuation must use the bounded request budget.");
+assert.match(mainSource, /autoContinue \? MAX_AUTO_CONTINUATIONS : 0/,
+  "AI review continuation must use the same bounded request budget.");
 
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
@@ -490,6 +496,7 @@ await timedOutSandbox.submit({ preventDefault() {} }, "coding");
 assert.equal(inconclusiveReviewCalls, 0, "A sandbox timeout must not trigger an expensive AI correction without a concrete finding.");
 assert.equal(timedOutSandbox.state.conversations.coding.at(-1).content, originalHtml,
   "An inconclusive sandbox timeout must preserve the original generated code.");
+assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "sandbox_timeout");
 assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "ai-review").reason, "sandbox_timeout",
   "Diagnostics must identify a skipped correction caused by a sandbox timeout.");
 
@@ -498,6 +505,7 @@ const infrastructureFailure = makeHarness(() => async ({ onChunk }) => {
   onChunk(originalHtml);
   return { reply: originalHtml, stats: { truncated: false } };
 }, {
+  runtimeDiagnosticsEnabled: true,
   codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "failed", reason: "private message bridge unavailable", errors: [] }),
@@ -510,3 +518,6 @@ await infrastructureFailure.submit({ preventDefault() {} }, "coding");
 assert.equal(infrastructureReviewCalls, 0,
   "A sandbox infrastructure failure without runtime findings must not trigger automatic correction.");
 assert.equal(infrastructureFailure.state.conversations.coding.at(-1).content, originalHtml);
+
+assert.equal(infrastructureFailure.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "sandbox_error",
+  "A sandbox bridge failure without page errors must be classified as infrastructure, not a generated-code runtime error.");
