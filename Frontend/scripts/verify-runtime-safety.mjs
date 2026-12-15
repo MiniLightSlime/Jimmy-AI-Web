@@ -223,7 +223,7 @@ assert.ok(source.includes('async function reviewCodingOutput(originalRequest, ge
 assert.ok(source.includes('reviewMode === "correction"') && source.includes("Perform a full AI review"),
   "Targeted sandbox correction and optional full review must remain distinct");
 assert.ok(source.includes("const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxHasActionableErrors)") &&
-  source.includes("sandboxResult.status === \\"failed\\""),
+  source.includes('sandboxResult.status === "failed"'),
   "Automatic correction must require concrete sandbox runtime findings unless full review is explicitly enabled");
 assert.ok(source.includes("messages: [codingSystemPrompt, ...priorContext, { role: \"user\", content: reviewPrompt }]"), "Automatic Coding review must keep prior turns separate so prompt budgeting can preserve recent context");
 assert.ok(source.includes("messageContent, originalReply, recentMessages, generationController.signal"), "Automatic Coding review must include the active conversation history");
