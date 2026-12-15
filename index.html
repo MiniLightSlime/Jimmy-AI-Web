@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
   <title>Jimmy v0.8.3</title>
-  <script type="module" crossorigin src="./assets/index-CUvJrCM6.js"></script>
+  <script type="module" crossorigin src="./assets/index-Dn-urhNI.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-p_5Fk_0R.css">
 </head>
 <body>
@@ -79,9 +79,9 @@
               <section class="runtime-diagnostics" aria-label="Diagnostics">
                 <h3>Diagnostics</h3>
                 <div class="diagnostics-consent">
-                  <p class="performance-note">Optional. Stores local startup, model, timing, error, and token data.</p>
-                  <p class="performance-note">Error categories. No device settings.</p>
-                  <p class="performance-note">No chats, prompts, model files, or device IDs. Your choice is saved here. Nothing is sent.</p>
+                  <p class="performance-note">Optional. Records the model preset, active sampling settings, per-request timing and token usage, stream metadata, Coding test/review results, and safe error categories.</p>
+                  <p class="performance-note">Reasoning counts and separate reasoning-field metadata appear only when the runtime exposes them. Reasoning text is never stored.</p>
+                  <p class="performance-note">No chats, prompts, generated code, file contents, browser capability details, CPU thread counts, device settings or IDs, or raw error messages. Diagnostics stay in this browser; nothing is sent.</p>
                 </div>
                 <label class="diagnostics-toggle" for="runtime-diagnostics-toggle">
                   <input id="runtime-diagnostics-toggle" type="checkbox" role="switch" aria-controls="runtime-diagnostics-panel">
@@ -93,7 +93,7 @@
                     <h3>Generation</h3>
                     <p class="performance-note">Timing and token counts only.</p>
                     <p class="performance-summary" id="runtime-diagnostics-summary">No data yet.</p>
-                    <pre id="runtime-diagnostics-log" tabindex="0" aria-label="Generation timing diagnostics"></pre>
+                    <pre id="runtime-diagnostics-log" tabindex="0" aria-label="Generation, request, and Coding stage diagnostics"></pre>
                   </section>
                   <section class="loading-diagnostics">
                     <h3>Startup</h3>
