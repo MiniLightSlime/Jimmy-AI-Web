@@ -186,6 +186,8 @@ export function createWorkspaceSubmissionController(dependencies) {
       }
     };
     let fullReviewCompleted = false;
+    let requirementReviewCompleted = false;
+    let correctionVerificationInconclusive = false;
     let correctionCompleted = false;
     let reviewUnavailable = false;
     let reviewUnavailableReason = null;
@@ -303,9 +305,12 @@ export function createWorkspaceSubmissionController(dependencies) {
             Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0;
           // Timeouts and sandbox infrastructure failures are inconclusive. Do not
           // spend another long model request trying to "fix" code without a finding.
-          const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxHasActionableErrors);
+          // Every generated code response receives a semantic requirements audit.
+          // Sandbox success only proves page-load/runtime health; timeouts and bridge
+          // failures remain inconclusive and must not suppress this independent review.
+          const shouldRunAiReview = true;
           if (shouldRunAiReview) {
-            const reviewMode = fullReviewEnabled ? "full" : "correction";
+            const reviewMode = fullReviewEnabled ? "full" : "requirements";
             const reviewContext = sandboxResult.status === "passed"
               ? "The HTML document loaded in the browser sandbox without reported runtime errors. This does not prove feature completeness or interaction correctness."
               : sandboxResult.status === "skipped"
@@ -340,17 +345,10 @@ export function createWorkspaceSubmissionController(dependencies) {
                 reply = originalReply;
               } else if (reviewedReply && looksLikeCode(reviewedReply)) {
                 if (reviewedReply === originalReply) {
-                  if (sandboxResult.status === "passed" || sandboxResult.status === "skipped") {
-                    fullReviewCompleted = fullReviewEnabled;
-                    reviewOutcome = "unchanged";
-                    reply = originalReply;
-                  } else {
-                    reviewUnavailable = true;
-                    reviewUnavailableReason = "no_correction";
-                    reviewStatus = "failed";
-                    reviewReason = "no_correction";
-                    reply = originalReply;
-                  }
+                  fullReviewCompleted = fullReviewEnabled;
+                  requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
+                  reviewOutcome = "unchanged";
+                  reply = originalReply;
                 } else {
                   output.textContent = "Rechecking HTML…";
                   setStatus("Rechecking HTML…", "loading");
@@ -381,9 +379,14 @@ export function createWorkspaceSubmissionController(dependencies) {
                   if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
                   const originalWasRunnable = sandboxResult.status !== "skipped";
-                  const correctionFailed = !["passed", "skipped"].includes(correctedSandbox.status) ||
-                    (correctedSandbox.errors?.length || 0) > 0 ||
-                    (originalWasRunnable && correctedSandbox.status !== "passed");
+                  const correctedSandboxHasRuntimeErrors = Array.isArray(correctedSandbox.errors) &&
+                    correctedSandbox.errors.length > 0;
+                  const correctedSandboxInconclusive = ["timeout", "failed"].includes(correctedSandbox.status) &&
+                    !correctedSandboxHasRuntimeErrors;
+                  const correctionFailed = correctedSandboxHasRuntimeErrors ||
+                    (correctedSandbox.status === "skipped" && originalWasRunnable) ||
+                    (correctedSandbox.status === "failed" && !correctedSandboxInconclusive) ||
+                    (correctedSandbox.status === "timeout" && !correctedSandboxInconclusive);
 
                   if (correctionFailed) {
                     reviewUnavailable = true;
@@ -396,7 +399,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                     reviewOutcome = "corrected";
                     reviewReason = "corrected";
                     fullReviewCompleted = fullReviewEnabled;
-                    correctionCompleted = !fullReviewEnabled;
+                    requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
+                    correctionCompleted = !fullReviewEnabled && correctedSandbox.status === "passed";
+                    correctionVerificationInconclusive = correctedSandboxInconclusive;
                     sandboxResult = correctedSandbox;
                   }
                 }
@@ -513,10 +518,12 @@ export function createWorkspaceSubmissionController(dependencies) {
         note.textContent = fullReviewCompleted
           ? sandboxResult?.status === "passed"
             ? "Full AI review complete. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed."
-            : "Full AI review complete. Code was not executable in the browser sandbox."
+            : "Full AI review complete. Browser verification was inconclusive."
           : correctionCompleted
-            ? "Sandbox errors were corrected; the updated HTML passed verification."
-            : reviewUnavailable
+            ? "Requirement review corrected the implementation; the updated HTML passed verification."
+            : correctionVerificationInconclusive
+              ? "Requirement review corrected the implementation, but browser verification was inconclusive."
+              : reviewUnavailable
               ? reviewUnavailableReason === "output_limit"
                 ? "AI review reached its output limit; the original code was kept."
                 : reviewUnavailableReason === "verification_failed"
@@ -528,17 +535,17 @@ export function createWorkspaceSubmissionController(dependencies) {
                       : reviewUnavailableReason === "empty_response"
                         ? "AI review returned no usable response; the original code was kept."
                         : "AI review could not finish; the original code was kept."
-              : sandboxChecked
+              : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
-                  ? "Sandbox test passed. Full AI review is off; feature completeness and interactions were not checked."
-                  : sandboxResult?.status === "skipped"
-                    ? "Sandbox test skipped. Full AI review is off; only complete HTML documents can be executed."
-                    : sandboxResult?.status === "timeout"
-                      ? "Sandbox test timed out; no code defect was confirmed, so automatic correction was skipped."
-                      : Array.isArray(sandboxResult?.errors) && sandboxResult.errors.length > 0
-                        ? "Sandbox found runtime errors. Auto-fix and full AI review are off."
-                        : "Sandbox test failed without actionable runtime details; automatic correction was skipped."
-                : tokenStats.continuationFailed
+                  ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime checks; interactions and feature correctness are not guaranteed."
+                  : "Automatic requirement review complete. Browser verification was inconclusive; no sandbox failure is being presented as a confirmed code defect."
+                : sandboxChecked
+                  ? sandboxResult?.status === "passed"
+                    ? "Sandbox test passed, but the requirement review did not complete."
+                    : sandboxResult?.status === "skipped"
+                      ? "Sandbox test skipped; the requirement review did not complete."
+                      : "Sandbox verification was inconclusive; the requirement review did not complete."
+                  : tokenStats.continuationFailed
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";
         output.append(note);
