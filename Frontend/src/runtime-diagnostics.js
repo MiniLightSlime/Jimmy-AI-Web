@@ -162,6 +162,7 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         "Requested response target: " + number(request.requestedResponseTokens),
         "Maximum output tokens for this request: " + number(request.responseAllowance),
         "Completion tokens reported by runtime: " + number(request.completionTokensReported),
+        "Total generated tokens from Wllama timings: " + number(request.generatedTokensFromTimings),
         "Visible-output tokens estimated locally: " + number(request.outputTokensEstimated),
         "Reasoning tokens reported by runtime: " + number(request.reasoningTokens),
         "Reasoning budget configured: " + number(sampling.reasoningBudgetTokens),
