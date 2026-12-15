@@ -222,8 +222,9 @@ assert.ok(!source.includes('addDiagnostic("Environment"') && !source.includes('a
 assert.ok(source.includes('async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.", reviewMode = "full", settingsSnapshot = null)'), "Coding review must receive prior conversation context, an explicit review mode, and the active request settings snapshot");
 assert.ok(source.includes('reviewMode === "correction"') && source.includes("Perform a full AI review"),
   "Targeted sandbox correction and optional full review must remain distinct");
-assert.ok(source.includes("const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxFailed)"),
-  "AI review should run only when explicitly enabled or after a sandbox failure");
+assert.ok(source.includes("const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxHasActionableErrors)") &&
+  source.includes("sandboxResult.status === \\"failed\\""),
+  "Automatic correction must require concrete sandbox runtime findings unless full review is explicitly enabled");
 assert.ok(source.includes("messages: [codingSystemPrompt, ...priorContext, { role: \"user\", content: reviewPrompt }]"), "Automatic Coding review must keep prior turns separate so prompt budgeting can preserve recent context");
 assert.ok(source.includes("messageContent, originalReply, recentMessages, generationController.signal"), "Automatic Coding review must include the active conversation history");
 assert.ok(source.includes('getWorkspaceTranscript(mode).push({ role: "user", content: visibleText })') &&
