@@ -443,6 +443,15 @@ try {
   assert(JSON.stringify(themeOptions) === JSON.stringify(expectedThemes), "All six gemstone color themes must remain available.");
   assert(await page.locator("#crystal-theme").inputValue() === "amethyst",
     "New installations must default to the Amethyst theme.");
+  const appearanceGroup = page.locator("#performance-panel > details.settings-group").first();
+  assert(await appearanceGroup.evaluate(element => element.open === false),
+    "Appearance settings should be collapsed by default.");
+  await page.locator("#settings-toggle").click();
+  assert(await page.locator("#settings-drawer").getAttribute("data-open") === "true",
+    "The settings toggle should open the overlay drawer.");
+  await appearanceGroup.locator("summary").click();
+  assert(await page.locator("#crystal-theme").isVisible(),
+    "Opening Appearance settings should reveal the crystal theme selector.");
 
   const sources = await page.evaluate(() => {
     const menus = [...document.querySelectorAll("[data-model-download-source]")];
@@ -522,6 +531,9 @@ try {
     assert(active.name === theme.name && active.accent === theme.accent,
       "Selecting " + theme.name + " did not apply its crystal theme.");
   }
+  await page.locator("#settings-toggle").click();
+  assert(await page.locator("#settings-drawer").getAttribute("data-open") === "false",
+    "The settings toggle should close the overlay drawer.");
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.evaluate(() => {
