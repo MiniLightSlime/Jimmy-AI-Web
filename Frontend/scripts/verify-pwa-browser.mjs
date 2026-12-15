@@ -723,7 +723,9 @@ try {
     const header = document.querySelector(".header")?.getBoundingClientRect();
     const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
     return document.querySelector("#settings-drawer")?.dataset.open === "true" &&
-      header && panel && Math.abs(panel.top - header.bottom) < 1 &&
+      header && panel && Math.abs(panel.left) < 1 &&
+      panel.right <= document.documentElement.clientWidth &&
+      Math.abs(panel.top - header.bottom) < 1 &&
       Math.abs(panel.bottom - innerHeight) < 1;
   });
   const mobileDrawerGeometry = await page.evaluate(() => {
