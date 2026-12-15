@@ -14,7 +14,7 @@ function makeElement() {
   };
 }
 
-function createHarness({ preflight = async () => {}, load = null, initialEngine = null, preset = null, withTimeout = promise => promise } = {}) {
+function createHarness({ preflight = async () => {}, load = null, initialEngine = null, preset = null, reasoningMode = "direct", withTimeout = promise => promise } = {}) {
   const state = {
     engine: initialEngine,
     loading: false,
@@ -45,7 +45,7 @@ function createHarness({ preflight = async () => {}, load = null, initialEngine 
     setRuntimeCleanupFailed: value => { state.cleanupFailed = value; },
     getSelectedModel: () => ({ name: "smoke-test.gguf", size: 1024 }),
     getSelectedModelMetadata: () => null,
-    getGenerationSettings: () => ({ reasoningMode: "direct" }),
+    getGenerationSettings: () => ({ reasoningMode }),
     getPerformanceSettings: () => ({ useGPU: false }),
     getActivePerformanceConfig: () => state.performance,
     setActivePerformanceConfig: value => { state.performance = value; },
@@ -113,6 +113,7 @@ const reasoningPreset = {
 let capturedRuntimeConfig = null;
 const reasoningLoad = createHarness({
   preset: reasoningPreset,
+  reasoningMode: "thinking",
   load: async ({ runtimeConfig, onEngine }) => {
     capturedRuntimeConfig = runtimeConfig;
     onEngine(successEngine);
