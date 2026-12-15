@@ -64,6 +64,8 @@ assert.match(sandbox, /nativeStopImmediatePropagation/,
   "Generated code must not be able to disable the bridge's event handoff isolation.");
 assert.match(sandbox, /nativePortPostMessage/,
   "Generated code must not be able to rewrite the bridge's completion message.");
+assert.match(sandbox, /event\.isTrusted/,
+  "Synthetic load events must not trigger sandbox completion.");
 assert.match(sandbox, /nativeArrayPush/,
   "Generated code must not be able to suppress recorded runtime errors by replacing Array.prototype.push.");
 assert.match(sandbox, /stopImmediatePropagation\(\)/,

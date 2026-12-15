@@ -80,6 +80,8 @@ assert(main.includes('from "./generation-diagnostics.js"') &&
 assert(main.includes('from "./settings-drawer-controller.js"') &&
   !main.includes("function syncSettingsDrawerOffset("),
   "Settings drawer behavior should be isolated from the main application entry point.");
+assert.match(html, /cannot interrupt synchronous infinite loops/i,
+  "The Coding disclosure must explain that the browser watchdog cannot stop a synchronous infinite loop.");
 
 assert(combinedCss.includes(".settings-drawer {") && combinedCss.includes("position: fixed;"),
   "The settings panel must remain an overlay rather than pushing the workspace.");
