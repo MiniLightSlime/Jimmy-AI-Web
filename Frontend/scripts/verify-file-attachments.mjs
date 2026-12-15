@@ -275,9 +275,9 @@ assert.equal(hasEditedFilePayload(ambiguousJavaScript, attachment, 1), false,
   "Multiple same-language blocks without an exact filename must not produce an ambiguous download.");
 assert.equal(hasEditedFilePayload("Here is what the file contains.", firstText, 2), false);
 
-const contextHeavyFile = await prepareFileAttachment(new File(["x".repeat(12001)], "context-heavy.txt", { type: "text/plain" }));
-assert.match(contextHeavyFile.warning, /4,096-token context/,
-  "Large extracted text must warn before it exceeds the fixed model context.");
+const contextHeavyFile = await prepareFileAttachment(new File(["x".repeat(12001)], "context-heavy.txt", { type: "text/plain" }), { contextSize: 8192 });
+assert.match(contextHeavyFile.warning, /8,192-token context/,
+  "Large extracted text must warn using the active model context.");
 
 const largeFile = new File(["x".repeat(10 * 1024 * 1024 + 1)], "large.txt", { type: "text/plain" });
 const largeAttachment = await prepareFileAttachment(largeFile);

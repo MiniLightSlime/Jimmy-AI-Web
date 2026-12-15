@@ -17,8 +17,10 @@ assert.match(sandbox, /event\.preventDefault\(\)/, "Sandbox link activation and 
 assert.match(sandbox, /beforeunload/, "Sandbox self-navigation must be cancelled where the browser permits.");
 assert.match(sandbox, /navigation-blocked/, "Sandbox navigation attempts must be reported to the review process.");
 assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*5000/, "sandbox must have a bounded execution timeout");
-assert.match(sandbox, /event\.source\s*!==\s*iframe\.contentWindow/, "sandbox messages must be source-checked");
-assert.match(sandbox, /event\.data\?\.nonce\s*!==\s*nonce/, "sandbox messages must be nonce-checked");
+assert.match(sandbox, /parentPort\.onmessage/,
+  "The parent must accept sandbox results only through the transferred MessagePort.");
+assert.doesNotMatch(sandbox, /nonce/,
+  "The bridge must not expose a forgeable token or trust a window-message nonce.");
 assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding HTML must be sandbox-tested automatically");
 assert.match(app, /const shouldRunAiReview = fullReviewEnabled \|\| \(autoFixEnabled && sandboxFailed\)/,
   "AI review should run only when explicitly enabled or when the sandbox fails");

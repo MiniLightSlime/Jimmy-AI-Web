@@ -199,6 +199,17 @@ const server = http.createServer(async (request, response) => {
       response.end(source);
       return;
     }
+    if (pathname === "/__test__/code-sandbox.js") {
+      const source = await readFile(path.resolve("src/code-sandbox.js"));
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
+      response.end(source);
+      return;
+    }
+    if (pathname === "/__test__/sandbox-runner.html") {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      response.end('<!doctype html><html><body><script type="module">import { runHtmlInSandbox } from "/__test__/code-sandbox.js"; window.runHtmlInSandbox = runHtmlInSandbox;</script></body></html>');
+      return;
+    }
     const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
     const file = path.resolve(root, relative);
     if (!file.startsWith(root + path.sep) && file !== path.join(root, "index.html")) {
@@ -241,6 +252,24 @@ try {
   page.on("pageerror", error => pageErrors.push(error.message));
   page.on("console", message => { if (message.type() === "error") pageErrors.push(message.text()); });
   await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
+  const sandboxPage = await context.newPage();
+  await sandboxPage.goto("http://127.0.0.1:4178/__test__/sandbox-runner.html", { waitUntil: "load" });
+  await sandboxPage.waitForFunction(() => typeof window.runHtmlInSandbox === "function");
+  const spoofResult = await sandboxPage.evaluate(async () => {
+    const html = "<!doctype html><html><head><script>" +
+      'const bridgeSource = Array.from(document.scripts).map(script => script.textContent).join("\\n");' +
+      'const exposedToken = bridgeSource.match(/const nonce = ("[^"]+")/);' +
+      'const token = exposedToken ? JSON.parse(exposedToken[1]) : "not-a-valid-token";' +
+      'parent.postMessage({ channel: "jimmy-sandbox", nonce: token, type: "complete" }, "*");' +
+      'queueMicrotask(() => { throw new Error("sandbox spoof regression"); });' +
+      "</script></head><body>broken</body></html>";
+    return await window.runHtmlInSandbox(html);
+  });
+  assert.equal(spoofResult.status, "failed",
+    "Generated HTML must not be able to forge a passing sandbox completion message.");
+  assert.ok(spoofResult.errors.some(error => String(error.message).includes("sandbox spoof regression")),
+    "The sandbox must report the real runtime error after ignoring a forged completion message.");
+  await sandboxPage.close();
   for (const viewport of [
     { width: 320, height: 640 },
     { width: 360, height: 400 },
