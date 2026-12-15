@@ -213,6 +213,12 @@ export function createWorkspaceSubmissionController(dependencies) {
           mode: mode,
           signal: generationController.signal,
           settingsSnapshot,
+          onReasoning: () => {
+            if (!output.classList.contains("message--thinking")) return;
+            const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
+            setStatus(progress, "loading");
+            if (mode === "coding") setCodingProgress(progress);
+          },
           onChunk: piece => {
             if (output.classList.contains("message--thinking")) {
               output.className = "message message--assistant";
