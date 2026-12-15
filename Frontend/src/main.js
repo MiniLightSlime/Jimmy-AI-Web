@@ -1209,7 +1209,7 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     "\n\nGenerated response to review:\n" + generatedReply +
     "\n\nAutomated review context:\n" + reviewContext +
     "\n\n" + reviewInstructions + runtimeFixRule +
-    " Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return the original response unchanged. Do not return only a review report or claim that you executed or tested the code.";
+    " Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return exactly NO_CHANGES and nothing else to avoid retransmitting the entire code. Do not return only a review report or claim that you executed or tested the code.";
   return generateWithContinuations({
     messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
     mode: "coding",
