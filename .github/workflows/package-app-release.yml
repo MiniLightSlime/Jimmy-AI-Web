@@ -262,6 +262,14 @@ jobs:
               throw new Error("Current model license and SHA-256 checksum links are missing.");
             }
 
+            await page.locator("#settings-toggle").click();
+            await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "true");
+            const appearanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Appearance" });
+            if (!(await appearanceSettingsGroup.evaluate(element => element.open))) {
+              await appearanceSettingsGroup.locator("summary").click();
+            }
+            await page.locator("#crystal-theme").waitFor({ state: "visible" });
+
             const expectedThemes = ["quartz", "amethyst", "sapphire", "topaz", "emerald", "ruby"];
             const themes = await page.locator("#crystal-theme option").evaluateAll(options => options.map(option => option.value));
             if (JSON.stringify(themes) !== JSON.stringify(expectedThemes)) throw new Error("All six appearance themes must be available in the expected order.");
