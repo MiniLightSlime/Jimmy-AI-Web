@@ -1164,10 +1164,10 @@ async function generateWithContinuations(options) {
     stats.continuations += 1;
     const continuationPrompt =
       (continuationTaskPrompt && continuationTaskPrompt !== options.originalRequest
-        ? "Current task instructions and context:\\n" + continuationTaskPrompt
-        : "Original request:\\n" + (options.originalRequest || "")) +
-      "\\n\\nThe previous response reached the output token limit. Continue exactly where it stopped. Do not repeat earlier text, restart, or change the requested task. Preserve code fences and formatting.\\n\\nPrevious partial response:\\n" +
-      reply + "\\n\\nContinue now with only the remaining response.";
+        ? "Current task instructions and context:\n" + continuationTaskPrompt
+        : "Original request:\n" + (options.originalRequest || "")) +
+      "\n\nThe previous response reached the output token limit. Continue exactly where it stopped. Do not repeat earlier text, restart, or change the requested task. Preserve code fences and formatting.\n\nPrevious partial response:\n" +
+      reply + "\n\nContinue now with only the remaining response.";
     currentMessages = [...continuationBaseMessages, { role: "user", content: continuationPrompt }];
   }
   if (isLengthFinishReason(stats.finishReason)) stats.truncated = true;
