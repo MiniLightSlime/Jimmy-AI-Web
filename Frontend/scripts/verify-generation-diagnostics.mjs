@@ -138,8 +138,10 @@ render({
       topK: 50,
       topP: 1,
       repeatPenalty: 1.05,
-      reasoningMode: "auto"
-    }
+      reasoningMode: "auto",
+      reasoningBudgetTokens: 512
+    },
+    runtimeTimings: { prompt_ms: 200, predicted_ms: 800, predicted_per_second: 12.5 }
   }],
   tokens: {
     contextSize: 6144,
@@ -167,6 +169,8 @@ assert.match(log.textContent, /Prompt history messages trimmed: 2/);
 assert.match(log.textContent, /Requested response target: 6,000/);
 assert.match(log.textContent, /Time to first visible text/);
 assert.match(log.textContent, /Reasoning tokens reported by runtime: 15/);
+assert.match(log.textContent, /Reasoning budget configured: 512/);
+assert.match(log.textContent, /generation speed: 12.50 tokens\/sec/);
 assert.match(log.textContent, /reasoning_content/);
 assert.match(log.textContent, /Reasoning text is never stored/);
 assert.doesNotMatch(log.textContent, /secret prompt text|private reasoning|generated html payload/,
