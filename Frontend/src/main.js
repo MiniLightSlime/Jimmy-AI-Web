@@ -1369,7 +1369,7 @@ updatePerformanceUI();
 
 clearButton.addEventListener("click", () => startNewChat("chat"));
 
-createSettingsDrawerController({
+const { setOpen: setSettingsOpen } = createSettingsDrawerController({
   appElement: document.querySelector(".app"),
   headerElement: document.querySelector(".header"),
   settingsDrawer: document.querySelector("#settings-drawer"),
