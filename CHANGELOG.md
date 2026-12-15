@@ -1,5 +1,24 @@
 # Jimmy AI Web — Changelog
 
+## [0.9.3] - 2026-12-15
+
+### Added
+- Automatically audit every generated Coding response against the latest user request, checking requested features, logic, event handlers, state updates, progression systems, and incomplete placeholders.
+- Enforce a strict self-contained code policy: no external libraries, frameworks, packages, CDNs, remote scripts/stylesheets, or network imports unless explicitly requested by the user.
+
+### Improved
+- Keep mandatory requirements review separate from optional Full AI review and sandbox runtime auto-fix.
+- Run semantic requirements review even when browser sandbox verification times out or its bridge fails.
+- Treat inconclusive sandbox verification as inconclusive rather than claiming a confirmed code defect.
+- Retain a reviewed correction when re-verification is inconclusive, while clearly reporting that limitation.
+- Use compact no-change review responses to reduce unnecessary retransmission of generated code.
+- Clarify Coding controls and progress messages to distinguish requirements review from runtime auto-fix.
+
+### Notes
+- Mandatory requirements review adds a separate model review step to Coding submissions and can increase total generation time.
+- Browser sandbox checks still cover HTML loading and runtime errors, not full interaction or feature correctness.
+- A sandbox timeout or infrastructure failure is not proof that generated code is defective.
+
 
 ## [0.9.2] - 2026-12-15
 
