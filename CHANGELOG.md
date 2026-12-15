@@ -1,6 +1,29 @@
 # Jimmy AI Web — Changelog
 
 
+## [0.9.2] - 2026-12-15
+
+### Added
+- Apply bounded, model-specific reasoning budgets for LFM2.5-1.2B-Thinking, MiniCPM5-1B, and Gemma 4.
+- Capture Wllama generation timings and distinguish runtime-reported generated tokens from visible-output estimates.
+- Record sandbox handshake milestones so Coding diagnostics identify the last successful startup stage.
+- Add a real-browser sandbox integration check to CI.
+
+### Improved
+- Show runtime generation speed, prompt/prediction timing, and reasoning-budget information in diagnostics.
+- Use Wllama's predicted-token count when completion usage is unavailable, without conflating hidden reasoning with visible answer text.
+
+### Tests
+- Expand model-session, generation-diagnostics, runtime-safety, and sandbox milestone regression coverage.
+- Pass the frontend regression suite, model preset and reasoning checks, prompt-budget and system-prompt checks, dependency audit, PWA browser verification, standalone verification, and real-browser sandbox integration test.
+
+### Notes
+- The 6,144-token context target and other hard runtime limits are unchanged.
+- Sandbox CSP and iframe sandbox permissions are unchanged.
+- Reasoning budgets bound model thinking but do not guarantee coding quality.
+- No live GGUF inference benchmark is included; model behavior and latency still require testing on target hardware.
+- The browser sandbox check verifies startup and runtime-error reporting, not feature completeness. It cannot interrupt synchronous JavaScript that blocks the browser thread.
+
 ## [0.9.1] - 2026-12-15
 
 ### Fixed
