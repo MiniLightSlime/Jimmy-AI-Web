@@ -244,7 +244,7 @@ assert.ok(source.includes('getWorkspaceTranscript(mode).push({ role: "user", con
   source.includes("saveWorkspaceTranscript(mode);") && source.includes("restoreSavedChatWorkspaces();"),
   "Chat and Coding transcripts must save automatically and restore from local storage.");
 assert.ok(codingReviewSource.includes('"Latest user request:\\n" + originalRequest') &&
-  codingReviewSource.includes('"Implementation to audit:\\n" + generatedReply) &&
+  codingReviewSource.includes('"Implementation to audit:\\n" + generatedReply') &&
   codingReviewSource.includes("Audit every requested feature against the implementation") &&
   codingReviewSource.includes("no external libraries, packages, CDNs"),
   "Automatic Coding review must verify requested features and enforce the no-external-dependency policy.");
