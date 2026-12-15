@@ -458,6 +458,8 @@ function stopLoadTimer() {
 }
 
 const diagnosticEntries = [];
+let lastDiagnosticSignature = null;
+let lastDiagnosticRepeatCount = 1;
 let currentLoadStage = "Idle";
 
 function sanitizeDiagnosticText(value) {
@@ -524,9 +526,17 @@ function addDiagnostic(label, ...values) {
   const elapsed = Math.max(0, Math.floor((performance.now() - appStartedAt) / 1000));
   const stamp = Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0");
   const detail = values.map(formatDiagnosticValue).filter(Boolean).join(" ");
+  const signature = label + "\u0000" + detail;
   const line = "[" + stamp + "] " + label + (detail ? ": " + detail : "");
-  diagnosticEntries.push(line);
-  if (diagnosticEntries.length > 100) diagnosticEntries.shift();
+  if (signature === lastDiagnosticSignature && diagnosticEntries.length) {
+    lastDiagnosticRepeatCount += 1;
+    diagnosticEntries[diagnosticEntries.length - 1] = line + " (repeated " + lastDiagnosticRepeatCount + " times)";
+  } else {
+    lastDiagnosticSignature = signature;
+    lastDiagnosticRepeatCount = 1;
+    diagnosticEntries.push(line);
+    if (diagnosticEntries.length > 100) diagnosticEntries.shift();
+  }
   diagnosticLog.textContent = diagnosticEntries.join("\n");
   diagnosticLog.scrollTop = diagnosticLog.scrollHeight;
 }
