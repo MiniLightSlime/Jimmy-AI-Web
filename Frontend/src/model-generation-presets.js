@@ -15,6 +15,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "MiniCPM5-1B model card (Think mode)",
     contextLength: 131072,
     reasoning: true,
+    reasoningBudgetTokens: 1024,
     contextSource: "MiniCPM5-1B model card (128K context)",
     settings: Object.freeze({ temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }),
     chatTemplateKwargs: Object.freeze({ enable_thinking: true }),
@@ -27,6 +28,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "Liquid AI LFM2.5-1.2B-Thinking model card",
     contextLength: 32768,
     reasoning: true,
+    reasoningBudgetTokens: 512,
     contextSource: "Liquid AI LFM2.5-1.2B-Thinking model card",
     settings: Object.freeze({ temperature: 0.05, topK: 50, topP: 1, repeatPenalty: 1.05 })
   },
@@ -37,6 +39,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "Google Gemma 4 model card and GGUF metadata",
     contextLength: 262144,
     reasoning: true,
+    reasoningBudgetTokens: 1024,
     contextSource: "Gemma 4 GGUF metadata / model guidance",
     settings: Object.freeze({ temperature: 1, topK: 64, topP: 0.95, repeatPenalty: 1 }),
     chatTemplateKwargs: Object.freeze({ enable_thinking: true }),
