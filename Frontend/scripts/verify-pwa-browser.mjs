@@ -270,9 +270,9 @@ try {
       "</script></head><body>broken</body></html>";
     return await window.runHtmlInSandbox(html);
   });
-  assert.equal(spoofResult.status, "failed",
+  assert(spoofResult.status === "failed",
     "Generated HTML must not be able to forge a passing sandbox completion message.");
-  assert.ok(spoofResult.errors.some(error => String(error.message).includes("sandbox spoof regression")),
+  assert(spoofResult.errors.some(error => String(error.message).includes("sandbox spoof regression")),
     "The sandbox must report the real runtime error after ignoring a forged completion message.");
   await sandboxPage.close();
   for (const viewport of [
