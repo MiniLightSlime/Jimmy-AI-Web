@@ -74,7 +74,7 @@ export function buildSandboxDocument(html) {
     "  });",
     "  addEventListener(\"load\", event => {",
     "    if (!event.isTrusted) return;",
-    "    nativeSetTimeout(() => { loaded = true; send(\"document-loaded\"); completeIfReady(); }, 1000);",
+    "    nativeSetTimeout(() => { loaded = true; send(\"document_loaded\"); completeIfReady(); }, 1000);",
     "  });",
     "})();",
     "<" + "/script>"
