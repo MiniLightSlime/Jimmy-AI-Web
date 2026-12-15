@@ -27,8 +27,7 @@ export function buildSandboxDocument(html) {
     "(() => {",
     "  let port = null;",
     "  let loaded = false;",
-    "  let completionSent = false;
-    let documentLoaded = false;",
+    "  let completionSent = false;",
     "  const errors = [];",
     "  const nativeApply = Reflect.apply;",
     "  const nativeString = String;",
@@ -75,7 +74,7 @@ export function buildSandboxDocument(html) {
     "  });",
     "  addEventListener(\"load\", event => {",
     "    if (!event.isTrusted) return;",
-    "    nativeSetTimeout(() => { loaded = true; send("document-loaded"); completeIfReady(); }, 1000);",
+    "    nativeSetTimeout(() => { loaded = true; send(\"document-loaded\"); completeIfReady(); }, 1000);",
     "  });",
     "})();",
     "<" + "/script>"
