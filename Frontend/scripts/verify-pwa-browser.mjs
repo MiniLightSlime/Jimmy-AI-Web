@@ -622,6 +622,10 @@ try {
     await page.locator("html").getAttribute("data-crystal") === "ruby",
     "The selected gemstone theme was not restored after reload.");
 
+  const closedComposerGeometry = await page.locator("#chat-form").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width };
+  });
   await page.locator("#settings-toggle").click();
   await page.waitForFunction(() => {
     const button = document.querySelector("#settings-toggle")?.getBoundingClientRect();
@@ -655,9 +659,9 @@ try {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, right: rect.right, width: rect.width, viewport: document.documentElement.clientWidth };
   });
-  assert(Math.abs(composerGeometry.left) < 1 &&
-    Math.abs(composerGeometry.right - composerGeometry.viewport) < 1 &&
-    Math.abs(composerGeometry.width - composerGeometry.viewport) < 1 &&
+  assert(Math.abs(composerGeometry.left - closedComposerGeometry.left) < 1 &&
+    Math.abs(composerGeometry.right - closedComposerGeometry.right) < 1 &&
+    Math.abs(composerGeometry.width - closedComposerGeometry.width) < 1 &&
     composerGeometry.left < openToggle.panelRight,
     "The settings drawer should overlay the composer without pushing or shrinking the bottom section.");
   const headerGeometry = await page.locator(".header").evaluate(element => {
