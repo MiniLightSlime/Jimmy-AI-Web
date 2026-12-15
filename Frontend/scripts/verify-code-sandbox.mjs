@@ -25,7 +25,7 @@ assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding HTML must be sand
 assert.match(app, /const shouldRunAiReview = true/,
   "Every generated code response must receive a semantic requirements audit.");
 assert.match(app, /sandboxResult\.status === "failed" &&\s+Array\.isArray\(sandboxResult\.errors\) && sandboxResult\.errors\.length > 0/,
-  "Timeouts and bridge failures without runtime findings must not trigger an AI correction request");
+  "Only concrete page runtime findings are classified as actionable sandbox errors");
 assert.match(app, /sandboxResult\.status === "timeout" \? "sandbox_timeout"/,
   "Diagnostics must distinguish sandbox timeouts from actionable runtime failures");
 assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "requirements"/,
