@@ -1121,6 +1121,8 @@ async function generateWithContinuations(options) {
           stats.completionTokensReported += failedRequest.completionTokensReported;
           stats.completionTokensReportedKnown = true;
           stats.generatedTokens += failedRequest.completionTokensReported;
+        } else if (Number.isFinite(failedRequest.generatedTokensFromTimings)) {
+          stats.generatedTokens += failedRequest.generatedTokensFromTimings;
         } else if (Number.isFinite(failedRequest.outputTokensEstimated)) {
           stats.outputTokensEstimated += failedRequest.outputTokensEstimated;
           stats.outputTokensEstimatedKnown = true;
