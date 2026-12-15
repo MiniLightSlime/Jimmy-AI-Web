@@ -30,12 +30,16 @@ assert(html.includes('id="app-version"') && html.includes(`Jimmy ${appVersion}`)
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Choose a download source.") &&
-  html.includes("SHA-256 checksums") &&
-  html.includes("Download a GGUF, then select it below.") &&
+  html.includes("SHA-256 checksums (GitHub mirror files)") &&
+  html.includes("Load a GGUF from your device or use the download menu above."),
+  "The standalone app must keep model license and loading guidance in the sidebar.");
+assert(html.includes('<section class="model-toolbar"') &&
+  html.includes('<details class="model-download-details">') &&
+  html.includes("Choose a download source") &&
+  html.includes("Pick a model, then start its download.") &&
   html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'),
-  "The standalone app must keep model setup information in the sidebar.");
+  "The standalone app must keep model download sources and their privacy disclosure in the model toolbar.");
 assert(html.includes("border-left:0") && html.includes("border-radius:0 12px 12px 0"),
   "The standalone app must render the collapsed drawer toggle as an attached tab.");
 const standaloneMarkup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
