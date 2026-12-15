@@ -287,9 +287,11 @@ assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
   "generation", "sandbox-test", "ai-review", "final-verification"
 ], "Coding diagnostics must preserve the actual stage order.");
 assert.equal(correctionDiagnostics.stages[1].status, "failed");
+assert.equal(correctionDiagnostics.stages[1].scope, "load_and_runtime_errors_only");
 assert.equal(correctionDiagnostics.stages[2].mode, "correction");
 assert.equal(correctionDiagnostics.stages[2].outcome, "corrected");
 assert.equal(correctionDiagnostics.stages[3].status, "passed");
+assert.equal(correctionDiagnostics.stages[3].scope, "load_and_runtime_errors_only");
 assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
   "generation", "ai-review"
 ], "Generation and correction requests must remain separate.");

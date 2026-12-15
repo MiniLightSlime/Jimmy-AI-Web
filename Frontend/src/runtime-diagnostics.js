@@ -99,6 +99,9 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         if (Number.isFinite(stage.startedAtMs)) details.push("started at " + duration(stage.startedAtMs));
         if (Number.isFinite(stage.durationMs)) details.push(duration(stage.durationMs));
         if (Number.isFinite(stage.errorCount)) details.push(stage.errorCount + " sandbox error(s)");
+        if (stage.scope === "load_and_runtime_errors_only") {
+          details.push("HTML load/runtime errors only; interactions are not exercised");
+        }
         if (stage.mode === "full" || stage.mode === "correction") {
           details.push(stage.mode === "full" ? "full review" : "targeted correction");
         }

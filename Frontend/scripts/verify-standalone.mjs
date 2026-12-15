@@ -51,11 +51,15 @@ assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.tes
   "Compatibility WebAssembly data URL was not embedded.");
 assert(html.includes("PIPELINE STAGES") && html.includes("MODEL REQUESTS") &&
   html.includes("Enable diagnostics") &&
+  html.includes("per-request timing and token usage") &&
   html.includes("Optional. Records the model preset, active sampling settings, per-request timing and token usage") &&
-  html.includes("Reasoning text is never stored.") &&
   html.includes("No chats, prompts, generated code, file contents") &&
   html.includes("raw error messages") &&
   html.includes("Diagnostics stay in this browser; nothing is sent.") &&
+  html.includes("Reasoning text is never stored.") &&
+  html.includes("browser capability details") &&
+  html.includes("device settings or IDs") &&
+  html.includes("nothing is sent") &&
   html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="runtime-diagnostics-log"') &&
   html.includes('id="diagnostic-log"') &&

@@ -280,6 +280,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           sandboxChecked = true;
           finishDiagnosticStage("sandbox-test", sandboxResult.status, sandboxStartedAt, {
+            scope: "load_and_runtime_errors_only",
             errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
             errorCategory: sandboxResult.status === "failed" ? "runtime_error" : null
           });
@@ -346,6 +347,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   } catch (error) {
                     if (generationController.signal.aborted || error?.name === "AbortError") {
                       finishDiagnosticStage("final-verification", "stopped", verificationStartedAt, {
+                        scope: "load_and_runtime_errors_only",
                         errorCategory: "aborted"
                       });
                       verificationStageRecorded = true;
@@ -354,6 +356,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                     correctedSandbox = { status: "failed", errors: [] };
                   }
                   finishDiagnosticStage("final-verification", correctedSandbox.status, verificationStartedAt, {
+                    scope: "load_and_runtime_errors_only",
                     errorCount: Array.isArray(correctedSandbox.errors) ? correctedSandbox.errors.length : 0,
                     errorCategory: correctedSandbox.status === "failed" ? "runtime_error" : null
                   });
@@ -423,7 +426,10 @@ export function createWorkspaceSubmissionController(dependencies) {
         } catch (error) {
           if (generationController.signal.aborted || error?.name === "AbortError") {
             if (!sandboxStageRecorded) {
-              finishDiagnosticStage("sandbox-test", "stopped", sandboxStartedAt, { errorCategory: "aborted" });
+              finishDiagnosticStage("sandbox-test", "stopped", sandboxStartedAt, {
+                scope: "load_and_runtime_errors_only",
+                errorCategory: "aborted"
+              });
               sandboxStageRecorded = true;
             }
             if (!reviewStageRecorded) {
@@ -438,6 +444,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           if (!sandboxStageRecorded) {
             finishDiagnosticStage("sandbox-test", "failed", sandboxStartedAt, {
+              scope: "load_and_runtime_errors_only",
               errorCount: 0,
               errorCategory: "sandbox_error"
             });

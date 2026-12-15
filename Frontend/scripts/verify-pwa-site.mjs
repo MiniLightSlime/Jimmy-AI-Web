@@ -25,11 +25,16 @@ assert(html.includes('rel="manifest"'), "PWA manifest is not linked from index.h
 assert(html.includes('http-equiv="Content-Security-Policy"'), "PWA must ship a Content Security Policy.");
 assert(html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'), "Model-download privacy disclosure is missing beside the model controls.");
-assert(html.includes("safe error categories") &&
+assert(html.includes("per-request timing and token usage") &&
+  html.includes("Optional. Records the model preset, active sampling settings, per-request timing and token usage") &&
+  html.includes("safe error categories") &&
   html.includes("No chats, prompts, generated code, file contents") &&
-  html.includes("raw error messages") &&
-  html.includes("Diagnostics stay in this browser; nothing is sent."),
-  "Diagnostics must disclose the current reduced error-detail policy and local-only storage.");
+  html.includes("Diagnostics stay in this browser; nothing is sent.") &&
+  html.includes("Reasoning text is never stored.") &&
+  html.includes("browser capability details") &&
+  html.includes("device settings or IDs") &&
+  html.includes("raw error messages"),
+  "Diagnostics must disclose detailed local collection and the reduced error-detail policy.");
 assert(html.includes("jimmy-icon.svg") && html.includes("brand-mark"), "Jimmy brand mark is missing.");
 assert(html.includes('id="app-version"') && html.includes("Jimmy " + appVersion),
   "The app version must appear beside Jimmy's name and in the browser title.");
@@ -77,11 +82,12 @@ assert(html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Enable diagnostics") &&
-  html.includes("Optional. Records the model preset, active sampling settings, per-request timing and token usage") &&
+  html.includes("per-request timing and token usage") &&
   html.includes("Reasoning text is never stored.") &&
-  html.includes("No chats, prompts, generated code, file contents") &&
-  html.includes("Diagnostics stay in this browser; nothing is sent."),
-  "Startup, loading, and generation diagnostics must share one clearly disclosed local-only Settings control.");
+  html.includes("browser capability details") &&
+  html.includes("device settings or IDs") &&
+  html.includes("nothing is sent."),
+  "Startup, loading, and generation diagnostics must share one clearly disclosed Settings control.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
   "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
 assert(html.indexOf('<header class="header">') < html.indexOf('<aside class="settings-drawer"') &&

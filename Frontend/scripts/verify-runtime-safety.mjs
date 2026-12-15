@@ -192,6 +192,8 @@ assert.doesNotMatch(indexHtml, /id="coding-messages" aria-live=/,
 assert.match(source, /function updateGenerationControlAvailability\(\)/);
 assert.match(source, /function updateCodingControlAvailability\(\)/);
 assert.match(source, /const shouldCountForContinuation = mode === "coding" && codingOptions\.autoContinue && !streamResult\.finishReason/);
+assert.match(source, /const generatedTokens = Number\.isFinite\(streamResult\.usage\?\.completionTokens\)\s*\? streamResult\.usage\.completionTokens\s*:\s*shouldCountForContinuation \? outputTokensEstimated : null/,
+  "Opt-in diagnostics must not turn a natural stop into an automatic continuation based only on the visible-text estimate.");
 assert.match(source, /const defaultWasm = await inspectWasm\("Default WebAssembly"/);
 assert.ok(!/Promise\.all\(\[\s*inspectWasm/.test(source),
   "WASM preflight must not download both large builds when the default build passes.");
