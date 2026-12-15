@@ -1241,6 +1241,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   renderRuntimeDiagnostics,
   getActiveRuntimeBackend: () => activeRuntimeBackend,
   getModelPresetId: () => getSelectedModelPreset()?.id || "unrecognized",
+  maxAutoContinuations: MAX_AUTO_CONTINUATIONS,
   addDiagnostic,
   getWorkspaceConversation,
   setWorkspaceConversation,
