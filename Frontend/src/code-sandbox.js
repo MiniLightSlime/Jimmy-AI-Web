@@ -130,7 +130,7 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
 
     parentPort.onmessage = event => {
       if (event.data?.type === "ready") { markStage("bridge_ready"); return; }
-      if (event.data?.type === "document-loaded") { markStage("document_loaded"); return; }
+      if (event.data?.type === "document_loaded") { markStage("document_loaded"); return; }
       if (event.data?.type !== "complete") return;
       markStage("completion_received");
       const reportedErrors = Array.isArray(event.data.errors) ? event.data.errors : [];
