@@ -80,6 +80,8 @@ assert(main.includes('from "./generation-diagnostics.js"') &&
 assert(main.includes('from "./settings-drawer-controller.js"') &&
   !main.includes("function syncSettingsDrawerOffset("),
   "Settings drawer behavior should be isolated from the main application entry point.");
+assert(main.indexOf("const { setOpen: setSettingsOpen }") < main.indexOf("const savedChatController = createSavedChatController("),
+  "The settings drawer callback must be initialized before saved-chat actions receive it.");
 assert.match(html, /cannot interrupt synchronous infinite loops/i,
   "The Coding disclosure must explain that the browser watchdog cannot stop a synchronous infinite loop.");
 

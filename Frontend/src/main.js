@@ -109,6 +109,15 @@ const generationPresetNote = document.querySelector("#generation-preset-note");
 const applyPerformanceButton = document.querySelector("#apply-performance-settings");
 const crystalThemeSelect = document.querySelector("#crystal-theme");
 const responseNote = document.querySelector("#response-note");
+
+const { setOpen: setSettingsOpen } = createSettingsDrawerController({
+  appElement: document.querySelector(".app"),
+  headerElement: document.querySelector(".header"),
+  settingsDrawer: document.querySelector("#settings-drawer"),
+  settingsToggle: document.querySelector("#settings-toggle"),
+  settingsPanel: document.querySelector("#performance-panel")
+});
+
 const gpuAcceleration = document.querySelector("#gpu-acceleration");
 const modelProfileSummary = document.querySelector("#model-profile-summary");
 const generationReasoning = document.querySelector("#generation-reasoning");
@@ -1368,14 +1377,6 @@ performanceMode.addEventListener("change", () => updatePerformanceSetting("mode"
 updatePerformanceUI();
 
 clearButton.addEventListener("click", () => startNewChat("chat"));
-
-const { setOpen: setSettingsOpen } = createSettingsDrawerController({
-  appElement: document.querySelector(".app"),
-  headerElement: document.querySelector(".header"),
-  settingsDrawer: document.querySelector("#settings-drawer"),
-  settingsToggle: document.querySelector("#settings-toggle"),
-  settingsPanel: document.querySelector("#performance-panel")
-});
 
 function recordStartupDiagnostics() {
   addDiagnostic("Jimmy startup", "Interface initialized; diagnostics enabled " +
