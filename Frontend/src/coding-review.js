@@ -23,9 +23,9 @@ export function buildCodingReviewRequest({
   const priorRequirements = compactPriorRequirements(conversationHistory, originalRequest);
   const modeInstruction = reviewMode === "correction"
     ? "Prioritize the reported runtime defect while preserving every requested feature."
-    : reviewMode === "full"
-      ? "Also inspect broader logic and maintainability issues when they affect correctness."
-      : "Audit every requested feature against the implementation. Trace initialization and each important interaction. Reject setup-only scaffolding, dead controls, undefined references, accidental recursion, missing progression, and unimplemented automatic behavior.";
+    : reviewMode === "requirements"
+      ? "Audit every requested feature against the implementation. Trace initialization and each important interaction. Reject setup-only scaffolding, dead controls, undefined references, accidental recursion, missing progression, and unimplemented automatic behavior."
+      : "Also inspect broader logic and maintainability issues when they affect correctness.";
   const runtimeInstruction = settingsSnapshot?.coding?.autoFix === false
     ? " Do not change code solely for sandbox runtime findings; still correct requirement failures and prohibited dependencies."
     : " Correct concrete runtime defects when safely identifiable.";
