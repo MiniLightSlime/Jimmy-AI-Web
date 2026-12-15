@@ -403,7 +403,7 @@ const unchangedFullReview = makeHarness(() => async ({ onChunk }) => {
   },
   reviewCodingOutput: async () => {
     reviewCalls += 1;
-    return { reply: originalHtml, stats: { truncated: false } };
+    return { reply: "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await unchangedFullReview.submit({ preventDefault() {} }, "coding");
