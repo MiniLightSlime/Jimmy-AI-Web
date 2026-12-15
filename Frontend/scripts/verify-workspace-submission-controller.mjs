@@ -137,6 +137,15 @@ assert.match(mainSource, /continuationBaseMessages = Array\.isArray\(options\.me
 assert.match(mainSource, /currentMessages = \[\.\.\.continuationBaseMessages, \{ role: "user", content: continuationPrompt \}\]/,
   "Continuation requests must replace only the latest task prompt, not discard earlier requirements.");
 
+const reasoningProgress = makeHarness(() => async ({ onReasoning, onChunk }) => {
+  onReasoning?.("reasoning_content");
+  onChunk("A generated answer.");
+  return { reply: "A generated answer.", stats: { truncated: false } };
+});
+await reasoningProgress.submit({ preventDefault() {} }, "coding");
+assert.ok(reasoningProgress.state.codingProgress.includes("Reasoning before code…"),
+  "Coding should show when a thinking model is reasoning before visible code arrives.");
+
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
   return { reply: "A complete reply.", stats: { truncated: false } };
