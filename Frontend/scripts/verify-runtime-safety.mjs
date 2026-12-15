@@ -235,7 +235,7 @@ assert.ok(source.includes("const shouldRunAiReview = true") &&
   source.includes("correctedSandboxInconclusive"),
   "Every code response must receive requirements review, while inconclusive sandbox failures remain distinct from runtime errors");
 assert.ok(codingReviewSource.includes("compactPriorRequirements") &&
-  codingReviewSource.includes('message.role === "user"') &&
+  codingReviewSource.includes('message?.role === "user"') &&
   codingReviewSource.includes(".slice(-2)"),
   "Automatic Coding review must retain only a small amount of prior user requirements, not prior assistant code.");
 assert.ok(source.includes("messageContent, originalReply, recentMessages, generationController.signal"), "Automatic Coding review must include the active conversation history");
