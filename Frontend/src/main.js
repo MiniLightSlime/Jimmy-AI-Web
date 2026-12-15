@@ -1069,7 +1069,11 @@ async function generateWithContinuations(options) {
   };
   const maxContinuations = Number.isFinite(options.maxContinuations)
     ? Math.max(0, options.maxContinuations)
-    : Infinity;
+    : MAX_AUTO_CONTINUATIONS;
+  const continuationBaseMessages = Array.isArray(options.messages) ? options.messages.slice(0, -1) : [];
+  const continuationTaskPrompt = options.messages?.at(-1)?.role === "user"
+    ? options.messages.at(-1).content
+    : (options.originalRequest || "");
   const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
     ? activePerformanceConfig.n_ctx
     : getPerformanceConfig().config.n_ctx;
@@ -1159,10 +1163,12 @@ async function generateWithContinuations(options) {
     }
     stats.continuations += 1;
     const continuationPrompt =
-      "Original request:\n" + (options.originalRequest || "") +
-      "\n\nThe previous response reached the output token limit. Continue exactly where it stopped. Do not repeat earlier text, restart, or change the requested task. Preserve code fences and formatting.\n\nPrevious partial response:\n" +
-      reply + "\n\nContinue now with only the remaining response.";
-    currentMessages = [mode === "coding" ? codingSystemPrompt : systemPrompt, { role: "user", content: continuationPrompt }];
+      (continuationTaskPrompt && continuationTaskPrompt !== options.originalRequest
+        ? "Current task instructions and context:\\n" + continuationTaskPrompt
+        : "Original request:\\n" + (options.originalRequest || "")) +
+      "\\n\\nThe previous response reached the output token limit. Continue exactly where it stopped. Do not repeat earlier text, restart, or change the requested task. Preserve code fences and formatting.\\n\\nPrevious partial response:\\n" +
+      reply + "\\n\\nContinue now with only the remaining response.";
+    currentMessages = [...continuationBaseMessages, { role: "user", content: continuationPrompt }];
   }
   if (isLengthFinishReason(stats.finishReason)) stats.truncated = true;
   return { reply: reply, stats: stats };
