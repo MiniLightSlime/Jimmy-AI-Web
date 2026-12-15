@@ -16,7 +16,7 @@ assert.match(sandbox, /referrerPolicy = "no-referrer"/, "Sandbox navigations mus
 assert.match(sandbox, /event\.preventDefault\(\)/, "Sandbox link activation and form submission must be blocked.");
 assert.match(sandbox, /beforeunload/, "Sandbox self-navigation must be cancelled where the browser permits.");
 assert.match(sandbox, /navigation-blocked/, "Sandbox navigation attempts must be reported to the review process.");
-assert.match(sandbox, /SANDBOX_TIMEOUT_MS\\s*=\\s*15000/, "sandbox must have a bounded execution timeout");
+assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*15000/, "sandbox must have a bounded execution timeout");
 assert.match(sandbox, /parentPort\.onmessage/,
   "The parent must accept sandbox results only through the transferred MessagePort.");
 assert.doesNotMatch(sandbox, /nonce/,
