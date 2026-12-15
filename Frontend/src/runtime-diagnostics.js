@@ -163,6 +163,7 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         "Completion tokens reported by runtime: " + number(request.completionTokensReported),
         "Visible-output tokens estimated locally: " + number(request.outputTokensEstimated),
         "Reasoning tokens reported by runtime: " + number(request.reasoningTokens),
+        "Reasoning budget configured: " + number(sampling.reasoningBudgetTokens),
         "Total tokens reported by runtime: " + number(request.totalTokensReported),
         "Finish reason: " + (finishLabels[request.finishReason] || "unrecognized finish reason"),
         "Stopped: " + (request.stopped ? "yes" : "no")
@@ -176,6 +177,10 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         "Time to first reasoning field (from request start): " + duration(timing.timeToFirstReasoningFieldMs),
         "Stream read duration: " + duration(timing.streamDurationMs) +
           " · visible-content span " + duration(timing.visibleContentSpanMs),
+        "Wllama prompt processing: " + duration(request.runtimeTimings?.prompt_ms) +
+          " · generation: " + duration(request.runtimeTimings?.predicted_ms) +
+          " · generation speed: " + (Number.isFinite(request.runtimeTimings?.predicted_per_second)
+            ? request.runtimeTimings.predicted_per_second.toFixed(2) + " tokens/sec" : "not reported"),
         "Post-stream token counting: " + duration(timing.tokenCountMs) +
           " · total request time " + duration(timing.totalRequestMs)
       );
@@ -204,6 +209,7 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         if (Number.isFinite(sampling[key])) samplingLines.push(label + " " + sampling[key]);
       }
       if (typeof sampling.reasoningMode === "string") samplingLines.push("reasoning mode " + sampling.reasoningMode);
+      if (Number.isFinite(sampling.reasoningBudgetTokens)) samplingLines.push("reasoning budget " + sampling.reasoningBudgetTokens + " tokens");
       if (typeof sampling.templateThinkingEnabled === "boolean") {
         samplingLines.push("template thinking " + (sampling.templateThinkingEnabled ? "enabled" : "disabled"));
       }
