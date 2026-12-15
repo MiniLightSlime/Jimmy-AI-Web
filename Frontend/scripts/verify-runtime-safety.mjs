@@ -252,8 +252,10 @@ console.log("Runtime safety tests passed.");
 const workspaceHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const generationDiagnostics = await readFile(new URL("../src/generation-diagnostics.js", import.meta.url), "utf8");
+const baseStyles = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
 const workspaceStyles = await readFile(new URL("../src/workspace.css", import.meta.url), "utf8");
 const runtimeSource = mainSource + "\\n" + generationDiagnostics;
+const combinedStyles = baseStyles + "\\n" + workspaceStyles;
 assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id="coding-tab"') &&
   workspaceHtml.includes('id="chat-workspace"') && workspaceHtml.includes('id="coding-workspace"'),
   "Separate Chat and Coding workspaces are missing.");
@@ -267,4 +269,4 @@ assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getM
   runtimeSource.includes("finishReason") && mainSource.includes("codingSettings.autoContinue") &&
   generationDiagnostics.includes("inferred_length") && generationDiagnostics.includes("request.generatedTokens >="),
   "Separate coding history, model reasoning, or token-aware continuation is missing.");
-assert.ok(workspaceStyles.includes(".workspace-tabs") && workspaceStyles.includes(".coding-workspace"));
+assert.ok(combinedStyles.includes(".workspace-tabs") && combinedStyles.includes(".coding-workspace"));
