@@ -225,6 +225,9 @@
 ### Privacy
 - Keep token diagnostics local and opt-in. They contain numeric/runtime measurements only, never prompts, conversations, generated code, model contents, or device identifiers.
 
+### Notes
+- This version was deployed through the GitHub Pages build/tag flow; it does not have a separate GitHub Releases entry or downloadable release archive.
+
 ## [0.4.9.patch10] - 2026-12-07
 
 ### Fixed
@@ -234,6 +237,9 @@
 ### Improved
 - Resolve the next application release tag before building the Pages site and use that same version in the program and published release.
 - Verify that application, PWA, and standalone packages display their matching full release version.
+
+### Notes
+- This version was deployed through the GitHub Pages build/tag flow; it does not have a separate GitHub Releases entry or downloadable release archive.
 
 
 ## [0.4.9.patch9] - 2026-12-07
@@ -297,7 +303,7 @@
 - Preserve the Content Security Policy in the standalone HTML package with a per-build nonce for its embedded application module.
 
 ### Improved
-- Disable persisted checkout credentials across browser-test, real-inference, changelog-sync, build, and release workflows; publishing credentials are supplied only to the steps that need them.
+- Scope GitHub checkout credentials to the steps that need publishing access and prevent dependency installation scripts from inheriting persisted Git credentials.
 - Add locked-dependency vulnerability audits to PWA and standalone packaging workflows.
 - Disclose the ordinary request metadata visible to external model-download providers.
 - Add regression checks for diagnostic data minimization, CSP presence, download privacy disclosures, and short-height layouts.
