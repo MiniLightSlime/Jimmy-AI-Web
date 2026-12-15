@@ -332,14 +332,16 @@ export function createWorkspaceSubmissionController(dependencies) {
               if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
               const reviewedReply = typeof review?.reply === "string" ? review.reply.trim() : "";
+              const reviewReturnedNoChange = reviewedReply === "NO_CHANGES";
+              const reviewedCode = reviewReturnedNoChange ? originalReply : reviewedReply;
               if (review?.stats?.truncated) {
                 reviewUnavailable = true;
                 reviewUnavailableReason = "output_limit";
                 reviewStatus = "failed";
                 reviewReason = "output_limit";
                 reply = originalReply;
-              } else if (reviewedReply && looksLikeCode(reviewedReply)) {
-                if (reviewedReply === originalReply) {
+              } else if (reviewReturnedNoChange || (reviewedCode && looksLikeCode(reviewedCode))) {
+                if (reviewedCode === originalReply) {
                   fullReviewCompleted = fullReviewEnabled;
                   requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
                   if (sandboxResult.status === "failed" &&
@@ -359,7 +361,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   const verificationStartedAt = startDiagnosticStage();
                   let correctedSandbox;
                   try {
-                    correctedSandbox = await runHtmlInSandbox(reviewedReply);
+                    correctedSandbox = await runHtmlInSandbox(reviewedCode);
                   } catch (error) {
                     if (generationController.signal.aborted || error?.name === "AbortError") {
                       finishDiagnosticStage("final-verification", "stopped", verificationStartedAt, {
@@ -398,7 +400,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                     reviewReason = "verification_failed";
                     reply = originalReply;
                   } else {
-                    reply = reviewedReply;
+                    reply = reviewedCode;
                     reviewOutcome = "corrected";
                     reviewReason = "corrected";
                     fullReviewCompleted = fullReviewEnabled;
