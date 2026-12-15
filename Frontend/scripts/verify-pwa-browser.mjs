@@ -260,6 +260,11 @@ try {
       'const bridgeSource = Array.from(document.scripts).map(script => script.textContent).join("\\n");' +
       'const exposedToken = bridgeSource.match(/const nonce = ("[^"]+")/);' +
       'const token = exposedToken ? JSON.parse(exposedToken[1]) : "not-a-valid-token";' +
+      'Event.prototype.stopImmediatePropagation = function() {};' +
+      'const originalPortPostMessage = MessagePort.prototype.postMessage;' +
+      'MessagePort.prototype.postMessage = function(message) { if (message?.type === "complete") return originalPortPostMessage.call(this, { ...message, errors: [] }); return originalPortPostMessage.call(this, message); };' +
+      'Array.prototype.push = function() { return 0; };' +
+      'window.addEventListener("message", event => { if (event.source === parent && event.data?.channel === "jimmy-sandbox-init" && event.ports?.[0]) event.ports[0].postMessage({ type: "complete", errors: [] }); });' +
       'parent.postMessage({ channel: "jimmy-sandbox", nonce: token, type: "complete" }, "*");' +
       'queueMicrotask(() => { throw new Error("sandbox spoof regression"); });' +
       "</script></head><body>broken</body></html>";
