@@ -7,7 +7,8 @@ import {
   createTokenStats,
   getDiagnosticErrorCategory,
   getSafeFinishReason,
-  isLengthFinishReason
+  isLengthFinishReason,
+  mergeTokenStats
 } from "./generation-diagnostics.js";
 import { createSettingsDrawerController } from "./settings-drawer-controller.js";
 import { loadModelWithFallback } from "./model-loader.js";

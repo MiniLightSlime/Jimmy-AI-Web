@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { collectChatStream } from "../src/stream-reader.js";
 import { createRuntimeDiagnostics } from "../src/runtime-diagnostics.js";
-import { addRequestTokenStats, createTokenStats } from "../src/generation-diagnostics.js";
+import { addRequestTokenStats, createTokenStats, mergeTokenStats } from "../src/generation-diagnostics.js";
 
 async function* makeStream() {
   yield {
@@ -179,5 +179,20 @@ addRequestTokenStats(missingFinishReason, {
 }, { stage: "generation", attemptIndex: 0 });
 assert.equal(missingFinishReason.finishReason, "inferred_length",
   "A near-limit token estimate may infer truncation only when the runtime did not report a finish reason.");
+
+const mergedStats = createTokenStats(4096);
+const sourceStats = createTokenStats(6144);
+sourceStats.promptTokens = 24;
+sourceStats.attempts = 2;
+sourceStats.continuations = 1;
+sourceStats.requests = [{ stage: "sandbox", attempt: 1 }];
+sourceStats.omittedRequestRecords = 3;
+mergeTokenStats(mergedStats, sourceStats);
+assert.equal(mergedStats.contextSize, 6144);
+assert.equal(mergedStats.promptTokens, 24);
+assert.equal(mergedStats.attempts, 2);
+assert.equal(mergedStats.continuations, 1);
+assert.deepEqual(mergedStats.requests, [{ stage: "sandbox", attempt: 1 }]);
+assert.equal(mergedStats.omittedRequestRecords, 3);
 
 console.log("Generation stream and diagnostics tests passed.");

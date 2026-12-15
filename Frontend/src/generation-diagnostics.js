@@ -125,3 +125,33 @@ export function addRequestTokenStats(stats, request, requestMeta = {}, diagnosti
     }, diagnosticsEnabled);
   }
 }
+
+export function mergeTokenStats(target, source) {
+  target.contextSize = Math.max(target.contextSize || 0, source.contextSize || 0);
+  target.promptTokens += source.promptTokens || 0;
+  target.promptTokensReported += source.promptTokensReported || 0;
+  target.promptTokensReportedKnown = target.promptTokensReportedKnown || source.promptTokensReportedKnown === true;
+  target.outputAllowance += source.outputAllowance || 0;
+  target.generatedTokens += source.generatedTokens || 0;
+  target.generatedTokensKnown = target.generatedTokensKnown && source.generatedTokensKnown !== false;
+  target.completionTokensReported += source.completionTokensReported || 0;
+  target.completionTokensReportedKnown = target.completionTokensReportedKnown || source.completionTokensReportedKnown === true;
+  target.outputTokensEstimated += source.outputTokensEstimated || 0;
+  target.outputTokensEstimatedKnown = target.outputTokensEstimatedKnown || source.outputTokensEstimatedKnown === true;
+  target.totalTokensReported += source.totalTokensReported || 0;
+  target.totalTokensReportedKnown = target.totalTokensReportedKnown || source.totalTokensReportedKnown === true;
+  if (source.reasoningTokensReported) {
+    target.reasoningTokens += source.reasoningTokens;
+    target.reasoningTokensReported = true;
+  }
+  target.attempts += source.attempts || 0;
+  target.continuations += source.continuations || 0;
+  target.finishReason = source.finishReason || target.finishReason;
+  target.truncated = target.truncated || source.truncated;
+  target.continuationFailed = target.continuationFailed || source.continuationFailed;
+  if (!Array.isArray(target.requests)) target.requests = [];
+  const sourceRequests = Array.isArray(source.requests) ? source.requests : [];
+  for (const request of sourceRequests) appendRequestDiagnostics(target, request, true);
+  target.omittedRequestRecords = (target.omittedRequestRecords || 0) +
+    (source.omittedRequestRecords || 0);
+}
