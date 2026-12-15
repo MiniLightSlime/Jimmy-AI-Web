@@ -29,7 +29,7 @@ assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "correction"
 assert.match(app, /Automated review context/, "AI review must receive the sandbox context");
 assert.match(app, /reviewMode === "correction"/, "Automatic correction must use focused sandbox-failure instructions");
 assert.match(app, /Perform a full AI review/, "Full AI review must remain available as a separate mode");
-assert.match(app, /const correctedSandbox = await runHtmlInSandbox\(reviewedReply\)/,
+assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedReply\)/,
   "Corrected HTML must be sandbox-verified before it replaces the original");
 assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original");
 assert.match(app, /originalWasRunnable && correctedSandbox\.status !== "passed"/,

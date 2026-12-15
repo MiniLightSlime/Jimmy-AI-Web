@@ -694,12 +694,19 @@ try {
   await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
   const disclosureText = (consentDisclosure || "").toLowerCase();
-  assert(disclosureText.includes("stores local startup, model, timing, error, and token data") &&
-    disclosureText.includes("error categories. no device settings") &&
-    disclosureText.includes("no chats, prompts, model files, or device ids") &&
-    disclosureText.includes("your choice is saved here") &&
+  assert(disclosureText.includes("records the model preset, active sampling settings") &&
+    disclosureText.includes("per-request timing and token usage") &&
+    disclosureText.includes("stream metadata") &&
+    disclosureText.includes("coding test/review results") &&
+    disclosureText.includes("safe error categories") &&
+    disclosureText.includes("reasoning text is never stored") &&
+    disclosureText.includes("browser capability details") &&
+    disclosureText.includes("cpu thread counts") &&
+    disclosureText.includes("device settings or ids") &&
+    disclosureText.includes("raw error messages") &&
+    disclosureText.includes("diagnostics stay in this browser") &&
     disclosureText.includes("nothing is sent"),
-    "The inline diagnostics disclosure does not describe the limited information collected.");
+    "The inline diagnostics disclosure does not describe the detailed local data collection and privacy limits.");
 
   let diagnosticsPromptShown = false;
   const diagnosticsPromptHandler = async dialog => {

@@ -45,10 +45,13 @@ assert(/window\.JIMMY_WASM_DEFAULT\s*=\s*["']data:application\/wasm;base64,/i.te
   "Default WebAssembly data URL was not embedded.");
 assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.test(html),
   "Compatibility WebAssembly data URL was not embedded.");
-assert(html.includes("Startup and model-loading diagnostics") &&
+assert(html.includes("PIPELINE STAGES") && html.includes("MODEL REQUESTS") &&
   html.includes("Enable diagnostics") &&
-  html.includes("Your choice is saved here.") &&
-  html.includes("Nothing is sent") &&
+  html.includes("per-request timing and token usage") &&
+  html.includes("Reasoning text is never stored.") &&
+  html.includes("browser capability details") &&
+  html.includes("device settings or IDs") &&
+  html.includes("nothing is sent") &&
   html.includes('id="runtime-diagnostics-panel"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
@@ -76,8 +79,11 @@ assert(html.includes("Checking WebAssembly builds") && html.includes("Reusing ca
 assert(html.includes("classic-worker-ok"), "Classic Blob Worker test payload is missing.");
 assert(html.includes("active context can fit at most") &&
   html.includes("Shorten your message to continue.") &&
-  html.includes("Token context:") && html.includes("Prompt tokens (all attempts):"),
-  "Automatic prompt-aware output sizing and its token diagnostics are missing from the standalone build.");
+  html.includes("Context size per request:") &&
+  html.includes("Estimated prompt tokens combined:") &&
+  html.includes("Prompt history messages trimmed:") &&
+  html.includes("Maximum output tokens for this request:"),
+  "Automatic prompt-aware output sizing and per-request token diagnostics are missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration"'), "GPU acceleration toggle is missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration" type="checkbox"') &&
   !html.includes('id="gpu-acceleration" type="checkbox" checked') &&
@@ -195,5 +201,8 @@ assert(html.includes("Context uses a shared 6,144-token target across devices an
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
   "The memory-aware test context and model-specific reasoning/profile controls are missing.");
-assert(html.includes("token counts") && html.includes("No browser capability details"),
-  "Local token diagnostics and their privacy disclosure are missing.");
+assert(html.includes("per-request timing and token usage") &&
+  html.includes("Reasoning text is never stored.") &&
+  html.includes("No chats, prompts, generated code, file contents, browser capability details") &&
+  html.includes("device settings or IDs"),
+  "Detailed local diagnostics and their privacy disclosure are missing.");

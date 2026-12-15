@@ -18,33 +18,129 @@ export function preservePartialReply(error, previousReply = "") {
   return wrapped;
 }
 
-export async function collectChatStream(stream, { signal, onChunk = () => {} } = {}) {
+function readUsageNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+const REASONING_DELTA_FIELDS = ["reasoning_content", "reasoning", "analysis", "thinking"];
+
+export async function collectChatStream(stream, {
+  signal,
+  onChunk = () => {},
+  collectMetrics = false,
+  now = () => performance.now()
+} = {}) {
   let reply = "";
   let finishReason = null;
-  let completionTokens = null;
-  let reasoningTokens = null;
+  const usage = {
+    promptTokens: null,
+    completionTokens: null,
+    totalTokens: null,
+    reasoningTokens: null
+  };
+  const startedAt = collectMetrics ? now() : null;
+  let firstChunkAt = null;
+  let firstContentAt = null;
+  let lastContentAt = null;
+  let firstReasoningAt = null;
+  let chunkCount = 0;
+  let contentChunkCount = 0;
+  let reasoningChunkCount = 0;
+  let contentCharacters = 0;
+  let reasoningCharacters = 0;
+  const reasoningFields = new Set();
+
+  const buildMetrics = () => {
+    if (!collectMetrics) return null;
+    const finishedAt = now();
+    return {
+      chunkCount,
+      contentChunkCount,
+      reasoningChunkCount,
+      contentCharacters,
+      reasoningCharacters,
+      reasoningFields: [...reasoningFields],
+      timeToFirstChunkMs: firstChunkAt === null ? null : Math.max(0, firstChunkAt - startedAt),
+      timeToFirstContentMs: firstContentAt === null ? null : Math.max(0, firstContentAt - startedAt),
+      timeToFirstReasoningMs: firstReasoningAt === null ? null : Math.max(0, firstReasoningAt - startedAt),
+      visibleContentSpanMs: firstContentAt === null || lastContentAt === null
+        ? null
+        : Math.max(0, lastContentAt - firstContentAt),
+      streamDurationMs: Math.max(0, finishedAt - startedAt)
+    };
+  };
+
   try {
     for await (const chunk of stream) {
-      if (signal?.aborted) return { reply, stopped: true, finishReason, usage: { completionTokens, reasoningTokens } };
+      if (collectMetrics) {
+        chunkCount += 1;
+        if (firstChunkAt === null) firstChunkAt = now();
+      }
+      if (signal?.aborted) {
+        return { reply, stopped: true, finishReason, usage, metrics: buildMetrics() };
+      }
+
       const choice = chunk?.choices?.[0];
-      const piece = choice?.delta?.content;
+      const delta = choice?.delta;
+      const piece = delta?.content;
       if (typeof piece === "string" && piece) {
         reply += piece;
+        if (collectMetrics) {
+          contentChunkCount += 1;
+          contentCharacters += piece.length;
+          if (firstContentAt === null) firstContentAt = now();
+          lastContentAt = now();
+        }
         onChunk(piece);
       }
-      if (typeof choice?.finish_reason === "string" && choice.finish_reason) finishReason = choice.finish_reason;
-      const usage = chunk?.usage;
-      const completion = Number(usage?.completion_tokens ?? usage?.output_tokens);
-      if (Number.isFinite(completion) && completion >= 0) completionTokens = completion;
-      const reasoning = Number(usage?.completion_tokens_details?.reasoning_tokens ?? usage?.reasoning_tokens);
-      if (Number.isFinite(reasoning) && reasoning >= 0) reasoningTokens = reasoning;
+
+      if (collectMetrics && delta && typeof delta === "object") {
+        for (const field of REASONING_DELTA_FIELDS) {
+          const reasoningPiece = delta[field];
+          if (typeof reasoningPiece !== "string" || !reasoningPiece) continue;
+          reasoningFields.add(field);
+          reasoningChunkCount += 1;
+          reasoningCharacters += reasoningPiece.length;
+          if (firstReasoningAt === null) firstReasoningAt = now();
+        }
+        if (delta.reasoning_details && typeof delta.reasoning_details === "object") reasoningFields.add("reasoning_details");
+      }
+
+      if (typeof choice?.finish_reason === "string" && choice.finish_reason) {
+        finishReason = choice.finish_reason;
+      }
+
+      const chunkUsage = chunk?.usage;
+      if (chunkUsage && typeof chunkUsage === "object") {
+        usage.promptTokens = readUsageNumber(chunkUsage.prompt_tokens ?? chunkUsage.input_tokens) ?? usage.promptTokens;
+        usage.completionTokens = readUsageNumber(chunkUsage.completion_tokens ?? chunkUsage.output_tokens) ?? usage.completionTokens;
+        usage.totalTokens = readUsageNumber(chunkUsage.total_tokens) ?? usage.totalTokens;
+        usage.reasoningTokens = readUsageNumber(
+          chunkUsage.completion_tokens_details?.reasoning_tokens ?? chunkUsage.reasoning_tokens
+        ) ?? usage.reasoningTokens;
+      }
     }
   } catch (error) {
     if (signal?.aborted || error?.name === "AbortError") {
-      return { reply, stopped: true, finishReason, usage: { completionTokens, reasoningTokens } };
+      return { reply, stopped: true, finishReason, usage, metrics: buildMetrics() };
     }
-    try { error.partialReply = reply; } catch {}
+    try {
+      error.partialReply = reply;
+      error.streamUsage = { ...usage };
+      if (collectMetrics) error.streamMetrics = buildMetrics();
+    } catch {
+      // Preserve the original stream error if it cannot accept diagnostic metadata.
+    }
     throw error;
   }
-  return { reply, stopped: Boolean(signal?.aborted), finishReason, usage: { completionTokens, reasoningTokens } };
+
+  return {
+    reply,
+    stopped: Boolean(signal?.aborted),
+    finishReason,
+    usage,
+    metrics: buildMetrics()
+  };
 }
