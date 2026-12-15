@@ -27,6 +27,8 @@ assert.match(codingReviewSystemPrompt.content, /passive systems/i);
 assert.match(codingReviewSystemPrompt.content, /no external libraries/i);
 assert.equal(built.messages.length, 2, "Review should use a compact dedicated system prompt and one audit request.");
 assert.match(built.messages[1].content, /Current request/);
+assert.ok(built.messages[1].content.includes("Latest user request:\nCurrent request"),
+  "Review prompt section labels must use real line breaks rather than literal backslash-n text.");
 assert.match(built.messages[1].content, /Earlier constraint/);
 assert.match(built.messages[1].content, /Earlier preference/);
 assert.doesNotMatch(built.messages[1].content, /long previous implementation/);
