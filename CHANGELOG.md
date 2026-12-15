@@ -1,6 +1,28 @@
 # Jimmy AI Web — Changelog
 
 
+## [0.9.1] - 2026-12-15
+
+### Fixed
+- Treat sandbox timeouts and bridge/infrastructure failures without concrete runtime findings as inconclusive instead of triggering unnecessary AI correction.
+- Extend the sandbox watchdog and startup settling window so delayed runtime errors can be detected.
+- Bound automatic Coding continuations to two additional requests and preserve earlier conversation context and task instructions.
+- Compress consecutive duplicate Wllama diagnostic events.
+- Show safe reasoning-progress indicators before visible output without storing or displaying private reasoning text.
+
+### Improved
+- Distinguish actionable runtime errors, sandbox infrastructure failures, and timeouts in Coding diagnostics and status messages.
+- Keep automatic correction focused on actionable sandbox runtime errors while retaining optional Full AI review.
+- Align runtime-context documentation with the active 6,144-token target.
+
+### Tests
+- Add regression coverage for delayed sandbox errors, inconclusive timeouts, correction gating, continuation limits and context retention, duplicate diagnostics, and reasoning progress.
+- Pass frontend regression, model preset/reasoning, prompt-budget, system-prompt, dependency-audit, PWA browser, and standalone verification checks.
+
+### Notes
+- No actual local 1.2B Thinking inference benchmark is included; generation speed and behavior still require testing with the downloaded model on target hardware.
+- The browser sandbox remains a startup/load/runtime smoke test, not proof of feature completeness, and cannot interrupt synchronous JavaScript that blocks the browser thread.
+
 ## [0.9.0] - 2026-12-15
 
 ### Added
