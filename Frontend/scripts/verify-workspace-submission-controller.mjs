@@ -240,7 +240,7 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
   runHtmlInSandbox: async () => {
     sandboxCalls += 1;
     return sandboxCalls === 1
-      ? { status: "failed", reason: "ReferenceError: score is not defined", errors: [] }
+      ? { status: "failed", reason: "ReferenceError: score is not defined", errors: [{ message: "ReferenceError: score is not defined", line: 12 }] }
       : { status: "passed", errors: [] };
   },
   reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
@@ -470,3 +470,43 @@ assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, original
 assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /Auto-fix and full AI review are off/i);
 
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");
+
+
+let inconclusiveReviewCalls = 0;
+const timedOutSandbox = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "timeout", reason: "watchdog elapsed", errors: [] }),
+  reviewCodingOutput: async () => {
+    inconclusiveReviewCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await timedOutSandbox.submit({ preventDefault() {} }, "coding");
+assert.equal(inconclusiveReviewCalls, 0, "A sandbox timeout must not trigger an expensive AI correction without a concrete finding.");
+assert.equal(timedOutSandbox.state.conversations.coding.at(-1).content, originalHtml,
+  "An inconclusive sandbox timeout must preserve the original generated code.");
+assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "ai-review").reason, "sandbox_timeout",
+  "Diagnostics must identify a skipped correction caused by a sandbox timeout.");
+
+let infrastructureReviewCalls = 0;
+const infrastructureFailure = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "failed", reason: "private message bridge unavailable", errors: [] }),
+  reviewCodingOutput: async () => {
+    infrastructureReviewCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await infrastructureFailure.submit({ preventDefault() {} }, "coding");
+assert.equal(infrastructureReviewCalls, 0,
+  "A sandbox infrastructure failure without runtime findings must not trigger automatic correction.");
+assert.equal(infrastructureFailure.state.conversations.coding.at(-1).content, originalHtml);
