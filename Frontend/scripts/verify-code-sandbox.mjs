@@ -68,7 +68,7 @@ assert.match(sandbox, /event\.isTrusted/,
   "Synthetic load events must not trigger sandbox completion.");
 assert.match(sandbox, /nativeArrayPush/,
   "Generated code must not be able to suppress recorded runtime errors by replacing Array.prototype.push.");
-assert.match(sandbox, /stopImmediatePropagation\(\)/,
+assert.match(sandbox, /nativeApply\(nativeStopImmediatePropagation,\s*event,\s*\[\]\)/,
   "Generated message listeners must not be able to intercept the private channel handoff.");
 assert.match(sandbox, /iframe\.contentWindow\.postMessage/,
   "The parent must transfer the private channel to the sandbox after it loads.");
