@@ -121,12 +121,15 @@ globalThis.window = {
 };
 
 const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+const controllerSource = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
 assert.match(mainSource, /const MAX_HISTORY_MESSAGES = 8;/,
   "Jimmy should retain up to eight recent messages across workspaces.");
 assert.match(mainSource, /const MAX_AUTO_CONTINUATIONS = 2;/,
   "Automatic coding continuation must have a bounded request budget.");
-assert.match(mainSource, /maxContinuations: mode === "coding" && codingSettingsSnapshot\.autoContinue \? MAX_AUTO_CONTINUATIONS : 0/,
-  "Coding continuation must use the bounded request budget.");
+assert.match(mainSource, /maxAutoContinuations: MAX_AUTO_CONTINUATIONS/,
+  "The application must pass its shared continuation cap to the workspace controller.");
+assert.match(controllerSource, /maxContinuations: mode === "coding" && codingSettingsSnapshot\.autoContinue \? maxAutoContinuations : 0/,
+  "Coding continuation must use the explicitly configured bounded request budget.");
 assert.match(mainSource, /autoContinue \? MAX_AUTO_CONTINUATIONS : 0/,
   "AI review continuation must use the same bounded request budget.");
 assert.match(mainSource, /continuationBaseMessages = Array\.isArray\(options\.messages\) \? options\.messages\.slice\(0, -1\) : \[\]/,
