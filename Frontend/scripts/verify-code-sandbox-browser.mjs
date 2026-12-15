@@ -42,7 +42,7 @@ try {
 
   const failed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");
-    return runHtmlInSandbox("<!doctype html><html><head></head><body><script>throw new Error('known sandbox integration error');<\\/script></body></html>");
+    return runHtmlInSandbox("<!doctype html><html><head></head><body><script>throw new Error(\"known sandbox integration error\");</script></body></html>");
   });
   assert.equal(failed.status, "failed", "A known JavaScript error should be reported as a runtime failure.");
   assert.ok(failed.errors.some(error => error.message.includes("known sandbox integration error")),
