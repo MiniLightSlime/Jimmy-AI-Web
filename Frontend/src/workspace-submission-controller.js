@@ -365,8 +365,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                     scope: "load_and_runtime_errors_only",
                     errorCount: Array.isArray(correctedSandbox.errors) ? correctedSandbox.errors.length : 0,
                     errorCategory: correctedSandbox.status === "failed"
-              ? (Array.isArray(correctedSandbox.errors) && correctedSandbox.errors.length ? "runtime_error" : "sandbox_error")
-              : correctedSandbox.status === "timeout" ? "sandbox_timeout" : null
+                      ? (Array.isArray(correctedSandbox.errors) && correctedSandbox.errors.length ? "runtime_error" : "sandbox_error")
+                      : correctedSandbox.status === "timeout" ? "sandbox_timeout" : null
                   });
                   verificationStageRecorded = true;
                   if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
