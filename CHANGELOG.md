@@ -208,6 +208,28 @@
 - Clarify model-native context, active runtime context, and dynamically calculated per-prompt output allowance.
 - Preserve local-first processing and keep diagnostics numeric/runtime-only; prompts, conversations, generated code, model contents, and device identifiers are not collected.
 
+### Included maintenance improvements
+- Refine the Settings drawer toggle placement and refresh the offline app cache for interface updates.
+- Strengthen Jimmy's coding guidance to favor complete, runnable programs, targeted debugging, and honest reporting about whether code was actually executed or tested.
+- Improve release verification across supported models and appearance themes; add real-model HTML sandbox checks, responsive browser checks, dependency audits, and immutable GitHub Actions dependencies.
+- Tighten model-loading deadlines and timeout reporting across metadata reads and WebAssembly preflight; improve low-memory runtime handling and diagnostics privacy.
+- Reduce diagnostic collection, avoid exposing embedded model identity, and clarify consent and external model-download metadata disclosures.
+- Improve model-specific context and generation guidance, prompt-budget safeguards, and automatic allocation of response tokens after accounting for the actual prompt and chat-template overhead.
+- Compact core system instructions to reduce startup prompt size on small-context models without changing their behavior requirements.
+- Preserve the standalone package's Content Security Policy and scope GitHub checkout credentials to publishing steps; add locked-dependency vulnerability audits.
+- Correct prompt-budget recovery guidance and remove obsolete references to the response-tier selector.
+- Improve PWA cache invalidation so updated app assets replace stale cached files even when the app version is unchanged.
+- Apply memory-aware context, batch, microbatch, and CPU-thread limits consistently across device classes; warn when large model files may strain available browser memory.
+- Standardize release tags on major.minor.patch versioning and reject legacy .patchN suffixes.
+
+### Excluded temporary changes
+- The temporary display of .patchN suffixes in the website header and browser tab title was removed; the app now displays standard semantic versions only.
+- Temporary patch-tag-specific release and cache handling was superseded by the standard versioning and cache behavior.
+
+### Notes
+- Model weights remain separate downloads; inference and conversation processing stay in the browser.
+- Device memory and CPU capability values are used locally for resource tuning and are not transmitted in diagnostics.
+- Real GGUF inference, performance, and memory stability still require testing with downloaded model files on target hardware.
 ## Future releases
 
 Use standard semantic versioning for every release: increment PATCH for fixes (for example, 0.5.1), MINOR for backward-compatible features (0.6.0), and MAJOR for breaking changes (1.0.0). Do not create new `.patchN` tags. Add a dated version section at the top of this changelog before publishing; the release workflow uses that section as the GitHub Release description.
