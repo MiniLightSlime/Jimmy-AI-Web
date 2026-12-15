@@ -1,0 +1,50 @@
+export const codingReviewSystemPrompt = {
+  role: "system",
+  content: `You are Jimmy's Coding quality gate. Compare the submitted implementation with the user's requirements. Be precise and conservative: identify concrete defects, not stylistic preferences. Check syntax, undefined identifiers, initialization order, event-handler wiring and scope, state-to-UI updates, timers/loops and cleanup, requested features, and incomplete placeholders. For games, verify the actual gameplay loop, player actions, currency/progression, purchase conditions, and passive systems when requested. Enforce a self-contained implementation: no external libraries, packages, CDNs, remote assets, or network imports unless explicitly requested. Never claim to have executed or tested code. Return exactly NO_CHANGES when no concrete defect exists; otherwise return the complete corrected response, preserving the requested format and all working behavior. Do not include a review report.`
+};
+
+function compactPriorRequirements(messages, latestRequest) {
+  const prior = (Array.isArray(messages) ? messages : [])
+    .filter(message => message?.role === "user" && typeof message.content === "string")
+    .filter(message => message.content.trim() && message.content !== latestRequest)
+    .slice(-2)
+    .map(message => message.content.trim().slice(0, 700));
+  return prior.length ? prior.join("\n---\n") : "";
+}
+
+export function buildCodingReviewRequest({
+  originalRequest,
+  generatedReply,
+  conversationHistory = [],
+  reviewContext = "Automated review requested.",
+  reviewMode = "requirements",
+  settingsSnapshot = {}
+}) {
+  const priorRequirements = compactPriorRequirements(conversationHistory, originalRequest);
+  const modeInstruction = reviewMode === "correction"
+    ? "Prioritize the reported runtime defect while preserving every requested feature."
+    : reviewMode === "full"
+      ? "Also inspect broader logic and maintainability issues when they affect correctness."
+      : "Audit every requested feature against the implementation. Trace initialization and each important interaction. Reject setup-only scaffolding, dead controls, undefined references, accidental recursion, missing progression, and unimplemented automatic behavior.";
+  const runtimeInstruction = settingsSnapshot?.coding?.autoFix === false
+    ? " Do not change code solely for sandbox runtime findings; still correct requirement failures and prohibited dependencies."
+    : " Correct concrete runtime defects when safely identifiable.";
+  const prompt = [
+    priorRequirements ? "Relevant earlier user requirements:\\n" + priorRequirements : "",
+    "Latest user request:\\n" + originalRequest,
+    "Implementation to audit:\\n" + generatedReply,
+    "Sandbox evidence (page-load/runtime checks only; timeout or bridge failure is inconclusive):\\n" + String(reviewContext).slice(0, 1200),
+    modeInstruction + runtimeInstruction,
+    "If defective, return the complete corrected response, not a patch or explanation. If sound, return exactly NO_CHANGES. Do not claim execution or testing."
+  ].filter(Boolean).join("\\n\\n");
+
+  const snapshot = settingsSnapshot || {};
+  return {
+    messages: [codingReviewSystemPrompt, { role: "user", content: prompt }],
+    settingsSnapshot: {
+      ...snapshot,
+      generation: { ...(snapshot.generation || {}), reasoningMode: "direct" },
+      coding: { ...(snapshot.coding || {}), temperature: 0.2 }
+    }
+  };
+}
