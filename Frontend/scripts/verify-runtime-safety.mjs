@@ -220,11 +220,14 @@ const diagnosticAllowlist = source.slice(diagnosticAllowlistStart, diagnosticAll
 assert.ok(!/secureContext|crossOriginIsolated|sharedArrayBufferAvailable|webGPUApiAvailable|requestedCpuThreads|runtimeConfig|n_threads|deviceMemory|hardwareConcurrency/.test(diagnosticAllowlist), "Diagnostics must not collect browser capability or device/runtime configuration details");
 assert.ok(!source.includes('addDiagnostic("Environment"') && !source.includes('addDiagnostic("Performance profile and runtime configuration"'), "Startup diagnostics must not record device environment or CPU configuration");
 assert.ok(source.includes('async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.", reviewMode = "full", settingsSnapshot = null)'), "Coding review must receive prior conversation context, an explicit review mode, and the active request settings snapshot");
-assert.ok(source.includes('reviewMode === "correction"') && source.includes("Perform a full AI review"),
-  "Targeted sandbox correction and optional full review must remain distinct");
-assert.ok(source.includes("const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxHasActionableErrors)") &&
-  source.includes('sandboxResult.status === "failed"'),
-  "Automatic correction must require concrete sandbox runtime findings unless full review is explicitly enabled");
+assert.ok(source.includes('reviewMode === "correction"') &&
+  source.includes('reviewMode === "requirements"') &&
+  source.includes("Perform a comprehensive AI review"),
+  "Targeted sandbox correction, mandatory requirements review, and optional full review must remain distinct");
+assert.ok(source.includes("const shouldRunAiReview = true") &&
+  source.includes('sandboxResult.status === "failed"') &&
+  source.includes("correctedSandboxInconclusive"),
+  "Every code response must receive requirements review, while inconclusive sandbox failures remain distinct from runtime errors");
 assert.ok(source.includes("messages: [codingSystemPrompt, ...priorContext, { role: \"user\", content: reviewPrompt }]"), "Automatic Coding review must keep prior turns separate so prompt budgeting can preserve recent context");
 assert.ok(source.includes("messageContent, originalReply, recentMessages, generationController.signal"), "Automatic Coding review must include the active conversation history");
 assert.ok(source.includes('getWorkspaceTranscript(mode).push({ role: "user", content: visibleText })') &&
@@ -233,8 +236,9 @@ assert.ok(source.includes('getWorkspaceTranscript(mode).push({ role: "user", con
   "Chat and Coding transcripts must save automatically and restore from local storage.");
 assert.ok(source.includes('"Latest user request:\\n" + originalRequest') &&
   source.includes('"\\n\\nGenerated response to review:\\n" + generatedReply') &&
-  source.includes("missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders"),
-  "Automatic Coding review must judge the generated response against the actual request and general correctness criteria.");
+  source.includes("Perform a mandatory implementation audit against the latest user request") &&
+  source.includes("Do not use external libraries, frameworks, packages, CDNs"),
+  "Automatic Coding review must verify requested features and enforce the no-external-dependency policy.");
 assert.ok(source.includes("const SAFE_DIAGNOSTIC_TEXT = new Set("), "Diagnostic status text must use an explicit safe-string allowlist");
 assert.ok(source.includes('if (typeof value === "number" || typeof value === "boolean")'), "Diagnostic strings must not be copied verbatim");
 assert.ok(source.includes('return "Error (details withheld)"'), "Diagnostic errors must not expose arbitrary error messages");

@@ -186,6 +186,8 @@ export function createWorkspaceSubmissionController(dependencies) {
       }
     };
     let fullReviewCompleted = false;
+    let requirementReviewCompleted = false;
+    let correctionVerificationInconclusive = false;
     let correctionCompleted = false;
     let reviewUnavailable = false;
     let reviewUnavailableReason = null;
@@ -266,9 +268,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       let verificationStageRecorded = false;
       if (mode === "coding" && !tokenStats.truncated && looksLikeCode(reply)) {
         const originalReply = reply;
-        const codingSettings = codingSettingsSnapshot;
-        const autoFixEnabled = codingSettings.autoFix !== false;
-        const fullReviewEnabled = codingSettings.fullReview === true;
+        const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
         output.className = "message message--thinking";
         output.textContent = "Testing HTML…";
         setStatus("Testing HTML…", "loading");
@@ -298,14 +298,12 @@ export function createWorkspaceSubmissionController(dependencies) {
           sandboxStageRecorded = true;
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
-          const sandboxFailed = sandboxResult.status !== "passed" && sandboxResult.status !== "skipped";
-          const sandboxHasActionableErrors = sandboxResult.status === "failed" &&
-            Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0;
-          // Timeouts and sandbox infrastructure failures are inconclusive. Do not
-          // spend another long model request trying to "fix" code without a finding.
-          const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxHasActionableErrors);
+          // Every generated code response receives a semantic requirements audit.
+          // Sandbox success only proves page-load/runtime health; timeouts and bridge
+          // failures remain inconclusive and must not suppress this independent review.
+          const shouldRunAiReview = true;
           if (shouldRunAiReview) {
-            const reviewMode = fullReviewEnabled ? "full" : "correction";
+            const reviewMode = fullReviewEnabled ? "full" : "requirements";
             const reviewContext = sandboxResult.status === "passed"
               ? "The HTML document loaded in the browser sandbox without reported runtime errors. This does not prove feature completeness or interaction correctness."
               : sandboxResult.status === "skipped"
@@ -314,7 +312,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                   sandboxResult.errors?.length ? sandboxResult.errors : sandboxResult.reason || []
                 );
 
-            output.textContent = fullReviewEnabled ? "Full AI review…" : "Fixing sandbox errors…";
+            output.textContent = fullReviewEnabled
+              ? "Full AI review…"
+              : reviewMode === "requirements" ? "Checking requested features…" : "Fixing sandbox errors…";
             setStatus(output.textContent, "loading");
             setCodingProgress(output.textContent);
             const reviewStartedAt = startDiagnosticStage();
@@ -332,25 +332,28 @@ export function createWorkspaceSubmissionController(dependencies) {
               if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
               const reviewedReply = typeof review?.reply === "string" ? review.reply.trim() : "";
+              const reviewReturnedNoChange = reviewedReply === "NO_CHANGES";
+              const reviewedCode = reviewReturnedNoChange ? originalReply : reviewedReply;
               if (review?.stats?.truncated) {
                 reviewUnavailable = true;
                 reviewUnavailableReason = "output_limit";
                 reviewStatus = "failed";
                 reviewReason = "output_limit";
                 reply = originalReply;
-              } else if (reviewedReply && looksLikeCode(reviewedReply)) {
-                if (reviewedReply === originalReply) {
-                  if (sandboxResult.status === "passed" || sandboxResult.status === "skipped") {
-                    fullReviewCompleted = fullReviewEnabled;
-                    reviewOutcome = "unchanged";
-                    reply = originalReply;
-                  } else {
+              } else if (reviewReturnedNoChange || (reviewedCode && looksLikeCode(reviewedCode))) {
+                if (reviewedCode === originalReply) {
+                  fullReviewCompleted = fullReviewEnabled;
+                  requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
+                  if (sandboxResult.status === "failed" &&
+                      Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0 &&
+                      codingSettingsSnapshot.autoFix !== false && !fullReviewEnabled) {
                     reviewUnavailable = true;
                     reviewUnavailableReason = "no_correction";
                     reviewStatus = "failed";
                     reviewReason = "no_correction";
-                    reply = originalReply;
                   }
+                  reviewOutcome = "unchanged";
+                  reply = originalReply;
                 } else {
                   output.textContent = "Rechecking HTML…";
                   setStatus("Rechecking HTML…", "loading");
@@ -358,7 +361,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   const verificationStartedAt = startDiagnosticStage();
                   let correctedSandbox;
                   try {
-                    correctedSandbox = await runHtmlInSandbox(reviewedReply);
+                    correctedSandbox = await runHtmlInSandbox(reviewedCode);
                   } catch (error) {
                     if (generationController.signal.aborted || error?.name === "AbortError") {
                       finishDiagnosticStage("final-verification", "stopped", verificationStartedAt, {
@@ -381,9 +384,14 @@ export function createWorkspaceSubmissionController(dependencies) {
                   if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
                   const originalWasRunnable = sandboxResult.status !== "skipped";
-                  const correctionFailed = !["passed", "skipped"].includes(correctedSandbox.status) ||
-                    (correctedSandbox.errors?.length || 0) > 0 ||
-                    (originalWasRunnable && correctedSandbox.status !== "passed");
+                  const correctedSandboxHasRuntimeErrors = Array.isArray(correctedSandbox.errors) &&
+                    correctedSandbox.errors.length > 0;
+                  const correctedSandboxInconclusive = ["timeout", "failed"].includes(correctedSandbox.status) &&
+                    !correctedSandboxHasRuntimeErrors;
+                  const correctionFailed = correctedSandboxHasRuntimeErrors ||
+                    (correctedSandbox.status === "skipped" && originalWasRunnable) ||
+                    (correctedSandbox.status === "failed" && !correctedSandboxInconclusive) ||
+                    (correctedSandbox.status === "timeout" && !correctedSandboxInconclusive);
 
                   if (correctionFailed) {
                     reviewUnavailable = true;
@@ -392,11 +400,13 @@ export function createWorkspaceSubmissionController(dependencies) {
                     reviewReason = "verification_failed";
                     reply = originalReply;
                   } else {
-                    reply = reviewedReply;
+                    reply = reviewedCode;
                     reviewOutcome = "corrected";
                     reviewReason = "corrected";
                     fullReviewCompleted = fullReviewEnabled;
-                    correctionCompleted = !fullReviewEnabled;
+                    requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
+                    correctionCompleted = !fullReviewEnabled && correctedSandbox.status === "passed";
+                    correctionVerificationInconclusive = correctedSandboxInconclusive;
                     sandboxResult = correctedSandbox;
                   }
                 }
@@ -513,10 +523,12 @@ export function createWorkspaceSubmissionController(dependencies) {
         note.textContent = fullReviewCompleted
           ? sandboxResult?.status === "passed"
             ? "Full AI review complete. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed."
-            : "Full AI review complete. Code was not executable in the browser sandbox."
+            : "Full AI review complete. Browser verification was inconclusive."
           : correctionCompleted
-            ? "Sandbox errors were corrected; the updated HTML passed verification."
-            : reviewUnavailable
+            ? "Requirement review corrected the implementation; the updated HTML passed verification."
+            : correctionVerificationInconclusive
+              ? "Requirement review corrected the implementation, but browser verification was inconclusive."
+              : reviewUnavailable
               ? reviewUnavailableReason === "output_limit"
                 ? "AI review reached its output limit; the original code was kept."
                 : reviewUnavailableReason === "verification_failed"
@@ -528,17 +540,19 @@ export function createWorkspaceSubmissionController(dependencies) {
                       : reviewUnavailableReason === "empty_response"
                         ? "AI review returned no usable response; the original code was kept."
                         : "AI review could not finish; the original code was kept."
-              : sandboxChecked
+              : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
-                  ? "Sandbox test passed. Full AI review is off; feature completeness and interactions were not checked."
-                  : sandboxResult?.status === "skipped"
-                    ? "Sandbox test skipped. Full AI review is off; only complete HTML documents can be executed."
-                    : sandboxResult?.status === "timeout"
-                      ? "Sandbox test timed out; no code defect was confirmed, so automatic correction was skipped."
-                      : Array.isArray(sandboxResult?.errors) && sandboxResult.errors.length > 0
-                        ? "Sandbox found runtime errors. Auto-fix and full AI review are off."
-                        : "Sandbox test failed without actionable runtime details; automatic correction was skipped."
-                : tokenStats.continuationFailed
+                  ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime checks; interactions and feature correctness are not guaranteed."
+                  : sandboxResult?.status === "failed" && Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0
+                    ? "Automatic requirement review complete, but the sandbox reported runtime errors that were not corrected and verified."
+                    : "Automatic requirement review complete. Browser verification was inconclusive; no code defect was inferred from the sandbox failure."
+                : sandboxChecked
+                  ? sandboxResult?.status === "passed"
+                    ? "Sandbox test passed, but the requirement review did not complete."
+                    : sandboxResult?.status === "skipped"
+                      ? "Sandbox test skipped; the requirement review did not complete."
+                      : "Sandbox verification was inconclusive; the requirement review did not complete."
+                  : tokenStats.continuationFailed
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";
         output.append(note);

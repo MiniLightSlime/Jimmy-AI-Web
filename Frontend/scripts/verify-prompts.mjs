@@ -45,7 +45,12 @@ const codingRules = [
   ["single-file requests", /single-file request, return one complete self-contained file/i],
   ["preserve existing behavior", /preserve working behavior/i],
   ["review syntax and logic", /Check syntax and important logic/i],
-  ["honest execution claims", /Never claim code was run, tested, or saved unless it actually was/i]
+  ["honest execution claims", /Never claim code was run, tested, or saved unless it actually was/i],
+  ["strict external dependency policy", /Do not use external libraries, frameworks, packages, CDNs, remote scripts, remote stylesheets, network imports, or other third-party runtime dependencies/i],
+  ["explicit dependency exception", /Only use an external dependency when the user explicitly requests that specific dependency or explicitly asks for external libraries/i],
+  ["feature completeness check", /compare the implementation against every requested feature/i],
+  ["interactive behavior verification", /controls have working event handlers, state changes are connected to the interface/i],
+  ["no placeholder substitutions", /Do not replace requested functionality with setup code, placeholders, mock interfaces, or a plan/i]
 ];
 
 for (const [label, pattern] of codingRules) {

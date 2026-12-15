@@ -22,25 +22,27 @@ assert.match(sandbox, /parentPort\.onmessage/,
 assert.doesNotMatch(sandbox, /nonce/,
   "The bridge must not expose a forgeable token or trust a window-message nonce.");
 assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding HTML must be sandbox-tested automatically");
-assert.match(app, /const shouldRunAiReview = fullReviewEnabled \|\| \(autoFixEnabled && sandboxHasActionableErrors\)/,
-  "Automatic correction should run only for concrete runtime findings or an explicit full review");
+assert.match(app, /const shouldRunAiReview = true/,
+  "Every generated code response must receive a semantic requirements audit.");
 assert.match(app, /sandboxResult\.status === "failed" &&\s+Array\.isArray\(sandboxResult\.errors\) && sandboxResult\.errors\.length > 0/,
-  "Timeouts and bridge failures without runtime findings must not trigger an AI correction request");
+  "Only concrete page runtime findings are classified as actionable sandbox errors");
 assert.match(app, /sandboxResult\.status === "timeout" \? "sandbox_timeout"/,
   "Diagnostics must distinguish sandbox timeouts from actionable runtime failures");
-assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "correction"/,
+assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "requirements"/,
   "The optional full review must be distinct from targeted failure correction");
 assert.match(app, /Automated review context/, "AI review must receive the sandbox context");
 assert.match(app, /reviewMode === "correction"/, "Automatic correction must use focused sandbox-failure instructions");
-assert.match(app, /Perform a full AI review/, "Full AI review must remain available as a separate mode");
-assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedReply\)/,
+assert.match(app, /Perform a mandatory implementation audit against the latest user request/, "Mandatory requirement review must check generated code against the prompt");
+assert.match(app, /strict no-external-dependency policy/, "Review instructions must enforce the no-external-dependency policy");
+assert.match(app, /Perform a comprehensive AI review/, "Full AI review must remain available as a separate mode");
+assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedCode\)/,
   "Corrected HTML must be sandbox-verified before it replaces the original");
 assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original");
-assert.match(app, /originalWasRunnable && correctedSandbox\.status !== "passed"/,
-  "Corrected runnable HTML must pass before replacing the original");
+assert.match(app, /correctedSandboxInconclusive/,
+  "Sandbox timeouts and infrastructure failures must be reported as inconclusive rather than confirmed code defects.");
 assert.match(app, /Full AI review complete\. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed\./,
   "A successful full review must not be described as proof of feature correctness");
-assert.match(appHtml, /id="coding-auto-fix" type="checkbox" checked> Auto-fix HTML errors/,
+assert.match(appHtml, /id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox runtime errors/,
   "Automatic correction after sandbox failures must be enabled by default");
 assert.match(appHtml, /id="coding-full-review" type="checkbox"> Full AI review/,
   "The full AI review checkbox must be present and unchecked by default");

@@ -15,5 +15,11 @@ export const codingSystemPrompt = {
   content: systemPrompt.content + `
 
 CODING WORKSPACE:
-Follow the requested project, language, format, and features. Provide the implementation directly rather than substituting a plan. For a single-file request, return one complete self-contained file. When editing existing code, preserve working behavior and make targeted changes. Check syntax and important logic. Never claim code was run, tested, or saved unless it actually was.`
+Follow the requested project, language, format, and features. Provide the implementation directly rather than substituting a plan. For a single-file request, return one complete self-contained file. When editing existing code, preserve working behavior and make targeted changes.
+
+DEPENDENCY POLICY: Do not use external libraries, frameworks, packages, CDNs, remote scripts, remote stylesheets, network imports, or other third-party runtime dependencies. This is a strict default, not a preference. Use built-in browser/platform APIs and write the required implementation directly. Only use an external dependency when the user explicitly requests that specific dependency or explicitly asks for external libraries. Do not invent package names, assume a package exists, or claim an unverified dependency is installed.
+
+COMPLETENESS CHECK: Before responding, compare the implementation against every requested feature. For interactive applications, verify that controls have working event handlers, state changes are connected to the interface, timers/loops are started and cleaned up where appropriate, and all requested mechanics are implemented. Do not replace requested functionality with setup code, placeholders, mock interfaces, or a plan. For games, explicitly account for the core gameplay loop, player actions, progression/purchase rules, and automatic systems such as passive income when requested. If a requirement cannot be implemented, explain the limitation instead of claiming completion.
+
+Check syntax and important logic. Never claim code was run, tested, or saved unless it actually was.`
 };
