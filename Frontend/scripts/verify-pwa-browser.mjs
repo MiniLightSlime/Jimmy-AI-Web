@@ -274,6 +274,13 @@ try {
     "Generated HTML must not be able to forge a passing sandbox completion message.");
   assert(spoofResult.errors.some(error => String(error.message).includes("sandbox spoof regression")),
     "The sandbox must report the real runtime error after ignoring a forged completion message.");
+  const delayedResult = await sandboxPage.evaluate(async () => {
+    const html = '<!doctype html><html><body><script>setTimeout(() => { throw new Error("delayed sandbox regression"); }, 250);</script></body></html>';
+    return await window.runHtmlInSandbox(html);
+  });
+  assert(delayedResult.status === "failed" &&
+    delayedResult.errors.some(error => String(error.message).includes("delayed sandbox regression")),
+    "The sandbox must wait for delayed startup errors instead of declaring success immediately after page load.");
   await sandboxPage.close();
   for (const viewport of [
     { width: 320, height: 640 },
