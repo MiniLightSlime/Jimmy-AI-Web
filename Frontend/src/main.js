@@ -18,6 +18,7 @@ import { createWorkspaceState } from "./workspace-state.js";
 import { createSavedChatController } from "./saved-chat-controller.js";
 import { createAttachmentController } from "./attachment-controller.js";
 import { createWorkspaceSubmissionController } from "./workspace-submission-controller.js";
+import { buildCodingReviewRequest } from "./coding-review.js";
 import { createModelSessionController } from "./model-session-controller.js";
 import { createSamplingOptions } from "./sampling-options.js";
 import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
@@ -1190,34 +1191,25 @@ function looksLikeCode(text) {
     /(?:<!doctype\s+html|<html\b|<script\b|(?:^|\n)\s*(?:const|let|var|function|class|import|export|def|func|fn|using|public|private|return|print|async|await)\b|<div\b|\b(?:SELECT|CREATE|INSERT|UPDATE|DELETE)\b)/i.test(text);
 }
 async function reviewCodingOutput(originalRequest, generatedReply, conversationHistory, signal, reviewContext = "Automated review requested.", reviewMode = "full", settingsSnapshot = null) {
-  const priorContext = conversationHistory
-    .filter(message => message && (message.role === "user" || message.role === "assistant"))
-    .slice(-MAX_HISTORY_MESSAGES);
-  if (priorContext.at(-1)?.role === "user" && priorContext.at(-1).content === originalRequest) {
-    priorContext.pop();
-  }
-  const reviewInstructions = reviewMode === "correction"
-    ? "This is a targeted sandbox-failure correction. Focus on the reported browser runtime error(s), while preserving every requested feature and the strict no-external-dependency policy."
-    : reviewMode === "requirements"
-      ? "Perform a mandatory implementation audit against the latest user request and relevant conversation requirements. Check every requested feature individually, including working controls and event handlers, state-to-UI updates, timers and loops, progression and purchase rules, and requested automatic behavior. Reject placeholders, setup-only scaffolding, unused canvas elements, dead code, invented packages, and claims unsupported by the implementation. Do not use external libraries, frameworks, packages, CDNs, remote scripts/stylesheets, or network imports unless the user explicitly requested the specific dependency or external libraries. If the implementation is incomplete, return a complete corrected response that fills the missing requirements. If it is already complete, return it unchanged. Treat a sandbox timeout or bridge failure as inconclusive, not proof of a code defect."
-      : "Perform a comprehensive AI review for missing requested features, syntax and logic mistakes, broken event/state flow, incomplete placeholders, and unnecessary dependencies. Treat the preceding conversation as requirements and enforce the strict no-external-dependency policy unless explicitly requested.";
-  const runtimeFixRule = settingsSnapshot?.coding?.autoFix === false
-    ? " Automatic sandbox runtime auto-fix is disabled; do not change code solely to address sandbox runtime findings, but still fix missing requested features and prohibited dependencies."
-    : " Automatic sandbox runtime auto-fix is enabled; correct concrete runtime problems when safely possible.";
-  const reviewPrompt =
-    "Latest user request:\n" + originalRequest +
-    "\n\nGenerated response to review:\n" + generatedReply +
-    "\n\nAutomated review context:\n" + reviewContext +
-    "\n\n" + reviewInstructions + runtimeFixRule +
-    " Do not remove or rewrite existing functionality unless the latest request explicitly asks for it. If you find a concrete problem, return the complete corrected response, preserving all requested behavior and code fences. If no concrete correction is needed, return exactly NO_CHANGES and nothing else to avoid retransmitting the entire code. Do not return only a review report or claim that you executed or tested the code.";
+  const reviewRequest = buildCodingReviewRequest({
+    originalRequest,
+    generatedReply,
+    conversationHistory,
+    reviewContext,
+    reviewMode,
+    settingsSnapshot: settingsSnapshot || {
+      generation: { ...generationSettings },
+      coding: { ...codingSettings }
+    }
+  });
   return generateWithContinuations({
-    messages: [codingSystemPrompt, ...priorContext, { role: "user", content: reviewPrompt }],
+    messages: reviewRequest.messages,
     mode: "coding",
     signal: signal,
     onChunk: () => {},
     maxContinuations: (settingsSnapshot?.coding || codingSettings).autoContinue ? MAX_AUTO_CONTINUATIONS : 0,
     originalRequest: originalRequest,
-    settingsSnapshot,
+    settingsSnapshot: reviewRequest.settingsSnapshot,
     stage: "ai-review",
     stageMode: reviewMode
   });

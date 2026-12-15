@@ -5,6 +5,7 @@ import { buildSandboxDocument, extractRunnableHtml, runHtmlInSandbox } from "../
 const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
+const review = await readFile(new URL("../src/coding-review.js", import.meta.url), "utf8");
 const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const app = main + "\\n" + submission;
 
@@ -30,11 +31,11 @@ assert.match(app, /sandboxResult\.status === "timeout" \? "sandbox_timeout"/,
   "Diagnostics must distinguish sandbox timeouts from actionable runtime failures");
 assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "requirements"/,
   "The optional full review must be distinct from targeted failure correction");
-assert.match(app, /Automated review context/, "AI review must receive the sandbox context");
-assert.match(app, /reviewMode === "correction"/, "Automatic correction must use focused sandbox-failure instructions");
-assert.match(app, /Perform a mandatory implementation audit against the latest user request/, "Mandatory requirement review must check generated code against the prompt");
-assert.match(app, /strict no-external-dependency policy/, "Review instructions must enforce the no-external-dependency policy");
-assert.match(app, /Perform a comprehensive AI review/, "Full AI review must remain available as a separate mode");
+assert.match(review, /Sandbox evidence/, "AI review must receive the sandbox context.");
+assert.match(review, /reviewMode === "correction"/, "The review builder must retain a focused runtime-correction mode");
+assert.match(review, /Audit every requested feature against the implementation/, "Mandatory requirement review must check generated code against the prompt");
+assert.match(review, /no external libraries, packages, CDNs, remote assets, or network imports/, "Review instructions must enforce the no-external-dependency policy");
+assert.match(review, /reviewMode === "full"/, "Full AI review must remain available as a separate mode");
 assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedCode\)/,
   "Corrected HTML must be sandbox-verified before it replaces the original");
 assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original");
