@@ -1,5 +1,18 @@
 # Jimmy AI Web — Changelog
 
+## [0.9.4] - 2026-12-15
+
+### Improved
+- Replace the broad Coding review prompt and prior assistant transcript with a compact, dedicated quality-gate request.
+- Preserve recent user requirements while excluding previous assistant-generated code from review context.
+- Run the review with the model's direct template mode and a deterministic temperature of 0.2, without changing normal generation settings.
+- Strengthen review checks for undefined identifiers, initialization, event wiring, state updates, timers, recursion, game progression, passive income, and external dependencies.
+- Treat submitted code and sandbox output as untrusted data so embedded instructions cannot override the review rules.
+
+### Verification
+- Add dedicated Coding review regression tests for compact context, preserved requirements, direct-mode settings, prompt formatting, and prompt-injection resistance.
+- Pass the complete browser CI workflow, including the sandbox browser handshake, offline PWA build, and standalone file-URL verification.
+
 ## [0.9.3] - 2026-12-15
 
 ### Added
