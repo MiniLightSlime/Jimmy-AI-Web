@@ -941,6 +941,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     const templateKwargs = getSelectedModelChatTemplateKwargs(generationOptions.reasoningMode);
     if (diagnosticsEnabled) {
       samplingSnapshot = createDiagnosticSamplingSnapshot(samplingSettings, templateKwargs);
+      samplingSnapshot.reasoningBudgetTokens = getSelectedModelPreset()?.reasoningBudgetTokens ?? null;
       modelPresetId = getSelectedModelPreset()?.id || "unrecognized";
     }
 
@@ -951,6 +952,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
       ...createSamplingOptions(samplingSettings),
       ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
       abortSignal: signal,
+      timings_per_token: diagnosticsEnabled,
       stream: true
     });
     streamReadyAt = diagnosticsEnabled ? performance.now() : null;
