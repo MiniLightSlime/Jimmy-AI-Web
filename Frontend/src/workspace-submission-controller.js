@@ -319,7 +319,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                   sandboxResult.errors?.length ? sandboxResult.errors : sandboxResult.reason || []
                 );
 
-            output.textContent = fullReviewEnabled ? "Full AI review…" : "Fixing sandbox errors…";
+            output.textContent = fullReviewEnabled
+              ? "Full AI review…"
+              : reviewMode === "requirements" ? "Checking requested features…" : "Fixing sandbox errors…";
             setStatus(output.textContent, "loading");
             setCodingProgress(output.textContent);
             const reviewStartedAt = startDiagnosticStage();
