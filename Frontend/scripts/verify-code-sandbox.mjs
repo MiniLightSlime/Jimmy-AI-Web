@@ -74,6 +74,11 @@ assert.match(sandbox, /nativeApply\(nativeStopImmediatePropagation,\s*event,\s*\
   "Generated message listeners must not be able to intercept the private channel handoff.");
 assert.match(sandbox, /iframe\.contentWindow\.postMessage/,
   "The parent must transfer the private channel to the sandbox after it loads.");
+assert.match(sandbox, /markStage\("iframe_loaded"\)/, "The sandbox must record iframe load completion.");
+assert.match(sandbox, /markStage\("port_transferred"\)/, "The sandbox must record private port transfer.");
+assert.match(sandbox, /bridge_ready/, "The sandbox must record child bridge readiness.");
+assert.match(sandbox, /document_loaded/, "The sandbox must record child document readiness.");
+assert.match(sandbox, /Last successful stage:/, "Timeout diagnostics must identify the last successful handshake stage.");
 assert.match(sandbox, /cannot interrupt synchronous JavaScript/i,
   "The timeout must not be described as a hard stop for synchronous infinite loops.");
 const skippedCheck = await runHtmlInSandbox("const value = 1;");

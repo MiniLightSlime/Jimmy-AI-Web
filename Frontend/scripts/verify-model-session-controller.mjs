@@ -14,7 +14,7 @@ function makeElement() {
   };
 }
 
-function createHarness({ preflight = async () => {}, load = null, initialEngine = null, withTimeout = promise => promise } = {}) {
+function createHarness({ preflight = async () => {}, load = null, initialEngine = null, preset = null, reasoningMode = "direct", withTimeout = promise => promise } = {}) {
   const state = {
     engine: initialEngine,
     loading: false,
@@ -45,7 +45,7 @@ function createHarness({ preflight = async () => {}, load = null, initialEngine 
     setRuntimeCleanupFailed: value => { state.cleanupFailed = value; },
     getSelectedModel: () => ({ name: "smoke-test.gguf", size: 1024 }),
     getSelectedModelMetadata: () => null,
-    getGenerationSettings: () => ({ reasoningMode: "direct" }),
+    getGenerationSettings: () => ({ reasoningMode }),
     getPerformanceSettings: () => ({ useGPU: false }),
     getActivePerformanceConfig: () => state.performance,
     setActivePerformanceConfig: value => { state.performance = value; },
@@ -63,7 +63,7 @@ function createHarness({ preflight = async () => {}, load = null, initialEngine 
     getPerformanceConfig: () => ({ config: { n_ctx: 4096 }, hardware: { memory: 8 } }),
     getModelLoadBlockReason: () => null,
     getModelMemoryWarning: () => null,
-    getModelGenerationPreset: () => null,
+    getModelGenerationPreset: () => preset,
     getLoadErrorMessage: error => error.message,
     ...elements,
     setStatus: message => { state.status = message; },
@@ -105,6 +105,26 @@ assert.equal(successful.state.status, "Ready · CPU", "A successful CPU load sho
 assert.equal(successful.elements.loadButton.hidden, true, "The initial load button should hide after success.");
 assert.equal(successful.elements.input.disabled, false, "Chat input should unlock after success.");
 assert.equal(successful.state.interval, null, "The elapsed timer must stop after success.");
+
+const reasoningPreset = {
+  reasoning: true,
+  reasoningBudgetTokens: 512
+};
+let capturedRuntimeConfig = null;
+const reasoningLoad = createHarness({
+  preset: reasoningPreset,
+  reasoningMode: "thinking",
+  load: async ({ runtimeConfig, onEngine }) => {
+    capturedRuntimeConfig = runtimeConfig;
+    onEngine(successEngine);
+    return { engine: successEngine, config: runtimeConfig, backend: "cpu" };
+  }
+});
+await reasoningLoad.controller.loadModel();
+assert.equal(capturedRuntimeConfig.reasoning, true);
+assert.equal(capturedRuntimeConfig.reasoning_budget_tokens, 512);
+assert.equal(capturedRuntimeConfig.reasoning_budget_message,
+  "Reasoning budget reached. Provide the best complete answer now.");
 
 const failed = createHarness({
   preflight: async () => { throw new Error("Synthetic preflight failure"); }

@@ -74,7 +74,7 @@ export function buildSandboxDocument(html) {
     "  });",
     "  addEventListener(\"load\", event => {",
     "    if (!event.isTrusted) return;",
-    "    nativeSetTimeout(() => { loaded = true; completeIfReady(); }, 1000);",
+    "    nativeSetTimeout(() => { loaded = true; send(\"document_loaded\"); completeIfReady(); }, 1000);",
     "  });",
     "})();",
     "<" + "/script>"
@@ -108,8 +108,14 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
     const parentPort = channel.port1;
     let settled = false;
     let portTransferred = false;
+    let lastStage = "created";
+    const milestones = ["created"];
     let timer = null;
     const errors = [];
+    const markStage = stage => {
+      lastStage = stage;
+      milestones.push(stage);
+    };
 
     const finish = result => {
       if (settled) return;
@@ -119,11 +125,14 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
       parentPort.close();
       if (!portTransferred) channel.port2.close();
       iframe.remove();
-      resolve({ ...result, errors: [...errors] });
+      resolve({ ...result, lastStage, milestones: [...milestones], errors: [...errors] });
     };
 
     parentPort.onmessage = event => {
+      if (event.data?.type === "ready") { markStage("bridge_ready"); return; }
+      if (event.data?.type === "document_loaded") { markStage("document_loaded"); return; }
       if (event.data?.type !== "complete") return;
+      markStage("completion_received");
       const reportedErrors = Array.isArray(event.data.errors) ? event.data.errors : [];
       for (const item of reportedErrors) {
         if (!item || typeof item.message !== "string") continue;
@@ -138,15 +147,17 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
 
     timer = setTimeout(() => finish({
       status: "timeout",
-      reason: "The sandbox did not report completion within the 15-second check window. This watchdog cannot interrupt synchronous JavaScript that blocks the browser thread."
+      reason: "The sandbox did not report completion within the 15-second check window. Last successful stage: " + lastStage + ". This watchdog cannot interrupt synchronous JavaScript that blocks the browser thread."
     }), Math.max(1000, timeoutMs));
 
     iframe.addEventListener("load", () => {
+      markStage("iframe_loaded");
       try {
         iframe.contentWindow.postMessage({ channel: SANDBOX_INIT_CHANNEL }, "*", [channel.port2]);
         portTransferred = true;
+        markStage("port_transferred");
       } catch {
-        finish({ status: "failed", reason: "The sandbox could not establish a private message channel." });
+        finish({ status: "failed", reason: "The sandbox could not establish a private message channel.", errorCategory: "message_channel_transfer" });
       }
     }, { once: true });
     iframe.setAttribute("sandbox", "allow-scripts");

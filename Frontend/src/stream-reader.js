@@ -35,6 +35,7 @@ export async function collectChatStream(stream, {
 } = {}) {
   let reply = "";
   let finishReason = null;
+  let runtimeTimings = null;
   const usage = {
     promptTokens: null,
     completionTokens: null,
@@ -81,9 +82,10 @@ export async function collectChatStream(stream, {
         if (firstChunkAt === null) firstChunkAt = now();
       }
       if (signal?.aborted) {
-        return { reply, stopped: true, finishReason, usage, metrics: buildMetrics() };
+        return { reply, stopped: true, finishReason, usage, timings: runtimeTimings, metrics: buildMetrics() };
       }
 
+      if (chunk?.timings && typeof chunk.timings === "object") runtimeTimings = { ...chunk.timings };
       const choice = chunk?.choices?.[0];
       const delta = choice?.delta;
       const piece = delta?.content;
@@ -138,11 +140,12 @@ export async function collectChatStream(stream, {
     }
   } catch (error) {
     if (signal?.aborted || error?.name === "AbortError") {
-      return { reply, stopped: true, finishReason, usage, metrics: buildMetrics() };
+      return { reply, stopped: true, finishReason, usage, timings: runtimeTimings, metrics: buildMetrics() };
     }
     try {
       error.partialReply = reply;
       error.streamUsage = { ...usage };
+      error.streamTimings = runtimeTimings;
       if (collectMetrics) error.streamMetrics = buildMetrics();
     } catch {
       // Preserve the original stream error if it cannot accept diagnostic metadata.
@@ -155,6 +158,7 @@ export async function collectChatStream(stream, {
     stopped: Boolean(signal?.aborted),
     finishReason,
     usage,
+    timings: runtimeTimings,
     metrics: buildMetrics()
   };
 }

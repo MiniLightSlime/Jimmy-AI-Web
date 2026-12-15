@@ -88,6 +88,7 @@ jobs:
           # GitHub's ubuntu-24.04 runner already includes the shared libraries needed by headless Chromium.
           # Install only the pinned browser binary so this check does not depend on apt mirror availability.
           npx playwright install chromium
+          npm run verify:code-sandbox-browser
           npm run verify:pwa-browser
 
       - name: Build and verify standalone file URL

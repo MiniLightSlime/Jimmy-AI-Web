@@ -288,6 +288,8 @@ export function createWorkspaceSubmissionController(dependencies) {
           sandboxChecked = true;
           finishDiagnosticStage("sandbox-test", sandboxResult.status, sandboxStartedAt, {
             scope: "load_and_runtime_errors_only",
+            lastStage: sandboxResult.lastStage || null,
+            milestones: Array.isArray(sandboxResult.milestones) ? sandboxResult.milestones : [],
             errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
             errorCategory: sandboxResult.status === "failed"
               ? (Array.isArray(sandboxResult.errors) && sandboxResult.errors.length ? "runtime_error" : "sandbox_error")

@@ -22,6 +22,7 @@
     "test": "npm run verify:prompts && npm run verify:settings && npm run verify:settings-drawer-controller && npm run verify:ui-layout && npm run verify:workspace-state && npm run verify:stream-batcher && npm run verify:generation-diagnostics && npm run verify:markdown-renderer && npm run verify:saved-chat-controller && npm run verify:model-session-controller && npm run verify:workspace-submission-controller && npm run verify:attachment-controller && npm run verify:model-presets && npm run verify:runtime-safety && npm run verify:prompt-budget && npm run verify:chat-storage && npm run verify:real-inference-script && npm run verify:code-sandbox && npm run verify:file-attachments",
     "verify:real-inference-script": "node --check scripts/verify-real-model-browser.mjs",
     "verify:code-sandbox": "node scripts/verify-code-sandbox.mjs",
+    "verify:code-sandbox-browser": "node scripts/verify-code-sandbox-browser.mjs",
     "verify:file-attachments": "node scripts/verify-file-attachments.mjs",
     "verify:markdown-renderer": "node scripts/verify-markdown-renderer.mjs",
     "verify:saved-chat-controller": "node scripts/verify-saved-chat-controller.mjs",

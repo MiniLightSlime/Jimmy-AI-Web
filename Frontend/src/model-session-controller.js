@@ -80,7 +80,11 @@ export function createModelSessionController(dependencies) {
         getModelGenerationPreset(getSelectedModel()?.name);
       const modelRuntimeConfig = {
         ...performance.config,
-        ...(modelPreset?.reasoning ? { reasoning: getGenerationSettings().reasoningMode !== "direct" } : {})
+        ...(modelPreset?.reasoning ? {
+          reasoning: getGenerationSettings().reasoningMode !== "direct",
+          reasoning_budget_tokens: modelPreset.reasoningBudgetTokens,
+          reasoning_budget_message: "Reasoning budget reached. Provide the best complete answer now."
+        } : {})
       };
       const runtimeLogger = {
         debug: () => addDiagnostic("Wllama debug event"),

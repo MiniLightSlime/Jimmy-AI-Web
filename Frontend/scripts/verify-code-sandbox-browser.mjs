@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright";
+
+const root = path.resolve("src");
+const server = http.createServer(async (request, response) => {
+  try {
+    const pathname = new URL(request.url, "http://localhost").pathname;
+    if (pathname === "/") {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      response.end("<!doctype html><html><body>Sandbox browser integration test</body></html>");
+      return;
+    }
+    if (pathname === "/code-sandbox.js") {
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      response.end(await readFile(path.join(root, "code-sandbox.js")));
+      return;
+    }
+    response.writeHead(404).end();
+  } catch (error) {
+    response.writeHead(500).end(String(error));
+  }
+});
+
+await new Promise(resolve => server.listen(4181, "127.0.0.1", resolve));
+let browser;
+try {
+  browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const page = await browser.newPage();
+  await page.goto("http://127.0.0.1:4181/");
+  const passed = await page.evaluate(async () => {
+    const { runHtmlInSandbox } = await import("/code-sandbox.js");
+    return runHtmlInSandbox("<!doctype html><html><head></head><body><button>Ready</button></body></html>");
+  });
+  assert.equal(passed.status, "passed", "A minimal valid HTML document should complete the sandbox handshake.");
+  assert.deepEqual(passed.milestones, [
+    "created", "iframe_loaded", "port_transferred", "bridge_ready", "document_loaded", "completion_received"
+  ], "The sandbox should report every handshake milestone in order.");
+  assert.equal(passed.lastStage, "completion_received");
+
+  const failed = await page.evaluate(async () => {
+    const { runHtmlInSandbox } = await import("/code-sandbox.js");
+    return runHtmlInSandbox("<!doctype html><html><head></head><body><script>throw new Error(\"known sandbox integration error\");</script></body></html>");
+  });
+  assert.equal(failed.status, "failed", "A known JavaScript error should be reported as a runtime failure.");
+  assert.ok(failed.errors.some(error => error.message.includes("known sandbox integration error")),
+    "The sandbox should preserve the known runtime error message.");
+
+  console.log("Real-browser sandbox integration passed: handshake milestones and runtime-error reporting.");
+} finally {
+  if (browser) await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}
