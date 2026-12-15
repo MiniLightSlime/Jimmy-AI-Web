@@ -38,6 +38,8 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
     empty_response: "review returned no usable response",
     generation_error: "review request failed",
     sandbox_error: "sandbox could not complete",
+    sandbox_timeout: "sandbox watchdog timed out; no code defect was confirmed",
+    no_actionable_errors: "sandbox failed without a concrete runtime finding",
     aborted: "stopped by user",
     generation_failed: "generation failed before Coding checks",
     none: "no changes were needed",

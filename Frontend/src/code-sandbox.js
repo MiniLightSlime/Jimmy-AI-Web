@@ -1,4 +1,4 @@
-const SANDBOX_TIMEOUT_MS = 5000;
+const SANDBOX_TIMEOUT_MS = 15000;
 const SANDBOX_INIT_CHANNEL = "jimmy-sandbox-init";
 
 function extractHtmlDocument(source) {
@@ -74,7 +74,7 @@ export function buildSandboxDocument(html) {
     "  });",
     "  addEventListener(\"load\", event => {",
     "    if (!event.isTrusted) return;",
-    "    nativeSetTimeout(() => { loaded = true; completeIfReady(); }, 100);",
+    "    nativeSetTimeout(() => { loaded = true; completeIfReady(); }, 1000);",
     "  });",
     "})();",
     "<" + "/script>"
@@ -138,7 +138,7 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
 
     timer = setTimeout(() => finish({
       status: "timeout",
-      reason: "The sandbox did not report completion within the 5-second check window. This watchdog cannot interrupt synchronous JavaScript that blocks the browser thread."
+      reason: "The sandbox did not report completion within the 15-second check window. This watchdog cannot interrupt synchronous JavaScript that blocks the browser thread."
     }), Math.max(1000, timeoutMs));
 
     iframe.addEventListener("load", () => {

@@ -121,8 +121,30 @@ globalThis.window = {
 };
 
 const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+const controllerSource = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
 assert.match(mainSource, /const MAX_HISTORY_MESSAGES = 8;/,
   "Jimmy should retain up to eight recent messages across workspaces.");
+assert.match(mainSource, /const MAX_AUTO_CONTINUATIONS = 2;/,
+  "Automatic coding continuation must have a bounded request budget.");
+assert.match(mainSource, /maxAutoContinuations: MAX_AUTO_CONTINUATIONS/,
+  "The application must pass its shared continuation cap to the workspace controller.");
+assert.match(controllerSource, /maxContinuations: mode === "coding" && codingSettingsSnapshot\.autoContinue \? maxAutoContinuations : 0/,
+  "Coding continuation must use the explicitly configured bounded request budget.");
+assert.match(mainSource, /autoContinue \? MAX_AUTO_CONTINUATIONS : 0/,
+  "AI review continuation must use the same bounded request budget.");
+assert.match(mainSource, /continuationBaseMessages = Array\.isArray\(options\.messages\) \? options\.messages\.slice\(0, -1\) : \[\]/,
+  "Continuation requests must retain prior conversation context.");
+assert.match(mainSource, /currentMessages = \[\.\.\.continuationBaseMessages, \{ role: "user", content: continuationPrompt \}\]/,
+  "Continuation requests must replace only the latest task prompt, not discard earlier requirements.");
+
+const reasoningProgress = makeHarness(() => async ({ onReasoning, onChunk }) => {
+  onReasoning?.("reasoning_content");
+  onChunk("A generated answer.");
+  return { reply: "A generated answer.", stats: { truncated: false } };
+});
+await reasoningProgress.submit({ preventDefault() {} }, "coding");
+assert.ok(reasoningProgress.state.codingProgress.includes("Reasoning before code…"),
+  "Coding should show when a thinking model is reasoning before visible code arrives.");
 
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
@@ -240,7 +262,7 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
   runHtmlInSandbox: async () => {
     sandboxCalls += 1;
     return sandboxCalls === 1
-      ? { status: "failed", reason: "ReferenceError: score is not defined", errors: [] }
+      ? { status: "failed", reason: "ReferenceError: score is not defined", errors: [{ message: "ReferenceError: score is not defined", line: 12 }] }
       : { status: "passed", errors: [] };
   },
   reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
@@ -470,3 +492,48 @@ assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, original
 assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /Auto-fix and full AI review are off/i);
 
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");
+
+
+let inconclusiveReviewCalls = 0;
+const timedOutSandbox = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "timeout", reason: "watchdog elapsed", errors: [] }),
+  reviewCodingOutput: async () => {
+    inconclusiveReviewCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await timedOutSandbox.submit({ preventDefault() {} }, "coding");
+assert.equal(inconclusiveReviewCalls, 0, "A sandbox timeout must not trigger an expensive AI correction without a concrete finding.");
+assert.equal(timedOutSandbox.state.conversations.coding.at(-1).content, originalHtml,
+  "An inconclusive sandbox timeout must preserve the original generated code.");
+assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "sandbox_timeout");
+assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "ai-review").reason, "sandbox_timeout",
+  "Diagnostics must identify a skipped correction caused by a sandbox timeout.");
+
+let infrastructureReviewCalls = 0;
+const infrastructureFailure = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "failed", reason: "private message bridge unavailable", errors: [] }),
+  reviewCodingOutput: async () => {
+    infrastructureReviewCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await infrastructureFailure.submit({ preventDefault() {} }, "coding");
+assert.equal(infrastructureReviewCalls, 0,
+  "A sandbox infrastructure failure without runtime findings must not trigger automatic correction.");
+assert.equal(infrastructureFailure.state.conversations.coding.at(-1).content, originalHtml);
+
+assert.equal(infrastructureFailure.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "sandbox_error",
+  "A sandbox bridge failure without page errors must be classified as infrastructure, not a generated-code runtime error.");

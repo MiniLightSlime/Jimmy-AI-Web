@@ -60,6 +60,7 @@ if (window.isSecureContext && "serviceWorker" in navigator) {
 
 // Retain more recent turns for multi-step work; prompt fitting trims older turns when context is tight.
 const MAX_HISTORY_MESSAGES = 8;
+const MAX_AUTO_CONTINUATIONS = 2;
 const MODEL_LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 // Wllama applies the GGUF chat template during completion; leave a safety
 // cushion because this estimate tokenizes role/content text, not the template.
@@ -458,6 +459,8 @@ function stopLoadTimer() {
 }
 
 const diagnosticEntries = [];
+let lastDiagnosticSignature = null;
+let lastDiagnosticRepeatCount = 1;
 let currentLoadStage = "Idle";
 
 function sanitizeDiagnosticText(value) {
@@ -524,9 +527,17 @@ function addDiagnostic(label, ...values) {
   const elapsed = Math.max(0, Math.floor((performance.now() - appStartedAt) / 1000));
   const stamp = Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0");
   const detail = values.map(formatDiagnosticValue).filter(Boolean).join(" ");
+  const signature = label + "\u0000" + detail;
   const line = "[" + stamp + "] " + label + (detail ? ": " + detail : "");
-  diagnosticEntries.push(line);
-  if (diagnosticEntries.length > 100) diagnosticEntries.shift();
+  if (signature === lastDiagnosticSignature && diagnosticEntries.length) {
+    lastDiagnosticRepeatCount += 1;
+    diagnosticEntries[diagnosticEntries.length - 1] = line + " (repeated " + lastDiagnosticRepeatCount + " times)";
+  } else {
+    lastDiagnosticSignature = signature;
+    lastDiagnosticRepeatCount = 1;
+    diagnosticEntries.push(line);
+    if (diagnosticEntries.length > 100) diagnosticEntries.shift();
+  }
   diagnosticLog.textContent = diagnosticEntries.join("\n");
   diagnosticLog.scrollTop = diagnosticLog.scrollHeight;
 }
@@ -949,6 +960,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     streamResult = await collectChatStream(stream, {
       signal,
       onChunk,
+      onReasoning: requestMeta.onReasoning,
       collectMetrics: diagnosticsEnabled
     });
     const shouldCountForContinuation = mode === "coding" && codingOptions.autoContinue && !streamResult.finishReason;
@@ -1058,7 +1070,11 @@ async function generateWithContinuations(options) {
   };
   const maxContinuations = Number.isFinite(options.maxContinuations)
     ? Math.max(0, options.maxContinuations)
-    : Infinity;
+    : MAX_AUTO_CONTINUATIONS;
+  const continuationBaseMessages = Array.isArray(options.messages) ? options.messages.slice(0, -1) : [];
+  const continuationTaskPrompt = options.messages?.at(-1)?.role === "user"
+    ? options.messages.at(-1).content
+    : (options.originalRequest || "");
   const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
     ? activePerformanceConfig.n_ctx
     : getPerformanceConfig().config.n_ctx;
@@ -1078,7 +1094,7 @@ async function generateWithContinuations(options) {
         options.onChunk,
         options.onStreamReady,
         settingsSnapshot,
-        { stage, stageMode, attemptIndex: attempt }
+        { stage, stageMode, attemptIndex: attempt, onReasoning: options.onReasoning }
       );
     } catch (error) {
       error = preservePartialReply(error, reply);
@@ -1148,10 +1164,12 @@ async function generateWithContinuations(options) {
     }
     stats.continuations += 1;
     const continuationPrompt =
-      "Original request:\n" + (options.originalRequest || "") +
+      (continuationTaskPrompt && continuationTaskPrompt !== options.originalRequest
+        ? "Current task instructions and context:\n" + continuationTaskPrompt
+        : "Original request:\n" + (options.originalRequest || "")) +
       "\n\nThe previous response reached the output token limit. Continue exactly where it stopped. Do not repeat earlier text, restart, or change the requested task. Preserve code fences and formatting.\n\nPrevious partial response:\n" +
       reply + "\n\nContinue now with only the remaining response.";
-    currentMessages = [mode === "coding" ? codingSystemPrompt : systemPrompt, { role: "user", content: continuationPrompt }];
+    currentMessages = [...continuationBaseMessages, { role: "user", content: continuationPrompt }];
   }
   if (isLengthFinishReason(stats.finishReason)) stats.truncated = true;
   return { reply: reply, stats: stats };
@@ -1181,7 +1199,7 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     mode: "coding",
     signal: signal,
     onChunk: () => {},
-    maxContinuations: (settingsSnapshot?.coding || codingSettings).autoContinue ? null : 0,
+    maxContinuations: (settingsSnapshot?.coding || codingSettings).autoContinue ? MAX_AUTO_CONTINUATIONS : 0,
     originalRequest: originalRequest,
     settingsSnapshot,
     stage: "ai-review",
@@ -1224,6 +1242,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   renderRuntimeDiagnostics,
   getActiveRuntimeBackend: () => activeRuntimeBackend,
   getModelPresetId: () => getSelectedModelPreset()?.id || "unrecognized",
+  maxAutoContinuations: MAX_AUTO_CONTINUATIONS,
   addDiagnostic,
   getWorkspaceConversation,
   setWorkspaceConversation,

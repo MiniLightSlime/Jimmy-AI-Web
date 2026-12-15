@@ -16,16 +16,18 @@ assert.match(sandbox, /referrerPolicy = "no-referrer"/, "Sandbox navigations mus
 assert.match(sandbox, /event\.preventDefault\(\)/, "Sandbox link activation and form submission must be blocked.");
 assert.match(sandbox, /beforeunload/, "Sandbox self-navigation must be cancelled where the browser permits.");
 assert.match(sandbox, /navigation-blocked/, "Sandbox navigation attempts must be reported to the review process.");
-assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*5000/, "sandbox must have a bounded execution timeout");
+assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*15000/, "sandbox must have a bounded execution timeout");
 assert.match(sandbox, /parentPort\.onmessage/,
   "The parent must accept sandbox results only through the transferred MessagePort.");
 assert.doesNotMatch(sandbox, /nonce/,
   "The bridge must not expose a forgeable token or trust a window-message nonce.");
 assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding HTML must be sandbox-tested automatically");
-assert.match(app, /const shouldRunAiReview = fullReviewEnabled \|\| \(autoFixEnabled && sandboxFailed\)/,
-  "AI review should run only when explicitly enabled or when the sandbox fails");
-assert.match(app, /const sandboxFailed = sandboxResult\.status !== "passed" && sandboxResult\.status !== "skipped"/,
-  "Only actual sandbox failures should trigger automatic correction");
+assert.match(app, /const shouldRunAiReview = fullReviewEnabled \|\| \(autoFixEnabled && sandboxHasActionableErrors\)/,
+  "Automatic correction should run only for concrete runtime findings or an explicit full review");
+assert.match(app, /sandboxResult\.status === "failed" &&\s+Array\.isArray\(sandboxResult\.errors\) && sandboxResult\.errors\.length > 0/,
+  "Timeouts and bridge failures without runtime findings must not trigger an AI correction request");
+assert.match(app, /sandboxResult\.status === "timeout" \? "sandbox_timeout"/,
+  "Diagnostics must distinguish sandbox timeouts from actionable runtime failures");
 assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "correction"/,
   "The optional full review must be distinct from targeted failure correction");
 assert.match(app, /Automated review context/, "AI review must receive the sandbox context");

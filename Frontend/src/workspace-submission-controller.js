@@ -37,6 +37,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     renderRuntimeDiagnostics,
     getActiveRuntimeBackend,
     getModelPresetId = () => "unknown",
+    maxAutoContinuations = 2,
     addDiagnostic,
     getWorkspaceConversation,
     setWorkspaceConversation,
@@ -212,6 +213,12 @@ export function createWorkspaceSubmissionController(dependencies) {
           mode: mode,
           signal: generationController.signal,
           settingsSnapshot,
+          onReasoning: () => {
+            if (!output.classList.contains("message--thinking")) return;
+            const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
+            setStatus(progress, "loading");
+            if (mode === "coding") setCodingProgress(progress);
+          },
           onChunk: piece => {
             if (output.classList.contains("message--thinking")) {
               output.className = "message message--assistant";
@@ -221,7 +228,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             }
             streamBatcher.push(piece);
           },
-          maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? null : 0,
+          maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? maxAutoContinuations : 0,
           originalRequest: messageContent
         });
       } catch (error) {
@@ -282,13 +289,19 @@ export function createWorkspaceSubmissionController(dependencies) {
           finishDiagnosticStage("sandbox-test", sandboxResult.status, sandboxStartedAt, {
             scope: "load_and_runtime_errors_only",
             errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
-            errorCategory: sandboxResult.status === "failed" ? "runtime_error" : null
+            errorCategory: sandboxResult.status === "failed"
+              ? (Array.isArray(sandboxResult.errors) && sandboxResult.errors.length ? "runtime_error" : "sandbox_error")
+              : sandboxResult.status === "timeout" ? "sandbox_timeout" : null
           });
           sandboxStageRecorded = true;
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
           const sandboxFailed = sandboxResult.status !== "passed" && sandboxResult.status !== "skipped";
-          const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxFailed);
+          const sandboxHasActionableErrors = sandboxResult.status === "failed" &&
+            Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0;
+          // Timeouts and sandbox infrastructure failures are inconclusive. Do not
+          // spend another long model request trying to "fix" code without a finding.
+          const shouldRunAiReview = fullReviewEnabled || (autoFixEnabled && sandboxHasActionableErrors);
           if (shouldRunAiReview) {
             const reviewMode = fullReviewEnabled ? "full" : "correction";
             const reviewContext = sandboxResult.status === "passed"
@@ -358,7 +371,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                   finishDiagnosticStage("final-verification", correctedSandbox.status, verificationStartedAt, {
                     scope: "load_and_runtime_errors_only",
                     errorCount: Array.isArray(correctedSandbox.errors) ? correctedSandbox.errors.length : 0,
-                    errorCategory: correctedSandbox.status === "failed" ? "runtime_error" : null
+                    errorCategory: correctedSandbox.status === "failed"
+                      ? (Array.isArray(correctedSandbox.errors) && correctedSandbox.errors.length ? "runtime_error" : "sandbox_error")
+                      : correctedSandbox.status === "timeout" ? "sandbox_timeout" : null
                   });
                   verificationStageRecorded = true;
                   if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
@@ -415,7 +430,9 @@ export function createWorkspaceSubmissionController(dependencies) {
             }
           } else {
             finishDiagnosticStage("ai-review", "skipped", null, {
-              reason: sandboxFailed ? "disabled" : sandboxResult.status === "skipped" ? "not_runnable" : "not_needed"
+              reason: sandboxResult.status === "timeout" ? "sandbox_timeout" :
+                sandboxFailed && !sandboxHasActionableErrors ? "no_actionable_errors" :
+                sandboxFailed ? "disabled" : sandboxResult.status === "skipped" ? "not_runnable" : "not_needed"
             });
             reviewStageRecorded = true;
           }
@@ -514,7 +531,11 @@ export function createWorkspaceSubmissionController(dependencies) {
                   ? "Sandbox test passed. Full AI review is off; feature completeness and interactions were not checked."
                   : sandboxResult?.status === "skipped"
                     ? "Sandbox test skipped. Full AI review is off; only complete HTML documents can be executed."
-                    : "Sandbox test failed. Auto-fix and full AI review are off."
+                    : sandboxResult?.status === "timeout"
+                      ? "Sandbox test timed out; no code defect was confirmed, so automatic correction was skipped."
+                      : Array.isArray(sandboxResult?.errors) && sandboxResult.errors.length > 0
+                        ? "Sandbox found runtime errors. Auto-fix and full AI review are off."
+                        : "Sandbox test failed without actionable runtime details; automatic correction was skipped."
                 : tokenStats.continuationFailed
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";

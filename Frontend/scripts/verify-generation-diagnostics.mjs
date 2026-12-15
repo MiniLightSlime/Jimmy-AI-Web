@@ -34,7 +34,9 @@ async function* makeStream() {
 }
 
 let clock = 0;
+const reasoningNotices = [];
 const result = await collectChatStream(makeStream(), {
+  onReasoning: field => reasoningNotices.push(field),
   collectMetrics: true,
   now: () => {
     clock += 10;
@@ -55,6 +57,8 @@ assert.equal(result.metrics.reasoningChunkCount, 2);
 assert.equal(result.metrics.contentCharacters, "Visible reply".length);
 assert.equal(result.metrics.reasoningCharacters, "private reasoning ".length + "must not be copied".length);
 assert.deepEqual(result.metrics.reasoningFields, ["reasoning_content"]);
+assert.deepEqual(reasoningNotices, ["reasoning_content"],
+  "The stream should signal the first reasoning field without exposing its text.");
 assert.ok(Number.isFinite(result.metrics.timeToFirstChunkMs));
 assert.ok(Number.isFinite(result.metrics.timeToFirstContentMs));
 assert.ok(Number.isFinite(result.metrics.timeToFirstReasoningMs));
@@ -63,8 +67,13 @@ assert.ok(Number.isFinite(result.metrics.streamDurationMs));
 assert.doesNotMatch(JSON.stringify(result), /private reasoning|must not be copied/,
   "Diagnostics must count reasoning metadata without retaining reasoning text.");
 
-const withoutMetrics = await collectChatStream(makeStream());
+const noMetricsReasoningNotices = [];
+const withoutMetrics = await collectChatStream(makeStream(), {
+  onReasoning: field => noMetricsReasoningNotices.push(field)
+});
 assert.equal(withoutMetrics.reply, "Visible reply");
+assert.deepEqual(noMetricsReasoningNotices, ["reasoning_content"],
+  "Reasoning progress must work even when detailed diagnostics are disabled.");
 assert.equal(withoutMetrics.metrics, null,
   "Detailed stream instrumentation should stay off when diagnostics are disabled.");
 

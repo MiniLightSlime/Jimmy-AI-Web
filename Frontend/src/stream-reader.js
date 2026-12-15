@@ -29,6 +29,7 @@ const REASONING_DELTA_FIELDS = ["reasoning_content", "reasoning", "analysis", "t
 export async function collectChatStream(stream, {
   signal,
   onChunk = () => {},
+  onReasoning = () => {},
   collectMetrics = false,
   now = () => performance.now()
 } = {}) {
@@ -45,6 +46,7 @@ export async function collectChatStream(stream, {
   let firstContentAt = null;
   let lastContentAt = null;
   let firstReasoningAt = null;
+  let reasoningNotified = false;
   let chunkCount = 0;
   let contentChunkCount = 0;
   let reasoningChunkCount = 0;
@@ -96,16 +98,28 @@ export async function collectChatStream(stream, {
         onChunk(piece);
       }
 
-      if (collectMetrics && delta && typeof delta === "object") {
+      if (delta && typeof delta === "object") {
         for (const field of REASONING_DELTA_FIELDS) {
           const reasoningPiece = delta[field];
           if (typeof reasoningPiece !== "string" || !reasoningPiece) continue;
-          reasoningFields.add(field);
-          reasoningChunkCount += 1;
-          reasoningCharacters += reasoningPiece.length;
-          if (firstReasoningAt === null) firstReasoningAt = now();
+          if (!reasoningNotified) {
+            reasoningNotified = true;
+            try { onReasoning(field); } catch {}
+          }
+          if (collectMetrics) {
+            reasoningFields.add(field);
+            reasoningChunkCount += 1;
+            reasoningCharacters += reasoningPiece.length;
+            if (firstReasoningAt === null) firstReasoningAt = now();
+          }
         }
-        if (delta.reasoning_details && typeof delta.reasoning_details === "object") reasoningFields.add("reasoning_details");
+        if (delta.reasoning_details && typeof delta.reasoning_details === "object") {
+          if (!reasoningNotified) {
+            reasoningNotified = true;
+            try { onReasoning("reasoning_details"); } catch {}
+          }
+          if (collectMetrics) reasoningFields.add("reasoning_details");
+        }
       }
 
       if (typeof choice?.finish_reason === "string" && choice.finish_reason) {
