@@ -104,6 +104,7 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         if (stage.scope === "load_and_runtime_errors_only") {
           details.push("HTML load/runtime errors only; interactions are not exercised");
         }
+        if (typeof stage.lastStage === "string") details.push("last sandbox handshake stage: " + stage.lastStage);
         if (stage.mode === "full" || stage.mode === "correction") {
           details.push(stage.mode === "full" ? "full review" : "targeted correction");
         }
