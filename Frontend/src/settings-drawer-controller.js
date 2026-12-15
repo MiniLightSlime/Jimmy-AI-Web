@@ -1,0 +1,69 @@
+export function createSettingsDrawerController(options) {
+  const {
+    appElement,
+    headerElement,
+    settingsDrawer,
+    settingsToggle,
+    settingsPanel
+  } = options;
+  const windowObject = options.windowObject || window;
+  const documentObject = options.documentObject || document;
+
+  function syncSettingsDrawerOffset() {
+    appElement.style.setProperty("--settings-drawer-top", headerElement.getBoundingClientRect().height + "px");
+  }
+
+  function setSettingsOpen(open) {
+    const isOpen = Boolean(open);
+    appElement.dataset.settingsOpen = String(isOpen);
+    settingsDrawer.dataset.open = String(isOpen);
+    settingsToggle.setAttribute("aria-expanded", String(isOpen));
+    settingsToggle.setAttribute("aria-label", isOpen ? "Close chats and settings" : "Open chats and settings");
+    settingsToggle.textContent = isOpen ? "‹" : "›";
+    settingsPanel.inert = !isOpen;
+    settingsPanel.setAttribute("aria-hidden", String(!isOpen));
+    if (isOpen) {
+      settingsPanel.querySelector("summary, select, input, button")?.focus();
+    } else {
+      settingsToggle.focus();
+    }
+  }
+
+  const onToggle = () => setSettingsOpen(settingsDrawer.dataset.open !== "true");
+  const onKeydown = event => {
+    if (event.key === "Escape" && settingsDrawer.dataset.open === "true") setSettingsOpen(false);
+  };
+
+  syncSettingsDrawerOffset();
+  let resizeObserver = null;
+  let resizeHandler = null;
+  if (typeof windowObject.ResizeObserver === "function") {
+    resizeObserver = new windowObject.ResizeObserver(syncSettingsDrawerOffset);
+    resizeObserver.observe(headerElement);
+  } else {
+    resizeHandler = syncSettingsDrawerOffset;
+    windowObject.addEventListener("resize", resizeHandler);
+  }
+
+  const initiallyOpen = settingsDrawer.dataset.open === "true";
+  appElement.dataset.settingsOpen = String(initiallyOpen);
+  settingsToggle.setAttribute("aria-expanded", String(initiallyOpen));
+  settingsToggle.setAttribute("aria-label", initiallyOpen ? "Close chats and settings" : "Open chats and settings");
+  settingsToggle.textContent = initiallyOpen ? "‹" : "›";
+  settingsPanel.inert = !initiallyOpen;
+  settingsPanel.setAttribute("aria-hidden", String(!initiallyOpen));
+
+  settingsToggle.addEventListener("click", onToggle);
+  documentObject.addEventListener("keydown", onKeydown);
+
+  return {
+    setOpen: setSettingsOpen,
+    syncOffset: syncSettingsDrawerOffset,
+    destroy() {
+      resizeObserver?.disconnect();
+      if (resizeHandler) windowObject.removeEventListener("resize", resizeHandler);
+      settingsToggle.removeEventListener("click", onToggle);
+      documentObject.removeEventListener("keydown", onKeydown);
+    }
+  };
+}

@@ -44,7 +44,7 @@ const adding = controller.addFilesToWorkspace("chat", [largeFile]);
 assert.equal(preparationStarted, true, "Attachment reading should begin after its pending UI state is rendered.");
 assert.equal(pendingAttachments.chat[0].state, "loading");
 assert.match(pendingAttachments.chat[0].warning, /Large file/);
-assert.match(pendingAttachments.chat[0].warning, /There is no size cutoff/);
+assert.match(pendingAttachments.chat[0].warning, /may use extra memory/);
 assert.equal(attachmentList.hidden, false,
   "The large-file warning should be visible while the file is still being read.");
 assert.equal(status, "", "The ready status must not be announced before file preparation completes.");
@@ -55,4 +55,33 @@ assert.equal(pendingAttachments.chat[0].state, "ready");
 assert.equal(pendingAttachments.chat[0].content, "read content");
 assert.equal(status, "Ready");
 
-console.log("Attachment controller pre-read warning and completion tests passed.");
+const aggregatePending = {
+  chat: [],
+  coding: [{ id: "existing", name: "existing.txt", size: 14 * 1024 * 1024, state: "ready" }]
+};
+const aggregateCalls = [];
+const aggregateController = createAttachmentController({
+  getWorkspaceUI: () => ({ attachmentList: new FakeElement() }),
+  pendingAttachments: aggregatePending,
+  isGenerating: () => false,
+  getEngine: () => ({}),
+  setStatus: () => {},
+  prepareFileAttachment: async file => {
+    aggregateCalls.push(file.name);
+    return { content: file.name };
+  },
+  createEditedFile: async () => ({ blob: new Blob(["edited"]), filename: "edited.txt" }),
+  largeFileWarningBytes: LARGE_FILE_WARNING_BYTES,
+  maxFileBytes: 15 * 1024 * 1024,
+  maxTotalAttachmentBytes: 25 * 1024 * 1024,
+  getContextSize: () => 8192
+});
+await aggregateController.addFilesToWorkspace("chat", [
+  { name: "second.txt", size: 12 * 1024 * 1024 }
+]);
+assert.deepEqual(aggregateCalls, [],
+  "Chat and Coding attachments must share one combined memory budget.");
+assert.equal(aggregatePending.chat[0].state, "error");
+assert.match(aggregatePending.chat[0].error, /combined attachment limit/i);
+
+console.log("Attachment controller pre-read warnings, aggregate limits, and completion tests passed.");

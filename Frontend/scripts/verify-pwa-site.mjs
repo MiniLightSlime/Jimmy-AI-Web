@@ -26,6 +26,10 @@ assert(html.includes('http-equiv="Content-Security-Policy"'), "PWA must ship a C
 assert(html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'), "Model-download privacy disclosure is missing beside the model controls.");
 assert(html.includes("per-request timing and token usage") &&
+  html.includes("Optional. Records the model preset, active sampling settings, per-request timing and token usage") &&
+  html.includes("safe error categories") &&
+  html.includes("No chats, prompts, generated code, file contents") &&
+  html.includes("Diagnostics stay in this browser; nothing is sent.") &&
   html.includes("Reasoning text is never stored.") &&
   html.includes("browser capability details") &&
   html.includes("device settings or IDs") &&
@@ -41,10 +45,12 @@ assert(worker.includes("key !== CACHE_NAME") && worker.includes("caches.delete(k
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Choose a download source.") &&
+  html.includes("Download a model") &&
+  html.includes("Hugging Face") &&
+  html.includes("GitHub mirror") &&
   html.includes("SHA-256 checksums") &&
-  html.includes("Download a GGUF, then select it below."),
-  "Model source guidance, licenses/checksums, and file-loading instructions must live in the sidebar information section.");
+  html.includes("Load a GGUF from your device or use the download menu above."),
+  "Model download choices, licenses/checksums, and file-loading instructions must remain available in the refreshed layout.");
 assert(runtime.includes("JIMMY_WASM_DEFAULT") && runtime.includes("JIMMY_WASM_COMPAT"),
   "WebAssembly runtime URLs are not configured in the application bundle.");
 
@@ -72,6 +78,7 @@ assert(html.includes('id="saved-chat-list"') && html.includes('id="chat-save-sta
   runtime.includes("jimmySavedChatsV1") && runtime.includes("Chats stay on this device. Attachments aren't saved."),
   "The PWA must include local saved chat history controls and restore logic.");
 assert(html.includes('id="runtime-diagnostics-panel"') &&
+  html.includes('id="runtime-diagnostics-log"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Enable diagnostics") &&

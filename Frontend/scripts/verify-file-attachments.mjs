@@ -275,9 +275,9 @@ assert.equal(hasEditedFilePayload(ambiguousJavaScript, attachment, 1), false,
   "Multiple same-language blocks without an exact filename must not produce an ambiguous download.");
 assert.equal(hasEditedFilePayload("Here is what the file contains.", firstText, 2), false);
 
-const contextHeavyFile = await prepareFileAttachment(new File(["x".repeat(12001)], "context-heavy.txt", { type: "text/plain" }));
-assert.match(contextHeavyFile.warning, /4,096-token context/,
-  "Large extracted text must warn before it exceeds the fixed model context.");
+const contextHeavyFile = await prepareFileAttachment(new File(["x".repeat(12001)], "context-heavy.txt", { type: "text/plain" }), { contextSize: 8192 });
+assert.match(contextHeavyFile.warning, /8,192-token context/,
+  "Large extracted text must warn using the active model context.");
 
 const largeFile = new File(["x".repeat(10 * 1024 * 1024 + 1)], "large.txt", { type: "text/plain" });
 const largeAttachment = await prepareFileAttachment(largeFile);
@@ -308,10 +308,35 @@ assert.match(pdfExtractor, /MAX_PDF_EXPANDED_BYTES/);
 assert.ok(officeArchive.includes('await loadZipEntry(entries, "word/document.xml")'));
 assert.ok(officeArchive.includes("await loadZipEntry(entries, sheet.path, budget)"));
 assert.doesNotMatch(implementation, /fetch\s*\(/, "file processing must not upload or fetch file contents");
-assert.match(attachmentController, /file\.size > largeFileWarningBytes/, "Large files must be warned about without being rejected");
-assert.match(attachmentController, /There is no size cutoff/, "The attachment warning must not imply a hard size limit");
+assert.match(attachmentController, /maxTotalAttachmentBytes/,
+  "The attachment controller must enforce a combined memory budget for files in each workspace.");
+assert.match(implementation, /MAX_ATTACHMENT_FILE_BYTES/,
+  "File extraction must enforce a hard per-file size limit before reading file contents.");
+assert.match(implementation, /contextSize/,
+  "Large extracted-text warnings must use the active model context instead of a stale fixed value.");
+assert.doesNotMatch(implementation, /4,096-token context/,
+  "Attachment warnings must not retain the obsolete fixed 4,096-token context.");
 assert.match(implementation, /"markdown"/, "The .markdown extension must be supported.");
 assert.match(main, /hasEditedFilePayload/);
 assert.match(app, /editableAttachments = sentAttachments\.filter/);
 
-console.log("Local file attachment, PDF export, large-file warning, and document-format checks passed.");
+const oversizedFile = {
+  name: "oversized.txt",
+  size: 15 * 1024 * 1024 + 1,
+  text: async () => { throw new Error("The reader must reject oversized files before reading them."); }
+};
+await assert.rejects(
+  prepareFileAttachment(oversizedFile),
+  /15 MB/,
+  "Files above the hard attachment limit must be rejected before their contents are read."
+);
+const contextAwareAttachment = await prepareFileAttachment(
+  new File(["x".repeat(12001)], "context.txt", { type: "text/plain" }),
+  { contextSize: 8192 }
+);
+assert.match(contextAwareAttachment.warning, /8,192-token context/,
+  "Large attachment warnings must reflect the active model context.");
+assert.doesNotMatch(contextAwareAttachment.warning, /4,096-token context/,
+  "Large attachment warnings must not use the obsolete fixed context value.");
+
+console.log("Local file attachment, PDF export, memory limits, and document-format checks passed.");

@@ -1,5 +1,16 @@
 import { Wllama } from "@wllama/wllama";
 import { createRuntimeDiagnostics } from "./runtime-diagnostics.js";
+import {
+  addRequestTokenStats,
+  appendRequestDiagnostics,
+  createDiagnosticSamplingSnapshot,
+  createTokenStats,
+  getDiagnosticErrorCategory,
+  getSafeFinishReason,
+  isLengthFinishReason,
+  mergeTokenStats
+} from "./generation-diagnostics.js";
+import { createSettingsDrawerController } from "./settings-drawer-controller.js";
 import { loadModelWithFallback } from "./model-loader.js";
 import { fitPromptMessages, getPromptSafeResponseLimit } from "./prompt-budget.js";
 import { createConversationScrollController } from "./conversation-scroll.js";
@@ -35,6 +46,7 @@ import {
   savePerformanceSettings as persistPerformanceSettings
 } from "./settings-storage.js";
 import "./styles.css";
+import "./workspace.css";
 
 // Resolve bundled WebAssembly builds without inline script, keeping the app compatible with its Content Security Policy.
 window.JIMMY_WASM_DEFAULT = new URL("./wllama/wasm/wllama.wasm", document.baseURI).href;
@@ -98,11 +110,15 @@ const generationPresetNote = document.querySelector("#generation-preset-note");
 const applyPerformanceButton = document.querySelector("#apply-performance-settings");
 const crystalThemeSelect = document.querySelector("#crystal-theme");
 const responseNote = document.querySelector("#response-note");
-const appElement = document.querySelector(".app");
-const headerElement = document.querySelector(".header");
-const settingsDrawer = document.querySelector("#settings-drawer");
-const settingsToggle = document.querySelector("#settings-toggle");
-const settingsPanel = document.querySelector("#performance-panel");
+
+const { setOpen: setSettingsOpen } = createSettingsDrawerController({
+  appElement: document.querySelector(".app"),
+  headerElement: document.querySelector(".header"),
+  settingsDrawer: document.querySelector("#settings-drawer"),
+  settingsToggle: document.querySelector("#settings-toggle"),
+  settingsPanel: document.querySelector("#performance-panel")
+});
+
 const gpuAcceleration = document.querySelector("#gpu-acceleration");
 const modelProfileSummary = document.querySelector("#model-profile-summary");
 const generationReasoning = document.querySelector("#generation-reasoning");
@@ -795,7 +811,8 @@ const { renderPendingAttachments, addFilesToWorkspace, addEditedFileActions } = 
   setStatus,
   prepareFileAttachment,
   createEditedFile,
-  largeFileWarningBytes: LARGE_FILE_WARNING_BYTES
+  largeFileWarningBytes: LARGE_FILE_WARNING_BYTES,
+  getContextSize: () => activePerformanceConfig?.n_ctx || getPerformanceConfig().config.n_ctx
 });
 
 function getWorkspaceConversation(mode) {
@@ -878,148 +895,6 @@ async function countTextTokens(text) {
   } catch {
     return null;
   }
-}
-function isLengthFinishReason(reason) {
-  return ["length", "max_tokens", "max_output_tokens", "inferred_length"].includes(String(reason || "").toLowerCase());
-}
-const MAX_DIAGNOSTIC_REQUESTS = 40;
-
-function createTokenStats(contextSize) {
-  return {
-    contextSize: contextSize,
-    promptTokens: 0,
-    promptTokensReported: 0,
-    promptTokensReportedKnown: false,
-    outputAllowance: 0,
-    generatedTokens: 0,
-    generatedTokensKnown: true,
-    completionTokensReported: 0,
-    completionTokensReportedKnown: false,
-    outputTokensEstimated: 0,
-    outputTokensEstimatedKnown: false,
-    totalTokensReported: 0,
-    totalTokensReportedKnown: false,
-    reasoningTokens: 0,
-    reasoningTokensReported: false,
-    finishReason: "not_reported",
-    attempts: 0,
-    continuations: 0,
-    truncated: false,
-    continuationFailed: false,
-    requests: [],
-    omittedRequestRecords: 0
-  };
-}
-function getDiagnosticErrorCategory(error) {
-  if (error?.name === "AbortError") return "aborted";
-  if (error?.name === "RangeError") return "range_error";
-  const message = String(error?.message || error || "");
-  if (/out of memory|allocation failed|cannot allocate|memory access out of bounds/i.test(message)) return "memory";
-  if (/timeout|timed out/i.test(message)) return "timeout";
-  return "request_error";
-}
-function getSafeFinishReason(reason) {
-  const value = String(reason || "").toLowerCase();
-  return ["stop", "length", "max_tokens", "max_output_tokens", "inferred_length", "not_reported"].includes(value)
-    ? value
-    : value ? "other" : "not_reported";
-}
-function createDiagnosticSamplingSnapshot(settings, templateKwargs) {
-  const snapshot = {};
-  for (const key of ["temperature", "topK", "topP", "repeatPenalty"]) {
-    if (Number.isFinite(settings?.[key])) snapshot[key] = settings[key];
-  }
-  if (typeof settings?.reasoningMode === "string" && /^[a-z0-9_-]{1,24}$/i.test(settings.reasoningMode)) {
-    snapshot.reasoningMode = settings.reasoningMode;
-  }
-  if (typeof templateKwargs?.enable_thinking === "boolean") {
-    snapshot.templateThinkingEnabled = templateKwargs.enable_thinking;
-  }
-  if (typeof templateKwargs?.reasoning_effort === "string" &&
-      /^[a-z0-9_-]{1,24}$/i.test(templateKwargs.reasoning_effort)) {
-    snapshot.templateReasoningEffort = templateKwargs.reasoning_effort;
-  }
-  return snapshot;
-}
-function appendRequestDiagnostics(stats, requestDiagnostics) {
-  if (!runtimeDiagnosticsEnabled || !requestDiagnostics) return;
-  if (!Array.isArray(stats.requests)) stats.requests = [];
-  if (stats.requests.length < MAX_DIAGNOSTIC_REQUESTS) {
-    stats.requests.push(requestDiagnostics);
-  } else {
-    stats.omittedRequestRecords = (stats.omittedRequestRecords || 0) + 1;
-  }
-}
-function addRequestTokenStats(stats, request, requestMeta = {}) {
-  stats.promptTokens += request.fittedPrompt.promptTokens;
-  stats.outputAllowance += request.fittedPrompt.responseTokens;
-  if (Number.isFinite(request.generatedTokens)) stats.generatedTokens += request.generatedTokens;
-  else stats.generatedTokensKnown = false;
-  const usage = request.streamResult.usage || {};
-  if (Number.isFinite(usage.promptTokens)) {
-    stats.promptTokensReported += usage.promptTokens;
-    stats.promptTokensReportedKnown = true;
-  }
-  if (Number.isFinite(usage.completionTokens)) {
-    stats.completionTokensReported += usage.completionTokens;
-    stats.completionTokensReportedKnown = true;
-  }
-  if (Number.isFinite(usage.totalTokens)) {
-    stats.totalTokensReported += usage.totalTokens;
-    stats.totalTokensReportedKnown = true;
-  }
-  if (Number.isFinite(request.outputTokensEstimated)) {
-    stats.outputTokensEstimated += request.outputTokensEstimated;
-    stats.outputTokensEstimatedKnown = true;
-  }
-  const reasoning = usage.reasoningTokens;
-  if (Number.isFinite(reasoning)) {
-    stats.reasoningTokens += reasoning;
-    stats.reasoningTokensReported = true;
-  }
-  const reason = request.streamResult.finishReason;
-  const allowanceReached = Number.isFinite(request.generatedTokens) &&
-    request.generatedTokens >= Math.max(1, request.fittedPrompt.responseTokens - 2);
-  stats.finishReason = isLengthFinishReason(reason) ? reason : allowanceReached ? "inferred_length" : reason || "not_reported";
-  stats.attempts += 1;
-  if (request.diagnostics) {
-    appendRequestDiagnostics(stats, {
-      ...request.diagnostics,
-      stage: requestMeta.stage || request.diagnostics.stage || "generation",
-      stageMode: requestMeta.stageMode || request.diagnostics.stageMode || null,
-      attempt: requestMeta.attemptIndex + 1,
-      kind: requestMeta.attemptIndex > 0 ? "continuation" : "initial"
-    });
-  }
-}
-function mergeTokenStats(target, source) {
-  target.contextSize = Math.max(target.contextSize || 0, source.contextSize || 0);
-  target.promptTokens += source.promptTokens || 0;
-  target.promptTokensReported += source.promptTokensReported || 0;
-  target.promptTokensReportedKnown = target.promptTokensReportedKnown || source.promptTokensReportedKnown === true;
-  target.outputAllowance += source.outputAllowance || 0;
-  target.generatedTokens += source.generatedTokens || 0;
-  target.generatedTokensKnown = target.generatedTokensKnown && source.generatedTokensKnown !== false;
-  target.completionTokensReported += source.completionTokensReported || 0;
-  target.completionTokensReportedKnown = target.completionTokensReportedKnown || source.completionTokensReportedKnown === true;
-  target.outputTokensEstimated += source.outputTokensEstimated || 0;
-  target.outputTokensEstimatedKnown = target.outputTokensEstimatedKnown || source.outputTokensEstimatedKnown === true;
-  target.totalTokensReported += source.totalTokensReported || 0;
-  target.totalTokensReportedKnown = target.totalTokensReportedKnown || source.totalTokensReportedKnown === true;
-  if (source.reasoningTokensReported) {
-    target.reasoningTokens += source.reasoningTokens;
-    target.reasoningTokensReported = true;
-  }
-  target.attempts += source.attempts;
-  target.continuations += source.continuations;
-  target.finishReason = source.finishReason || target.finishReason;
-  target.truncated = target.truncated || source.truncated;
-  target.continuationFailed = target.continuationFailed || source.continuationFailed;
-  if (!Array.isArray(target.requests)) target.requests = [];
-  const sourceRequests = Array.isArray(source.requests) ? source.requests : [];
-  for (const request of sourceRequests) appendRequestDiagnostics(target, request);
-  target.omittedRequestRecords = (target.omittedRequestRecords || 0) +
-    (source.omittedRequestRecords || 0);
 }
 async function requestGeneration(messages, mode, signal, onChunk, onStreamReady, settingsSnapshot, requestMeta = {}) {
   const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
@@ -1242,7 +1117,7 @@ async function generateWithContinuations(options) {
           stageMode,
           attempt: attempt + 1,
           kind: attempt > 0 ? "continuation" : "initial"
-        });
+        }, runtimeDiagnosticsEnabled);
       }
       if (attempt > 0 && reply) {
         stats.continuationFailed = true;
@@ -1254,7 +1129,7 @@ async function generateWithContinuations(options) {
     }
     const previousLength = reply.length;
     reply += request.streamResult.reply;
-    addRequestTokenStats(stats, request, { stage, stageMode, attemptIndex: attempt });
+    addRequestTokenStats(stats, request, { stage, stageMode, attemptIndex: attempt }, runtimeDiagnosticsEnabled);
     if (signal.aborted || request.streamResult.stopped) break;
     if (!isLengthFinishReason(stats.finishReason)) break;
     if (reply.length === previousLength) {
@@ -1504,48 +1379,11 @@ updatePerformanceUI();
 
 clearButton.addEventListener("click", () => startNewChat("chat"));
 
-function syncSettingsDrawerOffset() {
-  appElement.style.setProperty("--settings-drawer-top", headerElement.getBoundingClientRect().height + "px");
-}
-syncSettingsDrawerOffset();
-if ("ResizeObserver" in window) {
-  const settingsDrawerResizeObserver = new ResizeObserver(syncSettingsDrawerOffset);
-  settingsDrawerResizeObserver.observe(headerElement);
-} else {
-  window.addEventListener("resize", syncSettingsDrawerOffset);
-}
-
-function setSettingsOpen(open) {
-  appElement.dataset.settingsOpen = String(open);
-  settingsDrawer.dataset.open = String(open);
-  settingsToggle.setAttribute("aria-expanded", String(open));
-  settingsToggle.setAttribute("aria-label", open ? "Close chats and settings" : "Open chats and settings");
-  settingsToggle.textContent = open ? "‹" : "›";
-  settingsPanel.inert = !open;
-  settingsPanel.setAttribute("aria-hidden", String(!open));
-  if (open) {
-    settingsPanel.querySelector("select, input, button")?.focus();
-  } else {
-    settingsToggle.focus();
-  }
-}
-
-settingsToggle.addEventListener("click", () => {
-  setSettingsOpen(settingsDrawer.dataset.open !== "true");
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || settingsDrawer.dataset.open !== "true") return;
-  setSettingsOpen(false);
-});
-
 function recordStartupDiagnostics() {
   addDiagnostic("Jimmy startup", "Interface initialized; diagnostics enabled " +
     Math.round(performance.now() - appStartedAt) + " ms after page start");
 }
 
-settingsPanel.inert = true;
-settingsPanel.setAttribute("aria-hidden", "true");
 runtimeDiagnosticsToggle.checked = runtimeDiagnosticsEnabled;
 runtimeDiagnosticsPanel.hidden = !runtimeDiagnosticsEnabled;
 setActiveWorkspace("chat");

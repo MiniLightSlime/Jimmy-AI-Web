@@ -30,12 +30,16 @@ assert(html.includes('id="app-version"') && html.includes(`Jimmy ${appVersion}`)
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Choose a download source.") &&
-  html.includes("SHA-256 checksums") &&
-  html.includes("Download a GGUF, then select it below.") &&
+  html.includes("SHA-256 checksums (GitHub mirror files)") &&
+  html.includes("Load a GGUF from your device or use the download menu above."),
+  "The standalone app must keep model license and loading guidance in the sidebar.");
+assert(html.includes('<section class="model-toolbar"') &&
+  html.includes('<details class="model-download-details">') &&
+  html.includes("Choose a download source") &&
+  html.includes("Pick a model, then start its download.") &&
   html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'),
-  "The standalone app must keep model setup information in the sidebar.");
+  "The standalone app must keep model download sources and their privacy disclosure in the model toolbar.");
 assert(html.includes("border-left:0") && html.includes("border-radius:0 12px 12px 0"),
   "The standalone app must render the collapsed drawer toggle as an attached tab.");
 const standaloneMarkup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
@@ -48,18 +52,23 @@ assert(/window\.JIMMY_WASM_COMPAT\s*=\s*["']data:application\/wasm;base64,/i.tes
 assert(html.includes("PIPELINE STAGES") && html.includes("MODEL REQUESTS") &&
   html.includes("Enable diagnostics") &&
   html.includes("per-request timing and token usage") &&
+  html.includes("Optional. Records the model preset, active sampling settings, per-request timing and token usage") &&
+  html.includes("No chats, prompts, generated code, file contents") &&
+  html.includes("raw error messages") &&
+  html.includes("Diagnostics stay in this browser; nothing is sent.") &&
   html.includes("Reasoning text is never stored.") &&
   html.includes("browser capability details") &&
   html.includes("device settings or IDs") &&
   html.includes("nothing is sent") &&
   html.includes('id="runtime-diagnostics-panel"') &&
+  html.includes('id="runtime-diagnostics-log"') &&
   html.includes('id="diagnostic-log"') &&
   html.includes('id="runtime-diagnostics-toggle"') &&
   html.includes("Jimmy startup") &&
   !html.includes("Startup environment") &&
   !html.includes("Startup runtime configuration") &&
   html.includes("jimmyRuntimeDiagnosticsEnabled"),
-  "Startup, model-loading, and generation diagnostics must share one disclosed and persistent Settings control.");
+  "Startup, model-loading, and generation diagnostics must share one disclosed, local-only Settings control.");
 assert(!/<details[^>]*id="diagnostics"/.test(html),
   "The old separate loading diagnostics disclosure must not remain in the welcome panel.");
 assert(html.includes("penalty_repeat"), "Repeat penalty must use Wllama's penalty_repeat sampling option.");
@@ -190,8 +199,15 @@ console.log("Model weights are separate downloads.");
 
 
 assert(html.includes('id="chat-tab"') && html.includes('id="coding-tab"') &&
-  html.includes('id="chat-workspace"') && html.includes('id="coding-workspace"'),
-  "The standalone app must contain separate Chat and Coding tabs.");
+  html.includes('id="chat-workspace"') && html.includes('id="coding-workspace"') &&
+  html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>")).includes('class="workspace-tabs"'),
+  "The standalone app must contain separate Chat and Coding tabs in the main header.");
+assert(html.includes("<span>Appearance</span>") && html.includes("<span>Performance</span>") &&
+  html.includes("<span>Generation</span>") && html.includes("<span>Diagnostics</span>") &&
+  html.includes("<span>About and licenses</span>") &&
+  html.includes('id="crystal-theme"') &&
+  html.includes("Conversations stay on this device"),
+  "The standalone app must contain the grouped settings and simplified composer.");
 assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"') &&
   html.includes('id="coding-auto-continue"') && html.includes('id="coding-auto-fix"') &&
   html.includes('id="coding-full-review"') && html.includes('id="coding-progress"'),

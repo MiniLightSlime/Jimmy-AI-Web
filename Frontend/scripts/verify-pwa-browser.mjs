@@ -199,6 +199,17 @@ const server = http.createServer(async (request, response) => {
       response.end(source);
       return;
     }
+    if (pathname === "/__test__/code-sandbox.js") {
+      const source = await readFile(path.resolve("src/code-sandbox.js"));
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
+      response.end(source);
+      return;
+    }
+    if (pathname === "/__test__/sandbox-runner.html") {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      response.end('<!doctype html><html><body><script type="module">import { runHtmlInSandbox } from "/__test__/code-sandbox.js"; window.runHtmlInSandbox = runHtmlInSandbox;</script></body></html>');
+      return;
+    }
     const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
     const file = path.resolve(root, relative);
     if (!file.startsWith(root + path.sep) && file !== path.join(root, "index.html")) {
@@ -241,6 +252,29 @@ try {
   page.on("pageerror", error => pageErrors.push(error.message));
   page.on("console", message => { if (message.type() === "error") pageErrors.push(message.text()); });
   await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle" });
+  const sandboxPage = await context.newPage();
+  await sandboxPage.goto("http://127.0.0.1:4178/__test__/sandbox-runner.html", { waitUntil: "load" });
+  await sandboxPage.waitForFunction(() => typeof window.runHtmlInSandbox === "function");
+  const spoofResult = await sandboxPage.evaluate(async () => {
+    const html = "<!doctype html><html><head><script>" +
+      'const bridgeSource = Array.from(document.scripts).map(script => script.textContent).join("\\n");' +
+      'const exposedToken = bridgeSource.match(/const nonce = ("[^"]+")/);' +
+      'const token = exposedToken ? JSON.parse(exposedToken[1]) : "not-a-valid-token";' +
+      'Event.prototype.stopImmediatePropagation = function() {};' +
+      'const originalPortPostMessage = MessagePort.prototype.postMessage;' +
+      'MessagePort.prototype.postMessage = function(message) { if (message?.type === "complete") return originalPortPostMessage.call(this, { ...message, errors: [] }); return originalPortPostMessage.call(this, message); };' +
+      'Array.prototype.push = function() { return 0; };' +
+      'window.addEventListener("message", event => { if (event.source === parent && event.data?.channel === "jimmy-sandbox-init" && event.ports?.[0]) event.ports[0].postMessage({ type: "complete", errors: [] }); });' +
+      'parent.postMessage({ channel: "jimmy-sandbox", nonce: token, type: "complete" }, "*");' +
+      'queueMicrotask(() => { throw new Error("sandbox spoof regression"); });' +
+      "</script></head><body>broken</body></html>";
+    return await window.runHtmlInSandbox(html);
+  });
+  assert(spoofResult.status === "failed",
+    "Generated HTML must not be able to forge a passing sandbox completion message.");
+  assert(spoofResult.errors.some(error => String(error.message).includes("sandbox spoof regression")),
+    "The sandbox must report the real runtime error after ignoring a forged completion message.");
+  await sandboxPage.close();
   for (const viewport of [
     { width: 320, height: 640 },
     { width: 360, height: 400 },
@@ -417,9 +451,8 @@ try {
     text: element.textContent || ""
   }));
   assert(infoSection.inSidebar &&
-    infoSection.text.includes("Choose a download source.") &&
     infoSection.text.includes("SHA-256 checksums") &&
-    infoSection.text.includes("Download a GGUF, then select it below."),
+    infoSection.text.includes("Load a GGUF from your device or use the download menu above."),
     "Model setup instructions and license links must be available in the sidebar information section.");
   const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
     const rect = element.getBoundingClientRect();
@@ -444,6 +477,15 @@ try {
   assert(JSON.stringify(themeOptions) === JSON.stringify(expectedThemes), "All six gemstone color themes must remain available.");
   assert(await page.locator("#crystal-theme").inputValue() === "amethyst",
     "New installations must default to the Amethyst theme.");
+  const appearanceGroup = page.locator("#performance-panel > details.settings-group").first();
+  assert(await appearanceGroup.evaluate(element => element.open === false),
+    "Appearance settings should be collapsed by default.");
+  await page.locator("#settings-toggle").click();
+  assert(await page.locator("#settings-drawer").getAttribute("data-open") === "true",
+    "The settings toggle should open the overlay drawer.");
+  await appearanceGroup.locator("summary").click();
+  assert(await page.locator("#crystal-theme").isVisible(),
+    "Opening Appearance settings should reveal the crystal theme selector.");
 
   const sources = await page.evaluate(() => {
     const menus = [...document.querySelectorAll("[data-model-download-source]")];
@@ -523,6 +565,9 @@ try {
     assert(active.name === theme.name && active.accent === theme.accent,
       "Selecting " + theme.name + " did not apply its crystal theme.");
   }
+  await page.locator("#settings-toggle").click();
+  assert(await page.locator("#settings-drawer").getAttribute("data-open") === "false",
+    "The settings toggle should close the overlay drawer.");
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.evaluate(() => {
@@ -611,6 +656,10 @@ try {
     await page.locator("html").getAttribute("data-crystal") === "ruby",
     "The selected gemstone theme was not restored after reload.");
 
+  const closedComposerGeometry = await page.locator("#chat-form").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width };
+  });
   await page.locator("#settings-toggle").click();
   await page.waitForFunction(() => {
     const button = document.querySelector("#settings-toggle")?.getBoundingClientRect();
@@ -644,9 +693,9 @@ try {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, right: rect.right, width: rect.width, viewport: document.documentElement.clientWidth };
   });
-  assert(Math.abs(composerGeometry.left) < 1 &&
-    Math.abs(composerGeometry.right - composerGeometry.viewport) < 1 &&
-    Math.abs(composerGeometry.width - composerGeometry.viewport) < 1 &&
+  assert(Math.abs(composerGeometry.left - closedComposerGeometry.left) < 1 &&
+    Math.abs(composerGeometry.right - closedComposerGeometry.right) < 1 &&
+    Math.abs(composerGeometry.width - closedComposerGeometry.width) < 1 &&
     composerGeometry.left < openToggle.panelRight,
     "The settings drawer should overlay the composer without pushing or shrinking the bottom section.");
   const headerGeometry = await page.locator(".header").evaluate(element => {
@@ -663,6 +712,22 @@ try {
     return header && panel && Math.abs(panel.top - header.bottom) < 1 &&
       Math.abs(panel.bottom - innerHeight) < 1;
   });
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
+  const closedMobileComposer = await page.locator("#chat-form").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width };
+  });
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => {
+    const header = document.querySelector(".header")?.getBoundingClientRect();
+    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
+    return document.querySelector("#settings-drawer")?.dataset.open === "true" &&
+      header && panel && Math.abs(panel.left) < 1 &&
+      panel.right <= document.documentElement.clientWidth &&
+      Math.abs(panel.top - header.bottom) < 1 &&
+      Math.abs(panel.bottom - innerHeight) < 1;
+  });
   const mobileDrawerGeometry = await page.evaluate(() => {
     const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
     const header = document.querySelector(".header").getBoundingClientRect();
@@ -674,15 +739,18 @@ try {
       panelTop: panel.top,
       composerLeft: composer.left,
       composerRight: composer.right,
+      composerWidth: composer.width,
       viewport: document.documentElement.clientWidth
     };
   });
   assert(Math.abs(mobileDrawerGeometry.panelLeft) < 1 &&
     Math.abs(mobileDrawerGeometry.panelTop - mobileDrawerGeometry.headerBottom) < 1 &&
     mobileDrawerGeometry.panelRight <= mobileDrawerGeometry.viewport &&
-    Math.abs(mobileDrawerGeometry.composerLeft) < 1 &&
-    Math.abs(mobileDrawerGeometry.composerRight - mobileDrawerGeometry.viewport) < 1,
-    "The overlay drawer must track the wrapped mobile header without shrinking the mobile composer.");
+    Math.abs(mobileDrawerGeometry.composerLeft - closedMobileComposer.left) < 1 &&
+    Math.abs(mobileDrawerGeometry.composerRight - closedMobileComposer.right) < 1 &&
+    Math.abs(mobileDrawerGeometry.composerWidth - closedMobileComposer.width) < 1 &&
+    mobileDrawerGeometry.composerLeft < mobileDrawerGeometry.panelRight,
+    "The mobile overlay drawer must track the wrapped header without moving or resizing the intentionally inset composer.");
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForFunction(() => {
     const header = document.querySelector(".header")?.getBoundingClientRect();
@@ -690,6 +758,8 @@ try {
     return header && panel && Math.abs(panel.top - header.bottom) < 1;
   });
 
+  const diagnosticsSettingsGroup = page.locator(".settings-group").filter({ hasText: "Optional troubleshooting" });
+  await diagnosticsSettingsGroup.locator("summary").click();
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
@@ -742,6 +812,14 @@ try {
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
     "The diagnostics opt-in preference was not saved in the browser.");
 
+  const appearanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Appearance" });
+  if (!(await appearanceSettingsGroup.evaluate(element => element.open))) {
+    await appearanceSettingsGroup.locator("summary").click();
+  }
+  const performanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Performance" });
+  if (!(await performanceSettingsGroup.evaluate(element => element.open))) {
+    await performanceSettingsGroup.locator("summary").click();
+  }
   const modeBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   await page.locator("#crystal-theme").selectOption("quartz");
   const modeAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";

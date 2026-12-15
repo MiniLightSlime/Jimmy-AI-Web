@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { collectChatStream } from "../src/stream-reader.js";
 import { createRuntimeDiagnostics } from "../src/runtime-diagnostics.js";
+import { addRequestTokenStats, createTokenStats, mergeTokenStats } from "../src/generation-diagnostics.js";
 
 async function* makeStream() {
   yield {
@@ -161,5 +162,38 @@ assert.match(log.textContent, /reasoning_content/);
 assert.match(log.textContent, /Reasoning text is never stored/);
 assert.doesNotMatch(log.textContent, /secret prompt text|private reasoning|generated html payload/,
   "The formatted diagnostics must not contain prompt, reasoning, or generated-code content.");
+
+const nearLimitNaturalStop = createTokenStats(6144);
+addRequestTokenStats(nearLimitNaturalStop, {
+  fittedPrompt: { promptTokens: 20, responseTokens: 128 },
+  generatedTokens: 126,
+  streamResult: { reply: "finished", finishReason: "stop", usage: {} }
+}, { stage: "generation", attemptIndex: 0 });
+assert.equal(nearLimitNaturalStop.finishReason, "stop",
+  "An explicit natural stop must take precedence over a near-limit token estimate.");
+
+const missingFinishReason = createTokenStats(6144);
+addRequestTokenStats(missingFinishReason, {
+  fittedPrompt: { promptTokens: 20, responseTokens: 128 },
+  generatedTokens: 126,
+  streamResult: { reply: "partial", finishReason: null, usage: {} }
+}, { stage: "generation", attemptIndex: 0 });
+assert.equal(missingFinishReason.finishReason, "inferred_length",
+  "A near-limit token estimate may infer truncation only when the runtime did not report a finish reason.");
+
+const mergedStats = createTokenStats(4096);
+const sourceStats = createTokenStats(6144);
+sourceStats.promptTokens = 24;
+sourceStats.attempts = 2;
+sourceStats.continuations = 1;
+sourceStats.requests = [{ stage: "sandbox", attempt: 1 }];
+sourceStats.omittedRequestRecords = 3;
+mergeTokenStats(mergedStats, sourceStats);
+assert.equal(mergedStats.contextSize, 6144);
+assert.equal(mergedStats.promptTokens, 24);
+assert.equal(mergedStats.attempts, 2);
+assert.equal(mergedStats.continuations, 1);
+assert.deepEqual(mergedStats.requests, [{ stage: "sandbox", attempt: 1 }]);
+assert.equal(mergedStats.omittedRequestRecords, 3);
 
 console.log("Generation stream and diagnostics tests passed.");

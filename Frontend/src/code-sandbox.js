@@ -1,4 +1,5 @@
 const SANDBOX_TIMEOUT_MS = 5000;
+const SANDBOX_INIT_CHANNEL = "jimmy-sandbox-init";
 
 function extractHtmlDocument(source) {
   const text = String(source || "");
@@ -18,23 +19,49 @@ function extractHtmlDocument(source) {
   }
   return htmlPattern.test(text) ? text : null;
 }
-export function buildSandboxDocument(html, nonce) {
-  const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'; navigate-to \'none\';\">";
+
+export function buildSandboxDocument(html) {
+  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'; navigate-to \'none\';">';
   const bridge = [
     "<script>",
     "(() => {",
-    "  const nonce = " + JSON.stringify(nonce) + ";",
+    "  let port = null;",
+    "  let loaded = false;",
+    "  let completionSent = false;",
     "  const errors = [];",
-    "  const send = (type, detail = {}) => parent.postMessage({ channel: \"jimmy-sandbox\", nonce, type, ...detail }, \"*\");",
+    "  const nativeApply = Reflect.apply;",
+    "  const nativeString = String;",
+    "  const nativeSetTimeout = setTimeout;",
+    "  const nativeArrayPush = Array.prototype.push;",
+    "  const nativePortPostMessage = MessagePort.prototype.postMessage;",
+    "  const nativePortStart = MessagePort.prototype.start;",
+    "  const nativeStopImmediatePropagation = Event.prototype.stopImmediatePropagation;",
+    "  const send = (type, detail = {}) => {",
+    "    if (port) nativeApply(nativePortPostMessage, port, [{ type, ...detail }]);",
+    "  };",
+    "  const reportError = (message, line = null, type = \"error\") => {",
+    "    nativeApply(nativeArrayPush, errors, [{ type, message: nativeString(message || \"Script error\"), line }]);",
+    "  };",
+    "  const completeIfReady = () => {",
+    "    if (!loaded || !port || completionSent) return;",
+    "    completionSent = true;",
+    "    send(\"complete\", { errors });",
+    "  };",
+    "  addEventListener(\"message\", event => {",
+    "    if (event.source !== parent || event.data?.channel !== \"jimmy-sandbox-init\" || !event.ports?.[0]) return;",
+    "    nativeApply(nativeStopImmediatePropagation, event, []);",
+    "    port = event.ports[0];",
+    "    nativeApply(nativePortStart, port, []);",
+    "    send(\"ready\");",
+    "    completeIfReady();",
+    "  }, true);",
     "  addEventListener(\"error\", event => {",
-    "    const message = String(event.message || \"Script error\");",
-    "    errors.push(message);",
-    "    send(\"error\", { message, line: event.lineno || null });",
-    "  });",
+    "    reportError(nativeString(event.message || \"Script error\"), event.lineno || null);",
+    "  }, true);",
     "  addEventListener(\"beforeunload\", event => {",
     "    event.preventDefault();",
     "    event.returnValue = \"\";",
-    "    send(\"navigation-blocked\");",
+    "    reportError(\"Generated HTML attempted to navigate away from the sandbox.\", null, \"navigation-blocked\");",
     "  });",
     "  addEventListener(\"click\", event => {",
     "    const link = event.target?.closest?.(\"a[href]\");",
@@ -42,12 +69,13 @@ export function buildSandboxDocument(html, nonce) {
     "  }, true);",
     "  addEventListener(\"submit\", event => event.preventDefault(), true);",
     "  addEventListener(\"unhandledrejection\", event => {",
-    "    const message = String(event.reason?.stack || event.reason?.message || event.reason || \"Unhandled promise rejection\");",
-    "    errors.push(message);",
-    "    send(\"error\", { message });",
+    "    const message = nativeString(event.reason?.stack || event.reason?.message || event.reason || \"Unhandled promise rejection\");",
+    "    reportError(message);",
     "  });",
-    "  addEventListener(\"load\", () => setTimeout(() => send(\"complete\", { errors }), 100));",
-    "  send(\"ready\");",
+    "  addEventListener(\"load\", event => {",
+    "    if (!event.isTrusted) return;",
+    "    nativeSetTimeout(() => { loaded = true; completeIfReady(); }, 100);",
+    "  });",
     "})();",
     "<" + "/script>"
   ].join("\n");
@@ -60,44 +88,73 @@ export function buildSandboxDocument(html, nonce) {
   const doctype = (withoutRefresh.match(/^\s*<!doctype[^>]*>/i) || [""])[0];
   return doctype + "<html>" + head + withoutRefresh.slice(doctype.length) + "</html>";
 }
+
 export function extractRunnableHtml(source) {
   return extractHtmlDocument(String(source || ""));
 }
 
 export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
-  const input = String(source || "");
-  const html = extractHtmlDocument(input);
+  const html = extractHtmlDocument(String(source || ""));
   if (!html) {
     return Promise.resolve({ status: "skipped", reason: "No complete HTML document was found.", errors: [] });
+  }
+  if (typeof MessageChannel !== "function") {
+    return Promise.resolve({ status: "skipped", reason: "This browser does not support private sandbox messaging.", errors: [] });
   }
 
   return new Promise(resolve => {
     const iframe = document.createElement("iframe");
-    const nonce = crypto.randomUUID();
+    const channel = new MessageChannel();
+    const parentPort = channel.port1;
     let settled = false;
+    let portTransferred = false;
+    let timer = null;
     const errors = [];
+
     const finish = result => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
-      removeEventListener("message", onMessage);
+      if (timer !== null) clearTimeout(timer);
+      parentPort.onmessage = null;
+      parentPort.close();
+      if (!portTransferred) channel.port2.close();
       iframe.remove();
       resolve({ ...result, errors: [...errors] });
     };
-    const onMessage = event => {
-      if (event.source !== iframe.contentWindow || event.data?.channel !== "jimmy-sandbox" || event.data?.nonce !== nonce) return;
-      if (event.data.type === "error") errors.push({ message: event.data.message, line: event.data.line || null });
-      if (event.data.type === "navigation-blocked") errors.push({ message: "Generated HTML attempted to navigate away from the sandbox.", line: null });
-      if (event.data.type === "complete") finish({ status: errors.length ? "failed" : "passed" });
+
+    parentPort.onmessage = event => {
+      if (event.data?.type !== "complete") return;
+      const reportedErrors = Array.isArray(event.data.errors) ? event.data.errors : [];
+      for (const item of reportedErrors) {
+        if (!item || typeof item.message !== "string") continue;
+        errors.push({
+          message: item.message.slice(0, 2000),
+          line: Number.isFinite(item.line) ? item.line : null
+        });
+      }
+      finish({ status: errors.length ? "failed" : "passed" });
     };
-    const timer = setTimeout(() => finish({ status: "timeout", reason: "Execution exceeded the sandbox time limit." }), Math.max(1000, timeoutMs));
-    addEventListener("message", onMessage);
+    parentPort.start();
+
+    timer = setTimeout(() => finish({
+      status: "timeout",
+      reason: "The sandbox did not report completion within the 5-second check window. This watchdog cannot interrupt synchronous JavaScript that blocks the browser thread."
+    }), Math.max(1000, timeoutMs));
+
+    iframe.addEventListener("load", () => {
+      try {
+        iframe.contentWindow.postMessage({ channel: SANDBOX_INIT_CHANNEL }, "*", [channel.port2]);
+        portTransferred = true;
+      } catch {
+        finish({ status: "failed", reason: "The sandbox could not establish a private message channel." });
+      }
+    }, { once: true });
     iframe.setAttribute("sandbox", "allow-scripts");
     iframe.referrerPolicy = "no-referrer";
     iframe.setAttribute("aria-hidden", "true");
     iframe.tabIndex = -1;
     iframe.style.cssText = "position:fixed;width:1px;height:1px;left:-10000px;top:0;border:0";
-    iframe.srcdoc = buildSandboxDocument(html, nonce);
+    iframe.srcdoc = buildSandboxDocument(html);
     document.body.append(iframe);
   });
 }
