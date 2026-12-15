@@ -25,7 +25,11 @@ assert(html.includes('rel="manifest"'), "PWA manifest is not linked from index.h
 assert(html.includes('http-equiv="Content-Security-Policy"'), "PWA must ship a Content Security Policy.");
 assert(html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'), "Model-download privacy disclosure is missing beside the model controls.");
-assert(html.includes("Error categories. No device settings."), "Diagnostics must disclose the reduced error-detail policy.");
+assert(html.includes("safe error categories") &&
+  html.includes("No chats, prompts, generated code, file contents") &&
+  html.includes("raw error messages") &&
+  html.includes("Diagnostics stay in this browser; nothing is sent."),
+  "Diagnostics must disclose the current reduced error-detail policy and local-only storage.");
 assert(html.includes("jimmy-icon.svg") && html.includes("brand-mark"), "Jimmy brand mark is missing.");
 assert(html.includes('id="app-version"') && html.includes("Jimmy " + appVersion),
   "The app version must appear beside Jimmy's name and in the browser title.");
