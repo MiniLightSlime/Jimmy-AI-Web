@@ -758,16 +758,18 @@ try {
     return header && panel && Math.abs(panel.top - header.bottom) < 1;
   });
 
+  const diagnosticsSettingsGroup = page.locator(".settings-group").filter({ hasText: "Optional troubleshooting" });
+  await diagnosticsSettingsGroup.locator("summary").click();
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
   const disclosureText = (consentDisclosure || "").toLowerCase();
-  assert(disclosureText.includes("stores local startup, model, timing, error, and token data") &&
-    disclosureText.includes("error categories. no device settings") &&
-    disclosureText.includes("no chats, prompts, model files, or device ids") &&
-    disclosureText.includes("your choice is saved here") &&
+  assert(disclosureText.includes("optional. records the model preset, active sampling settings, per-request timing and token usage") &&
+    disclosureText.includes("reasoning text is never stored") &&
+    disclosureText.includes("no chats, prompts, generated code, file contents") &&
+    disclosureText.includes("raw error messages") &&
     disclosureText.includes("nothing is sent"),
-    "The inline diagnostics disclosure does not describe the limited information collected.");
+    "The inline diagnostics disclosure does not describe the current limited, local-only information collected.");
 
   let diagnosticsPromptShown = false;
   const diagnosticsPromptHandler = async dialog => {
