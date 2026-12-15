@@ -51,6 +51,19 @@ assert.equal(extractRunnableHtml("<!doctype html><html><body>ok</body></html>") 
 const fence = String.fromCharCode(96).repeat(3);
 const mixedBlocks = "Notes first.\n" + fence + "js\nconsole.log(1);\n" + fence + "\n" + fence + "html\n<!doctype html><html><body>ok</body></html>\n" + fence;
 assert.match(extractRunnableHtml(mixedBlocks), /<html>/i, "The sandbox must find HTML even when another code block appears first.");
+const protectedBridge = buildSandboxDocument("<html><head></head><body>safe</body></html>", "private-test-token");
+assert.doesNotMatch(protectedBridge, /private-test-token/,
+  "The bridge must not embed a token that generated scripts can read from their own document.");
+assert.match(sandbox, /new MessageChannel\(\)/,
+  "Sandbox results must travel over a private MessagePort rather than a forgeable window message.");
+assert.match(sandbox, /event\.ports\?\.\[0\]/,
+  "The bridge must receive its private MessagePort from the parent.");
+assert.match(sandbox, /stopImmediatePropagation\(\)/,
+  "Generated message listeners must not be able to intercept the private channel handoff.");
+assert.match(sandbox, /iframe\.contentWindow\.postMessage/,
+  "The parent must transfer the private channel to the sandbox after it loads.");
+assert.match(sandbox, /cannot interrupt synchronous JavaScript/i,
+  "The timeout must not be described as a hard stop for synchronous infinite loops.");
 const skippedCheck = await runHtmlInSandbox("const value = 1;");
 assert.equal(skippedCheck.status, "skipped");
 assert.deepEqual(skippedCheck.errors, [], "A code snippet without a complete HTML document should report that browser execution was unavailable, not infer task-specific bugs.");

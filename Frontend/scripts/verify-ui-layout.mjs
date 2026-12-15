@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { existsSync } from "node:fs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const html = await readFile(path.join(root, "index.html"), "utf8");
 const css = await readFile(path.join(root, "src", "styles.css"), "utf8");
+const workspaceCssPath = path.join(root, "src", "workspace.css");
+const workspaceCss = existsSync(workspaceCssPath) ? await readFile(workspaceCssPath, "utf8") : "";
 const main = await readFile(path.join(root, "src", "main.js"), "utf8");
 
 const header = html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>"));
@@ -60,6 +63,21 @@ for (const id of requiredIds) {
   const count = (html.match(new RegExp('\\bid="' + id + '"', "g")) || []).length;
   assert.equal(count, 1, "Expected exactly one element with id=" + id);
 }
+
+assert.match(css, /@layer base, workspace;/,
+  "The base and workspace styles must declare an explicit cascade order.");
+assert.match(css, /@layer base\s*\{/,
+  "Foundational styles must be isolated in the base cascade layer.");
+assert.match(workspaceCss, /@layer workspace\s*\{/,
+  "Workspace refresh overrides must live in their own stylesheet and cascade layer.");
+assert(main.includes('import "./workspace.css";'),
+  "The workspace stylesheet must be loaded after the base styles.");
+assert(main.includes('from "./generation-diagnostics.js"') &&
+  !main.includes("function addRequestTokenStats("),
+  "Generation diagnostics should be isolated from the main application entry point.");
+assert(main.includes('from "./settings-drawer-controller.js"') &&
+  !main.includes("function syncSettingsDrawerOffset("),
+  "Settings drawer behavior should be isolated from the main application entry point.");
 
 assert(css.includes(".settings-drawer {") && css.includes("position: fixed;"),
   "The settings panel must remain an overlay rather than pushing the workspace.");

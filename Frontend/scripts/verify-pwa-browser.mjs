@@ -678,6 +678,20 @@ try {
     return header && panel && Math.abs(panel.top - header.bottom) < 1 &&
       Math.abs(panel.bottom - innerHeight) < 1;
   });
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
+  const closedMobileComposer = await page.locator("#chat-form").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width };
+  });
+  await page.locator("#settings-toggle").click();
+  await page.waitForFunction(() => {
+    const header = document.querySelector(".header")?.getBoundingClientRect();
+    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
+    return document.querySelector("#settings-drawer")?.dataset.open === "true" &&
+      header && panel && Math.abs(panel.top - header.bottom) < 1 &&
+      Math.abs(panel.bottom - innerHeight) < 1;
+  });
   const mobileDrawerGeometry = await page.evaluate(() => {
     const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
     const header = document.querySelector(".header").getBoundingClientRect();
@@ -689,15 +703,18 @@ try {
       panelTop: panel.top,
       composerLeft: composer.left,
       composerRight: composer.right,
+      composerWidth: composer.width,
       viewport: document.documentElement.clientWidth
     };
   });
   assert(Math.abs(mobileDrawerGeometry.panelLeft) < 1 &&
     Math.abs(mobileDrawerGeometry.panelTop - mobileDrawerGeometry.headerBottom) < 1 &&
     mobileDrawerGeometry.panelRight <= mobileDrawerGeometry.viewport &&
-    Math.abs(mobileDrawerGeometry.composerLeft) < 1 &&
-    Math.abs(mobileDrawerGeometry.composerRight - mobileDrawerGeometry.viewport) < 1,
-    "The overlay drawer must track the wrapped mobile header without shrinking the mobile composer.");
+    Math.abs(mobileDrawerGeometry.composerLeft - closedMobileComposer.left) < 1 &&
+    Math.abs(mobileDrawerGeometry.composerRight - closedMobileComposer.right) < 1 &&
+    Math.abs(mobileDrawerGeometry.composerWidth - closedMobileComposer.width) < 1 &&
+    mobileDrawerGeometry.composerLeft < mobileDrawerGeometry.panelRight,
+    "The mobile overlay drawer must track the wrapped header without moving or resizing the intentionally inset composer.");
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForFunction(() => {
     const header = document.querySelector(".header")?.getBoundingClientRect();
