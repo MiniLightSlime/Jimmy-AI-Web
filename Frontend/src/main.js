@@ -1197,8 +1197,10 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     priorContext.pop();
   }
   const reviewInstructions = reviewMode === "correction"
-    ? "This is a targeted sandbox-failure correction, not a full feature review. Focus on the reported browser runtime error(s). Fix only the concrete issue(s) needed to make the document load without errors while preserving the requested behavior. Avoid unrelated refactors or feature additions."
-    : "Perform a full AI review for missing requested features, obvious syntax/logic mistakes, broken event/state flow, and incomplete placeholders. Treat the preceding conversation as requirements.";
+    ? "This is a targeted sandbox-failure correction. Focus on the reported browser runtime error(s), while preserving every requested feature and the strict no-external-dependency policy."
+    : reviewMode === "requirements"
+      ? "Perform a mandatory implementation audit against the latest user request and relevant conversation requirements. Check every requested feature individually, including working controls and event handlers, state-to-UI updates, timers and loops, progression and purchase rules, and requested automatic behavior. Reject placeholders, setup-only scaffolding, unused canvas elements, dead code, invented packages, and claims unsupported by the implementation. Do not use external libraries, frameworks, packages, CDNs, remote scripts/stylesheets, or network imports unless the user explicitly requested the specific dependency or external libraries. If the implementation is incomplete, return a complete corrected response that fills the missing requirements. If it is already complete, return it unchanged. Treat a sandbox timeout or bridge failure as inconclusive, not proof of a code defect."
+      : "Perform a comprehensive AI review for missing requested features, syntax and logic mistakes, broken event/state flow, incomplete placeholders, and unnecessary dependencies. Treat the preceding conversation as requirements and enforce the strict no-external-dependency policy unless explicitly requested.";
   const reviewPrompt =
     "Latest user request:\n" + originalRequest +
     "\n\nGenerated response to review:\n" + generatedReply +
