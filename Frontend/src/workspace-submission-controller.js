@@ -268,9 +268,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       let verificationStageRecorded = false;
       if (mode === "coding" && !tokenStats.truncated && looksLikeCode(reply)) {
         const originalReply = reply;
-        const codingSettings = codingSettingsSnapshot;
-        const autoFixEnabled = codingSettings.autoFix !== false;
-        const fullReviewEnabled = codingSettings.fullReview === true;
+        const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
         output.className = "message message--thinking";
         output.textContent = "Testing HTML…";
         setStatus("Testing HTML…", "loading");
@@ -300,11 +298,6 @@ export function createWorkspaceSubmissionController(dependencies) {
           sandboxStageRecorded = true;
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
-          const sandboxFailed = sandboxResult.status !== "passed" && sandboxResult.status !== "skipped";
-          const sandboxHasActionableErrors = sandboxResult.status === "failed" &&
-            Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0;
-          // Timeouts and sandbox infrastructure failures are inconclusive. Do not
-          // spend another long model request trying to "fix" code without a finding.
           // Every generated code response receives a semantic requirements audit.
           // Sandbox success only proves page-load/runtime health; timeouts and bridge
           // failures remain inconclusive and must not suppress this independent review.
@@ -349,6 +342,14 @@ export function createWorkspaceSubmissionController(dependencies) {
                 if (reviewedReply === originalReply) {
                   fullReviewCompleted = fullReviewEnabled;
                   requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
+                  if (sandboxResult.status === "failed" &&
+                      Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0 &&
+                      codingSettingsSnapshot.autoFix !== false && !fullReviewEnabled) {
+                    reviewUnavailable = true;
+                    reviewUnavailableReason = "no_correction";
+                    reviewStatus = "failed";
+                    reviewReason = "no_correction";
+                  }
                   reviewOutcome = "unchanged";
                   reply = originalReply;
                 } else {
@@ -540,7 +541,9 @@ export function createWorkspaceSubmissionController(dependencies) {
               : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
                   ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime checks; interactions and feature correctness are not guaranteed."
-                  : "Automatic requirement review complete. Browser verification was inconclusive; no sandbox failure is being presented as a confirmed code defect."
+                  : sandboxResult?.status === "failed" && Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0
+                    ? "Automatic requirement review complete, but the sandbox reported runtime errors that were not corrected and verified."
+                    : "Automatic requirement review complete. Browser verification was inconclusive; no code defect was inferred from the sandbox failure."
                 : sandboxChecked
                   ? sandboxResult?.status === "passed"
                     ? "Sandbox test passed, but the requirement review did not complete."
