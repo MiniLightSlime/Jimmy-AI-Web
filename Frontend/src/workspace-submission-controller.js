@@ -282,7 +282,9 @@ export function createWorkspaceSubmissionController(dependencies) {
           finishDiagnosticStage("sandbox-test", sandboxResult.status, sandboxStartedAt, {
             scope: "load_and_runtime_errors_only",
             errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
-            errorCategory: sandboxResult.status === "failed" ? "runtime_error" : null
+            errorCategory: sandboxResult.status === "failed"
+              ? (Array.isArray(sandboxResult.errors) && sandboxResult.errors.length ? "runtime_error" : "sandbox_error")
+              : sandboxResult.status === "timeout" ? "sandbox_timeout" : null
           });
           sandboxStageRecorded = true;
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
@@ -362,7 +364,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                   finishDiagnosticStage("final-verification", correctedSandbox.status, verificationStartedAt, {
                     scope: "load_and_runtime_errors_only",
                     errorCount: Array.isArray(correctedSandbox.errors) ? correctedSandbox.errors.length : 0,
-                    errorCategory: correctedSandbox.status === "failed" ? "runtime_error" : null
+                    errorCategory: correctedSandbox.status === "failed"
+              ? (Array.isArray(correctedSandbox.errors) && correctedSandbox.errors.length ? "runtime_error" : "sandbox_error")
+              : correctedSandbox.status === "timeout" ? "sandbox_timeout" : null
                   });
                   verificationStageRecorded = true;
                   if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
