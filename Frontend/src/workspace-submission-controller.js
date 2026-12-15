@@ -37,6 +37,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     renderRuntimeDiagnostics,
     getActiveRuntimeBackend,
     getModelPresetId = () => "unknown",
+    maxAutoContinuations = 2,
     addDiagnostic,
     getWorkspaceConversation,
     setWorkspaceConversation,
@@ -221,7 +222,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             }
             streamBatcher.push(piece);
           },
-          maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? null : 0,
+          maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? maxAutoContinuations : 0,
           originalRequest: messageContent
         });
       } catch (error) {
