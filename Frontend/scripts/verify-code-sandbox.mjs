@@ -35,7 +35,7 @@ assert.match(app, /reviewMode === "correction"/, "Automatic correction must use 
 assert.match(app, /Perform a mandatory implementation audit against the latest user request/, "Mandatory requirement review must check generated code against the prompt");
 assert.match(app, /strict no-external-dependency policy/, "Review instructions must enforce the no-external-dependency policy");
 assert.match(app, /Perform a comprehensive AI review/, "Full AI review must remain available as a separate mode");
-assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedReply\)/,
+assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedCode\)/,
   "Corrected HTML must be sandbox-verified before it replaces the original");
 assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original");
 assert.match(app, /correctedSandboxInconclusive/,
