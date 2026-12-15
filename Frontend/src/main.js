@@ -960,6 +960,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     streamResult = await collectChatStream(stream, {
       signal,
       onChunk,
+      onReasoning: requestMeta.onReasoning,
       collectMetrics: diagnosticsEnabled
     });
     const shouldCountForContinuation = mode === "coding" && codingOptions.autoContinue && !streamResult.finishReason;
@@ -1093,7 +1094,7 @@ async function generateWithContinuations(options) {
         options.onChunk,
         options.onStreamReady,
         settingsSnapshot,
-        { stage, stageMode, attemptIndex: attempt }
+        { stage, stageMode, attemptIndex: attempt, onReasoning: options.onReasoning }
       );
     } catch (error) {
       error = preservePartialReply(error, reply);
