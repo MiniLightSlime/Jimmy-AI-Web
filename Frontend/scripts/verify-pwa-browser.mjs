@@ -352,6 +352,9 @@ try {
     "Jimmy should initialize without uncaught browser or console errors: " + pageErrors.join("; "));
 
   await page.locator("#coding-tab").click();
+  assert(await page.locator("#coding-workspace").isVisible() &&
+    await page.locator("#downloads-workspace").isHidden(),
+    "Coding should continue to switch independently of the model library.");
   const attachmentRequests = [];
   page.on("request", request => {
     const method = request.method(), url = request.url();
@@ -431,6 +434,9 @@ try {
   assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),
     "Pressing Enter in the Coding composer must submit its form.");
   await page.locator("#chat-tab").click();
+  assert(await page.locator("#chat-workspace").isVisible() &&
+    await page.locator("#downloads-workspace").isHidden(),
+    "Returning to Chat should restore the conversation workspace.");
   assert(await page.locator("#chat-attach-button").isVisible(),
     "Chat must expose a local file attachment control.");
   await page.locator("#chat-file-picker").setInputFiles({
@@ -528,12 +534,15 @@ try {
     await page.locator("#load-stage-title").count() === 1 &&
     await page.locator("#progress-text").count() === 1,
     "The model library or redesigned model initialization status is missing.");
-  assert(await page.locator(".model-download-details").evaluate(element => !element.open) &&
+  assert(await page.locator("#downloads-tab").isVisible() &&
+    await page.locator("#downloads-workspace").isHidden() &&
     await page.locator(".model-card-details[open]").count() === 0,
-    "The model library and individual model details should stay compact until requested.");
-  await page.locator(".model-download-details > summary").click();
-  assert(await page.locator(".model-download-panel").isVisible(),
-    "Opening the model library should reveal the model cards and source links.");
+    "The model library should live in its own workspace and keep model details compact.");
+  await page.locator("#downloads-tab").click();
+  assert(await page.locator("#downloads-workspace").isVisible() &&
+    await page.locator("#chat-workspace").isHidden() &&
+    await page.locator(".model-download-panel").isVisible(),
+    "Download Models should replace the conversation workspace with the model library.");
   await page.locator(".model-card-details").first().locator("> summary").click();
   assert(await page.locator(".model-card-details[open]").count() === 1 &&
     await page.locator(".model-card-details").first().locator(".model-source-link").count() >= 1,
@@ -935,7 +944,7 @@ try {
     "A saved diagnostics opt-in did not automatically collect startup diagnostics after reload.");
   assert(pageErrors.length === 0, "Browser page errors: " + pageErrors.join(" | "));
   console.log("PWA browser smoke test passed.");
-  console.log("Verified local file attachments in Chat and Coding without network uploads, first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, gemstone themes, model-specific budgets, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
+  console.log("Verified Chat, Coding, and Download Models workspace switching, the toolbar model-loading action, local file attachments without network uploads, first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, gemstone themes, model-specific budgets, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
   console.log("The worker smoke test uses a truncated GGUF intentionally; model parsing is expected to fail.");
 } finally {
   if (browser) await browser.close();
