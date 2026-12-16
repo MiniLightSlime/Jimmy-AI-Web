@@ -58,10 +58,10 @@ Jimmy enables Gemma 4's `enable_thinking` chat-template option by default. Setti
 ### 5. Qwen3-0.6B
 
 - File: `Qwen3-0.6B-Q4_K_M.gguf`
-- Quantization: Q4_K_M, used for the same model file on every test device.
+- Size: about 484 MB\n- Quantization: Q4_K_M, used for the same model file on every test device.
 - Native context: 32,768 tokens
-- Upstream GGUF: [Qwen/Qwen3-0.6B-GGUF](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF)
-- [Download from Hugging Face](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true)
+- Original model: [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)\n- GGUF quantization: [tensorblock/Qwen_Qwen3-0.6B-GGUF](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF)
+- [Download from Hugging Face](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true)
 - License: Apache License 2.0.
 - GitHub mirror and verified SHA-256: not yet provided.
 
@@ -78,11 +78,11 @@ Jimmy enables Gemma 4's `enable_thinking` chat-template option by default. Setti
 
 ### 7. Qwen2.5-Coder-1.5B-Instruct
 
-- File: `Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf`
+- File: `qwen2.5-coder-1.5b-instruct-q4_k_m.gguf`
 - Size: about 1.12 GB
 - Native GGUF context: 32,768 tokens
 - Upstream GGUF: [Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF)
-- [Download Q4_K_M from Hugging Face](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true)
+- [Download Q4_K_M from Hugging Face](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf?download=true)
 - License: Apache License 2.0.
 - GitHub mirror and verified SHA-256: not yet provided.
 
