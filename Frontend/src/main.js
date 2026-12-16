@@ -386,21 +386,30 @@ function applyModelGenerationPreset(modelFile) {
   const preset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(modelFile?.name);
   const key = preset?.id || "unrecognized";
-  const saved = generationSettingsByModel[key] && typeof generationSettingsByModel[key] === "object"
-    ? generationSettingsByModel[key]
-    : {};
+  // A model's published preset is the reproducible baseline on every device.
+  // Local slider overrides must not silently replace that baseline on reload.
   const defaults = preset?.settings || DEFAULT_GENERATION_SETTINGS;
   generationSettings = {
-    temperature: clampNumber(saved.temperature, 0, 2, defaults.temperature),
-    topK: clampInteger(saved.topK, 1, 100, defaults.topK),
-    topP: clampNumber(saved.topP, 0.05, 1, defaults.topP),
-    repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty),
+    temperature: defaults.temperature,
+    topK: defaults.topK,
+    topP: defaults.topP,
+    repeatPenalty: defaults.repeatPenalty,
     ...(preset?.reasoningConfig ? {
-      reasoningMode: preset.reasoningConfig.options.some(option => option.value === saved.reasoningMode)
-        ? saved.reasoningMode
-        : "auto"
+      reasoningMode: preset.reasoningConfig.default
     } : {})
   };
+  if (preset) {
+    generationSettingsByModel[key] = {
+      ...defaults,
+      ...(preset.reasoningConfig ? { reasoningMode: preset.reasoningConfig.default } : {})
+    };
+    saveGenerationSettingsByModel(generationSettingsByModel);
+    // Coding has a separate temperature control; initialize it from the same
+    // model recommendation so Coding and Chat start from a consistent preset.
+    codingSettings.temperature = defaults.temperature;
+    saveCodingSettings();
+    updateCodingSettingsUI();
+  }
   updateGenerationControls();
   updateReasoningControl();
   if (!preset) {
