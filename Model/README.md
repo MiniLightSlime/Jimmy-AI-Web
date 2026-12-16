@@ -64,9 +64,9 @@ Jimmy's active model list contains seven GGUF files, ordered from smallest to la
 
 - File: `Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf`
 - Size: about 986 MB
-- Upstream: [tensorblock/Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/tensorblock/Qwen2.5-Coder-1.5B-Instruct-GGUF)
-- Upstream revision: `main` (the TensorBlock repository's current revision was not independently verified for a stable commit pin; the mirror workflow validates the downloaded GGUF before publication)
-- [Download from Hugging Face](https://huggingface.co/tensorblock/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true)
+- Upstream: [lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF)
+- Pinned revision: `9bc56eb`
+- [Download from Hugging Face](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/9bc56eb/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true)
 - [Download from GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf)
 - License: Apache License 2.0.
 
