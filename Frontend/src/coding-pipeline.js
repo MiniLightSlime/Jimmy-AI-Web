@@ -11,7 +11,7 @@ export function buildCodingPlan(request) {
   const normalized = text.toLowerCase();
   const implementationIntent = /\b(create|build|write|implement|develop|generate|make)\b/i.test(text) &&
     /\b(game|website|web app|application|program|script|code|html|tool|component|page|calculator|editor|dashboard)\b/i.test(text) &&
-    !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report)\b/i.test(text);
+    !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report|tutorial|guide|overview)\b/i.test(text);
   return {
     requirements,
     implementationIntent,
