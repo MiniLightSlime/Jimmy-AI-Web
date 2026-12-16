@@ -543,6 +543,30 @@ const staticStages = staticAuditRejected.state.runtimeDiagnostics.at(-1).stages;
 assert.equal(staticStages.find(stage => stage.name === "static-analysis").status, "findings");
 assert.ok(staticStages.find(stage => stage.name === "static-analysis").findingCount >= 4);
 
+
+const tutorialOnlyReply = "Here is a high-level overview of the steps and the code you would need. First set up the HTML, then add JavaScript.";
+let tutorialReviewCalls = 0;
+const tutorialRejected = makeHarness(() => async ({ onChunk }) => {
+  onChunk(tutorialOnlyReply);
+  return { reply: tutorialOnlyReply, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  looksLikeCode: () => false,
+  runHtmlInSandbox: async () => ({ status: "skipped", reason: "No complete HTML document was found.", errors: [] }),
+  reviewCodingOutput: async () => {
+    tutorialReviewCalls += 1;
+    return { reply: "NO_CHANGES", stats: { truncated: false } };
+  }
+});
+tutorialRejected.ui.coding.input.value = "Create an idle game like Cookie Clicker with upgrades for passive income that runs in a single HTML file.";
+await tutorialRejected.submit({ preventDefault() {} }, "coding");
+assert.equal(tutorialReviewCalls, 1, "Prose-only Coding responses must still receive the requirements review.");
+assert.match(thinkingOutput(tutorialRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
+assert.ok(tutorialRejected.state.runtimeDiagnostics.at(-1).stages.some(stage =>
+  stage.name === "static-analysis" && stage.findingCategories.includes("missing_artifact")
+));
+
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");
 
 
