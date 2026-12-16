@@ -38,7 +38,7 @@ export function buildCodingPlanInstruction(plan) {
   const constraintList = constraints.length
     ? "\nDetected implementation constraints:\n- " + constraints.join("\n- ")
     : "";
-  return "CODING PIPELINE: First silently turn the user's request into a checklist. Plan the required state, functions, event handlers, file boundaries, and lifecycle before writing. Implement the requested artifact directly; do not substitute a tutorial or a high-level overview. After drafting, trace every checklist item to concrete implementation. A visible control must have a working behavior, and a claimed feature must exist in executable code. Do not output the private plan unless the user asks for it." + checklist + constraintList;
+  return "CODING PIPELINE: First silently turn the user's request into a checklist. Plan the required state, functions, event handlers, file boundaries, and lifecycle before writing. Implement the requested artifact directly; when an implementation is requested, do not substitute a tutorial or a high-level overview. After drafting, trace every checklist item to concrete implementation. A visible control must have a working behavior, and a claimed feature must exist in executable code. Do not output the private plan unless the user asks for it." + checklist + constraintList;
 }
 
 export function inspectCodingImplementation(request, implementation) {
