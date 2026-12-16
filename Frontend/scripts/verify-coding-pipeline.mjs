@@ -16,7 +16,7 @@ assert.ok(plan.requirements.length > 0);
 
 const instruction = buildCodingPlanInstruction(plan);
 assert.match(instruction, /silently turn the user's request into a checklist/);
-assert.match(instruction, /single HTML file/i);
+assert.match(instruction, /single HTML file/i);\nassert.match(instruction, /recurring passive-income updates/i);\nassert.match(instruction, /check affordability, deduct their cost/i);
 
 const incomplete = `<!doctype html>
 <html><head><script src="game.js"></script></head><body>
