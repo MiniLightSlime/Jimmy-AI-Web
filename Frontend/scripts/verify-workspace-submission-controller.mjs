@@ -499,6 +499,49 @@ assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, original
   "A semantic-review change that still has confirmed runtime errors must be rejected.");
 assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /failed sandbox verification/i);
 
+
+const incompleteIdleGame = `<!doctype html><html><head><script src="game.js"></script></head><body>
+  <canvas id="gameCanvas"></canvas><button id="upgradeButton">Upgrade</button>
+  <script>
+    let score = 0;
+    let upgradeCost = 10;
+    function gameLoop() { requestAnimationFrame(gameLoop); }
+    gameLoop();
+    document.getElementById("upgradeButton").addEventListener("click", () => {
+      if (score >= upgradeCost) {
+        score += upgradeCost;
+        upgradeCost *= 2;
+      }
+    });
+  </script>
+</body></html>`;
+let staticReviewContext = "";
+const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
+  onChunk(incompleteIdleGame);
+  return { reply: incompleteIdleGame, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "bridge did not start", errors: [] }),
+  reviewCodingOutput: async (_request, _reply, _history, _signal, context) => {
+    staticReviewContext = context;
+    return { reply: "NO_CHANGES", stats: { truncated: false } };
+  }
+});
+staticAuditRejected.ui.coding.input.value = "Create an idle game like Cookie Clicker with upgrades for passive income that runs in a single HTML file.";
+await staticAuditRejected.submit({ preventDefault() {} }, "coding");
+assert.match(staticReviewContext, /single_file_boundary/);
+assert.match(staticReviewContext, /missing_interaction/);
+assert.match(staticReviewContext, /missing_passive_income/);
+assert.match(staticReviewContext, /missing_upgrade_purchase/);
+assert.equal(staticAuditRejected.state.conversations.coding.at(-1).content, incompleteIdleGame,
+  "An unchanged AI review must not silently accept code with concrete static requirement failures.");
+assert.match(thinkingOutput(staticAuditRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
+const staticStages = staticAuditRejected.state.runtimeDiagnostics.at(-1).stages;
+assert.equal(staticStages.find(stage => stage.name === "static-analysis").status, "findings");
+assert.ok(staticStages.find(stage => stage.name === "static-analysis").findingCount >= 4);
+
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");
 
 
