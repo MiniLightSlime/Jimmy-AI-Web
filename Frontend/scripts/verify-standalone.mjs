@@ -121,35 +121,29 @@ assert(html.includes('id="crystal-theme"') &&
   html.includes('value="amethyst" selected') &&
   !html.includes("Response tier") && !html.includes('id="response-level"'),
   "Six gemstone color themes must be present, defaulting to Amethyst, with no response-tier selector.");
-const expectedModelOptions = new Map([
-  ["huggingface-model-download", [
-    "LFM2.5-350M QAD · 219 MB",
-    "MiniCPM5-1B · 688 MB",
-    "LFM2.5-1.2B Thinking · 731 MB",
-    "Gemma 4 12B IT · 7.22 GB · PC recommended"
-  ]],
-  ["github-model-download", [
-    "LFM2.5-350M QAD · 219 MB",
-    "MiniCPM5-1B · 688 MB",
-    "LFM2.5-1.2B Thinking · 731 MB"
-  ]]
-]);
-for (const [id, expected] of expectedModelOptions) {
-  const start = html.indexOf(`<select class="model-download-select" id="${id}"`);
-  const end = html.indexOf("</select>", start);
-  const menu = html.slice(start, end);
-  const positions = expected.map(option => menu.indexOf(option));
-  assert(start >= 0 && end > start && positions.every((position, index) =>
-    position >= 0 && (index === 0 || position > positions[index - 1])),
-  id + " must list its supported models in ascending file-size order.");
-}
-assert(html.includes("data-model-download-source") &&
-  html.includes("LFM2.5-1.2B-Thinking-Q4_K_M.gguf") &&
-  html.includes("gemma-4-12B-it-Q4_0.gguf") &&
-  !html.includes("OpenCoder-1.5B-Instruct") &&
-  !html.includes("qwen2.5-coder-0.5b-instruct") &&
-  !html.includes("K2-Horizon-1B-Q4_K_M.gguf"),
-  "The model menus must contain only the four selected models, with Gemma 4 Hugging Face only.");
+const expectedModelFiles = [
+  "LFM2.5-350M-QAD-Q4_0.gguf",
+  "Qwen3-0.6B-Q4_K_M.gguf",
+  "MiniCPM5-1B-Q4_K_M.gguf",
+  "LFM2.5-1.2B-Thinking-Q4_K_M.gguf",
+  "deepseek-coder-1.3b-instruct-Q4_K_M.gguf",
+  "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+  "gemma-4-12B-it-Q4_0.gguf"
+];
+assert((html.match(/<article class="model-catalog-card/g) || []).length === 7 &&
+  (html.match(/<details class="model-card-details"/g) || []).length === 7 &&
+  expectedModelFiles.every(filename => html.includes(filename)),
+  "The standalone model library must contain all seven supported models in expandable cards.");
+assert((html.match(/class="model-source-link"/g) || []).length === 13 &&
+  (html.match(/class="model-source-link model-source-github"/g) || []).length === 6 &&
+  html.includes("model-source-unavailable") && html.includes("GitHub mirror unavailable"),
+  "The standalone model library must expose seven Hugging Face links, six GitHub mirrors, and the unavailable Gemma mirror state.");
+assert(html.includes("additional use restrictions") &&
+  html.includes("DEEPSEEK-MODEL-LICENSE.txt") &&
+  html.includes("DEEPSEEK-CODE-LICENSE.txt"),
+  "The standalone model library must disclose DeepSeek's separate model and code licenses.");
+assert(!/<details class="model-card-details" open/.test(html),
+  "Model cards must remain collapsed by default to preserve progressive disclosure.");
 assert(html.includes("document.createTextNode") &&
   html.includes("code-block-toolbar") &&
   html.includes(".code-block") &&
