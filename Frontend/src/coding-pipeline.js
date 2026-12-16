@@ -4,18 +4,22 @@ export function buildCodingPlan(request) {
   const text = String(request || "").trim();
   const requirements = text
     .split(REQUIREMENT_SPLIT_PATTERN)
-    .map(item => item.replace(/^[-*•\d.)\s]+/, "").trim())
+    .map(item => item.replace(/^[-*•\\d.)\\s]+/, "").trim())
     .filter(item => item.length >= 8)
     .slice(0, 4)
     .map(item => item.slice(0, 120));
   const normalized = text.toLowerCase();
+  const implementationIntent = /\\b(create|build|write|implement|develop|generate|make)\\b/i.test(text) &&
+    /\\b(game|website|web app|application|program|script|code|html|tool|component|page|calculator|editor|dashboard)\\b/i.test(text) &&
+    !/\\bhow\\s+(?:do|can|to)\\b|\\bexplain\\b|\\bteach\\b|\\bshow me how\\b|\\b(?:essay|story|article|poem|email|message|report)\\b/i.test(text);
   return {
     requirements,
-    singleFile: /\b(single|one)\s+(?:html|\w+)?\s*file\b|\bself[- ]contained\b/.test(normalized),
-    idleGame: /\bidle\s+game\b|cookie\s*clicker/.test(normalized),
-    passiveIncome: /\bpassive\s+income\b|\bincome\s+per\s+second\b|\bautomatic(?:ally)?\s+(?:earn|generate|produce)\b/.test(normalized),
-    clickMechanic: /\bclick(?:ing)?\b|\bclicker\b|\btap(?:ping)?\b/.test(normalized),
-    upgrades: /\bupgrade(?:s|d|ing)?\b|\bimprovements?\b/.test(normalized)
+    implementationIntent,
+    singleFile: implementationIntent && (/\\b(single|one)\\s+(?:html|\\w+)?\\s*file\\b|\\bself[- ]contained\\b/.test(normalized)),
+    idleGame: implementationIntent && (/\\bidle\\s+game\\b|cookie\\s*clicker/.test(normalized)),
+    passiveIncome: implementationIntent && (/\\bpassive\\s+income\\b|\\bincome\\s+per\\s+second\\b|\\bautomatic(?:ally)?\\s+(?:earn|generate|produce)\\b/.test(normalized)),
+    clickMechanic: implementationIntent && (/\\bclick(?:ing)?\\b|\\bclicker\\b|\\btap(?:ping)?\\b/.test(normalized)),
+    upgrades: implementationIntent && (/\\bupgrade(?:s|d|ing)?\\b|\\bimprovements?\\b/.test(normalized))
   };
 }
 
@@ -42,9 +46,7 @@ export function inspectCodingImplementation(request, implementation) {
   const code = String(implementation || "");
   const findings = [];
   const add = (category, detail) => findings.push({ category, detail });
-  const expectsArtifact = /\b(create|build|write|implement|develop|generate|make)\b/i.test(request) &&
-    /\b(game|website|web app|application|program|script|code|html|tool|component|page)\b/i.test(request) &&
-    !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report)\b/i.test(request);
+  const expectsArtifact = plan.implementationIntent;
   const hasCodeArtifact = /\x60{3}|<!doctype\s+html|<html\b|<script\b|\b(?:function|class|const|let|var|def|async)\b/i.test(code);
   if (expectsArtifact && !hasCodeArtifact) {
     add("missing_artifact", "The request asks for a working implementation, but the response contains no recognizable code artifact.");
