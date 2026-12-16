@@ -4,7 +4,7 @@
 
 ### Improved
 - Validate model mirror downloads, GGUF headers, minimum sizes, and license contents during pull-request checks without publishing release assets.
-- Pin the newly mirrored Qwen3 and DeepSeek-Coder source downloads to reviewed Hugging Face revisions.
+- Verify the Qwen3, DeepSeek-Coder, and Qwen2.5-Coder mirror downloads against upstream SHA-256 values; pin DeepSeek-Coder to the exact upstream revision.
 - Make DeepSeek model-license restrictions visible in the model library and model documentation.
 - Keep loading-stage announcements focused on meaningful stage changes instead of announcing the elapsed timer every second.
 - Update the standalone package verifier for the seven-card model library.
