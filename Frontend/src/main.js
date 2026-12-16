@@ -21,7 +21,7 @@ import { createWorkspaceSubmissionController } from "./workspace-submission-cont
 import { buildCodingReviewRequest } from "./coding-review.js";
 import { createModelSessionController } from "./model-session-controller.js";
 import { createSamplingOptions } from "./sampling-options.js";
-import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
+import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
 import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
@@ -386,21 +386,30 @@ function applyModelGenerationPreset(modelFile) {
   const preset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(modelFile?.name);
   const key = preset?.id || "unrecognized";
-  const saved = generationSettingsByModel[key] && typeof generationSettingsByModel[key] === "object"
-    ? generationSettingsByModel[key]
-    : {};
+  // A model's published preset is the reproducible baseline on every device.
+  // Local slider overrides must not silently replace that baseline on reload.
   const defaults = preset?.settings || DEFAULT_GENERATION_SETTINGS;
   generationSettings = {
-    temperature: clampNumber(saved.temperature, 0, 2, defaults.temperature),
-    topK: clampInteger(saved.topK, 1, 100, defaults.topK),
-    topP: clampNumber(saved.topP, 0.05, 1, defaults.topP),
-    repeatPenalty: clampNumber(saved.repeatPenalty, 1, 2, defaults.repeatPenalty),
+    temperature: defaults.temperature,
+    topK: defaults.topK,
+    topP: defaults.topP,
+    repeatPenalty: defaults.repeatPenalty,
     ...(preset?.reasoningConfig ? {
-      reasoningMode: preset.reasoningConfig.options.some(option => option.value === saved.reasoningMode)
-        ? saved.reasoningMode
-        : "auto"
+      reasoningMode: preset.reasoningConfig.default
     } : {})
   };
+  if (preset) {
+    generationSettingsByModel[key] = {
+      ...defaults,
+      ...(preset.reasoningConfig ? { reasoningMode: preset.reasoningConfig.default } : {})
+    };
+    saveGenerationSettingsByModel(generationSettingsByModel);
+    // Coding has a separate temperature control; initialize it from the same
+    // model recommendation so Coding and Chat start from a consistent preset.
+    codingSettings.temperature = defaults.temperature;
+    saveCodingSettings();
+    updateCodingSettingsUI();
+  }
   updateGenerationControls();
   updateReasoningControl();
   if (!preset) {
@@ -924,8 +933,10 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
   let samplingSnapshot = null;
   let modelPresetId = null;
   try {
+    const generationOptions = settingsSnapshot?.generation || generationSettings;
+    const requestMessages = applyModelReasoningGuidance(messages, getSelectedModelPreset(), generationOptions.reasoningMode);
     const promptFitStartedAt = diagnosticsEnabled ? performance.now() : null;
-    fittedPrompt = await fitPromptMessages(messages, {
+    fittedPrompt = await fitPromptMessages(requestMessages, {
       tokenize: (content, options) => engine.tokenize(content, options),
       contextSize: contextSize,
       responseTokens: getEffectiveResponseLimit(),
@@ -934,7 +945,6 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     });
     if (diagnosticsEnabled) promptFitMs = performance.now() - promptFitStartedAt;
 
-    const generationOptions = settingsSnapshot?.generation || generationSettings;
     const codingOptions = settingsSnapshot?.coding || codingSettings;
     const samplingSettings = mode === "coding"
       ? { ...generationOptions, temperature: codingOptions.temperature }
@@ -942,7 +952,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     const templateKwargs = getSelectedModelChatTemplateKwargs(generationOptions.reasoningMode);
     if (diagnosticsEnabled) {
       samplingSnapshot = createDiagnosticSamplingSnapshot(samplingSettings, templateKwargs);
-      samplingSnapshot.reasoningBudgetTokens = getSelectedModelPreset()?.reasoningBudgetTokens ?? null;
+      samplingSnapshot.reasoningTargetTokens = getSelectedModelPreset()?.reasoningTargetTokens ?? null;
       modelPresetId = getSelectedModelPreset()?.id || "unrecognized";
     }
 

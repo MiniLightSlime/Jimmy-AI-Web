@@ -507,8 +507,11 @@ try {
   });
   const expectedHuggingFace = [
     "LFM2.5-350M-QAD-Q4_0.gguf",
+    "Qwen3-0.6B-Q4_K_M.gguf",
     "MiniCPM5-1B-Q4_K_M.gguf",
     "LFM2.5-1.2B-Thinking-Q4_K_M.gguf",
+    "deepseek-coder-1.3b-instruct-Q4_K_M.gguf",
+    "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
     "gemma-4-12B-it-Q4_0.gguf"
   ];
   const expectedGitHub = [
@@ -520,7 +523,7 @@ try {
   assert(sources.menuCount === 2 &&
     JSON.stringify(sources.modelFiles) === JSON.stringify([expectedHuggingFace, expectedGitHub]) &&
     licenseNames.every(name => sources.licenseLinks.some(url => url.includes(name))),
-    "Hugging Face must list all four models; GitHub must list only the three smaller mirrored models and current license/checksum links.");
+    "Hugging Face must list all seven models; GitHub must list only the three mirrored models and current license/checksum links.");
   assert(await page.locator("[data-model-download-button]").count() === 2 &&
     await page.locator("[data-model-download-button]").evaluateAll(buttons => buttons.every(button => button.disabled)),
     "Download actions should be disabled until a model is selected.");
