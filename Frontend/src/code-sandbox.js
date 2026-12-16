@@ -3,13 +3,13 @@ const SANDBOX_INIT_CHANNEL = "jimmy-sandbox-init";
 
 function extractHtmlDocument(source) {
   const text = String(source || "");
-  const htmlPattern = /<(?:!doctype\\s+html|html\\b)/i;
+  const htmlPattern = /<(?:!doctype\s+html|html\b)/i;
   const fence = String.fromCharCode(96).repeat(3);
   let cursor = 0;
   while (true) {
     const blockStart = text.indexOf(fence, cursor);
     if (blockStart < 0) break;
-    const lineEnd = text.indexOf("\\n", blockStart + fence.length);
+    const lineEnd = text.indexOf("\n", blockStart + fence.length);
     if (lineEnd < 0) break;
     const blockEnd = text.indexOf(fence, lineEnd + 1);
     if (blockEnd < 0) break;
@@ -81,14 +81,14 @@ export function buildSandboxDocument(html) {
     "  parent.postMessage({ channel: \"jimmy-sandbox-init\", type: \"bridge_booted\" }, \"*\");",
     "})();",
     "<" + "/script>"
-  ].join("\\n");
-  const withoutRefresh = String(html).replace(/<meta\\b(?=[^>]*\\bhttp-equiv\\s*=\\s*[\"']?refresh[\"']?)[^>]*>/gi, "");
-  if (/<head\\b[^>]*>/i.test(withoutRefresh)) {
-    return withoutRefresh.replace(/<head\\b[^>]*>/i, match => match + csp + bridge);
+  ].join("\n");
+  const withoutRefresh = String(html).replace(/<meta\b(?=[^>]*\bhttp-equiv\s*=\s*[\"']?refresh[\"']?)[^>]*>/gi, "");
+  if (/<head\b[^>]*>/i.test(withoutRefresh)) {
+    return withoutRefresh.replace(/<head\b[^>]*>/i, match => match + csp + bridge);
   }
   const head = "<head>" + csp + bridge + "</head>";
-  if (/<html\\b[^>]*>/i.test(withoutRefresh)) return withoutRefresh.replace(/<html\\b[^>]*>/i, match => match + head);
-  const doctype = (withoutRefresh.match(/^\\s*<!doctype[^>]*>/i) || [""])[0];
+  if (/<html\b[^>]*>/i.test(withoutRefresh)) return withoutRefresh.replace(/<html\b[^>]*>/i, match => match + head);
+  const doctype = (withoutRefresh.match(/^\s*<!doctype[^>]*>/i) || [""])[0];
   return doctype + "<html>" + head + withoutRefresh.slice(doctype.length) + "</html>";
 }
 
