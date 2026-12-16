@@ -58,9 +58,11 @@ Jimmy enables Gemma 4's `enable_thinking` chat-template option by default. Setti
 ### 5. Qwen3-0.6B
 
 - File: `Qwen3-0.6B-Q4_K_M.gguf`
-- Size: about 484 MB\n- Quantization: Q4_K_M, used for the same model file on every test device.
+- Size: about 484 MB
+- Quantization: Q4_K_M, used for the same model file on every test device.
 - Native context: 32,768 tokens
-- Original model: [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)\n- GGUF quantization: [tensorblock/Qwen_Qwen3-0.6B-GGUF](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF)
+- Original model: [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
+- GGUF quantization: [tensorblock/Qwen_Qwen3-0.6B-GGUF](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF)
 - [Download from Hugging Face](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true)
 - License: Apache License 2.0.
 - GitHub mirror and verified SHA-256: not yet provided.
