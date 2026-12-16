@@ -108,7 +108,7 @@ assert.equal(successful.state.interval, null, "The elapsed timer must stop after
 
 const reasoningPreset = {
   reasoning: true,
-  reasoningBudgetTokens: 512
+  reasoningTargetTokens: 1024
 };
 let capturedRuntimeConfig = null;
 const reasoningLoad = createHarness({
@@ -122,9 +122,8 @@ const reasoningLoad = createHarness({
 });
 await reasoningLoad.controller.loadModel();
 assert.equal(capturedRuntimeConfig.reasoning, true);
-assert.equal(capturedRuntimeConfig.reasoning_budget_tokens, 512);
-assert.equal(capturedRuntimeConfig.reasoning_budget_message,
-  "Reasoning budget reached. Provide the best complete answer now.");
+assert.equal(Object.hasOwn(capturedRuntimeConfig, "reasoning_budget_tokens"), false,
+  "Soft reasoning targets must not be passed to Wllama as a hard runtime budget.");
 
 const failed = createHarness({
   preflight: async () => { throw new Error("Synthetic preflight failure"); }
