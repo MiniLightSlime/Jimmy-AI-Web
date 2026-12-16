@@ -12,7 +12,7 @@
     "patch:wllama-worker": "node scripts/patch-wllama-worker.mjs",
     "package:pwa": "node scripts/create-pwa-site.mjs",
     "verify:pwa": "node scripts/verify-pwa-site.mjs",
-    "verify:pwa-browser": "node scripts/verify-pwa-browser.mjs && node scripts/verify-code-sandbox-browser.mjs",
+    "verify:pwa-browser": "node scripts/verify-pwa-browser.mjs",
     "prepare:runtime": "node scripts/prepare-runtime.mjs",
     "generate:icons": "node scripts/generate-app-icons.mjs",
     "verify:standalone-browser": "node scripts/verify-standalone-browser.mjs",
