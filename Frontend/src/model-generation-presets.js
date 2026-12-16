@@ -56,7 +56,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "Liquid AI LFM2.5-1.2B-Thinking model card",
     contextLength: 32768,
     reasoning: true,
-    reasoningBudgetTokens: 512,
+    reasoningBudgetTokens: 1024,
     contextSource: "Liquid AI LFM2.5-1.2B-Thinking model card",
     settings: Object.freeze({ temperature: 0.05, topK: 50, topP: 1, repeatPenalty: 1.05 })
   },
