@@ -20,9 +20,9 @@ Jimmy's active model list contains seven GGUF files, ordered from smallest to la
 
 - File: `Qwen3-0.6B-Q4_K_M.gguf`
 - Size: about 484 MB
-- Upstream: [tensorblock/Qwen_Qwen3-0.6B-GGUF](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF)
-- Pinned revision: `40d7f04`
-- [Download from Hugging Face](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/40d7f04/Qwen3-0.6B-Q4_K_M.gguf?download=true)
+- Upstream: [lmstudio-community/Qwen3-0.6B-GGUF](https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF)
+- Pinned revision: `3334d82`
+- [Download from Hugging Face](https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/3334d82/Qwen3-0.6B-Q4_K_M.gguf?download=true)
 - [Download from GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen3-0.6B-Q4_K_M.gguf)
 - License: Apache License 2.0.
 
