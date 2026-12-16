@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+- Added GitHub Release mirrors for Qwen3-0.6B, DeepSeek-Coder 1.3B, and Qwen2.5-Coder 1.5B, including their applicable model licenses and SHA-256 checksums.
+
+### Improved
+- Replaced separate model download dropdowns with a responsive model library showing model sizes, intended strengths, and direct Hugging Face/GitHub source links.
+- Improved model initialization feedback with clearer stages, elapsed time, and explanatory status text.
+
 ## [0.10.0] - 2026-12-16
 
 ### Added
