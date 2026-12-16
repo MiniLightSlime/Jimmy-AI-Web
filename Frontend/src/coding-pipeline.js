@@ -44,7 +44,7 @@ export function inspectCodingImplementation(request, implementation) {
   const add = (category, detail) => findings.push({ category, detail });
   const expectsArtifact = /\b(create|build|write|implement|develop|generate|make)\b/i.test(request) &&
     /\b(game|website|web app|application|program|script|code|html|tool|component|page)\b/i.test(request) &&
-    !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b/i.test(request);
+    !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report)\b/i.test(request);
   const hasCodeArtifact = /\x60{3}|<!doctype\s+html|<html\b|<script\b|\b(?:function|class|const|let|var|def|async)\b/i.test(code);
   if (expectsArtifact && !hasCodeArtifact) {
     add("missing_artifact", "The request asks for a working implementation, but the response contains no recognizable code artifact.");
