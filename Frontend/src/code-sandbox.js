@@ -3,13 +3,13 @@ const SANDBOX_INIT_CHANNEL = "jimmy-sandbox-init";
 
 function extractHtmlDocument(source) {
   const text = String(source || "");
-  const htmlPattern = /<(?:!doctype\s+html|html\b)/i;
+  const htmlPattern = /<(?:!doctype\\s+html|html\\b)/i;
   const fence = String.fromCharCode(96).repeat(3);
   let cursor = 0;
   while (true) {
     const blockStart = text.indexOf(fence, cursor);
     if (blockStart < 0) break;
-    const lineEnd = text.indexOf("\n", blockStart + fence.length);
+    const lineEnd = text.indexOf("\\n", blockStart + fence.length);
     if (lineEnd < 0) break;
     const blockEnd = text.indexOf(fence, lineEnd + 1);
     if (blockEnd < 0) break;
@@ -48,7 +48,7 @@ export function buildSandboxDocument(html) {
     "    send(\"complete\", { errors });",
     "  };",
     "  addEventListener(\"message\", event => {",
-    "    if (event.source !== parent || event.data?.channel !== \"jimmy-sandbox-init\" || !event.ports?.[0]) return;",
+    "    if (event.data?.channel !== \"jimmy-sandbox-init\" || !event.ports?.[0]) return;",
     "    nativeApply(nativeStopImmediatePropagation, event, []);",
     "    port = event.ports[0];",
     "    nativeApply(nativePortStart, port, []);",
@@ -74,18 +74,21 @@ export function buildSandboxDocument(html) {
     "  });",
     "  addEventListener(\"load\", event => {",
     "    if (!event.isTrusted) return;",
-    "    nativeSetTimeout(() => { loaded = true; send(\"document_loaded\"); completeIfReady(); }, 1000);",
+    "    nativeSetTimeout(() => { loaded = true; send(\"document_loaded\"); completeIfReady(); }, 250);",
     "  });",
+    "  // Announce only after the private-port listener is installed. The parent",
+    "  // transfers the port in response, avoiding a load-event/bridge-start race.",
+    "  parent.postMessage({ channel: \"jimmy-sandbox-init\", type: \"bridge_booted\" }, \"*\");",
     "})();",
     "<" + "/script>"
-  ].join("\n");
-  const withoutRefresh = String(html).replace(/<meta\b(?=[^>]*\bhttp-equiv\s*=\s*["']?refresh["']?)[^>]*>/gi, "");
-  if (/<head\b[^>]*>/i.test(withoutRefresh)) {
-    return withoutRefresh.replace(/<head\b[^>]*>/i, match => match + csp + bridge);
+  ].join("\\n");
+  const withoutRefresh = String(html).replace(/<meta\\b(?=[^>]*\\bhttp-equiv\\s*=\\s*[\"']?refresh[\"']?)[^>]*>/gi, "");
+  if (/<head\\b[^>]*>/i.test(withoutRefresh)) {
+    return withoutRefresh.replace(/<head\\b[^>]*>/i, match => match + csp + bridge);
   }
   const head = "<head>" + csp + bridge + "</head>";
-  if (/<html\b[^>]*>/i.test(withoutRefresh)) return withoutRefresh.replace(/<html\b[^>]*>/i, match => match + head);
-  const doctype = (withoutRefresh.match(/^\s*<!doctype[^>]*>/i) || [""])[0];
+  if (/<html\\b[^>]*>/i.test(withoutRefresh)) return withoutRefresh.replace(/<html\\b[^>]*>/i, match => match + head);
+  const doctype = (withoutRefresh.match(/^\\s*<!doctype[^>]*>/i) || [""])[0];
   return doctype + "<html>" + head + withoutRefresh.slice(doctype.length) + "</html>";
 }
 
@@ -114,19 +117,39 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
     const errors = [];
     const markStage = stage => {
       lastStage = stage;
-      milestones.push(stage);
+      if (milestones.at(-1) !== stage) milestones.push(stage);
     };
 
+    const removeListeners = () => {
+      window.removeEventListener("message", onBridgeBooted, true);
+      iframe.removeEventListener("load", onFrameLoad);
+    };
     const finish = result => {
       if (settled) return;
       settled = true;
       if (timer !== null) clearTimeout(timer);
+      removeListeners();
       parentPort.onmessage = null;
       parentPort.close();
       if (!portTransferred) channel.port2.close();
       iframe.remove();
       resolve({ ...result, lastStage, milestones: [...milestones], errors: [...errors] });
     };
+    const onBridgeBooted = event => {
+      if (event.source !== iframe.contentWindow ||
+          event.data?.channel !== SANDBOX_INIT_CHANNEL ||
+          event.data?.type !== "bridge_booted" ||
+          portTransferred) return;
+      markStage("bridge_booted");
+      try {
+        iframe.contentWindow.postMessage({ channel: SANDBOX_INIT_CHANNEL }, "*", [channel.port2]);
+        portTransferred = true;
+        markStage("port_transferred");
+      } catch {
+        finish({ status: "failed", reason: "The sandbox could not establish a private message channel.", errorCategory: "message_channel_transfer" });
+      }
+    };
+    const onFrameLoad = () => markStage("iframe_loaded");
 
     parentPort.onmessage = event => {
       if (event.data?.type === "ready") { markStage("bridge_ready"); return; }
@@ -144,22 +167,22 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
       finish({ status: errors.length ? "failed" : "passed" });
     };
     parentPort.start();
+    window.addEventListener("message", onBridgeBooted, true);
+    iframe.addEventListener("load", onFrameLoad);
 
-    timer = setTimeout(() => finish({
-      status: "timeout",
-      reason: "The sandbox did not report completion within the 15-second check window. Last successful stage: " + lastStage + ". This watchdog cannot interrupt synchronous JavaScript that blocks the browser thread."
-    }), Math.max(1000, timeoutMs));
+    timer = setTimeout(() => {
+      const errorCategory = !milestones.includes("bridge_booted")
+        ? "bridge_startup_timeout"
+        : !milestones.includes("bridge_ready")
+          ? "port_handshake_timeout"
+          : "document_completion_timeout";
+      finish({
+        status: "timeout",
+        errorCategory,
+        reason: "The sandbox did not complete its startup and page-load checks within the 15-second window. Last successful stage: " + lastStage + ". This watchdog cannot interrupt synchronous JavaScript that blocks the browser thread."
+      });
+    }, Math.max(1000, timeoutMs));
 
-    iframe.addEventListener("load", () => {
-      markStage("iframe_loaded");
-      try {
-        iframe.contentWindow.postMessage({ channel: SANDBOX_INIT_CHANNEL }, "*", [channel.port2]);
-        portTransferred = true;
-        markStage("port_transferred");
-      } catch {
-        finish({ status: "failed", reason: "The sandbox could not establish a private message channel.", errorCategory: "message_channel_transfer" });
-      }
-    }, { once: true });
     iframe.setAttribute("sandbox", "allow-scripts");
     iframe.referrerPolicy = "no-referrer";
     iframe.setAttribute("aria-hidden", "true");
