@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { getModelChatTemplateKwargs, getModelGenerationPreset } from "../src/model-generation-presets.js";
+import { getModelChatTemplateKwargs, getModelGenerationPreset, getModelReasoningGuidance } from "../src/model-generation-presets.js";
 import { createSamplingOptions } from "../src/sampling-options.js";
 
 const cases = [
@@ -37,9 +37,9 @@ assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("Qwen3-0.6B
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").contextLength, 131072);
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoning, true);
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoningConfig.default, "direct");
-assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoningBudgetTokens, 1024);
-assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf").reasoningBudgetTokens, 1024);
-assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoningBudgetTokens, 1024);
+assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoningTargetTokens, 1024);
+assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf").reasoningTargetTokens, 1024);
+assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoningTargetTokens, 1024);
 assert.deepEqual(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").chatTemplateKwargs, { enable_thinking: false });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "auto"), { enable_thinking: false });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "thinking"), { enable_thinking: true });
@@ -50,10 +50,24 @@ assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoning, tru
 assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoningConfig.default, "thinking");
 assert.deepEqual(createSamplingOptions({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 }),
   { temperature: 0.7, top_k: 20, top_p: 0.8, penalty_repeat: 1.05 });
-assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "auto"), { enable_thinking: true });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "direct"), { enable_thinking: false });
 assert.equal(getModelChatTemplateKwargs(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf"), "auto"), null);
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf"), "auto"), { enable_thinking: true });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf"), "direct"), { enable_thinking: false });
+
+const minicpm = getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf");
+const lfmThinking = getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf");
+const gemma = getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf");
+for (const preset of [minicpm, lfmThinking, gemma]) {
+  assert.equal(preset.reasoningTargetTokens, 1024, "Every thinking preset should share the soft target.");
+  assert.match(preset.reasoningGuidance, /soft target, not a hard limit/i);
+}
+assert.ok(getModelReasoningGuidance(minicpm, "thinking"));
+assert.equal(getModelReasoningGuidance(minicpm, "auto"), null, "MiniCPM5 automatic Direct mode should not receive thinking guidance.");
+assert.equal(getModelReasoningGuidance(minicpm, "direct"), null);
+assert.ok(getModelReasoningGuidance(lfmThinking, "auto"), "The dedicated Thinking model should always receive its guidance.");
+assert.ok(getModelReasoningGuidance(gemma, "auto"));
+assert.equal(getModelReasoningGuidance(gemma, "direct"), null);
+assert.equal(Object.hasOwn(minicpm, "reasoningBudgetTokens"), false, "Reasoning targets must not masquerade as hard runtime budgets.");
 
 console.log("Model generation preset verification passed (7 models, native contexts, reasoning templates, sampling, and automatic output budgeting).");
