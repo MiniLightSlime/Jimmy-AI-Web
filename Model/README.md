@@ -55,8 +55,8 @@ Jimmy's active model list contains seven GGUF files, ordered from smallest to la
 - File: `deepseek-coder-1.3b-instruct-Q4_K_M.gguf`
 - Size: about 813 MB
 - Upstream: [tensorblock/deepseek-coder-1.3b-instruct-GGUF](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF)
-- Pinned revision: `3b255be`
-- [Download from Hugging Face](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/3b255be/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true)
+- Pinned revision: `f843c6918a94f97f58705d75d55a9c65d1d848c2`
+- [Download from Hugging Face](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/f843c6918a94f97f58705d75d55a9c65d1d848c2/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true)
 - [Download from GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/deepseek-coder-1.3b-instruct-Q4_K_M.gguf)
 - License: DeepSeek Model License Agreement. Its model license has additional use restrictions. The accompanying code license is MIT; these are separate licenses.
 
