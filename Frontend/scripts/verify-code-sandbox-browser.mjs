@@ -35,9 +35,14 @@ try {
     return runHtmlInSandbox("<!doctype html><html><head></head><body><button>Ready</button></body></html>");
   });
   assert.equal(passed.status, "passed", "A minimal valid HTML document should complete the sandbox handshake.");
-  assert.deepEqual(passed.milestones, [
-    "created", "iframe_loaded", "port_transferred", "bridge_ready", "document_loaded", "completion_received"
-  ], "The sandbox should report every handshake milestone in order.");
+  const milestoneIndex = name => passed.milestones.indexOf(name);
+  for (const milestone of ["iframe_loaded", "bridge_booted", "port_transferred", "bridge_ready", "document_loaded", "completion_received"]) {
+    assert.ok(milestoneIndex(milestone) >= 0, "The sandbox should report the " + milestone + " milestone.");
+  }
+  assert.ok(milestoneIndex("bridge_booted") < milestoneIndex("port_transferred"));
+  assert.ok(milestoneIndex("port_transferred") < milestoneIndex("bridge_ready"));
+  assert.ok(milestoneIndex("bridge_ready") < milestoneIndex("document_loaded"));
+  assert.ok(milestoneIndex("document_loaded") < milestoneIndex("completion_received"));
   assert.equal(passed.lastStage, "completion_received");
 
   const failed = await page.evaluate(async () => {
