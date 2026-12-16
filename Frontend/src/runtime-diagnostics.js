@@ -110,9 +110,11 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
           details.push("finding types: " + stage.findingCategories.join(", "));
         }
         if (Number.isFinite(stage.errorCount)) details.push(stage.errorCount + " sandbox error(s)");
-        if (stage.scope === "load_and_runtime_errors_only") {
-          details.push("HTML load/runtime errors only; interactions are not exercised");
-        }
+        if (Number.isFinite(stage.interactionCount)) details.push(stage.interactionCount + " controls exercised");
+        if (Number.isFinite(stage.interactionResponses)) details.push(stage.interactionResponses + " controls produced an observable response");
+        if (Number.isFinite(stage.unresponsiveControlCount)) details.push(stage.unresponsiveControlCount + " controls had no observable response");
+        if (stage.scope === "load_and_runtime_errors_only") details.push("HTML load/runtime checks only");
+        if (stage.scope === "load_runtime_and_safe_interaction_smoke_test") details.push("safe visible-control smoke test; not a full feature test");
         if (typeof stage.lastStage === "string") details.push("last sandbox handshake stage: " + stage.lastStage);
         if (stage.mode === "full" || stage.mode === "correction") {
           details.push(stage.mode === "full" ? "full review" : "targeted correction");
