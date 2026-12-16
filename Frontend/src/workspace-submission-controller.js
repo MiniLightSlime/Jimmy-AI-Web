@@ -403,7 +403,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   } catch (error) {
                     if (generationController.signal.aborted || error?.name === "AbortError") {
                       finishDiagnosticStage("final-verification", "stopped", verificationStartedAt, {
-                        scope: "load_and_runtime_errors_only",
+                        scope: "load_runtime_and_safe_interaction_smoke_test",
                         errorCategory: "aborted"
                       });
                       verificationStageRecorded = true;
@@ -412,7 +412,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                     correctedSandbox = { status: "failed", errors: [] };
                   }
                   finishDiagnosticStage("final-verification", correctedSandbox.status, verificationStartedAt, {
-                    scope: "load_and_runtime_errors_only",
+                    scope: "load_runtime_and_safe_interaction_smoke_test",
                     errorCount: Array.isArray(correctedSandbox.errors) ? correctedSandbox.errors.length : 0,
                     errorCategory: correctedSandbox.errorCategory || (correctedSandbox.status === "failed"
                       ? (Array.isArray(correctedSandbox.errors) && correctedSandbox.errors.length ? "runtime_error" : "sandbox_error")
@@ -497,7 +497,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           if (generationController.signal.aborted || error?.name === "AbortError") {
             if (!sandboxStageRecorded) {
               finishDiagnosticStage("sandbox-test", "stopped", sandboxStartedAt, {
-                scope: "load_and_runtime_errors_only",
+                scope: "load_runtime_and_safe_interaction_smoke_test",
                 errorCategory: "aborted"
               });
               sandboxStageRecorded = true;
@@ -514,7 +514,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           if (!sandboxStageRecorded) {
             finishDiagnosticStage("sandbox-test", "failed", sandboxStartedAt, {
-              scope: "load_and_runtime_errors_only",
+              scope: "load_runtime_and_safe_interaction_smoke_test",
               errorCount: 0,
               errorCategory: "sandbox_error"
             });
