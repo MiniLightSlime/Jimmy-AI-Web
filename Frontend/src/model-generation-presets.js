@@ -15,7 +15,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "Qwen2.5-Coder 1.5B model card",
     contextLength: 32768,
     contextSource: "Qwen2.5-Coder GGUF model card",
-    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 })
+    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 })
   },
   {
     id: "qwen3-0.6b",
