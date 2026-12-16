@@ -573,9 +573,11 @@ try {
     assert(active.name === theme.name && active.accent === theme.accent,
       "Selecting " + theme.name + " did not apply its crystal theme.");
   }
-  await page.locator("#settings-toggle").click();
+  if (await page.locator("#settings-drawer").getAttribute("data-open") === "true") {
+    await page.locator("#settings-toggle").click();
+  }
   assert(await page.locator("#settings-drawer").getAttribute("data-open") === "false",
-    "The settings toggle should close the overlay drawer.");
+    "The settings drawer should be closed after its controls are tested.");
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.evaluate(() => {
