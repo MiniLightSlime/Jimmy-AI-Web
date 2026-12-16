@@ -6,7 +6,7 @@
 - Add DeepSeek-Coder-1.3B-Instruct, Qwen2.5-Coder-1.5B-Instruct, and Qwen3-0.6B GGUF downloads, with fixed per-model generation presets based on their published recommendations.
 - Keep the shared 6,144-token runtime context and prompt-aware response budgeting consistent across devices; hardware-specific thread and batch limits remain safety/performance controls only.
 - Default Qwen3-0.6B to non-thinking mode for comparable, lower-latency coding tests.
-- Standardize the actual Wllama reasoning-token budget at 1,024 for every model preset that enables thinking; keep it separate from the shared runtime context and visible-answer allowance.
+- Give MiniCPM5 Thinking, LFM2.5 Thinking, and Gemma 4 Thinking model-specific guidance to treat approximately 1,024 reasoning tokens as a soft target and finish the current thought before answering; do not impose a hard reasoning cutoff.
 
 ### Notes
 - The three new models are available from Hugging Face; GitHub mirror assets have not yet been published.
