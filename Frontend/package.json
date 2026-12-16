@@ -36,7 +36,8 @@
     "verify:attachment-controller": "node scripts/verify-attachment-controller.mjs",
     "verify:ui-layout": "node scripts/verify-ui-layout.mjs",
     "verify:settings-drawer-controller": "node scripts/verify-settings-drawer-controller.mjs",
-    "verify:coding-review": "node scripts/verify-coding-review.mjs",\n    "verify:coding-pipeline": "node scripts/verify-coding-pipeline.mjs"
+    "verify:coding-review": "node scripts/verify-coding-review.mjs",
+    "verify:coding-pipeline": "node scripts/verify-coding-pipeline.mjs"
   },
   "dependencies": {
     "@wllama/wllama": "4.0.0",
