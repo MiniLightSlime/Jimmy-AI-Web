@@ -111,7 +111,7 @@ export function applyModelReasoningGuidance(messages, preset, selectedMode = "au
   const guidance = getModelReasoningGuidance(preset, selectedMode);
   if (!guidance || !Array.isArray(messages) || messages[0]?.role !== "system") return messages;
   return [
-    { ...messages[0], content: messages[0].content + "\\n\\n" + guidance },
+    { ...messages[0], content: messages[0].content + "\n\n" + guidance },
     ...messages.slice(1)
   ];
 }
