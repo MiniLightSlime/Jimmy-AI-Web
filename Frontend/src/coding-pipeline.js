@@ -46,7 +46,8 @@ export function inspectCodingImplementation(request, implementation) {
     const hasCurrencyState = /\b(?:cookies?|currency|money|coins?|score|points?)\b/i.test(code);
     const hasPassiveTimer = /\bsetInterval\s*\(|\bsetTimeout\s*\(/i.test(code);
     const hasPassiveRate = /\b(?:perSecond|per_sec|\w+PerSecond|\w+_per_second|passiveIncome|incomeRate)\b/i.test(code);
-    const hasUpgradeMechanism = /\bupgrade\w*\b/i.test(code) && /\bcost\b|\bprice\b|\bafford\w*\b|\b>=\s*\w+/i.test(code);
+    const hasPurchaseDeduction = /\b(?:cookies?|currency|money|coins?|score|points?)\s*(?:-=|=\s*\w+\s*-\s*)/i.test(code) || /\b(?:spend|deduct|purchase)\w*\s*\(/i.test(code);
+    const hasUpgradeMechanism = /\bupgrade\w*\b/i.test(code) && /\bcost\b|\bprice\b|\bafford\w*\b|\b>=\s*\w+/i.test(code) && hasPurchaseDeduction;
 
     if (plan.clickMechanic && !hasClickHandler) {
       add("missing_interaction", "The requested click/tap mechanic has no detectable event handler.");
