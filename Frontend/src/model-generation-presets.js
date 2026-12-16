@@ -1,7 +1,7 @@
 const MODEL_GENERATION_PRESETS = [
   {
     id: "deepseek-coder-1.3b-instruct",
-    pattern: /deepseek-coder-1\\.3b-instruct/i,
+    pattern: /deepseek-coder-1\.3b-instruct/i,
     label: "DeepSeek-Coder-1.3B-Instruct",
     source: "DeepSeek-Coder 1.3B model card (greedy decoding)",
     contextLength: 16384,
@@ -10,7 +10,7 @@ const MODEL_GENERATION_PRESETS = [
   },
   {
     id: "qwen2.5-coder-1.5b-instruct",
-    pattern: /qwen2\\.5-coder-1\\.5b-instruct/i,
+    pattern: /qwen2\.5-coder-1\.5b-instruct/i,
     label: "Qwen2.5-Coder-1.5B-Instruct",
     source: "Qwen2.5-Coder-1.5B generation_config.json",
     contextLength: 32768,
@@ -19,7 +19,7 @@ const MODEL_GENERATION_PRESETS = [
   },
   {
     id: "qwen3-0.6b",
-    pattern: /qwen3-0\\.6b/i,
+    pattern: /qwen3-0\.6b/i,
     label: "Qwen3-0.6B",
     source: "Qwen3 model card (non-thinking mode)",
     contextLength: 32768,
