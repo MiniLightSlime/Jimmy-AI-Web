@@ -528,11 +528,16 @@ try {
     await page.locator("#load-stage-title").count() === 1 &&
     await page.locator("#progress-text").count() === 1,
     "The model library or redesigned model initialization status is missing.");
-  assert(await page.locator(".model-download-details").evaluate(element => !element.open),
-    "The model library should stay compact until requested.");
+  assert(await page.locator(".model-download-details").evaluate(element => !element.open) &&
+    await page.locator(".model-card-details[open]").count() === 0,
+    "The model library and individual model details should stay compact until requested.");
   await page.locator(".model-download-details > summary").click();
   assert(await page.locator(".model-download-panel").isVisible(),
     "Opening the model library should reveal the model cards and source links.");
+  await page.locator(".model-card-details").first().locator("> summary").click();
+  assert(await page.locator(".model-card-details[open]").count() === 1 &&
+    await page.locator(".model-card-details").first().locator(".model-source-link").count() >= 1,
+    "Expanding one model should reveal its details and download links without expanding every model.");
   const themes = [
     { value: "quartz", name: "quartz", accent: "#aebbd0" },
     { value: "amethyst", name: "amethyst", accent: "#a987e8" },
