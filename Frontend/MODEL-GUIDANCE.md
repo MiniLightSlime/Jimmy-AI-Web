@@ -7,18 +7,21 @@ Jimmy applies each supported model's sampling values and required reasoning/chat
 | Model | GGUF file | Native context | Jimmy test context | Default generation settings |
 |---|---|---:|---:|---|
 | LFM2.5-350M QAD | Q4_0 · 219 MB | 32,768 | 6,144 | Temperature 0.1, top-k 50, top-p 1.0, repeat 1.05 |
+| Qwen3-0.6B | Q4_K_M | 32,768 | 6,144 | Temperature 0.7, top-k 20, top-p 0.8, repeat 1.0, presence 1.5; Direct by default |
 | MiniCPM5-1B | Q4_K_M · 688 MB | 131,072 | 6,144 | Temperature 0.9, top-k 40, top-p 0.95, repeat 1.0; thinking enabled |
 | LFM2.5-1.2B-Thinking | Q4_K_M · 731 MB | 32,768 | 6,144 | Temperature 0.05, top-k 50, top-p 1.0, repeat 1.05 |
+| DeepSeek-Coder-1.3B-Instruct | Q4_K_M · 813 MB | 16,384 | 6,144 | Temperature 0.7, top-k 50, top-p 0.95, repeat 1.0 |
+| Qwen2.5-Coder-1.5B-Instruct | Q4_K_M · 1.12 GB | 32,768 | 6,144 | Temperature 0.7, top-k 20, top-p 0.8, repeat 1.1 |
 | Gemma 4 12B IT | Q4_0 · 7.22 GB | 262,144 | 6,144 | Temperature 1.0, top-k 64, top-p 0.95, repeat 1.0; thinking enabled |
 
-The native-context column is the model's supported maximum, not the context Jimmy allocates during this testing phase. The sampling defaults are model-specific starting points. Settings remain adjustable, and the selected gemstone theme does not affect sampling, reasoning, or context.
+The native-context column is the model's supported maximum, not the context Jimmy allocates during this testing phase. The sampling defaults are model-specific starting points. All requests use a fixed sampling seed of 42; Qwen3 also uses the model-card-recommended presence penalty of 1.5. Settings remain adjustable, and the selected gemstone theme does not affect sampling, reasoning, or context. The runtime still adapts batch, microbatch, and CPU-thread limits to hardware for memory safety, so speed can differ between devices even though model sampling and active context defaults are the same.
 
 ## Reasoning behavior
 
 - MiniCPM5-1B uses `enable_thinking: true` by default and exposes a Thinking/Direct control.
 - LFM2.5-1.2B-Thinking is a reasoning model. Jimmy enables its reasoning parser; the model does not expose a separate Direct mode.
-- Gemma 4 12B uses the GGUF chat template's `enable_thinking` option. Thinking is enabled by default and can be switched to Direct in Settings.
-- LFM2.5-350M QAD uses its standard chat behavior without a reasoning parser.
+- Qwen3-0.6B uses `enable_thinking: false` by default to avoid unnecessary reasoning latency. Thinking is available as an explicit option with a 512-token reasoning budget.\n- Gemma 4 12B uses the GGUF chat template's `enable_thinking` option. Thinking is enabled by default and can be switched to Direct in Settings.
+- LFM2.5-350M QAD, DeepSeek-Coder-1.3B-Instruct, and Qwen2.5-Coder-1.5B-Instruct use standard chat behavior without a reasoning parser.
 
 ## Runtime compatibility and context
 
@@ -34,6 +37,6 @@ The browser's `navigator.deviceMemory` value is a coarse estimate of total insta
 
 ## Downloads and licenses
 
-Hugging Face is the upstream source for all four models. The GitHub model-mirror release contains the three smaller models; Gemma 4 12B is Hugging Face only because its Q4_0 file is 7.22 GB.
+Hugging Face hosts all seven models. The GitHub model-mirror release still contains the three previously mirrored models; the new DeepSeek and Qwen models are Hugging Face only until their files are separately verified and mirrored.
 
 See [Model/README.md](../Model/README.md) for pinned source revisions, file hashes, download links, and license details.
