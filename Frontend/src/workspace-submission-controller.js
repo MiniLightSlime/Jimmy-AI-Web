@@ -280,7 +280,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       let sandboxStageRecorded = false;
       let reviewStageRecorded = false;
       let verificationStageRecorded = false;
-      if (mode === "coding" && !tokenStats.truncated && looksLikeCode(reply)) {
+      if (mode === "coding" && !tokenStats.truncated) {
         const staticAnalysisStartedAt = startDiagnosticStage();
         staticAudit = inspectCodingImplementation(messageContent, reply);
         finishDiagnosticStage("static-analysis", staticAudit.passed ? "passed" : "findings", staticAnalysisStartedAt, {
