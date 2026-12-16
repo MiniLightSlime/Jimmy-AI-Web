@@ -1,0 +1,71 @@
+const REQUIREMENT_SPLIT_PATTERN = /(?:^|\n)\s*(?:[-*•]\s+|\d+[.)]\s+)|(?<=[.!?])\s+/g;
+
+export function buildCodingPlan(request) {
+  const text = String(request || "").trim();
+  const requirements = text
+    .split(REQUIREMENT_SPLIT_PATTERN)
+    .map(item => item.replace(/^[-*•\d.)\s]+/, "").trim())
+    .filter(item => item.length >= 8)
+    .slice(0, 12);
+  const normalized = text.toLowerCase();
+  return {
+    requirements,
+    singleFile: /\b(single|one)\s+(?:html|\w+)?\s*file\b|\bself[- ]contained\b/.test(normalized),
+    idleGame: /\bidle\s+game\b|cookie\s*clicker/.test(normalized),
+    passiveIncome: /\bpassive\s+income\b|\bincome\s+per\s+second\b|\bautomatic(?:ally)?\s+(?:earn|generate|produce)\b/.test(normalized),
+    clickMechanic: /\bclick(?:ing)?\b|\btap(?:ping)?\b/.test(normalized),
+    upgrades: /\bupgrade(?:s|d|ing)?\b|\bimprovements?\b/.test(normalized)
+  };
+}
+
+export function buildCodingPlanInstruction(plan) {
+  const requirements = Array.isArray(plan?.requirements) ? plan.requirements : [];
+  const checklist = requirements.length
+    ? "\nExplicit request checklist:\n" + requirements.map((item, index) => (index + 1) + ". " + item).join("\n")
+    : "";
+  return "CODING PIPELINE: First silently turn the user's request into a checklist. Plan the required state, functions, event handlers, file boundaries, and lifecycle before writing. Implement the requested artifact directly; do not substitute a tutorial or a high-level overview. After drafting, trace every checklist item to concrete implementation. A visible control must have a working behavior, and a claimed feature must exist in executable code. Do not output the private plan unless the user asks for it." + checklist;
+}
+
+export function inspectCodingImplementation(request, implementation) {
+  const plan = buildCodingPlan(request);
+  const code = String(implementation || "");
+  const findings = [];
+  const add = (category, detail) => findings.push({ category, detail });
+
+  if (plan.singleFile) {
+    if (/<script\b[^>]*\bsrc\s*=/i.test(code)) {
+      add("single_file_boundary", "The requested single-file artifact references an external JavaScript file.");
+    }
+    if (/<link\b(?=[^>]*\brel\s*=\s*["']?stylesheet)(?=[^>]*\bhref\s*=)[^>]*>/i.test(code)) {
+      add("single_file_boundary", "The requested single-file artifact references an external stylesheet.");
+    }
+  }
+
+  if (plan.idleGame) {
+    const hasClickHandler = /addEventListener\s*\(\s*["'](?:click|pointerdown|touchstart)["']|\bonclick\s*=|\bonpointerdown\s*=/i.test(code);
+    const hasCurrencyState = /\b(?:cookies?|currency|money|coins?|score|points?)\b/i.test(code);
+    const hasPassiveTimer = /\bsetInterval\s*\(|\bsetTimeout\s*\(/i.test(code);
+    const hasPassiveRate = /\b(?:perSecond|per_sec|\w+PerSecond|\w+_per_second|passiveIncome|incomeRate)\b/i.test(code);
+    const hasUpgradeMechanism = /\bupgrade\w*\b/i.test(code) && /\bcost\b|\bprice\b|\bafford\w*\b|\b>=\s*\w+/i.test(code);
+
+    if (plan.clickMechanic && !hasClickHandler) {
+      add("missing_interaction", "The requested click/tap mechanic has no detectable event handler.");
+    }
+    if (!hasCurrencyState) {
+      add("missing_currency_state", "The idle game has no detectable currency or score state.");
+    }
+    if (plan.passiveIncome && (!hasPassiveTimer || !hasPassiveRate)) {
+      add("missing_passive_income", "Passive income needs both a recurring update and a detectable income-rate value.");
+    }
+    if (plan.upgrades && !hasUpgradeMechanism) {
+      add("missing_upgrade_purchase", "The requested upgrades lack a detectable upgrade and purchase-cost/affordability mechanism.");
+    }
+  }
+
+  return {
+    passed: findings.length === 0,
+    findings,
+    requirementCount: plan.requirements.length,
+    categories: [...new Set(findings.map(finding => finding.category))]
+  };
+}
