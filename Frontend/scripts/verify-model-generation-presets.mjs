@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { getModelChatTemplateKwargs, getModelGenerationPreset, getModelReasoningGuidance } from "../src/model-generation-presets.js";
+import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset, getModelReasoningGuidance } from "../src/model-generation-presets.js";
 import { createSamplingOptions } from "../src/sampling-options.js";
 
 const cases = [
@@ -69,5 +69,13 @@ assert.ok(getModelReasoningGuidance(lfmThinking, "auto"), "The dedicated Thinkin
 assert.ok(getModelReasoningGuidance(gemma, "auto"));
 assert.equal(getModelReasoningGuidance(gemma, "direct"), null);
 assert.equal(Object.hasOwn(minicpm, "reasoningBudgetTokens"), false, "Reasoning targets must not masquerade as hard runtime budgets.");
+const baseMessages = [{ role: "system", content: "Base instructions" }, { role: "user", content: "Test" }];
+const guidedMessages = applyModelReasoningGuidance(baseMessages, lfmThinking, "auto");
+assert.match(guidedMessages[0].content, /soft target, not a hard limit/i);
+assert.equal(baseMessages[0].content, "Base instructions", "Applying guidance must not mutate saved system prompts.");
+assert.equal(guidedMessages[1], baseMessages[1], "Non-system conversation messages should be preserved.");
+assert.equal(applyModelReasoningGuidance(baseMessages, minicpm, "direct"), baseMessages,
+  "Direct mode must not add thinking guidance.");
+
 
 console.log("Model generation preset verification passed (7 models, native contexts, reasoning templates, sampling, and automatic output budgeting).");
