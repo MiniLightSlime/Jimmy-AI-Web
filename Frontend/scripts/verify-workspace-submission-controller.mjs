@@ -90,6 +90,7 @@ function makeHarness(generate, overrides = {}) {
     maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
     getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoFix: true, fullReview: false },
+    getReasoningGuidance: () => overrides.reasoningGuidance || null,
     getGenerationSettings: () => overrides.generationSettings || {
       temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
     },
@@ -145,6 +146,18 @@ const reasoningProgress = makeHarness(() => async ({ onReasoning, onChunk }) => 
 await reasoningProgress.submit({ preventDefault() {} }, "coding");
 assert.ok(reasoningProgress.state.codingProgress.includes("Reasoning before code…"),
   "Coding should show when a thinking model is reasoning before visible code arrives.");
+
+let capturedReasoningMessages = null;
+const softReasoningPrompt = "Test model: use approximately 1,024 reasoning tokens as a soft target, then finish the current thought.";
+const reasoningPromptHarness = makeHarness(() => async options => {
+  capturedReasoningMessages = options.messages;
+  return { reply: "Reasoned answer.", stats: { truncated: false } };
+}, { reasoningGuidance: softReasoningPrompt });
+await reasoningPromptHarness.submit({ preventDefault() {} }, "chat");
+assert.match(capturedReasoningMessages[0].content, /soft target/,
+  "The active model's soft reasoning guidance must be added to the request system prompt.");
+assert.equal(reasoningPromptHarness.ui.chat.systemPrompt.content, "chat prompt",
+  "Per-request reasoning guidance must not mutate the persistent workspace system prompt.");
 
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
