@@ -10,14 +10,17 @@ Jimmy is a local AI assistant that runs in your browser. It uses GGUF models on 
 2. Select the downloaded `.gguf` file when prompted.
 3. Wait for the model to load, then start chatting or open **Coding**.
 
-Available models, smallest to largest:
+Available models, smallest to largest by parameter count:
 
 - LFM2.5-350M QAD — about 219 MB
+- Qwen3-0.6B — Q4_K_M
 - MiniCPM5-1B — about 688 MB
+- DeepSeek-Coder-1.3B Instruct — Q4_K_M
 - LFM2.5-1.2B Thinking — about 731 MB
+- Qwen2.5-Coder-1.5B Instruct — Q4_K_M
 - Gemma 4 12B — about 7.22 GB; a PC is recommended
 
-Hugging Face hosts all four models. GitHub mirrors the three smaller downloads. Gemma 4 12B is Hugging Face only.
+Hugging Face hosts all seven models. The GitHub mirror still contains the three previously mirrored smaller models; the three new models are Hugging Face downloads only.
 
 ## Features
 
