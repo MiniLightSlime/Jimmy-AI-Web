@@ -1,6 +1,6 @@
 # Jimmy model downloads
 
-Jimmy's active model list contains seven GGUF files, ordered by parameter count. Hugging Face is the upstream source for all seven. The GitHub release mirror still contains the three previously mirrored files; the three newly added models are Hugging Face only.
+Jimmy's active model list contains seven GGUF files. Hugging Face is the upstream source for all seven. The GitHub release mirror still contains the three previously mirrored files; the three newly added models are Hugging Face only.
 
 ## Active models
 
