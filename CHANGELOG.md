@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-16
+
 ### Improved
 - Move Chat, Coding, Download Models, and Load Model into the header toolbar; open the model library as its own workspace instead of an expanded toolbar dropdown.
 - Keep model loading available from the toolbar while preserving the existing local GGUF picker and initialization flow.
@@ -20,6 +22,7 @@
 ### Improved
 - Replaced separate model download dropdowns with a responsive model library showing model sizes, intended strengths, and direct Hugging Face/GitHub source links.
 - Improved model initialization feedback with clearer stages, elapsed time, and explanatory status text.
+
 
 ## [0.10.0] - 2026-12-16
 
