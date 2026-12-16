@@ -933,8 +933,13 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
   let samplingSnapshot = null;
   let modelPresetId = null;
   try {
+    const generationOptions = settingsSnapshot?.generation || generationSettings;
+    const reasoningGuidance = getModelReasoningGuidance(getSelectedModelPreset(), generationOptions.reasoningMode);
+    const requestMessages = reasoningGuidance && Array.isArray(messages) && messages[0]?.role === "system"
+      ? [{ ...messages[0], content: messages[0].content + "\n\n" + reasoningGuidance }, ...messages.slice(1)]
+      : messages;
     const promptFitStartedAt = diagnosticsEnabled ? performance.now() : null;
-    fittedPrompt = await fitPromptMessages(messages, {
+    fittedPrompt = await fitPromptMessages(requestMessages, {
       tokenize: (content, options) => engine.tokenize(content, options),
       contextSize: contextSize,
       responseTokens: getEffectiveResponseLimit(),
@@ -943,7 +948,6 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     });
     if (diagnosticsEnabled) promptFitMs = performance.now() - promptFitStartedAt;
 
-    const generationOptions = settingsSnapshot?.generation || generationSettings;
     const codingOptions = settingsSnapshot?.coding || codingSettings;
     const samplingSettings = mode === "coding"
       ? { ...generationOptions, temperature: codingOptions.temperature }
