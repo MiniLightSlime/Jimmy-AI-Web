@@ -513,7 +513,6 @@ try {
     "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
     "gemma-4-12B-it-Q4_0.gguf"
   ];
-  const mirrorModels = expectedModels.slice(0, 6);
   assert(sources.cards.length === expectedModels.length &&
     sources.cards.every((card, index) => {
       const hf = card.links.find(url => new URL(url).hostname === "huggingface.co");
