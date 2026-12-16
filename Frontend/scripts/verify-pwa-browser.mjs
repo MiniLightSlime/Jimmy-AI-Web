@@ -506,12 +506,12 @@ try {
     };
   });
   const expectedHuggingFace = [
-    "deepseek-coder-1.3b-instruct-Q4_K_M.gguf",
-    "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
-    "Qwen3-0.6B-Q4_K_M.gguf",
     "LFM2.5-350M-QAD-Q4_0.gguf",
+    "Qwen3-0.6B-Q4_K_M.gguf",
     "MiniCPM5-1B-Q4_K_M.gguf",
     "LFM2.5-1.2B-Thinking-Q4_K_M.gguf",
+    "deepseek-coder-1.3b-instruct-Q4_K_M.gguf",
+    "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
     "gemma-4-12B-it-Q4_0.gguf"
   ];
   const expectedGitHub = [
@@ -555,7 +555,7 @@ try {
     };
   });
   assert(downloadFlow.enabledAfterSelection &&
-    downloadFlow.openedUrl.includes("huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF") &&
+    downloadFlow.openedUrl.includes("huggingface.co/LiquidAI/LFM2.5-350M-GGUF") &&
     downloadFlow.selectionCleared && downloadFlow.buttonDisabled,
     "Selecting a model should enable an explicit download action and reset after it opens.");
   const themes = [
