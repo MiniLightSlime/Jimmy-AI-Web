@@ -7,7 +7,7 @@ const cases = [
   ["deepseek-coder-1.3b-instruct-Q4_K_M.gguf", { temperature: 0, topK: 50, topP: 0.95, repeatPenalty: 1 }],
   ["Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 }],
   ["Qwen3-0.6B-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1 }],
-  ["MiniCPM5-1B-Q4_K_M.gguf", { temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }],
+  ["MiniCPM5-1B-Q4_K_M.gguf", { temperature: 0.7, topK: 40, topP: 0.95, repeatPenalty: 1 }],
   ["LFM2.5-1.2B-Thinking-Q4_K_M.gguf", { temperature: 0.05, topK: 50, topP: 1, repeatPenalty: 1.05 }],
   ["gemma-4-12B-it-Q4_0.gguf", { temperature: 1, topK: 64, topP: 0.95, repeatPenalty: 1 }]
 ];
@@ -36,10 +36,13 @@ assert.equal(getModelGenerationPreset("Qwen3-0.6B-Q4_K_M.gguf").contextLength, 3
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("Qwen3-0.6B-Q4_K_M.gguf"), "auto"), { enable_thinking: false });
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").contextLength, 131072);
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoning, true);
+assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoningConfig.default, "direct");
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoningBudgetTokens, 1024);
 assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf").reasoningBudgetTokens, 512);
 assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoningBudgetTokens, 1024);
-assert.deepEqual(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").chatTemplateKwargs, { enable_thinking: true });
+assert.deepEqual(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").chatTemplateKwargs, { enable_thinking: false });
+assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "auto"), { enable_thinking: false });
+assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "thinking"), { enable_thinking: true });
 assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf").contextLength, 32768);
 assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf").reasoning, true);
 assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").contextLength, 262144);
