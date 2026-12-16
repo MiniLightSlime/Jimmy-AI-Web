@@ -47,7 +47,7 @@ export function inspectCodingImplementation(request, implementation) {
   const findings = [];
   const add = (category, detail) => findings.push({ category, detail });
   const expectsArtifact = plan.implementationIntent;
-  const hasCodeArtifact = /\x60{3}|<!doctype\s+html|<html\b|<script\b|\b(?:function|class|const|let|var|def|async)\b/i.test(code);
+  const hasCodeArtifact = /\x60{3}|<!doctype\s+html|<html\b|<script\b|\bfunction\s+\w+\s*\(|\bclass\s+\w+\s*(?:\{|extends\b)|\b(?:const|let|var)\s+\w+\s*=|\bdef\s+\w+\s*\(|\basync\s+function\b/i.test(code);
   if (expectsArtifact && !hasCodeArtifact) {
     add("missing_artifact", "The request asks for a working implementation, but the response contains no recognizable code artifact.");
   }
