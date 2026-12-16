@@ -6,7 +6,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "DeepSeek-Coder 1.3B model card and GGUF quantization",
     contextLength: 16384,
     contextSource: "DeepSeek-Coder 1.3B model card",
-    settings: Object.freeze({ temperature: 0.7, topK: 50, topP: 0.95, repeatPenalty: 1 })
+    settings: Object.freeze({ temperature: 0, topK: 50, topP: 0.95, repeatPenalty: 1 })
   },
   {
     id: "qwen2.5-coder-1.5b-instruct",
