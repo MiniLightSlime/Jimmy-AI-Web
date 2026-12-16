@@ -91,7 +91,9 @@ render({
   output: { words: 3, characters: 18 },
   codingSettings: { autoContinue: true, autoFix: true, fullReview: false },
   stages: [
+    { name: "planning", status: "completed", durationMs: 12, requirementCount: 4 },
     { name: "generation", status: "completed", durationMs: 1700, attempts: 1, continuations: 0 },
+    { name: "static-analysis", status: "findings", durationMs: 3, findingCount: 2, findingCategories: ["missing_interaction", "missing_passive_income"] },
     { name: "sandbox-test", status: "failed", durationMs: 40, errorCount: 1, errorCategory: "runtime_error", scope: "load_and_runtime_errors_only" },
     { name: "ai-review", status: "completed", durationMs: 600, mode: "correction", outcome: "corrected", reason: "corrected" },
     { name: "final-verification", status: "passed", durationMs: 35, errorCount: 0 }
@@ -161,7 +163,7 @@ render({
   }
 });
 assert.match(summary.textContent, /Coding run/);
-assert.match(log.textContent, /PIPELINE STAGES/);
+assert.match(log.textContent, /PIPELINE STAGES/);\nassert.match(log.textContent, /Implementation planning: completed/);\nassert.match(log.textContent, /4 checklist item/);\nassert.match(log.textContent, /Static implementation analysis: findings detected/);\nassert.match(log.textContent, /2 static finding/);\nassert.match(log.textContent, /missing_interaction, missing_passive_income/);
 assert.match(log.textContent, /Sandbox test: failed/);
 assert.match(log.textContent, /interactions are not exercised/);
 assert.match(log.textContent, /AI review \/ correction: completed/);
