@@ -1,6 +1,6 @@
 # Jimmy model downloads
 
-Jimmy's active model list contains four GGUF files, ordered from smallest to largest. Hugging Face is the upstream source. The GitHub release mirror contains the three smaller files; Gemma 4 12B is available from Hugging Face only.
+Jimmy's active model list contains seven GGUF files, ordered from smallest to largest. Hugging Face is the upstream source. The GitHub release mirror contains the six smaller files; Gemma 4 12B is available from Hugging Face only.
 
 ## Active models
 
@@ -16,7 +16,17 @@ Jimmy's active model list contains four GGUF files, ordered from smallest to lar
 - SHA-256: `3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d`
 - License: LFM Open License v1.0.
 
-### 2. MiniCPM5-1B
+### 2. Qwen3-0.6B
+
+- File: `Qwen3-0.6B-Q4_K_M.gguf`
+- Size: about 484 MB
+- Upstream: [tensorblock/Qwen_Qwen3-0.6B-GGUF](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF)
+- Pinned revision: `40d7f04`
+- [Download from Hugging Face](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/40d7f04/Qwen3-0.6B-Q4_K_M.gguf?download=true)
+- [Download from GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen3-0.6B-Q4_K_M.gguf)
+- License: Apache License 2.0.
+
+### 3. MiniCPM5-1B
 
 - File: `MiniCPM5-1B-Q4_K_M.gguf`
 - Size: about 688 MB
@@ -28,7 +38,7 @@ Jimmy's active model list contains four GGUF files, ordered from smallest to lar
 - SHA-256: `81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa`
 - License: Apache License 2.0.
 
-### 3. LFM2.5-1.2B-Thinking
+### 4. LFM2.5-1.2B-Thinking
 
 - File: `LFM2.5-1.2B-Thinking-Q4_K_M.gguf`
 - Size: about 731 MB
@@ -40,7 +50,26 @@ Jimmy's active model list contains four GGUF files, ordered from smallest to lar
 - SHA-256: `4a1e1824f71091f368137b6966094461019f6af3a5aadd96033bee59fc9eaeea`
 - License: LFM Open License v1.0.
 
-### 4. Gemma 4 12B IT
+### 5. DeepSeek-Coder 1.3B
+
+- File: `deepseek-coder-1.3b-instruct-Q4_K_M.gguf`
+- Size: about 813 MB
+- Upstream: [tensorblock/deepseek-coder-1.3b-instruct-GGUF](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF)
+- Pinned revision: `3b255be`
+- [Download from Hugging Face](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/3b255be/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true)
+- [Download from GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/deepseek-coder-1.3b-instruct-Q4_K_M.gguf)
+- License: DeepSeek Model License Agreement. Its model license has additional use restrictions. The accompanying code license is MIT; these are separate licenses.
+
+### 6. Qwen2.5-Coder 1.5B
+
+- File: `Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf`
+- Size: about 986 MB
+- Upstream: [tensorblock/Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/tensorblock/Qwen2.5-Coder-1.5B-Instruct-GGUF)
+- [Download from Hugging Face](https://huggingface.co/tensorblock/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true)
+- [Download from GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf)
+- License: Apache License 2.0.
+
+### 7. Gemma 4 12B IT
 
 - File: `gemma-4-12B-it-Q4_0.gguf`
 - Size: about 7.22 GB
@@ -57,7 +86,7 @@ Jimmy enables Gemma 4's `enable_thinking` chat-template option by default. Setti
 
 ## Checksums and licenses
 
-The GitHub mirror release includes `SHA256SUMS.txt` for the three mirrored GGUF files and the license copies. The Gemma 4 checksum is listed above and is also available from the upstream file metadata.
+The GitHub mirror release includes `SHA256SUMS.txt` for all six mirrored GGUF files and the license copies. These checksums verify downloaded copies against the published mirror manifest; they are not independently signed upstream attestations. The Gemma 4 checksum is listed above and is also available from the upstream file metadata.
 
 - [LFM Open License v1.0](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM-Open-License-v1.0.txt)
 - [Apache License 2.0](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Apache-2.0-LICENSE.txt)
