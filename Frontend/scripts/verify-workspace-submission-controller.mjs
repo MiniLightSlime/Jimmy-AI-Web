@@ -553,7 +553,7 @@ const timedOutSandbox = makeHarness(() => async ({ onChunk }) => {
   runtimeDiagnosticsEnabled: true,
   codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
-  runHtmlInSandbox: async () => ({ status: "timeout", reason: "watchdog elapsed", errors: [] }),
+  runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "watchdog elapsed", errors: [] }),
   reviewCodingOutput: async () => {
     inconclusiveReviewCalls += 1;
     return { reply: correctedHtml, stats: { truncated: false } };
@@ -563,7 +563,7 @@ await timedOutSandbox.submit({ preventDefault() {} }, "coding");
 assert.equal(inconclusiveReviewCalls, 1, "A sandbox timeout must not suppress the independent requirements audit.");
 assert.equal(timedOutSandbox.state.conversations.coding.at(-1).content, correctedHtml,
   "A semantic correction may be retained when re-verification is inconclusive, with that limitation reported.");
-assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "sandbox_timeout");
+assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "bridge_startup_timeout");
 assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "ai-review").mode, "requirements",
   "Diagnostics must show that the requirements audit ran despite the sandbox timeout.");
 assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "final-verification").status, "timeout");
