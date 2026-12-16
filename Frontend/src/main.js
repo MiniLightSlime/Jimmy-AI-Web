@@ -398,7 +398,7 @@ function applyModelGenerationPreset(modelFile) {
     ...(preset?.reasoningConfig ? {
       reasoningMode: preset.reasoningConfig.options.some(option => option.value === saved.reasoningMode)
         ? saved.reasoningMode
-        : "auto"
+        : preset.reasoningConfig.default
     } : {})
   };
   updateGenerationControls();
