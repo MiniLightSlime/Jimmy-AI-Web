@@ -40,14 +40,14 @@ const MODEL_GENERATION_PRESETS = [
     id: "minicpm5-1b",
     pattern: /minicpm5-1b/i,
     label: "MiniCPM5-1B",
-    source: "MiniCPM5-1B model card (Think mode)",
+    source: "MiniCPM5-1B model card (No-Think mode; lower-latency Coding default)",
     contextLength: 131072,
     reasoning: true,
     reasoningBudgetTokens: 1024,
     contextSource: "MiniCPM5-1B model card (128K context)",
-    settings: Object.freeze({ temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }),
-    chatTemplateKwargs: Object.freeze({ enable_thinking: true }),
-    reasoningConfig: Object.freeze({ kind: "toggle", default: "thinking", options: Object.freeze([{ value: "thinking", label: "Thinking" }, { value: "direct", label: "Direct (no thinking)" }]) })
+    settings: Object.freeze({ temperature: 0.7, topK: 40, topP: 0.95, repeatPenalty: 1 }),
+    chatTemplateKwargs: Object.freeze({ enable_thinking: false }),
+    reasoningConfig: Object.freeze({ kind: "toggle", default: "direct", options: Object.freeze([{ value: "thinking", label: "Thinking" }, { value: "direct", label: "Direct (no thinking)" }]) })
   },
   {
     id: "lfm2.5-1.2b-thinking",
