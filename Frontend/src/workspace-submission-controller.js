@@ -30,6 +30,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     generateWithContinuations,
     getCodingSettings,
     getGenerationSettings = () => ({}),
+    getReasoningGuidance = () => null,
     runHtmlInSandbox,
     reviewCodingOutput,
     mergeTokenStats,
@@ -210,8 +211,12 @@ export function createWorkspaceSubmissionController(dependencies) {
       const generationStageStartedAt = startDiagnosticStage();
       let generation;
       try {
+        const reasoningGuidance = getReasoningGuidance();
+        const systemMessage = reasoningGuidance && ui.systemPrompt?.role === "system"
+          ? { ...ui.systemPrompt, content: ui.systemPrompt.content + "\n\n" + reasoningGuidance }
+          : ui.systemPrompt;
         generation = await generateWithContinuations({
-          messages: [ui.systemPrompt, ...recentMessages],
+          messages: [systemMessage, ...recentMessages],
           mode: mode,
           signal: generationController.signal,
           settingsSnapshot,
