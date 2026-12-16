@@ -80,7 +80,7 @@ export function createModelSessionController(dependencies) {
         getModelGenerationPreset(getSelectedModel()?.name);
       const modelRuntimeConfig = {
         ...performance.config,
-        
+        ...(modelPreset?.reasoning ? { reasoning: true } : {})
       };
       const runtimeLogger = {
         debug: () => addDiagnostic("Wllama debug event"),
