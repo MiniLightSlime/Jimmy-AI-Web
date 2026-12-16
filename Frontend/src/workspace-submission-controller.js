@@ -308,10 +308,13 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           sandboxChecked = true;
           finishDiagnosticStage("sandbox-test", sandboxResult.status, sandboxStartedAt, {
-            scope: "load_and_runtime_errors_only",
+            scope: "load_runtime_and_safe_interaction_smoke_test",
             lastStage: sandboxResult.lastStage || null,
             milestones: Array.isArray(sandboxResult.milestones) ? sandboxResult.milestones : [],
             errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
+            interactionCount: Number(sandboxResult.interactions?.tested) || 0,
+            interactionResponses: Number(sandboxResult.interactions?.responded) || 0,
+            unresponsiveControlCount: Array.isArray(sandboxResult.interactions?.unresponsive) ? sandboxResult.interactions.unresponsive.length : 0,
             errorCategory: sandboxResult.errorCategory || (sandboxResult.status === "failed"
               ? (Array.isArray(sandboxResult.errors) && sandboxResult.errors.length ? "runtime_error" : "sandbox_error")
               : sandboxResult.status === "timeout" ? "sandbox_timeout" : null)
@@ -335,7 +338,10 @@ export function createWorkspaceSubmissionController(dependencies) {
             const staticContext = staticAudit?.findings.length
               ? "\n\nStatic implementation findings:\n" + staticAudit.findings.map(finding => "- [" + finding.category + "] " + finding.detail).join("\n")
               : "";
-            const reviewContext = sandboxContext + staticContext;
+            const interactionContext = sandboxResult.interactions
+              ? "\\n\\nBrowser interaction smoke test: " + sandboxResult.interactions.tested + " controls exercised, " + sandboxResult.interactions.responded + " produced an observable UI change, " + sandboxResult.interactions.unresponsive.length + " had no observable change. Controls with no observed change: " + sandboxResult.interactions.unresponsive.join(", ") + ". This is heuristic evidence, not proof that a control is broken; consider the requested behavior and inspect its handler before changing code."
+              : "";
+            const reviewContext = sandboxContext + staticContext + interactionContext;
 
             output.textContent = fullReviewEnabled
               ? "Full AI review…"
