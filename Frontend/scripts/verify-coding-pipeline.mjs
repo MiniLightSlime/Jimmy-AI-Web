@@ -82,6 +82,13 @@ assert.ok(proseOnly.categories.includes("single_file_boundary"),
 const writingTask = inspectCodingImplementation("Write an essay about idle games.", "An idle game is a game that progresses over time.");
 assert.equal(writingTask.passed, true, "Implementation checks must not misclassify ordinary writing tasks as code-generation requests.");
 
+const pythonSingleFile = inspectCodingImplementation(
+  "Create a single Python file that calculates compound interest.",
+  "def calculate(principal, rate, periods): return principal * (1 + rate) ** periods"
+);
+assert.equal(pythonSingleFile.passed, true,
+  "HTML-specific single-file checks must not require an HTML document for a Python artifact.");
+
 const tutorialTask = inspectCodingImplementation("Create a tutorial about idle games.", "An idle game usually has currency and upgrades.");
 assert.equal(tutorialTask.passed, true, "Requested tutorials must not be treated as missing implementations.");
 
