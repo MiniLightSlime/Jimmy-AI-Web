@@ -75,7 +75,7 @@ Jimmy enables Gemma 4's `enable_thinking` chat-template option by default. Setti
 - Upstream model: [deepseek-ai/deepseek-coder-1.3b-instruct](https://huggingface.co/deepseek-ai/deepseek-coder-1.3b-instruct)
 - GGUF quantization: [tensorblock/deepseek-coder-1.3b-instruct-GGUF](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF)
 - [Download Q4_K_M from Hugging Face](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/main/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true)
-- License: MIT (see the upstream model card).
+- License: DeepSeek Coder Model License ([LICENSE-MODEL](https://github.com/deepseek-ai/DeepSeek-Coder/blob/main/LICENSE-MODEL)); the source repository code is MIT-licensed.
 - GitHub mirror and verified SHA-256: not yet provided.
 
 ### 7. Qwen2.5-Coder-1.5B-Instruct
