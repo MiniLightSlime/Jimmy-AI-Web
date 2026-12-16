@@ -170,7 +170,7 @@ assert.match(log.textContent, /Static implementation analysis: findings detected
 assert.match(log.textContent, /2 static finding/);
 assert.match(log.textContent, /missing_interaction, missing_passive_income/);
 assert.match(log.textContent, /Sandbox test: failed/);
-assert.match(log.textContent, /interactions are not exercised/);
+assert.match(log.textContent, /safe visible-control smoke test/);
 assert.match(log.textContent, /AI review \/ correction: completed/);
 assert.match(log.textContent, /Request 1 — Initial generation/);
 assert.match(log.textContent, /Coding options: auto-continue on · auto-fix on · full AI review off/);
