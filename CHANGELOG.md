@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Improved
+- Validate model mirror downloads, GGUF headers, minimum sizes, and license contents during pull-request checks without publishing release assets.
+- Pin the newly mirrored Qwen3 and DeepSeek-Coder source downloads to reviewed Hugging Face revisions.
+- Make DeepSeek model-license restrictions visible in the model library and model documentation.
+- Keep loading-stage announcements focused on meaningful stage changes instead of announcing the elapsed timer every second.
+- Update the standalone package verifier for the seven-card model library.
+
 ### Added
 - Added GitHub Release mirrors for Qwen3-0.6B, DeepSeek-Coder 1.3B, and Qwen2.5-Coder 1.5B, including their applicable model licenses and SHA-256 checksums.
 
