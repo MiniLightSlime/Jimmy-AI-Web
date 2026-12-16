@@ -107,7 +107,8 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         if (Number.isFinite(stage.requirementCount)) details.push(stage.requirementCount + " checklist item(s)");
         if (Number.isFinite(stage.findingCount)) details.push(stage.findingCount + " static finding(s)");
         if (Array.isArray(stage.findingCategories) && stage.findingCategories.length) {
-          details.push("finding types: " + stage.findingCategories.join(", "));\n        }
+          details.push("finding types: " + stage.findingCategories.join(", "));
+        }
         if (Number.isFinite(stage.errorCount)) details.push(stage.errorCount + " sandbox error(s)");
         if (stage.scope === "load_and_runtime_errors_only") {
           details.push("HTML load/runtime errors only; interactions are not exercised");
