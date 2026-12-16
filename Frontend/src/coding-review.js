@@ -34,8 +34,8 @@ export function buildCodingReviewRequest({
   const prompt = [
     priorRequirements ? "Relevant earlier user requirements:\n" + priorRequirements : "",
     "Latest user request:\n" + originalRequest,
+    "Execution and static-analysis evidence (browser timeout or bridge failure is inconclusive; listed static findings remain actionable):\n" + String(reviewContext).slice(0, 1200),
     "Implementation to audit:\n" + generatedReply,
-    "Sandbox evidence (page-load/runtime checks only; timeout or bridge failure is inconclusive):\n" + String(reviewContext).slice(0, 1200),
     modeInstruction + runtimeInstruction,
     "If defective, return the complete corrected response, not a patch or explanation. If sound, return exactly NO_CHANGES. Do not claim execution or testing."
   ].filter(Boolean).join("\n\n");
