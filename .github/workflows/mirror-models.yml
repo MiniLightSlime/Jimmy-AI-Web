@@ -1,9 +1,14 @@
 name: Mirror Jimmy model downloads
 
-# Keep these pinned upstream revisions aligned with the model URLs in the app.
+# Keep these upstream model sources and filenames aligned with the model library in the app.
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/mirror-models.yml"
+      - "Model/README.md"
+      - "Frontend/index.html"
   push:
     branches:
       - main
@@ -43,6 +48,32 @@ jobs:
             "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true"
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/Qwen3-0.6B-Q4_K_M.gguf \
+            "https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/deepseek-coder-1.3b-instruct-Q4_K_M.gguf \
+            "https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/f843c6918a94f97f58705d75d55a9c65d1d848c2/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf \
+            "https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true"
+
+          # Verify new model files against the upstream file-page SHA-256 values.
+          # This protects the mirror even when an upstream branch name moves.
+          echo "cd47557a67d7e8f2891d98b5e1dbf2988544569fdf4f1bdb30e92b71aa61b548  mirror/Qwen3-0.6B-Q4_K_M.gguf" | sha256sum --check --strict
+          echo "8c4693963806b5c9d7d3bd8faeb70a2b25dc5d1bc76701364f88fd43c8cdc806  mirror/deepseek-coder-1.3b-instruct-Q4_K_M.gguf" | sha256sum --check --strict
+          echo "1d83cb9a0d38610fd6e44a56f92856eb96ae12304edf67b6fed023345928f5a5  mirror/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf" | sha256sum --check --strict
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/DEEPSEEK-MODEL-LICENSE.txt \
+            "https://raw.githubusercontent.com/deepseek-ai/DeepSeek-Coder/main/LICENSE-MODEL"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output mirror/DEEPSEEK-CODE-LICENSE.txt \
+            "https://raw.githubusercontent.com/deepseek-ai/DeepSeek-Coder/main/LICENSE-CODE"
+
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
             --output mirror/LFM-Open-License-v1.0.txt \
             "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LICENSE?download=true"
 
@@ -61,7 +92,11 @@ jobs:
           size_350m="$(stat -c '%s' mirror/LFM2.5-350M-QAD-Q4_0.gguf)"
           size_minicpm="$(stat -c '%s' mirror/MiniCPM5-1B-Q4_K_M.gguf)"
           size_thinking="$(stat -c '%s' mirror/LFM2.5-1.2B-Thinking-Q4_K_M.gguf)"
-          if [[ "$size_350m" -lt 180000000 || "$size_minicpm" -lt 640000000 || "$size_thinking" -lt 650000000 ]]; then
+          size_qwen3="$(stat -c '%s' mirror/Qwen3-0.6B-Q4_K_M.gguf)"
+          size_deepseek="$(stat -c '%s' mirror/deepseek-coder-1.3b-instruct-Q4_K_M.gguf)"
+          size_qwen_coder="$(stat -c '%s' mirror/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf)"
+          if [[ "$size_350m" -lt 180000000 || "$size_minicpm" -lt 640000000 || "$size_thinking" -lt 650000000 || \
+                "$size_qwen3" -lt 450000000 || "$size_deepseek" -lt 780000000 || "$size_qwen_coder" -lt 950000000 ]]; then
             echo "::error::A model download is unexpectedly small; refusing to publish incomplete files."
             exit 1
           fi
@@ -69,6 +104,8 @@ jobs:
           grep -q "LFM Open License v1.0" mirror/LFM-Open-License-v1.0.txt
           grep -q "Apache License" mirror/Apache-2.0-LICENSE.txt
           grep -q "Version 2.0" mirror/Apache-2.0-LICENSE.txt
+          grep -q "DEEPSEEK LICENSE AGREEMENT" mirror/DEEPSEEK-MODEL-LICENSE.txt
+          grep -q "MIT License" mirror/DEEPSEEK-CODE-LICENSE.txt
 
           cat > mirror/SHA256SUMS.txt <<'EOF'
           3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d  LFM2.5-350M-QAD-Q4_0.gguf
@@ -79,7 +116,8 @@ jobs:
           (
             cd mirror
             sha256sum --check --strict SHA256SUMS.txt
-            sha256sum LFM-Open-License-v1.0.txt Apache-2.0-LICENSE.txt >> SHA256SUMS.txt
+            sha256sum Qwen3-0.6B-Q4_K_M.gguf deepseek-coder-1.3b-instruct-Q4_K_M.gguf Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf >> SHA256SUMS.txt
+            sha256sum LFM-Open-License-v1.0.txt Apache-2.0-LICENSE.txt DEEPSEEK-MODEL-LICENSE.txt DEEPSEEK-CODE-LICENSE.txt >> SHA256SUMS.txt
           )
 
           cat > mirror/README.txt <<'EOF'
@@ -92,22 +130,34 @@ jobs:
           Models (smallest to largest):
           - LFM2.5-350M-QAD-Q4_0.gguf — about 219 MB
             Source: https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF
+          - Qwen3-0.6B-Q4_K_M.gguf — about 484 MB
+            Source: https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF
+            Expected upstream SHA-256: cd47557a67d7e8f2891d98b5e1dbf2988544569fdf4f1bdb30e92b71aa61b548
           - MiniCPM5-1B-Q4_K_M.gguf — about 688 MB
             Source: https://huggingface.co/openbmb/MiniCPM5-1B-GGUF
           - LFM2.5-1.2B-Thinking-Q4_K_M.gguf — about 731 MB
             Source: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF
+          - deepseek-coder-1.3b-instruct-Q4_K_M.gguf — about 813 MB
+            Source: https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF
+            Pinned revision: f843c6918a94f97f58705d75d55a9c65d1d848c2
+            Expected upstream SHA-256: 8c4693963806b5c9d7d3bd8faeb70a2b25dc5d1bc76701364f88fd43c8cdc806
+          - Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf — about 986 MB
+            Source: https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF
+            Expected upstream SHA-256: 1d83cb9a0d38610fd6e44a56f92856eb96ae12304edf67b6fed023345928f5a5
 
           Gemma 4 12B IT Q4_0 (about 7.22 GB) is available from Hugging Face only.
 
           Model licenses:
           - Liquid AI models: LFM Open License v1.0
-          - MiniCPM5-1B and Gemma 4 12B: Apache License 2.0
+          - MiniCPM5-1B, Qwen3-0.6B, Qwen2.5-Coder-1.5B, and Gemma 4 12B: Apache License 2.0
+          - DeepSeek-Coder 1.3B: DeepSeek Model License Agreement; accompanying code license is MIT
 
           License copies and SHA-256 checksums are included in this release.
           Review the applicable license before using or redistributing a model.
           EOF
 
       - name: Create or update the model mirror release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -147,8 +197,13 @@ jobs:
             mirror/LFM2.5-350M-QAD-Q4_0.gguf
             mirror/MiniCPM5-1B-Q4_K_M.gguf
             mirror/LFM2.5-1.2B-Thinking-Q4_K_M.gguf
+            mirror/Qwen3-0.6B-Q4_K_M.gguf
+            mirror/deepseek-coder-1.3b-instruct-Q4_K_M.gguf
+            mirror/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf
             mirror/LFM-Open-License-v1.0.txt
             mirror/Apache-2.0-LICENSE.txt
+            mirror/DEEPSEEK-MODEL-LICENSE.txt
+            mirror/DEEPSEEK-CODE-LICENSE.txt
             mirror/SHA256SUMS.txt
             mirror/README.txt
           )

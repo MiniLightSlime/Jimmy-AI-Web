@@ -148,28 +148,6 @@ const codingAttachButton = document.querySelector("#coding-attach-button");
 const codingFilePicker = document.querySelector("#coding-file-picker");
 const codingAttachmentList = document.querySelector("#coding-attachments");
 const renderRuntimeDiagnostics = createRuntimeDiagnostics(runtimeDiagnosticsSummary, runtimeDiagnosticsLog);
-for (const downloadSelect of document.querySelectorAll("[data-model-download-source]")) {
-  const downloadButton = document.querySelector(
-    '[data-model-download-button="' + downloadSelect.id + '"]'
-  );
-  if (!downloadButton) continue;
-  downloadSelect.addEventListener("change", () => {
-    downloadButton.disabled = !downloadSelect.value;
-  });
-  downloadButton.addEventListener("click", () => {
-    const url = downloadSelect.value;
-    if (!url) return;
-    const downloadLink = document.createElement("a");
-    downloadLink.href = url;
-    downloadLink.target = "_blank";
-    downloadLink.rel = "noopener noreferrer";
-    document.body.append(downloadLink);
-    downloadLink.click();
-    downloadLink.remove();
-    downloadSelect.value = "";
-    downloadButton.disabled = true;
-  });
-}
 let loadStartedAt = 0;
 let elapsedInterval = null;
 let engine = null;
@@ -451,6 +429,19 @@ function stopGeneration() {
 }
 
 function updateProgress(percent, label) {
+  const stageTitle = document.querySelector("#load-stage-title");
+  const normalizedLabel = String(label || "").toLowerCase();
+  const stageCopy = [
+    [/failed|error/, "Model loading failed", "Review the message above. You can retry after addressing the issue."],
+    [/loaded|ready/, "Model ready", "Jimmy is initialized and ready for local inference."],
+    [/compatibility|preflight|diagnostic/, "Checking compatibility", "Checking browser support, memory requirements, and runtime prerequisites."],
+    [/wllama instance|runtime/, "Starting local runtime", "Preparing the WebAssembly engine and connecting the model files."],
+    [/configur/, "Configuring runtime", "Applying the selected model's runtime and performance settings."],
+    [/gpu|cpu fallback/, "Preparing compute backend", "Initializing the requested backend. Jimmy may fall back to CPU if GPU initialization fails."],
+    [/starting/, "Preparing your model", "Starting compatibility checks and initializing the local runtime."]
+  ];
+  const copy = stageCopy.find(([pattern]) => pattern.test(normalizedLabel));
+  if (stageTitle) stageTitle.textContent = copy?.[1] || "Loading model";
   if (Number.isFinite(percent)) {
     const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
     progressBar.value = safePercent;
@@ -459,7 +450,7 @@ function updateProgress(percent, label) {
   } else {
     progressBar.removeAttribute("value");
     progressBar.setAttribute("aria-valuetext", label);
-    progressText.textContent = label;
+    progressText.textContent = copy?.[2] || label;
   }
 }
 

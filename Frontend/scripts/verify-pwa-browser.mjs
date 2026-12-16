@@ -495,17 +495,16 @@ try {
     "Opening Appearance settings should reveal the crystal theme selector.");
 
   const sources = await page.evaluate(() => {
-    const menus = [...document.querySelectorAll("[data-model-download-source]")];
-    const modelFiles = menus.map(menu => [...menu.options]
-      .filter(option => option.value)
-      .map(option => new URL(option.value).pathname.split("/").pop()));
+    const cards = [...document.querySelectorAll(".model-catalog-card")];
     return {
-      menuCount: menus.length,
-      modelFiles,
+      cards: cards.map(card => ({
+        links: [...card.querySelectorAll(".model-source-link")].map(link => link.href),
+        unavailable: Boolean(card.querySelector(".model-source-unavailable"))
+      })),
       licenseLinks: [...document.querySelectorAll(".model-license")].map(link => link.href)
     };
   });
-  const expectedHuggingFace = [
+  const expectedModels = [
     "LFM2.5-350M-QAD-Q4_0.gguf",
     "Qwen3-0.6B-Q4_K_M.gguf",
     "MiniCPM5-1B-Q4_K_M.gguf",
@@ -514,50 +513,36 @@ try {
     "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
     "gemma-4-12B-it-Q4_0.gguf"
   ];
-  const expectedGitHub = [
-    "LFM2.5-350M-QAD-Q4_0.gguf",
-    "MiniCPM5-1B-Q4_K_M.gguf",
-    "LFM2.5-1.2B-Thinking-Q4_K_M.gguf"
-  ];
-  const licenseNames = ["LFM-Open-License-v1.0.txt", "Apache-2.0-LICENSE.txt", "SHA256SUMS.txt"];
-  assert(sources.menuCount === 2 &&
-    JSON.stringify(sources.modelFiles) === JSON.stringify([expectedHuggingFace, expectedGitHub]) &&
-    licenseNames.every(name => sources.licenseLinks.some(url => url.includes(name))),
-    "Hugging Face must list all seven models; GitHub must list only the three mirrored models and current license/checksum links.");
-  assert(await page.locator("[data-model-download-button]").count() === 2 &&
-    await page.locator("[data-model-download-button]").evaluateAll(buttons => buttons.every(button => button.disabled)),
-    "Download actions should be disabled until a model is selected.");
-  assert(await page.locator(".model-download-details").evaluate(element => !element.open),
-    "The model download panel should stay compact until requested.");
+  assert(sources.cards.length === expectedModels.length &&
+    sources.cards.every((card, index) => {
+      const hf = card.links.find(url => new URL(url).hostname === "huggingface.co");
+      const gh = card.links.find(url => new URL(url).hostname === "github.com");
+      return Boolean(hf && hf.includes(expectedModels[index]) &&
+        (index < 6 ? Boolean(gh && gh.includes(expectedModels[index]) && !card.unavailable) : !gh && card.unavailable));
+    }),
+    "The model library must show all seven Hugging Face models and six GitHub mirrors, with Gemma 4 clearly marked as Hugging Face only.");
+  const licenseNames = ["LFM-Open-License-v1.0.txt", "Apache-2.0-LICENSE.txt", "DEEPSEEK-MODEL-LICENSE.txt", "DEEPSEEK-CODE-LICENSE.txt", "SHA256SUMS.txt"];
+  assert(licenseNames.every(name => sources.licenseLinks.some(url => url.includes(name))),
+    "Model license and checksum links are incomplete.");
+  assert(await page.locator(".model-catalog-card").count() === 7 &&
+    await page.locator("#load-stage-title").count() === 1 &&
+    await page.locator("#progress-text").count() === 1,
+    "The model library or redesigned model initialization status is missing.");
+  assert(await page.locator(".model-download-details").evaluate(element => !element.open) &&
+    await page.locator(".model-card-details[open]").count() === 0,
+    "The model library and individual model details should stay compact until requested.");
   await page.locator(".model-download-details > summary").click();
   assert(await page.locator(".model-download-panel").isVisible(),
-    "Opening model downloads should reveal the redesigned provider cards.");
-  const downloadFlow = await page.evaluate(() => {
-    const select = document.querySelector("#huggingface-model-download");
-    const button = document.querySelector('[data-model-download-button="huggingface-model-download"]');
-    const originalAnchorClick = HTMLAnchorElement.prototype.click;
-    let openedUrl = "";
-    let enabledAfterSelection = false;
-    try {
-      HTMLAnchorElement.prototype.click = function () { openedUrl = this.href; };
-      select.value = select.options[1].value;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-      enabledAfterSelection = !button.disabled;
-      button.click();
-    } finally {
-      HTMLAnchorElement.prototype.click = originalAnchorClick;
-    }
-    return {
-      enabledAfterSelection,
-      openedUrl,
-      selectionCleared: select.value === "",
-      buttonDisabled: button.disabled
-    };
-  });
-  assert(downloadFlow.enabledAfterSelection &&
-    downloadFlow.openedUrl.includes("huggingface.co/LiquidAI/LFM2.5-350M-GGUF") &&
-    downloadFlow.selectionCleared && downloadFlow.buttonDisabled,
-    "Selecting a model should enable an explicit download action and reset after it opens.");
+    "Opening the model library should reveal the model cards and source links.");
+  await page.locator(".model-card-details").first().locator("> summary").click();
+  assert(await page.locator(".model-card-details[open]").count() === 1 &&
+    await page.locator(".model-card-details").first().locator(".model-source-link").count() >= 1,
+    "Expanding one model should reveal its details and download links without expanding every model.");
+  const deepSeekCard = page.locator(".model-card-details").filter({ hasText: "DeepSeek-Coder" });
+  await deepSeekCard.locator("> summary").click();
+  assert((await deepSeekCard.textContent()).includes("additional use restrictions"),
+    "The expanded DeepSeek card must disclose its separate model-license restrictions.");
+
   const themes = [
     { value: "quartz", name: "quartz", accent: "#aebbd0" },
     { value: "amethyst", name: "amethyst", accent: "#a987e8" },

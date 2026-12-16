@@ -13,11 +13,14 @@ Jimmy is a local AI assistant that runs in your browser. It uses GGUF models on 
 Available models, smallest to largest:
 
 - LFM2.5-350M QAD — about 219 MB
+- Qwen3-0.6B — about 484 MB
 - MiniCPM5-1B — about 688 MB
 - LFM2.5-1.2B Thinking — about 731 MB
+- DeepSeek-Coder 1.3B — about 813 MB
+- Qwen2.5-Coder 1.5B — about 986 MB
 - Gemma 4 12B — about 7.22 GB; a PC is recommended
 
-Hugging Face hosts all four models. GitHub mirrors the three smaller downloads. Gemma 4 12B is Hugging Face only.
+Hugging Face hosts all seven models. GitHub mirrors the six smaller downloads. Gemma 4 12B is Hugging Face only. DeepSeek-Coder 1.3B has a separate model license with additional use restrictions; review it before use.
 
 ## Features
 
