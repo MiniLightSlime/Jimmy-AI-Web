@@ -31,15 +31,17 @@ const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   html.includes("SHA-256 checksums (GitHub mirror files)") &&
-  html.includes("Load a GGUF from your device or use the download menu above."),
+  html.includes("Load a GGUF from your device or use the Download Models workspace."),
   "The standalone app must keep model license and loading guidance in the sidebar.");
 assert(html.includes('<section class="model-toolbar"') &&
-  html.includes('<details class="model-download-details">') &&
-  html.includes("Browse 7 models") &&
+  html.includes('id="downloads-workspace"') &&
+  html.includes('id="downloads-tab"') &&
+  html.includes('id="load-model"') &&
+  html.includes("Download Models") &&
   html.includes("Compare sizes and capabilities, then choose a download source.") &&
   html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'),
-  "The standalone app must keep model download sources and their privacy disclosure in the model toolbar.");
+  "The standalone app must keep model download sources and their privacy disclosure in its dedicated workspace.");
 assert(html.includes("border-left:0") && html.includes("border-radius:0 12px 12px 0"),
   "The standalone app must render the collapsed drawer toggle as an attached tab.");
 const standaloneMarkup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
