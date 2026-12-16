@@ -31,7 +31,7 @@ assert.match(app, /sandboxResult\.status === "timeout" \? "sandbox_timeout"/,
   "Diagnostics must distinguish sandbox timeouts from actionable runtime failures");
 assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "requirements"/,
   "The optional full review must be distinct from targeted failure correction");
-assert.match(review, /Sandbox evidence/, "AI review must receive the sandbox context.");
+assert.match(review, /reviewContext/, "AI review must receive execution and static-analysis context.");
 assert.match(review, /reviewMode === "correction"/, "The review builder must retain a focused runtime-correction mode");
 assert.match(review, /Audit every requested feature against the implementation/, "Mandatory requirement review must check generated code against the prompt");
 assert.match(review, /no external libraries, packages, CDNs, remote assets, or network imports/, "Review instructions must enforce the no-external-dependency policy");
