@@ -6,7 +6,8 @@ export function buildCodingPlan(request) {
     .split(REQUIREMENT_SPLIT_PATTERN)
     .map(item => item.replace(/^[-*•\d.)\s]+/, "").trim())
     .filter(item => item.length >= 8)
-    .slice(0, 6)\n    .map(item => item.slice(0, 180));
+    .slice(0, 6)
+    .map(item => item.slice(0, 180));
   const normalized = text.toLowerCase();
   return {
     requirements,
