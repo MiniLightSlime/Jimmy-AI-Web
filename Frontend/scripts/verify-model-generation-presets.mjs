@@ -3,6 +3,9 @@ import { getModelChatTemplateKwargs, getModelGenerationPreset } from "../src/mod
 import { createSamplingOptions } from "../src/sampling-options.js";
 
 const cases = [
+  ["deepseek-coder-1.3b-instruct-Q4_K_M.gguf", { temperature: 0.7, topK: 50, topP: 0.95, repeatPenalty: 1 }],
+  ["Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 }],
+  ["Qwen3-0.6B-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1 }],
   ["LFM2.5-350M-QAD-Q4_0.gguf", { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 }],
   ["MiniCPM5-1B-Q4_K_M.gguf", { temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }],
   ["LFM2.5-1.2B-Thinking-Q4_K_M.gguf", { temperature: 0.05, topK: 50, topP: 1, repeatPenalty: 1.05 }],
@@ -26,6 +29,13 @@ for (const retired of [
   assert.equal(getModelGenerationPreset(retired), null, "Retired model should not have an active preset: " + retired);
 }
 assert.equal(getModelGenerationPreset("unrecognized-model.gguf"), null);
+assert.equal(getModelGenerationPreset("deepseek-coder-1.3b-instruct-Q4_K_M.gguf").contextLength, 16384);
+assert.equal(getModelGenerationPreset("Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf").contextLength, 32768);
+assert.equal(getModelGenerationPreset("Qwen3-0.6B-Q4_K_M.gguf").contextLength, 32768);
+assert.equal(getModelGenerationPreset("Qwen3-0.6B-Q4_K_M.gguf").reasoning, true);
+assert.equal(getModelGenerationPreset("Qwen3-0.6B-Q4_K_M.gguf").reasoningBudgetTokens, 512);
+assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("Qwen3-0.6B-Q4_K_M.gguf"), "auto"), { enable_thinking: false });
+assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("Qwen3-0.6B-Q4_K_M.gguf"), "thinking"), { enable_thinking: true });
 assert.equal(getModelGenerationPreset("LFM2.5-350M-QAD-Q4_0.gguf").contextLength, 32768);
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").contextLength, 131072);
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoning, true);
@@ -46,4 +56,4 @@ assert.equal(getModelChatTemplateKwargs(getModelGenerationPreset("LFM2.5-1.2B-Th
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf"), "auto"), { enable_thinking: true });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf"), "direct"), { enable_thinking: false });
 
-console.log("Model generation preset verification passed (4 models, native contexts, reasoning templates, sampling, and automatic output budgeting).");
+console.log("Model generation preset verification passed (7 models, native contexts, reasoning templates, sampling, and automatic output budgeting).");
