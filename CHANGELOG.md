@@ -1,5 +1,18 @@
 # Jimmy AI Web — Changelog
 
+## [Unreleased]
+
+### Added
+- Add DeepSeek-Coder-1.3B-Instruct, Qwen2.5-Coder-1.5B-Instruct, and Qwen3-0.6B as additional local GGUF model choices, using Q4_K_M quantization for comparable quality across devices.
+- Add model-specific sampling presets based on upstream model guidance; Qwen3 defaults to non-thinking mode, with thinking available as an explicit option.
+- Keep the shared active context cap at 6,144 tokens across all models and devices; output allowance remains dynamically budgeted from the available context.
+
+### Improved
+- Apply each reasoning model's documented default mode when no per-model override exists, preventing a model's template and runtime reasoning flags from disagreeing.
+
+### Verification
+- Extend model-preset regression checks for all three new models, their native context metadata, sampling settings, and Qwen3 reasoning modes.
+
 ## [0.9.4] - 2026-12-15
 
 ### Improved
