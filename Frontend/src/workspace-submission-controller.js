@@ -221,7 +221,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       const generationStageStartedAt = startDiagnosticStage();
       let generation;
       const generationSystemPrompt = mode === "coding" && codingPlan
-        ? { ...ui.systemPrompt, content: ui.systemPrompt.content + "\\n\\n" + buildCodingPlanInstruction(codingPlan) }
+        ? { ...ui.systemPrompt, content: ui.systemPrompt.content + "\n\n" + buildCodingPlanInstruction(codingPlan) }
         : ui.systemPrompt;
       try {
         generation = await generateWithContinuations({
@@ -332,7 +332,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   sandboxResult.errors?.length ? sandboxResult.errors : sandboxResult.reason || []
                 );
             const staticContext = staticAudit?.findings.length
-              ? "\\n\\nStatic implementation findings:\\n" + staticAudit.findings.map(finding => "- [" + finding.category + "] " + finding.detail).join("\\n")
+              ? "\n\nStatic implementation findings:\n" + staticAudit.findings.map(finding => "- [" + finding.category + "] " + finding.detail).join("\n")
               : "";
             const reviewContext = sandboxContext + staticContext;
 
