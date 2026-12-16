@@ -50,6 +50,8 @@ assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoning, tru
 assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoningConfig.default, "thinking");
 assert.deepEqual(createSamplingOptions({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 }),
   { temperature: 0.7, top_k: 20, top_p: 0.8, penalty_repeat: 1.1, seed: 42 });
+assert.deepEqual(createSamplingOptions({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1, presencePenalty: 1.5 }),
+  { temperature: 0.7, top_k: 20, top_p: 0.8, penalty_repeat: 1, presence_penalty: 1.5, seed: 42 });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "auto"), { enable_thinking: true });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "direct"), { enable_thinking: false });
 assert.equal(getModelChatTemplateKwargs(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf"), "auto"), null);
