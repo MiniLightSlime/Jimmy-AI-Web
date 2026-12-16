@@ -38,7 +38,7 @@ assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").contextLength, 
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoning, true);
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoningConfig.default, "direct");
 assert.equal(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").reasoningBudgetTokens, 1024);
-assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf").reasoningBudgetTokens, 512);
+assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf").reasoningBudgetTokens, 1024);
 assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoningBudgetTokens, 1024);
 assert.deepEqual(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf").chatTemplateKwargs, { enable_thinking: false });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "auto"), { enable_thinking: false });
