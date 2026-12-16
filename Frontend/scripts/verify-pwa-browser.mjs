@@ -465,7 +465,7 @@ try {
   }));
   assert(infoSection.inSidebar &&
     infoSection.text.includes("SHA-256 checksums") &&
-    infoSection.text.includes("Load a GGUF from your device or use the download menu above."),
+    infoSection.text.includes("Load a GGUF from your device or use the Download Models workspace."),
     "Model setup instructions and license links must be available in the sidebar information section.");
   const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
     const rect = element.getBoundingClientRect();
