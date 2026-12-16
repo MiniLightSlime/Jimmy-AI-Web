@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Improved
+- Move Chat, Coding, Download Models, and Load Model into the header toolbar; open the model library as its own workspace instead of an expanded toolbar dropdown.
+- Keep model loading available from the toolbar while preserving the existing local GGUF picker and initialization flow.
+
+
+### Improved
 - Validate model mirror downloads, GGUF headers, minimum sizes, and license contents during pull-request checks without publishing release assets.
 - Verify the Qwen3, DeepSeek-Coder, and Qwen2.5-Coder mirror downloads against upstream SHA-256 values; pin DeepSeek-Coder to the exact upstream revision.
 - Make DeepSeek model-license restrictions visible in the model library and model documentation.
