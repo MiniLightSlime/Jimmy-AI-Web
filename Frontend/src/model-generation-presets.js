@@ -43,7 +43,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "MiniCPM5-1B model card (No-Think mode; lower-latency Coding default)",
     contextLength: 131072,
     reasoning: true,
-    reasoningBudgetTokens: 1024,
+    reasoningTargetTokens: 1024,
+    reasoningGuidance: "MiniCPM5-1B Thinking: Treat roughly 1,024 generated reasoning tokens as a soft target, not a hard limit. As you approach it, stop exploring secondary possibilities, finish the essential reasoning already underway, and transition to the final answer. Do not abruptly truncate a thought or sacrifice correctness just to meet the target.",
     contextSource: "MiniCPM5-1B model card (128K context)",
     settings: Object.freeze({ temperature: 0.7, topK: 40, topP: 0.95, repeatPenalty: 1 }),
     chatTemplateKwargs: Object.freeze({ enable_thinking: false }),
@@ -56,7 +57,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "Liquid AI LFM2.5-1.2B-Thinking model card",
     contextLength: 32768,
     reasoning: true,
-    reasoningBudgetTokens: 1024,
+    reasoningTargetTokens: 1024,
+    reasoningGuidance: "LFM2.5-1.2B-Thinking: Treat roughly 1,024 generated reasoning tokens as a soft target, not a hard limit. As you approach it, stop exploring secondary possibilities, finish the essential reasoning already underway, and transition to the final answer. Do not abruptly truncate a thought or sacrifice correctness just to meet the target.",
     contextSource: "Liquid AI LFM2.5-1.2B-Thinking model card",
     settings: Object.freeze({ temperature: 0.05, topK: 50, topP: 1, repeatPenalty: 1.05 })
   },
@@ -67,7 +69,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "Google Gemma 4 model card and GGUF metadata",
     contextLength: 262144,
     reasoning: true,
-    reasoningBudgetTokens: 1024,
+    reasoningTargetTokens: 1024,
+    reasoningGuidance: "Gemma 4 Thinking: Treat roughly 1,024 generated reasoning tokens as a soft target, not a hard limit. As you approach it, prioritize the key steps, finish the essential reasoning already underway, and transition to the final answer. Do not abruptly truncate a thought or sacrifice correctness just to meet the target.",
     contextSource: "Gemma 4 GGUF metadata / model guidance",
     settings: Object.freeze({ temperature: 1, topK: 64, topP: 0.95, repeatPenalty: 1 }),
     chatTemplateKwargs: Object.freeze({ enable_thinking: true }),
@@ -90,4 +93,16 @@ export function getModelChatTemplateKwargs(preset, selectedMode = "auto") {
   if (config.kind === "effort") return { reasoning_effort: mode };
   if (config.kind === "toggle") return { enable_thinking: mode === "thinking" };
   return preset.chatTemplateKwargs ?? null;
+}
+
+export function getModelReasoningGuidance(preset, selectedMode = "auto") {
+  if (!preset?.reasoning || !preset.reasoningGuidance) return null;
+  const config = preset.reasoningConfig;
+  if (config) {
+    const requested = selectedMode === "auto" || !selectedMode ? config.default : selectedMode;
+    const valid = config.options.some(option => option.value === requested);
+    const mode = valid ? requested : config.default;
+    if (mode !== "thinking") return null;
+  }
+  return preset.reasoningGuidance;
 }
