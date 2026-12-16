@@ -21,7 +21,7 @@ import { createWorkspaceSubmissionController } from "./workspace-submission-cont
 import { buildCodingReviewRequest } from "./coding-review.js";
 import { createModelSessionController } from "./model-session-controller.js";
 import { createSamplingOptions } from "./sampling-options.js";
-import { getModelChatTemplateKwargs, getModelGenerationPreset, getModelReasoningGuidance } from "./model-generation-presets.js";
+import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
 import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
@@ -934,10 +934,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
   let modelPresetId = null;
   try {
     const generationOptions = settingsSnapshot?.generation || generationSettings;
-    const reasoningGuidance = getModelReasoningGuidance(getSelectedModelPreset(), generationOptions.reasoningMode);
-    const requestMessages = reasoningGuidance && Array.isArray(messages) && messages[0]?.role === "system"
-      ? [{ ...messages[0], content: messages[0].content + "\n\n" + reasoningGuidance }, ...messages.slice(1)]
-      : messages;
+    const requestMessages = applyModelReasoningGuidance(messages, getSelectedModelPreset(), generationOptions.reasoningMode);
     const promptFitStartedAt = diagnosticsEnabled ? performance.now() : null;
     fittedPrompt = await fitPromptMessages(requestMessages, {
       tokenize: (content, options) => engine.tokenize(content, options),
@@ -1256,7 +1253,6 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   generateWithContinuations,
   getCodingSettings: () => ({ ...codingSettings }),
   getGenerationSettings: () => ({ ...generationSettings }),
-  getReasoningGuidance: () => getModelReasoningGuidance(getSelectedModelPreset(), generationSettings.reasoningMode),
   runHtmlInSandbox,
   reviewCodingOutput,
   mergeTokenStats,
