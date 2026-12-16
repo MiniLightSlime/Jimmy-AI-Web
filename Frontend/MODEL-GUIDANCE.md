@@ -20,7 +20,8 @@ The native-context column is the model's supported maximum, not the context Jimm
 
 - MiniCPM5-1B uses `enable_thinking: true` by default and exposes a Thinking/Direct control.
 - LFM2.5-1.2B-Thinking is a reasoning model. Jimmy enables its reasoning parser; the model does not expose a separate Direct mode.
-- Qwen3-0.6B uses `enable_thinking: false` by default to avoid unnecessary reasoning latency. Thinking is available as an explicit option with a 512-token reasoning budget.\n- Gemma 4 12B uses the GGUF chat template's `enable_thinking` option. Thinking is enabled by default and can be switched to Direct in Settings.
+- Qwen3-0.6B uses `enable_thinking: false` by default to avoid unnecessary reasoning latency. Thinking is available as an explicit option with a 512-token reasoning budget.
+- Gemma 4 12B uses the GGUF chat template's `enable_thinking` option. Thinking is enabled by default and can be switched to Direct in Settings.
 - LFM2.5-350M QAD, DeepSeek-Coder-1.3B-Instruct, and Qwen2.5-Coder-1.5B-Instruct use standard chat behavior without a reasoning parser.
 
 ## Runtime compatibility and context
