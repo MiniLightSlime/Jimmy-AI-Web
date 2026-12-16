@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Improved
+- Replace the iframe-load-triggered sandbox handoff with a child-initiated bridge handshake; distinguish bridge startup, port transfer, and document-completion timeouts.
+- Guide Coding through an internal requirements checklist and implementation plan before generation, then run static analysis, sandbox checks, AI review/correction, and final verification.
+- Detect common incomplete implementations, including tutorial-only responses, external files in single-file requests, and missing idle-game click, passive-income, currency, or upgrade-purchase mechanics.
+- Keep pipeline diagnostics limited to stage timings, counts, and finding categories; prompts and generated code remain excluded.
+
+### Verification
+- Add Coding pipeline regression tests and a real-Chromium sandbox handshake test, including runtime-error reporting.
+
 ## [0.10.1] - 2026-12-16
 
 ### Improved
