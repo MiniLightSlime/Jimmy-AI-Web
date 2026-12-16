@@ -21,8 +21,8 @@ Jimmy's active model list contains seven GGUF files, ordered from smallest to la
 - File: `Qwen3-0.6B-Q4_K_M.gguf`
 - Size: about 484 MB
 - Upstream: [lmstudio-community/Qwen3-0.6B-GGUF](https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF)
-- Pinned revision: `3334d82`
-- [Download from Hugging Face](https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/3334d82/Qwen3-0.6B-Q4_K_M.gguf?download=true)
+- Upstream file SHA-256: `cd47557a67d7e8f2891d98b5e1dbf2988544569fdf4f1bdb30e92b71aa61b548`
+- [Download from Hugging Face](https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true)
 - [Download from GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen3-0.6B-Q4_K_M.gguf)
 - License: Apache License 2.0.
 
@@ -56,6 +56,7 @@ Jimmy's active model list contains seven GGUF files, ordered from smallest to la
 - Size: about 813 MB
 - Upstream: [tensorblock/deepseek-coder-1.3b-instruct-GGUF](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF)
 - Pinned revision: `f843c6918a94f97f58705d75d55a9c65d1d848c2`
+- Upstream file SHA-256: `8c4693963806b5c9d7d3bd8faeb70a2b25dc5d1bc76701364f88fd43c8cdc806`
 - [Download from Hugging Face](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/f843c6918a94f97f58705d75d55a9c65d1d848c2/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true)
 - [Download from GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/deepseek-coder-1.3b-instruct-Q4_K_M.gguf)
 - License: DeepSeek Model License Agreement. Its model license has additional use restrictions. The accompanying code license is MIT; these are separate licenses.
@@ -65,8 +66,8 @@ Jimmy's active model list contains seven GGUF files, ordered from smallest to la
 - File: `Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf`
 - Size: about 986 MB
 - Upstream: [lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF)
-- Pinned revision: `9bc56eb`
-- [Download from Hugging Face](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/9bc56eb/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true)
+- Upstream file SHA-256: `1d83cb9a0d38610fd6e44a56f92856eb96ae12304edf67b6fed023345928f5a5`
+- [Download from Hugging Face](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true)
 - [Download from GitHub mirror](https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf)
 - License: Apache License 2.0.
 
