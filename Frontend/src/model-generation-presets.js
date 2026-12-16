@@ -26,7 +26,7 @@ const MODEL_GENERATION_PRESETS = [
     reasoning: true,
     reasoningBudgetTokens: 512,
     contextSource: "Qwen3 model card (32K context)",
-    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1 }),
+    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1, presencePenalty: 1.5 }),
     chatTemplateKwargs: Object.freeze({ enable_thinking: false }),
     reasoningConfig: Object.freeze({ kind: "toggle", default: "direct", options: Object.freeze([{ value: "thinking", label: "Thinking" }, { value: "direct", label: "Direct (no thinking)" }]) })
   },
