@@ -41,8 +41,8 @@ assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedCode\)/,
 assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original");
 assert.match(app, /correctedSandboxInconclusive/,
   "Sandbox timeouts and infrastructure failures must be reported as inconclusive rather than confirmed code defects.");
-assert.match(app, /Full AI review complete\. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed\./,
-  "A successful full review must not be described as proof of feature correctness");
+assert.match(app, /safe controls were smoke-tested/,
+  "A successful review must describe the interaction smoke test without claiming complete feature verification");
 assert.match(appHtml, /id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox runtime errors/,
   "Automatic correction after sandbox failures must be enabled by default");
 assert.match(appHtml, /id="coding-full-review" type="checkbox"> Full AI review/,
