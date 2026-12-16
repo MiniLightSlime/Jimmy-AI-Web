@@ -116,16 +116,16 @@ assert(runtime.includes("requestAdapter") &&
 assert(html.includes('for="gpu-acceleration"') &&
   html.includes("Use GPU (WebGPU)") && html.includes("Optional. Restart to apply."),
   "The GPU setting must explain that WebGPU may underperform CPU and is disabled by default.");
-assert(html.includes("LFM2.5 · 350M QAD") &&
-  html.includes("Qwen3 · 0.6B") &&
-  html.includes("MiniCPM5 · 1B") &&
-  html.includes("LFM2.5 · 1.2B Thinking") &&
-  html.includes("DeepSeek-Coder · 1.3B") &&
-  html.includes("Qwen2.5-Coder · 1.5B") &&
-  html.includes("Gemma 4 · 12B IT") &&
+assert(html.includes("LFM2.5-350M-QAD-Q4_0.gguf") &&
+  html.includes("Qwen3-0.6B-Q4_K_M.gguf") &&
+  html.includes("MiniCPM5-1B-Q4_K_M.gguf") &&
+  html.includes("LFM2.5-1.2B-Thinking-Q4_K_M.gguf") &&
+  html.includes("deepseek-coder-1.3b-instruct-Q4_K_M.gguf") &&
+  html.includes("Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf") &&
+  html.includes("gemma-4-12B-it-Q4_0.gguf") &&
   html.includes("model-source-unavailable") &&
-  html.includes("Gemma 4 is available from Hugging Face only"),
-  "The model library must contain the seven selected models, with Gemma 4 Hugging Face only.");
+  html.includes("GitHub mirror unavailable"),
+  "The model library must contain all seven model download sources, with Gemma 4 Hugging Face only.");
 assert(runtime.includes("The active context is too small") &&
   runtime.includes("Reply length adjusts automatically.") &&
   runtime.includes("Your message and Jimmy\u0027s instructions need approximately"),
