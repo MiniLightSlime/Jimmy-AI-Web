@@ -45,12 +45,20 @@ assert(worker.includes("key !== CACHE_NAME") && worker.includes("caches.delete(k
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Download a model") &&
+  html.includes("Model library") &&
   html.includes("Hugging Face") &&
-  html.includes("GitHub mirror") &&
+  html.includes("GitHub") &&
   html.includes("SHA-256 checksums") &&
-  html.includes("Load a GGUF from your device or use the download menu above."),
-  "Model download choices, licenses/checksums, and file-loading instructions must remain available in the refreshed layout.");
+  html.includes("Load a GGUF from your device or use the download menu above.") &&
+  html.includes("Qwen3 · 0.6B") &&
+  html.includes("DeepSeek-Coder · 1.3B") &&
+  html.includes("Qwen2.5-Coder · 1.5B"),
+  "The seven-model library, licenses/checksums, and file-loading instructions must remain available in the refreshed layout.");
+assert((html.match(/class="model-catalog-card"/g) || []).length === 7 &&
+  (html.match(/class="model-source-link/g) || []).length === 13 &&
+  html.includes('class="model-download-details"') &&
+  html.includes('class="model-card-details"'),
+  "The compact model library must contain seven cards and source links revealed through individual disclosures.");
 assert(runtime.includes("JIMMY_WASM_DEFAULT") && runtime.includes("JIMMY_WASM_COMPAT"),
   "WebAssembly runtime URLs are not configured in the application bundle.");
 
@@ -107,35 +115,16 @@ assert(runtime.includes("requestAdapter") &&
 assert(html.includes('for="gpu-acceleration"') &&
   html.includes("Use GPU (WebGPU)") && html.includes("Optional. Restart to apply."),
   "The GPU setting must explain that WebGPU may underperform CPU and is disabled by default.");
-const expectedModelOptions = new Map([
-  ["huggingface-model-download", [
-    "LFM2.5-350M QAD · 219 MB",
-    "MiniCPM5-1B · 688 MB",
-    "LFM2.5-1.2B Thinking · 731 MB",
-    "Gemma 4 12B IT · 7.22 GB · PC recommended"
-  ]],
-  ["github-model-download", [
-    "LFM2.5-350M QAD · 219 MB",
-    "MiniCPM5-1B · 688 MB",
-    "LFM2.5-1.2B Thinking · 731 MB"
-  ]]
-]);
-for (const [id, expected] of expectedModelOptions) {
-  const start = html.indexOf(`<select class="model-download-select" id="${id}"`);
-  const end = html.indexOf("</select>", start);
-  const menu = html.slice(start, end);
-  const positions = expected.map(option => menu.indexOf(option));
-  assert(start >= 0 && end > start && positions.every((position, index) =>
-    position >= 0 && (index === 0 || position > positions[index - 1])),
-  id + " must list its supported models in ascending file-size order.");
-}
-assert(html.includes("data-model-download-source") &&
-  html.includes("LFM2.5-1.2B-Thinking-Q4_K_M.gguf") &&
-  html.includes("gemma-4-12B-it-Q4_0.gguf") &&
-  !html.includes("OpenCoder-1.5B-Instruct") &&
-  !html.includes("qwen2.5-coder-0.5b-instruct") &&
-  !html.includes("K2-Horizon-1B-Q4_K_M.gguf"),
-  "The model menus must contain only the four selected models, with Gemma 4 Hugging Face only.");
+assert(html.includes("LFM2.5 · 350M QAD") &&
+  html.includes("Qwen3 · 0.6B") &&
+  html.includes("MiniCPM5 · 1B") &&
+  html.includes("LFM2.5 · 1.2B Thinking") &&
+  html.includes("DeepSeek-Coder · 1.3B") &&
+  html.includes("Qwen2.5-Coder · 1.5B") &&
+  html.includes("Gemma 4 · 12B IT") &&
+  html.includes("model-source-unavailable") &&
+  html.includes("Gemma 4 is available from Hugging Face only"),
+  "The model library must contain the seven selected models, with Gemma 4 Hugging Face only.");
 assert(runtime.includes("The active context is too small") &&
   runtime.includes("Reply length adjusts automatically.") &&
   runtime.includes("Your message and Jimmy\u0027s instructions need approximately"),
