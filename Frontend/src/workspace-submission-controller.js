@@ -1,3 +1,5 @@
+import { buildCodingPlan, buildCodingPlanInstruction, inspectCodingImplementation } from "./coding-pipeline.js";
+
 // Owns the shared chat/coding submission lifecycle. Workspace-specific UI and
 // runtime services are injected by main.js so this controller stays testable.
 export function createWorkspaceSubmissionController(dependencies) {
@@ -192,6 +194,8 @@ export function createWorkspaceSubmissionController(dependencies) {
     let reviewUnavailable = false;
     let reviewUnavailableReason = null;
     const streamFadeDurationMs = 135;
+    let codingPlan = null;
+    let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
         const batch = document.createElement("span");
@@ -203,15 +207,25 @@ export function createWorkspaceSubmissionController(dependencies) {
     });
   
     try {
-      setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
-      if (mode === "coding") setCodingProgress("Writing code…");
       const recentMessages = workspaceConversation.slice(1).slice(-maxHistoryMessages);
       if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
+      if (mode === "coding") {
+        const planningStartedAt = startDiagnosticStage();
+        codingPlan = buildCodingPlan(messageContent);
+        finishDiagnosticStage("planning", "completed", planningStartedAt, {
+          requirementCount: codingPlan.requirements.length
+        });
+      }
+      setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
+      if (mode === "coding") setCodingProgress("Writing code…");
       const generationStageStartedAt = startDiagnosticStage();
       let generation;
+      const generationSystemPrompt = mode === "coding" && codingPlan
+        ? { ...ui.systemPrompt, content: ui.systemPrompt.content + "\\n\\n" + buildCodingPlanInstruction(codingPlan) }
+        : ui.systemPrompt;
       try {
         generation = await generateWithContinuations({
-          messages: [ui.systemPrompt, ...recentMessages],
+          messages: [generationSystemPrompt, ...recentMessages],
           mode: mode,
           signal: generationController.signal,
           settingsSnapshot,
@@ -267,6 +281,12 @@ export function createWorkspaceSubmissionController(dependencies) {
       let reviewStageRecorded = false;
       let verificationStageRecorded = false;
       if (mode === "coding" && !tokenStats.truncated && looksLikeCode(reply)) {
+        const staticAnalysisStartedAt = startDiagnosticStage();
+        staticAudit = inspectCodingImplementation(messageContent, reply);
+        finishDiagnosticStage("static-analysis", staticAudit.passed ? "passed" : "findings", staticAnalysisStartedAt, {
+          findingCount: staticAudit.findings.length,
+          findingCategories: staticAudit.categories
+        });
         const originalReply = reply;
         const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
         output.className = "message message--thinking";
@@ -304,13 +324,17 @@ export function createWorkspaceSubmissionController(dependencies) {
           const shouldRunAiReview = true;
           if (shouldRunAiReview) {
             const reviewMode = fullReviewEnabled ? "full" : "requirements";
-            const reviewContext = sandboxResult.status === "passed"
+            const sandboxContext = sandboxResult.status === "passed"
               ? "The HTML document loaded in the browser sandbox without reported runtime errors. This does not prove feature completeness or interaction correctness."
               : sandboxResult.status === "skipped"
                 ? "The browser sandbox could not execute this response: " + (sandboxResult.reason || "No complete HTML document was available.") + " Review the implementation without claiming it was executed."
                 : "Browser sandbox findings (" + sandboxResult.status + "): " + JSON.stringify(
                   sandboxResult.errors?.length ? sandboxResult.errors : sandboxResult.reason || []
                 );
+            const staticContext = staticAudit?.findings.length
+              ? "\\n\\nStatic implementation findings:\\n" + staticAudit.findings.map(finding => "- [" + finding.category + "] " + finding.detail).join("\\n")
+              : "";
+            const reviewContext = sandboxContext + staticContext;
 
             output.textContent = fullReviewEnabled
               ? "Full AI review…"
@@ -342,8 +366,15 @@ export function createWorkspaceSubmissionController(dependencies) {
                 reply = originalReply;
               } else if (reviewReturnedNoChange || (reviewedCode && looksLikeCode(reviewedCode))) {
                 if (reviewedCode === originalReply) {
-                  fullReviewCompleted = fullReviewEnabled;
-                  requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
+                  if (staticAudit?.findings.length) {
+                    reviewUnavailable = true;
+                    reviewUnavailableReason = "static_findings_unresolved";
+                    reviewStatus = "failed";
+                    reviewReason = "static_findings_unresolved";
+                  } else {
+                    fullReviewCompleted = fullReviewEnabled;
+                    requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
+                  }
                   if (sandboxResult.status === "failed" &&
                       Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0 &&
                       codingSettingsSnapshot.autoFix !== false && !fullReviewEnabled) {
@@ -388,7 +419,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                     correctedSandbox.errors.length > 0;
                   const correctedSandboxInconclusive = ["timeout", "failed"].includes(correctedSandbox.status) &&
                     !correctedSandboxHasRuntimeErrors;
-                  const correctionFailed = correctedSandboxHasRuntimeErrors ||
+                  const correctedStaticAudit = inspectCodingImplementation(messageContent, reviewedCode);
+                  const correctionFailed = !correctedStaticAudit.passed || correctedSandboxHasRuntimeErrors ||
                     (correctedSandbox.status === "skipped" && originalWasRunnable) ||
                     (correctedSandbox.status === "failed" && !correctedSandboxInconclusive) ||
                     (correctedSandbox.status === "timeout" && !correctedSandboxInconclusive);
@@ -535,7 +567,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                   ? "AI correction failed sandbox verification; the original code was kept."
                   : reviewUnavailableReason === "no_correction"
                     ? "AI correction did not resolve the sandbox failure; the original code was kept."
-                    : reviewUnavailableReason === "incomplete_response"
+                    : reviewUnavailableReason === "static_findings_unresolved"
+                      ? "Static analysis found missing or incomplete requirements that the AI review did not resolve; the original code was kept."
+                      : reviewUnavailableReason === "incomplete_response"
                       ? "AI review did not return a complete code response; the original code was kept."
                       : reviewUnavailableReason === "empty_response"
                         ? "AI review returned no usable response; the original code was kept."
