@@ -54,10 +54,10 @@ assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   html.includes("DeepSeek-Coder · 1.3B") &&
   html.includes("Qwen2.5-Coder · 1.5B"),
   "The seven-model library, licenses/checksums, and file-loading instructions must remain available in the refreshed layout.");
-assert((html.match(/class="model-catalog-card"/g) || []).length === 7 &&
+assert((html.match(/<article class="model-catalog-card/g) || []).length === 7 &&
   (html.match(/class="model-source-link/g) || []).length === 13 &&
-  html.includes('class="model-download-details"') &&
-  html.includes('class="model-card-details"'),
+  (html.match(/class="model-card-details"/g) || []).length === 7 &&
+  html.includes('class="model-download-details"'),
   "The compact model library must contain seven cards and source links revealed through individual disclosures.");
 assert(runtime.includes("JIMMY_WASM_DEFAULT") && runtime.includes("JIMMY_WASM_COMPAT"),
   "WebAssembly runtime URLs are not configured in the application bundle.");
