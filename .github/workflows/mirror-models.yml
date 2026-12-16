@@ -119,12 +119,12 @@ jobs:
           Models (smallest to largest):
           - LFM2.5-350M-QAD-Q4_0.gguf — about 219 MB
             Source: https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF
+          - Qwen3-0.6B-Q4_K_M.gguf — about 484 MB
+            Source: https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF
           - MiniCPM5-1B-Q4_K_M.gguf — about 688 MB
             Source: https://huggingface.co/openbmb/MiniCPM5-1B-GGUF
           - LFM2.5-1.2B-Thinking-Q4_K_M.gguf — about 731 MB
             Source: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF
-          - Qwen3-0.6B-Q4_K_M.gguf — about 484 MB
-            Source: https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF
           - deepseek-coder-1.3b-instruct-Q4_K_M.gguf — about 813 MB
             Source: https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF
           - Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf — about 986 MB
