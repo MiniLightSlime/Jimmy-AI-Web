@@ -563,7 +563,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         note.className = "message-stopped-note";
         note.textContent = fullReviewCompleted
           ? sandboxResult?.status === "passed"
-            ? "Full AI review complete. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed."
+            ? "Full AI review complete. HTML loaded and safe controls were smoke-tested; feature correctness is not guaranteed."
             : "Full AI review complete. Browser verification was inconclusive."
           : correctionCompleted
             ? "Requirement review corrected the implementation; the updated HTML passed verification."
@@ -585,7 +585,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                         : "AI review could not finish; the original code was kept."
               : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
-                  ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime checks; interactions and feature correctness are not guaranteed."
+                  ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime and safe-control smoke checks; feature correctness is not guaranteed."
                   : sandboxResult?.status === "failed" && Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0
                     ? "Automatic requirement review complete, but the sandbox reported runtime errors that were not corrected and verified."
                     : "Automatic requirement review complete. Browser verification was inconclusive; no code defect was inferred from the sandbox failure."
