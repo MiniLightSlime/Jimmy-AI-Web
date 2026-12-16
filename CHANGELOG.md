@@ -2,11 +2,22 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-16
+
 ### Added
 - Add DeepSeek-Coder-1.3B-Instruct, Qwen2.5-Coder-1.5B-Instruct, and Qwen3-0.6B GGUF downloads, with fixed per-model generation presets based on their published recommendations.
+- Give MiniCPM5 Thinking, LFM2.5 Thinking, and Gemma 4 Thinking model-specific guidance to treat approximately 1,024 reasoning tokens as a soft target and finish the current thought before answering.
+
+### Improved
+- Audit and standardize sampling presets for all seven catalogued models, applying the same model-specific defaults to Chat and Coding on every device.
+- Default MiniCPM5 to No-Think for lower latency while keeping Thinking selectable; default Qwen3-0.6B to non-thinking mode.
+- Reset saved per-model sampling overrides when a model is selected, so each device starts from the same model baseline.
 - Keep the shared 6,144-token runtime context and prompt-aware response budgeting consistent across devices; hardware-specific thread and batch limits remain safety/performance controls only.
-- Default Qwen3-0.6B to non-thinking mode for comparable, lower-latency coding tests.
-- Give MiniCPM5 Thinking, LFM2.5 Thinking, and Gemma 4 Thinking model-specific guidance to treat approximately 1,024 reasoning tokens as a soft target and finish the current thought before answering; do not impose a hard reasoning cutoff.
+- Remove the hard reasoning-token cutoff; the approximately 1,024-token target is guidance, allowing each thinking model to finish its current thought.
+
+### Verification
+- Expand regression coverage for model presets, reasoning-mode selection, soft-target prompt guidance, and the Hugging Face model catalog.
+- Pass the frontend regression suite, model-preset and reasoning checks, prompt-budget and system-prompt checks, dependency audit, PWA browser verification, standalone browser verification, and sandbox browser integration.
 
 ### Notes
 - The three new models are available from Hugging Face; GitHub mirror assets have not yet been published.
