@@ -49,11 +49,11 @@ jobs:
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
             --output mirror/Qwen3-0.6B-Q4_K_M.gguf \
-            "https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true"
+            "https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/40d7f04/Qwen3-0.6B-Q4_K_M.gguf?download=true"
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
             --output mirror/deepseek-coder-1.3b-instruct-Q4_K_M.gguf \
-            "https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/main/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true"
+            "https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/3b255be/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true"
 
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
             --output mirror/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf \
