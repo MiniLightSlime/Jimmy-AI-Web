@@ -1,8 +1,39 @@
 # Jimmy model downloads
 
-Jimmy's active model list contains four GGUF files, ordered from smallest to largest. Hugging Face is the upstream source. The GitHub release mirror contains the three smaller files; Gemma 4 12B is available from Hugging Face only.
+Jimmy's active model list contains seven GGUF files, ordered by parameter count. Hugging Face is the upstream source for all seven. The GitHub release mirror still contains the three previously mirrored files; the three newly added models are Hugging Face only.
 
 ## Active models
+
+### Qwen3-0.6B
+
+- File: `Qwen3-0.6B-Q4_K_M.gguf`
+- Quantization: Q4_K_M, used for the same model file on every test device.
+- Native context: 32,768 tokens
+- Upstream GGUF: [Qwen/Qwen3-0.6B-GGUF](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF)
+- [Download from Hugging Face](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true)
+- License: Apache License 2.0.
+- GitHub mirror and verified SHA-256: not yet provided.
+
+### DeepSeek-Coder-1.3B-Instruct
+
+- File: `deepseek-coder-1.3b-instruct-Q4_K_M.gguf`
+- Size: about 813 MB
+- Native context: 16,384 tokens
+- Upstream model: [deepseek-ai/deepseek-coder-1.3b-instruct](https://huggingface.co/deepseek-ai/deepseek-coder-1.3b-instruct)
+- GGUF quantization: [tensorblock/deepseek-coder-1.3b-instruct-GGUF](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF)
+- [Download Q4_K_M from Hugging Face](https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/main/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true)
+- License: MIT (see the upstream model card).
+- GitHub mirror and verified SHA-256: not yet provided.
+
+### Qwen2.5-Coder-1.5B-Instruct
+
+- File: `Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf`
+- Size: about 1.12 GB
+- Native GGUF context: 32,768 tokens
+- Upstream GGUF: [Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF)
+- [Download Q4_K_M from Hugging Face](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true)
+- License: Apache License 2.0.
+- GitHub mirror and verified SHA-256: not yet provided.
 
 ### 1. LFM2.5-350M QAD
 
