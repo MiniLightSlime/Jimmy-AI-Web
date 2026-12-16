@@ -70,6 +70,13 @@ const completeAudit = inspectCodingImplementation(request, complete);
 assert.equal(completeAudit.passed, true);
 assert.deepEqual(completeAudit.findings, []);
 
+const proseOnly = inspectCodingImplementation(request,
+  "Here is a high-level overview of the steps and the code you would need. First set up the HTML, then add JavaScript.");
+assert.ok(proseOnly.categories.includes("missing_artifact"),
+  "A build request answered with prose instead of an implementation must be rejected.");
+assert.ok(proseOnly.categories.includes("single_file_boundary"),
+  "A single-file request without an HTML document must be rejected.");
+
 const unrelated = inspectCodingImplementation("Write a simple calculator.", "function add(a, b) { return a + b; }");
 assert.equal(unrelated.passed, true, "Domain-specific game checks must not affect unrelated coding requests.");
 
