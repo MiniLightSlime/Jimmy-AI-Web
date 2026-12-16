@@ -555,7 +555,7 @@ try {
     };
   });
   assert(downloadFlow.enabledAfterSelection &&
-    downloadFlow.openedUrl.includes("huggingface.co/LiquidAI/LFM2.5-350M-GGUF") &&
+    downloadFlow.openedUrl.includes("huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF") &&
     downloadFlow.selectionCleared && downloadFlow.buttonDisabled,
     "Selecting a model should enable an explicit download action and reset after it opens.");
   const themes = [
