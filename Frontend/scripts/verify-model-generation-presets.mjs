@@ -4,7 +4,7 @@ import { createSamplingOptions } from "../src/sampling-options.js";
 
 const cases = [
   ["deepseek-coder-1.3b-instruct-Q4_K_M.gguf", { temperature: 0.7, topK: 50, topP: 0.95, repeatPenalty: 1 }],
-  ["Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 }],
+  ["Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 }],
   ["Qwen3-0.6B-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1 }],
   ["LFM2.5-350M-QAD-Q4_0.gguf", { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 }],
   ["MiniCPM5-1B-Q4_K_M.gguf", { temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }],
