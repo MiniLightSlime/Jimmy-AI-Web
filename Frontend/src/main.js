@@ -21,7 +21,7 @@ import { createWorkspaceSubmissionController } from "./workspace-submission-cont
 import { buildCodingReviewRequest } from "./coding-review.js";
 import { createModelSessionController } from "./model-session-controller.js";
 import { createSamplingOptions } from "./sampling-options.js";
-import { getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
+import { getModelChatTemplateKwargs, getModelGenerationPreset, getModelReasoningGuidance } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
 import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
@@ -951,7 +951,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     const templateKwargs = getSelectedModelChatTemplateKwargs(generationOptions.reasoningMode);
     if (diagnosticsEnabled) {
       samplingSnapshot = createDiagnosticSamplingSnapshot(samplingSettings, templateKwargs);
-      samplingSnapshot.reasoningBudgetTokens = getSelectedModelPreset()?.reasoningBudgetTokens ?? null;
+      samplingSnapshot.reasoningTargetTokens = getSelectedModelPreset()?.reasoningTargetTokens ?? null;
       modelPresetId = getSelectedModelPreset()?.id || "unrecognized";
     }
 
