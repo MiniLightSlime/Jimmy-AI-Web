@@ -223,8 +223,11 @@ jobs:
                 host: "huggingface.co",
                 models: [
                   "LFM2.5-350M-QAD-Q4_0.gguf",
+                  "Qwen3-0.6B-Q4_K_M.gguf",
                   "MiniCPM5-1B-Q4_K_M.gguf",
                   "LFM2.5-1.2B-Thinking-Q4_K_M.gguf",
+                  "deepseek-coder-1.3b-instruct-Q4_K_M.gguf",
+                  "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
                   "gemma-4-12B-it-Q4_0.gguf"
                 ]
               },
