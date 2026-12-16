@@ -1,5 +1,36 @@
 const MODEL_GENERATION_PRESETS = [
   {
+    id: "deepseek-coder-1.3b-instruct",
+    pattern: /deepseek-coder-1\.3b-instruct/i,
+    label: "DeepSeek-Coder-1.3B-Instruct",
+    source: "DeepSeek-Coder 1.3B model card and GGUF quantization",
+    contextLength: 16384,
+    contextSource: "DeepSeek-Coder 1.3B model card",
+    settings: Object.freeze({ temperature: 0.7, topK: 50, topP: 0.95, repeatPenalty: 1 })
+  },
+  {
+    id: "qwen2.5-coder-1.5b-instruct",
+    pattern: /qwen2\.5-coder-1\.5b-instruct/i,
+    label: "Qwen2.5-Coder-1.5B-Instruct",
+    source: "Qwen2.5-Coder 1.5B model card",
+    contextLength: 32768,
+    contextSource: "Qwen2.5-Coder GGUF model card",
+    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 })
+  },
+  {
+    id: "qwen3-0.6b",
+    pattern: /qwen3-0\.6b/i,
+    label: "Qwen3-0.6B",
+    source: "Qwen3 0.6B model card (non-thinking defaults)",
+    contextLength: 32768,
+    reasoning: true,
+    reasoningBudgetTokens: 512,
+    contextSource: "Qwen3 model card (32K context)",
+    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1 }),
+    chatTemplateKwargs: Object.freeze({ enable_thinking: false }),
+    reasoningConfig: Object.freeze({ kind: "toggle", default: "direct", options: Object.freeze([{ value: "thinking", label: "Thinking" }, { value: "direct", label: "Direct (no thinking)" }]) })
+  },
+  {
     id: "lfm2.5-350m",
     pattern: /lfm2\.5-350m/i,
     label: "LFM2.5-350M",
