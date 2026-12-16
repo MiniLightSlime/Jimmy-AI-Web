@@ -52,7 +52,10 @@ assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   html.includes("Load a GGUF from your device or use the download menu above.") &&
   html.includes("Qwen3 · 0.6B") &&
   html.includes("DeepSeek-Coder · 1.3B") &&
-  html.includes("Qwen2.5-Coder · 1.5B"),
+  html.includes("Qwen2.5-Coder · 1.5B") &&
+  html.includes("additional use restrictions") &&
+  html.includes("DEEPSEEK-MODEL-LICENSE.txt") &&
+  html.includes("DEEPSEEK-CODE-LICENSE.txt"),
   "The seven-model library, licenses/checksums, and file-loading instructions must remain available in the refreshed layout.");
 assert((html.match(/<article class="model-catalog-card/g) || []).length === 7 &&
   (html.match(/<details class="model-card-details"/g) || []).length === 7 &&
