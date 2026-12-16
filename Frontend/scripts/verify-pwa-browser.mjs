@@ -506,6 +506,9 @@ try {
     };
   });
   const expectedHuggingFace = [
+    "deepseek-coder-1.3b-instruct-Q4_K_M.gguf",
+    "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+    "Qwen3-0.6B-Q4_K_M.gguf",
     "LFM2.5-350M-QAD-Q4_0.gguf",
     "MiniCPM5-1B-Q4_K_M.gguf",
     "LFM2.5-1.2B-Thinking-Q4_K_M.gguf",
@@ -516,11 +519,11 @@ try {
     "MiniCPM5-1B-Q4_K_M.gguf",
     "LFM2.5-1.2B-Thinking-Q4_K_M.gguf"
   ];
-  const licenseNames = ["LFM-Open-License-v1.0.txt", "Apache-2.0-LICENSE.txt", "SHA256SUMS.txt"];
+  const licenseNames = ["LFM-Open-License-v1.0.txt", "Apache-2.0-LICENSE.txt", "SHA256SUMS.txt", "LICENSE-MODEL"];
   assert(sources.menuCount === 2 &&
     JSON.stringify(sources.modelFiles) === JSON.stringify([expectedHuggingFace, expectedGitHub]) &&
     licenseNames.every(name => sources.licenseLinks.some(url => url.includes(name))),
-    "Hugging Face must list all four models; GitHub must list only the three smaller mirrored models and current license/checksum links.");
+    "Hugging Face must list all seven models; GitHub must list only the three previously mirrored models and current license/checksum links.");
   assert(await page.locator("[data-model-download-button]").count() === 2 &&
     await page.locator("[data-model-download-button]").evaluateAll(buttons => buttons.every(button => button.disabled)),
     "Download actions should be disabled until a model is selected.");
