@@ -312,11 +312,11 @@ assert.equal(correctionDiagnostics.stages[0].status, "completed");
 assert.equal(correctionDiagnostics.stages[1].status, "completed");
 assert.equal(correctionDiagnostics.stages[2].status, "passed");
 assert.equal(correctionDiagnostics.stages[3].status, "failed");
-assert.equal(correctionDiagnostics.stages[3].scope, "load_and_runtime_errors_only");
+assert.equal(correctionDiagnostics.stages[3].scope, "load_runtime_and_safe_interaction_smoke_test");
 assert.equal(correctionDiagnostics.stages[4].mode, "requirements");
 assert.equal(correctionDiagnostics.stages[4].outcome, "corrected");
 assert.equal(correctionDiagnostics.stages[5].status, "passed");
-assert.equal(correctionDiagnostics.stages[5].scope, "load_and_runtime_errors_only");
+assert.equal(correctionDiagnostics.stages[5].scope, "load_runtime_and_safe_interaction_smoke_test");
 assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
   "generation", "ai-review"
 ], "Generation and correction requests must remain separate.");
