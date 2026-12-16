@@ -9,8 +9,10 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
     "cpu-fallback": "CPU fallback"
   };
   const stageLabels = {
+    planning: "Implementation planning",
     generation: "Initial generation",
-    "static-analysis": "Static implementation analysis",\n    "sandbox-test": "Sandbox test",
+    "static-analysis": "Static implementation analysis",
+    "sandbox-test": "Sandbox test",
     "ai-review": "AI review / correction",
     "final-verification": "Final verification"
   };
@@ -21,7 +23,8 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
     stopped: "stopped",
     truncated: "output limit reached",
     skipped: "skipped",
-    timeout: "timed out"
+    timeout: "timed out",
+    findings: "findings detected"
   };
   const reasonLabels = {
     disabled: "disabled in settings",
@@ -33,7 +36,8 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
     no_reviewed_change: "no changed response to verify",
     output_limit: "review reached its output limit",
     no_correction: "review returned no correction",
-    verification_failed: "corrected response failed verification",\n    static_findings_unresolved: "static implementation findings remain unresolved",
+    verification_failed: "corrected response failed verification",
+    static_findings_unresolved: "static implementation findings remain unresolved",
     incomplete_response: "review did not return complete code",
     empty_response: "review returned no usable response",
     generation_error: "review request failed",
@@ -100,7 +104,11 @@ function createRuntimeDiagnostics(summaryElement, logElement) {
         const details = [];
         if (Number.isFinite(stage.startedAtMs)) details.push("started at " + duration(stage.startedAtMs));
         if (Number.isFinite(stage.durationMs)) details.push(duration(stage.durationMs));
-        if (Number.isFinite(stage.requirementCount)) details.push(stage.requirementCount + " checklist item(s)");\n        if (Number.isFinite(stage.findingCount)) details.push(stage.findingCount + " static finding(s)");\n        if (Array.isArray(stage.findingCategories) && stage.findingCategories.length) {\n          details.push("finding types: " + stage.findingCategories.join(", "));\n        }\n        if (Number.isFinite(stage.errorCount)) details.push(stage.errorCount + " sandbox error(s)");
+        if (Number.isFinite(stage.requirementCount)) details.push(stage.requirementCount + " checklist item(s)");
+        if (Number.isFinite(stage.findingCount)) details.push(stage.findingCount + " static finding(s)");
+        if (Array.isArray(stage.findingCategories) && stage.findingCategories.length) {
+          details.push("finding types: " + stage.findingCategories.join(", "));\n        }
+        if (Number.isFinite(stage.errorCount)) details.push(stage.errorCount + " sandbox error(s)");
         if (stage.scope === "load_and_runtime_errors_only") {
           details.push("HTML load/runtime errors only; interactions are not exercised");
         }
