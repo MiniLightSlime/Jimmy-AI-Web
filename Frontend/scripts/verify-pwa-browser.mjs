@@ -538,6 +538,11 @@ try {
   assert(await page.locator(".model-card-details[open]").count() === 1 &&
     await page.locator(".model-card-details").first().locator(".model-source-link").count() >= 1,
     "Expanding one model should reveal its details and download links without expanding every model.");
+  const deepSeekCard = page.locator(".model-card-details").filter({ hasText: "DeepSeek-Coder" });
+  await deepSeekCard.locator("> summary").click();
+  assert((await deepSeekCard.textContent()).includes("additional use restrictions"),
+    "The expanded DeepSeek card must disclose its separate model-license restrictions.");
+
   const themes = [
     { value: "quartz", name: "quartz", accent: "#aebbd0" },
     { value: "amethyst", name: "amethyst", accent: "#a987e8" },
