@@ -32,7 +32,7 @@ try {
   await page.goto("http://127.0.0.1:4181/");
   const passed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");
-    return runHtmlInSandbox("<!doctype html><html><head></head><body><button id=\\"ready\\">Ready</button><output id=\\"result\\"></output><script>document.getElementById(\\"ready\\").addEventListener(\\"click\\", () => { document.getElementById(\\"result\\").textContent = \\"clicked\\"; });</script></body></html>");
+    return runHtmlInSandbox("<!doctype html><html><head></head><body><button id=\\"ready\\">Ready</button><button>No operation</button><input id=\\"field\\"><output id=\\"result\\"></output><script>document.getElementById(\\"ready\\").addEventListener(\\"click\\", () => { document.getElementById(\\"result\\").textContent = \\"clicked\\"; }); document.getElementById(\\"field\\").addEventListener(\\"input\\", event => { document.getElementById(\\"result\\").textContent = event.target.value; });</script></body></html>");
   });
   assert.equal(passed.status, "passed", "A minimal valid HTML document should complete the sandbox handshake.");
   const milestoneIndex = name => passed.milestones.indexOf(name);
@@ -44,8 +44,9 @@ try {
   assert.ok(milestoneIndex("bridge_ready") < milestoneIndex("document_loaded"));
   assert.ok(milestoneIndex("document_loaded") < milestoneIndex("completion_received"));
   assert.equal(passed.lastStage, "completion_received");
-  assert.ok(passed.interactions?.tested >= 1, "The sandbox should exercise visible interactive controls.");
-  assert.ok(passed.interactions?.responded >= 1, "A working button should produce an observable UI response.");
+  assert.ok(passed.interactions?.tested >= 2, "The sandbox should exercise visible interactive controls.");
+  assert.ok(passed.interactions?.responded >= 2, "Working buttons and fields should produce observable UI responses.");
+  assert.ok(passed.interactions?.unresponsive?.includes("No operation"), "The sandbox should report controls with no observable response.");
 
   const failed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");
