@@ -1,5 +1,33 @@
 const MODEL_GENERATION_PRESETS = [
   {
+    id: "deepseek-coder-1.3b-instruct",
+    pattern: /deepseek-coder-1\\.3b-instruct/i,
+    label: "DeepSeek-Coder-1.3B-Instruct",
+    source: "DeepSeek-Coder 1.3B model card (greedy decoding)",
+    contextLength: 16384,
+    contextSource: "DeepSeek-Coder model card (16K window)",
+    settings: Object.freeze({ temperature: 0, topK: 50, topP: 0.95, repeatPenalty: 1 })
+  },
+  {
+    id: "qwen2.5-coder-1.5b-instruct",
+    pattern: /qwen2\\.5-coder-1\\.5b-instruct/i,
+    label: "Qwen2.5-Coder-1.5B-Instruct",
+    source: "Qwen2.5-Coder-1.5B generation_config.json",
+    contextLength: 32768,
+    contextSource: "Qwen2.5-Coder model configuration",
+    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 })
+  },
+  {
+    id: "qwen3-0.6b",
+    pattern: /qwen3-0\\.6b/i,
+    label: "Qwen3-0.6B",
+    source: "Qwen3 model card (non-thinking mode)",
+    contextLength: 32768,
+    contextSource: "Qwen3 model configuration",
+    chatTemplateKwargs: Object.freeze({ enable_thinking: false }),
+    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1 })
+  },
+  {
     id: "lfm2.5-350m",
     pattern: /lfm2\.5-350m/i,
     label: "LFM2.5-350M",
