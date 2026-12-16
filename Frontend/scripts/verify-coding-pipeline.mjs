@@ -79,6 +79,9 @@ assert.ok(proseOnly.categories.includes("missing_artifact"),
 assert.ok(proseOnly.categories.includes("single_file_boundary"),
   "A single-file request without an HTML document must be rejected.");
 
+const writingTask = inspectCodingImplementation("Write an essay about idle games.", "An idle game is a game that progresses over time.");
+assert.equal(writingTask.passed, true, "Implementation checks must not misclassify ordinary writing tasks as code-generation requests.");
+
 const unrelated = inspectCodingImplementation("Write a simple calculator.", "function add(a, b) { return a + b; }");
 assert.equal(unrelated.passed, true, "Domain-specific game checks must not affect unrelated coding requests.");
 
