@@ -4,7 +4,8 @@
 
 ### Added
 - Add DeepSeek-Coder-1.3B-Instruct, Qwen2.5-Coder-1.5B-Instruct, and Qwen3-0.6B as additional local GGUF model choices, using Q4_K_M quantization for comparable quality across devices.
-- Add model-specific sampling presets based on upstream model guidance, including DeepSeek's deterministic coding example; Qwen3 defaults to non-thinking mode, with thinking available as an explicit option.\n- Use a fixed sampling seed of 42 for repeatable comparisons and apply Qwen3's recommended presence penalty.
+- Add model-specific sampling presets based on upstream model guidance, including DeepSeek's deterministic coding example; Qwen3 defaults to non-thinking mode, with thinking available as an explicit option.
+- Use a fixed sampling seed of 42 for repeatable comparisons and apply Qwen3's recommended presence penalty.
 - Keep the shared active context cap at 6,144 tokens across all models and devices; output allowance remains dynamically budgeted from the available context.
 
 ### Improved
