@@ -45,7 +45,7 @@ assert(worker.includes("key !== CACHE_NAME") && worker.includes("caches.delete(k
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Model library") &&
+  html.includes("Download Models") && html.includes('id="downloads-workspace"') &&
   html.includes("Hugging Face") &&
   html.includes("GitHub") &&
   html.includes("SHA-256 checksums") &&
