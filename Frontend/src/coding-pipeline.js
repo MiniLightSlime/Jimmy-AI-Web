@@ -42,7 +42,7 @@ export function inspectCodingImplementation(request, implementation) {
   }
 
   if (plan.idleGame) {
-    const hasClickHandler = /addEventListener\s*\(\s*["'](?:click|pointerdown|touchstart)["']|\bonclick\s*=|\bonpointerdown\s*=/i.test(code);
+    const hasClickHandler = /(?:cookie|clicker|canvas|gameArea|game-area|game-board)\w*\s*\.\s*addEventListener\s*\(\s*["'](?:click|pointerdown|touchstart)["']|(?:getElementById|querySelector)\s*\(\s*["'][^"']*(?:cookie|clicker|canvas|game)[^"']*["']\s*\)\s*\.\s*addEventListener\s*\(\s*["'](?:click|pointerdown|touchstart)["']|<[^>]*(?:id|class)\s*=\s*["'][^"']*(?:cookie|clicker)[^"']*["'][^>]*\bonclick\s*=/i.test(code);
     const hasCurrencyState = /\b(?:cookies?|currency|money|coins?|score|points?)\b/i.test(code);
     const hasPassiveTimer = /\bsetInterval\s*\(|\bsetTimeout\s*\(/i.test(code);
     const hasPassiveRate = /\b(?:perSecond|per_sec|\w+PerSecond|\w+_per_second|passiveIncome|incomeRate)\b/i.test(code);
