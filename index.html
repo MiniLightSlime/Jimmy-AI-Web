@@ -8,8 +8,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
   <title>Jimmy v0.10.0</title>
-  <script type="module" crossorigin src="./assets/index-BEgWSN7V.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-B4sNIGNO.css">
+  <script type="module" crossorigin src="./assets/index-CJJ__QNz.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CtPLU2fo.css">
 </head>
 <body>
   <main class="app" data-settings-open="false">
@@ -155,7 +155,9 @@
                   <h4 id="model-license-info-title">Licenses</h4>
                   <ul class="info-link-list">
                     <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM-Open-License-v1.0.txt" rel="noreferrer">LFM Open License v1.0</a></li>
-                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Apache-2.0-LICENSE.txt" rel="noreferrer">Apache 2.0 License (MiniCPM5 / Gemma 4)</a></li>
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Apache-2.0-LICENSE.txt" rel="noreferrer">Apache 2.0 (MiniCPM5 / Qwen / Gemma)</a></li>
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/DEEPSEEK-MODEL-LICENSE.txt" rel="noreferrer">DeepSeek Model License</a></li>
+                    <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/DEEPSEEK-CODE-LICENSE.txt" rel="noreferrer">DeepSeek Code License (MIT)</a></li>
                     <li><a class="model-license" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/SHA256SUMS.txt" rel="noreferrer">SHA-256 checksums (GitHub mirror files)</a></li>
                   </ul>
                 </section>
@@ -180,77 +182,125 @@
           </div>
           <p class="model-note" id="model-note" aria-live="polite">No model loaded.</p>
         </div>
-        <div class="model-toolbar-downloads">
+<div class="model-toolbar-downloads">
           <details class="model-download-details">
             <summary>
               <span class="model-download-summary-icon" aria-hidden="true">↓</span>
               <span class="model-download-summary-copy">
-                <strong>Download a model</strong>
-                <small>Choose a model and source</small>
+                <strong>Model library</strong>
+                <small>Browse 7 models · choose a download source</small>
               </span>
               <span class="model-download-summary-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="model-download-panel">
               <div class="model-download-heading">
-                <div>
-                  <h3>Choose a download source</h3>
-                  <p>Pick a model, then start its download.</p>
-                </div>
-                <span class="model-download-count">7 models · 3 GitHub mirrors</span>
+                <div><h3>Choose your model</h3><p>Compare sizes and capabilities, then choose a download source.</p></div>
+                <span class="model-download-count">7 models</span>
               </div>
-              <div class="model-downloads" aria-label="Model download sources">
-                <section class="model-download-card" aria-label="Hugging Face downloads">
-                  <div class="model-download-provider">
-                    <span class="model-download-provider-mark" aria-hidden="true">HF</span>
-                    <span class="model-download-provider-copy">
-                      <strong>Hugging Face</strong>
-                      <small>GGUF model downloads</small>
-                    </span>
-                  </div>
-                  <label class="model-download-group" for="huggingface-model-download">
-                    <span>Model</span>
-                    <select class="model-download-select" id="huggingface-model-download" data-model-download-source aria-label="Choose a model from Hugging Face">
-                      <option value="">Choose model…</option>
-                      <option value="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true">LFM2.5-350M QAD · 219 MB</option>
-                      <option value="https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true">Qwen3-0.6B · Q4_K_M · 484 MB</option>
-                      <option value="https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true">MiniCPM5-1B · 688 MB</option>
-                      <option value="https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true">LFM2.5-1.2B Thinking · 731 MB</option>
-                      <option value="https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/main/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true">DeepSeek-Coder-1.3B · Q4_K_M · 813 MB</option>
-                      <option value="https://huggingface.co/tensorblock/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true">Qwen2.5-Coder-1.5B · Q4_K_M · 986 MB</option>
-                      <option value="https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true">Gemma 4 12B IT · 7.22 GB · PC recommended</option>
-                    </select>
-                  </label>
-                  <button class="model-download-button" type="button" data-model-download-button="huggingface-model-download" disabled>Download</button>
-                </section>
-                <section class="model-download-card" aria-label="GitHub mirror downloads">
-                  <div class="model-download-provider">
-                    <span class="model-download-provider-mark" aria-hidden="true">GH</span>
-                    <span class="model-download-provider-copy">
-                      <strong>GitHub mirror</strong>
-                      <small>Alternative download source</small>
-                    </span>
-                  </div>
-                  <label class="model-download-group" for="github-model-download">
-                    <span>Model</span>
-                    <select class="model-download-select" id="github-model-download" data-model-download-source aria-label="Choose a model from the GitHub mirror">
-                      <option value="">Choose model…</option>
-                      <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-350M-QAD-Q4_0.gguf">LFM2.5-350M QAD · 219 MB</option>
-                      <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/MiniCPM5-1B-Q4_K_M.gguf">MiniCPM5-1B · 688 MB</option>
-                      <option value="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-1.2B-Thinking-Q4_K_M.gguf">LFM2.5-1.2B Thinking · 731 MB</option>
-                    </select>
-                  </label>
-                  <button class="model-download-button" type="button" data-model-download-button="github-model-download" disabled>Download</button>
-                </section>
+              <div class="model-catalog" aria-label="Available GGUF models">
+                <article class="model-catalog-card">
+                  <details class="model-card-details">
+                    <summary class="model-card-summary">
+                      <span class="model-card-name"><strong>LFM2.5 · 350M QAD</strong><span class="model-fit-tag">Smallest</span></span>
+                      <span class="model-card-size">219 MB</span>
+                    </summary>
+                    <div class="model-card-detail">
+                      <p>Fast, lightweight general chat.</p>
+                      <div class="model-catalog-meta"><span>Q4_0</span><span>General</span></div>
+                      <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/9969000761ce34de907bf20017cbfc3d52d6eaf9/LFM2.5-350M-QAD-Q4_0.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-350M-QAD-Q4_0.gguf">GitHub</a></div>
+                    </div>
+                  </details>
+                </article>
+                <article class="model-catalog-card">
+                  <details class="model-card-details">
+                    <summary class="model-card-summary">
+                      <span class="model-card-name"><strong>Qwen3 · 0.6B</strong><span class="model-fit-tag">Compact</span></span>
+                      <span class="model-card-size">484 MB</span>
+                    </summary>
+                    <div class="model-card-detail">
+                      <p>Small general-purpose assistant.</p>
+                      <div class="model-catalog-meta"><span>Q4_K_M</span><span>General</span></div>
+                      <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen3-0.6B-Q4_K_M.gguf">GitHub</a></div>
+                    </div>
+                  </details>
+                </article>
+                <article class="model-catalog-card">
+                  <details class="model-card-details">
+                    <summary class="model-card-summary">
+                      <span class="model-card-name"><strong>MiniCPM5 · 1B</strong><span class="model-fit-tag">Balanced</span></span>
+                      <span class="model-card-size">688 MB</span>
+                    </summary>
+                    <div class="model-card-detail">
+                      <p>General chat with optional reasoning.</p>
+                      <div class="model-catalog-meta"><span>Q4_K_M</span><span>General · Thinking</span></div>
+                      <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/MiniCPM5-1B-Q4_K_M.gguf">GitHub</a></div>
+                    </div>
+                  </details>
+                </article>
+                <article class="model-catalog-card">
+                  <details class="model-card-details">
+                    <summary class="model-card-summary">
+                      <span class="model-card-name"><strong>LFM2.5 · 1.2B Thinking</strong><span class="model-fit-tag">Reasoning</span></span>
+                      <span class="model-card-size">731 MB</span>
+                    </summary>
+                    <div class="model-card-detail">
+                      <p>Reasoning-focused model for multi-step tasks.</p>
+                      <div class="model-catalog-meta"><span>Q4_K_M</span><span>Thinking</span></div>
+                      <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/LFM2.5-1.2B-Thinking-Q4_K_M.gguf">GitHub</a></div>
+                    </div>
+                  </details>
+                </article>
+                <article class="model-catalog-card">
+                  <details class="model-card-details">
+                    <summary class="model-card-summary">
+                      <span class="model-card-name"><strong>DeepSeek-Coder · 1.3B</strong><span class="model-fit-tag">Coding</span></span>
+                      <span class="model-card-size">813 MB</span>
+                    </summary>
+                    <div class="model-card-detail">
+                      <p>Instruction-tuned coding assistant. Its model license has additional use restrictions; review the model license before use.</p>
+                      <div class="model-catalog-meta"><span>Q4_K_M</span><span>Coding</span></div>
+                      <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/f843c6918a94f97f58705d75d55a9c65d1d848c2/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/deepseek-coder-1.3b-instruct-Q4_K_M.gguf">GitHub</a></div>
+                    </div>
+                  </details>
+                </article>
+                <article class="model-catalog-card">
+                  <details class="model-card-details">
+                    <summary class="model-card-summary">
+                      <span class="model-card-name"><strong>Qwen2.5-Coder · 1.5B</strong><span class="model-fit-tag">Coding</span></span>
+                      <span class="model-card-size">986 MB</span>
+                    </summary>
+                    <div class="model-card-detail">
+                      <p>Compact code generation and editing.</p>
+                      <div class="model-catalog-meta"><span>Q4_K_M</span><span>Coding</span></div>
+                      <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf">GitHub</a></div>
+                    </div>
+                  </details>
+                </article>
+                <article class="model-catalog-card model-catalog-card-large">
+                  <details class="model-card-details">
+                    <summary class="model-card-summary">
+                      <span class="model-card-name"><strong>Gemma 4 · 12B IT</strong><span class="model-fit-tag model-fit-large">PC recommended</span></span>
+                      <span class="model-card-size">7.22 GB</span>
+                    </summary>
+                    <div class="model-card-detail">
+                      <p>Largest model in the lineup; requires substantially more memory.</p>
+                      <div class="model-catalog-meta"><span>Q4_0</span><span>General</span></div>
+                      <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><span class="model-source-unavailable">GitHub mirror unavailable</span></div>
+                    </div>
+                  </details>
+                </article>
               </div>
-              <p class="model-download-disclosure">The three new test models are currently available through Hugging Face. GitHub mirrors will be added after those model files are published as release assets. Downloads share your IP and selected model with the provider. Chats stay local.</p>
+              </div>
+              <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local. Your browser handles the large file transfer. Review each model's license before use.</p>
             </div>
           </details>
         </div>
       </div>
-      <section class="load-progress" id="load-progress" aria-live="polite" hidden>
+      <section class="load-progress" id="load-progress" hidden>
+          <div class="load-progress-heading"><div><span class="load-progress-kicker">MODEL INITIALIZATION</span><h3 id="load-stage-title" aria-live="polite" aria-atomic="true">Preparing your model</h3></div><span id="load-elapsed" aria-hidden="true">Elapsed: 0:00</span></div>
           <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
-          <div class="progress-details"><span id="progress-text">Starting…</span><span id="load-elapsed">0:00</span></div>
-          <p class="load-warning" id="load-warning" hidden>Large models may take several minutes. Low memory can cause timeouts.</p>
+          <p class="load-progress-detail" id="progress-text">Checking browser compatibility and memory.</p>
+          <p class="load-warning" id="load-warning" hidden>Large models can take several minutes to initialize. Keep this tab open while Jimmy prepares the local runtime.</p>
         </section>
     </section>
     
