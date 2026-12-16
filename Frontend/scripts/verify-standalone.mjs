@@ -35,8 +35,8 @@ assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   "The standalone app must keep model license and loading guidance in the sidebar.");
 assert(html.includes('<section class="model-toolbar"') &&
   html.includes('<details class="model-download-details">') &&
-  html.includes("Choose a download source") &&
-  html.includes("Pick a model, then start its download.") &&
+  html.includes("Browse 7 models") &&
+  html.includes("Compare sizes and capabilities, then choose a download source.") &&
   html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
   html.includes('class="model-download-disclosure"'),
   "The standalone app must keep model download sources and their privacy disclosure in the model toolbar.");
