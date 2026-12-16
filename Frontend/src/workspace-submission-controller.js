@@ -290,9 +290,10 @@ export function createWorkspaceSubmissionController(dependencies) {
         const originalReply = reply;
         const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
         output.className = "message message--thinking";
-        output.textContent = "Testing HTML…";
-        setStatus("Testing HTML…", "loading");
-        setCodingProgress("Testing HTML…");
+        const hasRunnableCode = looksLikeCode(originalReply);
+        output.textContent = hasRunnableCode ? "Testing HTML…" : "Checking implementation…";
+        setStatus(output.textContent, "loading");
+        setCodingProgress(output.textContent);
         const sandboxStartedAt = startDiagnosticStage();
         try {
           try {
