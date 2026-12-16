@@ -13,7 +13,7 @@ export function buildCodingPlan(request) {
     singleFile: /\b(single|one)\s+(?:html|\w+)?\s*file\b|\bself[- ]contained\b/.test(normalized),
     idleGame: /\bidle\s+game\b|cookie\s*clicker/.test(normalized),
     passiveIncome: /\bpassive\s+income\b|\bincome\s+per\s+second\b|\bautomatic(?:ally)?\s+(?:earn|generate|produce)\b/.test(normalized),
-    clickMechanic: /\bclick(?:ing)?\b|\btap(?:ping)?\b/.test(normalized),
+    clickMechanic: /\bclick(?:ing)?\b|\bclicker\b|\btap(?:ping)?\b/.test(normalized),
     upgrades: /\bupgrade(?:s|d|ing)?\b|\bimprovements?\b/.test(normalized)
   };
 }
