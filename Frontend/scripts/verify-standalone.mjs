@@ -134,7 +134,7 @@ assert((html.match(/<article class="model-catalog-card/g) || []).length === 7 &&
   (html.match(/<details class="model-card-details"/g) || []).length === 7 &&
   expectedModelFiles.every(filename => html.includes(filename)),
   "The standalone model library must contain all seven supported models in expandable cards.");
-assert((html.match(/class="model-source-link"/g) || []).length === 13 &&
+assert((html.match(/class="model-source-link(?:\\s|")/g) || []).length === 13 &&
   (html.match(/class="model-source-link model-source-github"/g) || []).length === 6 &&
   html.includes("model-source-unavailable") && html.includes("GitHub mirror unavailable"),
   "The standalone model library must expose seven Hugging Face links, six GitHub mirrors, and the unavailable Gemma mirror state.");
