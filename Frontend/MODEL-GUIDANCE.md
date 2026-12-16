@@ -10,7 +10,7 @@ Jimmy applies each supported model's sampling values and required reasoning/chat
 | Qwen3-0.6B | Q4_K_M | 32,768 | 6,144 | Temperature 0.7, top-k 20, top-p 0.8, repeat 1.0, presence 1.5; Direct by default |
 | MiniCPM5-1B | Q4_K_M · 688 MB | 131,072 | 6,144 | Temperature 0.9, top-k 40, top-p 0.95, repeat 1.0; thinking enabled |
 | LFM2.5-1.2B-Thinking | Q4_K_M · 731 MB | 32,768 | 6,144 | Temperature 0.05, top-k 50, top-p 1.0, repeat 1.05 |
-| DeepSeek-Coder-1.3B-Instruct | Q4_K_M · 813 MB | 16,384 | 6,144 | Temperature 0.7, top-k 50, top-p 0.95, repeat 1.0 |
+| DeepSeek-Coder-1.3B-Instruct | Q4_K_M · 813 MB | 16,384 | 6,144 | Temperature 0.0 (greedy), top-k 50, top-p 0.95, repeat 1.0 |
 | Qwen2.5-Coder-1.5B-Instruct | Q4_K_M · 1.12 GB | 32,768 | 6,144 | Temperature 0.7, top-k 20, top-p 0.8, repeat 1.1 |
 | Gemma 4 12B IT | Q4_0 · 7.22 GB | 262,144 | 6,144 | Temperature 1.0, top-k 64, top-p 0.95, repeat 1.0; thinking enabled |
 
