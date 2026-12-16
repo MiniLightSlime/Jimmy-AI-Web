@@ -49,7 +49,7 @@ assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
   html.includes("Hugging Face") &&
   html.includes("GitHub") &&
   html.includes("SHA-256 checksums") &&
-  html.includes("Load a GGUF from your device or use the download menu above.") &&
+  html.includes("Load a GGUF from your device or use the Download Models workspace.") &&
   html.includes("Qwen3 · 0.6B") &&
   html.includes("DeepSeek-Coder · 1.3B") &&
   html.includes("Qwen2.5-Coder · 1.5B") &&
