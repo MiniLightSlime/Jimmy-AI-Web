@@ -1,6 +1,6 @@
 name: Mirror Jimmy model downloads
 
-# Keep these pinned upstream revisions aligned with the model URLs in the app.
+# Keep these upstream model sources and filenames aligned with the model library in the app.
 
 on:
   workflow_dispatch:
