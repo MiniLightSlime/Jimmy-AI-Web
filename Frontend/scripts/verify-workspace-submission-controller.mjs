@@ -306,8 +306,10 @@ assert.deepEqual(correctionDiagnostics.codingSettings, {
 });
 assert.equal(correctionDiagnostics.finalStatus, "completed");
 assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
-  "generation", "sandbox-test", "ai-review", "final-verification"
-], "Coding diagnostics must preserve the actual stage order.");
+  "planning", "generation", "static-analysis", "sandbox-test", "ai-review", "final-verification"
+], "Coding diagnostics must preserve the actual agent-pipeline stage order.");
+assert.equal(correctionDiagnostics.stages[0].status, "completed");
+assert.equal(correctionDiagnostics.stages[2].status, "passed");
 assert.equal(correctionDiagnostics.stages[1].status, "failed");
 assert.equal(correctionDiagnostics.stages[1].scope, "load_and_runtime_errors_only");
 assert.equal(correctionDiagnostics.stages[2].mode, "requirements");
