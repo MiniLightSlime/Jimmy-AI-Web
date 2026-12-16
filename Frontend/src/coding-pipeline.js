@@ -22,9 +22,19 @@ export function buildCodingPlan(request) {
 export function buildCodingPlanInstruction(plan) {
   const requirements = Array.isArray(plan?.requirements) ? plan.requirements : [];
   const checklist = requirements.length
-    ? "\nExplicit request checklist:\n" + requirements.map((item, index) => (index + 1) + ". " + item).join("\n")
+    ? "\\nExplicit request checklist:\\n" + requirements.map((item, index) => (index + 1) + ". " + item).join("\\n")
     : "";
-  return "CODING PIPELINE: First silently turn the user's request into a checklist. Plan the required state, functions, event handlers, file boundaries, and lifecycle before writing. Implement the requested artifact directly; do not substitute a tutorial or a high-level overview. After drafting, trace every checklist item to concrete implementation. A visible control must have a working behavior, and a claimed feature must exist in executable code. Do not output the private plan unless the user asks for it." + checklist;
+  const constraints = [
+    plan?.singleFile ? "keep HTML, CSS, and JavaScript in one self-contained file" : "",
+    plan?.idleGame ? "implement a functioning idle-game loop with real player progression" : "",
+    plan?.clickMechanic ? "connect the game click/tap target to a meaningful state change" : "",
+    plan?.passiveIncome ? "implement recurring passive-income updates, not just a displayed rate" : "",
+    plan?.upgrades ? "make upgrades check affordability, deduct their cost, and change gameplay" : ""
+  ].filter(Boolean);
+  const constraintList = constraints.length
+    ? "\\nDetected implementation constraints:\\n- " + constraints.join("\\n- ")
+    : "";
+  return "CODING PIPELINE: First silently turn the user's request into a checklist. Plan the required state, functions, event handlers, file boundaries, and lifecycle before writing. Implement the requested artifact directly; do not substitute a tutorial or a high-level overview. After drafting, trace every checklist item to concrete implementation. A visible control must have a working behavior, and a claimed feature must exist in executable code. Do not output the private plan unless the user asks for it." + checklist + constraintList;
 }
 
 export function inspectCodingImplementation(request, implementation) {
