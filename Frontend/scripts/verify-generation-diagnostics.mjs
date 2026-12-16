@@ -94,7 +94,7 @@ render({
     { name: "planning", status: "completed", durationMs: 12, requirementCount: 4 },
     { name: "generation", status: "completed", durationMs: 1700, attempts: 1, continuations: 0 },
     { name: "static-analysis", status: "findings", durationMs: 3, findingCount: 2, findingCategories: ["missing_interaction", "missing_passive_income"] },
-    { name: "sandbox-test", status: "failed", durationMs: 40, errorCount: 1, errorCategory: "runtime_error", scope: "load_and_runtime_errors_only" },
+    { name: "sandbox-test", status: "failed", durationMs: 40, errorCount: 1, errorCategory: "runtime_error", scope: "load_runtime_and_safe_interaction_smoke_test", interactionCount: 3, interactionResponses: 2, unresponsiveControlCount: 1 },
     { name: "ai-review", status: "completed", durationMs: 600, mode: "correction", outcome: "corrected", reason: "corrected" },
     { name: "final-verification", status: "passed", durationMs: 35, errorCount: 0 }
   ],
