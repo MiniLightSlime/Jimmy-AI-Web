@@ -872,3 +872,78 @@ button[type="submit"]:hover:not(:disabled) {
 .model-card-detail > p { margin-top: 10px; color: #9eacc2; font-size: 10px; line-height: 1.45; }
 .model-card-detail .model-catalog-meta { margin-top: 8px; }
 .model-card-detail .model-catalog-actions { margin-top: 10px; }
+
+/* Workspace navigation keeps view tabs and model actions in matching bubbles. */
+.workspace-tabs {
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.workspace-tab-group,
+.workspace-tab-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid rgba(157, 180, 216, .15);
+  border-radius: 14px;
+  background: rgba(13, 21, 36, .9);
+}
+.workspace-tab-group .workspace-tab,
+.workspace-tab-actions .workspace-tab {
+  min-width: 96px;
+}
+.workspace-tab-actions .workspace-tab {
+  border-color: rgba(var(--crystal-rgb), .24);
+}
+.workspace-tab-actions .load-button {
+  background: linear-gradient(135deg, var(--crystal-gradient-start), var(--crystal-deep) 72%, #101a2c);
+  color: #f3f6ff;
+}
+.workspace-tab-actions .change-model-button[hidden] { display: none; }
+.model-toolbar {
+  padding: 8px clamp(18px, 3vw, 34px);
+  border-bottom: 0;
+  background: transparent;
+}
+.model-toolbar .model-note {
+  width: min(1280px, 100%);
+  margin: 0 auto;
+}
+.downloads-workspace .workspace-heading {
+  align-items: end;
+}
+.downloads-workspace-intro {
+  margin: 0;
+  color: #91a2bd;
+  font-size: 12px;
+}
+.downloads-workspace .model-download-panel {
+  width: min(1160px, calc(100% - 48px));
+  margin: 18px auto 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.downloads-workspace .model-download-heading {
+  margin-bottom: 14px;
+}
+.downloads-workspace .model-catalog {
+  width: 100%;
+}
+@media (max-width: 720px) {
+  .workspace-tabs { width: calc(100% - 24px); }
+  .workspace-tab-group,
+  .workspace-tab-actions { flex: 1 1 100%; }
+  .workspace-tab-group .workspace-tab,
+  .workspace-tab-actions .workspace-tab { min-width: 0; flex: 1 1 0; padding-inline: 9px; }
+  .downloads-workspace-intro { display: none; }
+  .downloads-workspace .model-download-panel { width: calc(100% - 28px); }
+}

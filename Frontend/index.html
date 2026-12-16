@@ -19,9 +19,16 @@
           <p>Local AI workspace</p>
         </div>
       </div>
-      <nav class="workspace-tabs" role="tablist" aria-label="Jimmy workspace">
-        <button class="workspace-tab" id="chat-tab" type="button" role="tab" aria-selected="true" aria-controls="chat-workspace" tabindex="0">Chat</button>
-        <button class="workspace-tab" id="coding-tab" type="button" role="tab" aria-selected="false" aria-controls="coding-workspace" tabindex="-1">Coding</button>
+      <nav class="workspace-tabs" aria-label="Jimmy workspace">
+        <div class="workspace-tab-group" role="tablist" aria-label="Workspace views">
+          <button class="workspace-tab" id="chat-tab" type="button" role="tab" aria-selected="true" aria-controls="chat-workspace" tabindex="0">Chat</button>
+          <button class="workspace-tab" id="coding-tab" type="button" role="tab" aria-selected="false" aria-controls="coding-workspace" tabindex="-1">Coding</button>
+          <button class="workspace-tab" id="downloads-tab" type="button" role="tab" aria-selected="false" aria-controls="downloads-workspace" tabindex="-1">Download Models</button>
+        </div>
+        <div class="workspace-tab-actions" aria-label="Model actions">
+          <button class="workspace-tab workspace-tab-action load-button" id="load-model" type="button">Load Model</button>
+          <button class="workspace-tab workspace-tab-action change-model-button" id="change-model" type="button" hidden>Change Model</button>
+        </div>
       </nav>
       <div class="header-actions">
         <span class="status" id="status" role="status">Not loaded</span>
@@ -161,7 +168,7 @@
                 </section>
                 <section class="info-block" aria-labelledby="model-loading-info-title">
                   <h4 id="model-loading-info-title">Loading a model</h4>
-                  <p>Load a GGUF from your device or use the download menu above.</p>
+                  <p>Load a GGUF from your device or use the Download Models workspace.</p>
                 </section>
               </section>
             </div>
@@ -170,27 +177,97 @@
       </div>
     </aside>
     <div class="app-screen">
-    <section class="model-toolbar" aria-label="Model controls">
+    <section class="model-toolbar" aria-label="Model status">
       <input id="model-picker" type="file" accept=".gguf,application/octet-stream" hidden>
-      <div class="model-toolbar-main">
-        <div class="model-toolbar-actions">
-          <div class="model-toolbar-buttons">
-            <button class="load-button" id="load-model" type="button">Load model</button>
-            <button class="change-model-button" id="change-model" type="button" hidden>Change model</button>
-          </div>
-          <p class="model-note" id="model-note" aria-live="polite">No model loaded.</p>
+      <p class="model-note" id="model-note" aria-live="polite">No model loaded.</p>
+      <section class="load-progress" id="load-progress" hidden>
+          <div class="load-progress-heading"><div><span class="load-progress-kicker">MODEL INITIALIZATION</span><h3 id="load-stage-title" aria-live="polite" aria-atomic="true">Preparing your model</h3></div><span id="load-elapsed" aria-hidden="true">Elapsed: 0:00</span></div>
+          <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
+          <p class="load-progress-detail" id="progress-text">Checking browser compatibility and memory.</p>
+          <p class="load-warning" id="load-warning" hidden>Large models can take several minutes to initialize. Keep this tab open while Jimmy prepares the local runtime.</p>
+        </section>
+    </section>
+    
+    <section class="workspace-panel" id="chat-workspace" role="tabpanel" aria-labelledby="chat-tab">
+      <div class="workspace-heading">
+        <div>
+          <span class="workspace-eyebrow">WORKSPACE</span>
+          <h2>Chat</h2>
         </div>
-<div class="model-toolbar-downloads">
-          <details class="model-download-details">
-            <summary>
-              <span class="model-download-summary-icon" aria-hidden="true">↓</span>
-              <span class="model-download-summary-copy">
-                <strong>Model library</strong>
-                <small>Browse 7 models · choose a download source</small>
-              </span>
-              <span class="model-download-summary-chevron" aria-hidden="true">⌄</span>
-            </summary>
-            <div class="model-download-panel">
+        <button class="clear-button" id="clear-chat" type="button">New chat</button>
+      </div>
+    <section class="conversation" aria-label="Conversation">
+      <div class="welcome" id="welcome">
+        <span class="welcome-mark" aria-hidden="true">J</span>
+        <span class="welcome-eyebrow">PRIVATE · ON-DEVICE AI</span>
+        <h2>Hello. I'm Jimmy.</h2>
+        <p>Ask a question, explore an idea, or work through a problem.</p>
+      </div>
+      <div class="messages" id="messages"></div>
+    </section>
+
+    <form class="composer" id="chat-form">
+      <label class="sr-only" for="message-input">Message Jimmy</label>
+      <div class="composer-main">
+        <input id="message-input" type="text" maxlength="2500" placeholder="Load the model to start chatting…" required disabled autocomplete="off">
+        <button id="chat-attach-button" class="attach-button" type="button" aria-label="Attach files to chat">Attach</button>
+        <button id="send-button" type="submit" disabled>Send</button>
+        <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
+      </div>
+      <input id="chat-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+      <div class="attachment-list" id="chat-attachments" aria-live="polite" hidden></div>
+      <div class="composer-options">
+        <span class="composer-local-note">Conversations stay on this device</span>
+        <span id="response-note" class="response-note" hidden></span>
+      </div>
+    </form>
+    <p class="notice"></p>
+    </section>
+    <section class="workspace-panel coding-workspace" id="coding-workspace" role="tabpanel" aria-labelledby="coding-tab" hidden>
+      <div class="coding-toolbar">
+        <div><h2>Coding</h2><p class="coding-progress" id="coding-progress" role="status" aria-live="polite" hidden></p></div>
+        <button class="clear-button" id="coding-clear-chat" type="button">New chat</button>
+      </div>
+      <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
+        <div class="welcome" id="coding-welcome">
+          <span class="welcome-mark" aria-hidden="true">J</span>
+          <span class="welcome-eyebrow">CODING WORKSPACE</span>
+          <h2>What are we building?</h2>
+          <p>Describe the result you want. Jimmy will create a complete file.</p>
+        </div>
+        <div class="messages" id="coding-messages"></div>
+      </section>
+      <form class="composer coding-composer" id="coding-form">
+        <div class="composer-main">
+          <label class="sr-only" for="coding-input">Coding prompt</label>
+          <input id="coding-input" type="text" maxlength="5000" placeholder="Describe what you want Jimmy to develop" required disabled autocomplete="off">
+          <button id="coding-attach-button" class="attach-button" type="button" aria-label="Attach files to Coding">Attach</button>
+          <button id="coding-send-button" type="submit" disabled>Generate</button>
+          <button id="coding-stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop code generation">Stop</button>
+        </div>
+        <input id="coding-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+        <div class="attachment-list" id="coding-attachments" aria-live="polite" hidden></div>
+        <details class="coding-settings" id="coding-settings">
+          <summary>Options</summary>
+          <div class="composer-options coding-options">
+            <label class="coding-creativity" for="coding-temperature">Creativity <output id="coding-temperature-value">0.3</output>
+              <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
+            </label>
+            <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Auto-continue</label>
+            <label class="coding-option" for="coding-auto-fix"><input id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox runtime errors</label>
+            <label class="coding-option" for="coding-full-review"><input id="coding-full-review" type="checkbox"> Full AI review</label>
+          </div>
+          <p class="performance-note coding-disclosure">Jimmy automatically reviews generated code against your request. Auto-fix repairs confirmed sandbox runtime errors; Full AI review adds a broader review. Only complete HTML documents are sandbox-tested. The sandbox catches load/runtime errors, but cannot interrupt synchronous infinite loops. Other languages aren't executed.</p>
+        </details>
+      </form>
+      <p class="notice"></p>
+    </section>
+    <section class="workspace-panel downloads-workspace" id="downloads-workspace" role="tabpanel" aria-labelledby="downloads-tab" hidden>
+      <div class="workspace-heading">
+        <div><span class="workspace-eyebrow">MODEL LIBRARY</span><h2>Download Models</h2></div>
+        <p class="downloads-workspace-intro">Choose a model, then download it from a trusted source.</p>
+      </div>
+      <div class="model-download-panel">
               <div class="model-download-heading">
                 <div><h3>Choose your model</h3><p>Compare sizes and capabilities, then choose a download source.</p></div>
                 <span class="model-download-count">7 models</span>
@@ -291,90 +368,6 @@
               </div>
               <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local. Your browser handles the large file transfer. Review each model's license before use.</p>
             </div>
-          </details>
-        </div>
-      </div>
-      <section class="load-progress" id="load-progress" hidden>
-          <div class="load-progress-heading"><div><span class="load-progress-kicker">MODEL INITIALIZATION</span><h3 id="load-stage-title" aria-live="polite" aria-atomic="true">Preparing your model</h3></div><span id="load-elapsed" aria-hidden="true">Elapsed: 0:00</span></div>
-          <progress id="progress-bar" max="100" aria-label="Model loading progress"></progress>
-          <p class="load-progress-detail" id="progress-text">Checking browser compatibility and memory.</p>
-          <p class="load-warning" id="load-warning" hidden>Large models can take several minutes to initialize. Keep this tab open while Jimmy prepares the local runtime.</p>
-        </section>
-    </section>
-    
-    <section class="workspace-panel" id="chat-workspace" role="tabpanel" aria-labelledby="chat-tab">
-      <div class="workspace-heading">
-        <div>
-          <span class="workspace-eyebrow">WORKSPACE</span>
-          <h2>Chat</h2>
-        </div>
-        <button class="clear-button" id="clear-chat" type="button">New chat</button>
-      </div>
-    <section class="conversation" aria-label="Conversation">
-      <div class="welcome" id="welcome">
-        <span class="welcome-mark" aria-hidden="true">J</span>
-        <span class="welcome-eyebrow">PRIVATE · ON-DEVICE AI</span>
-        <h2>Hello. I'm Jimmy.</h2>
-        <p>Ask a question, explore an idea, or work through a problem.</p>
-      </div>
-      <div class="messages" id="messages"></div>
-    </section>
-
-    <form class="composer" id="chat-form">
-      <label class="sr-only" for="message-input">Message Jimmy</label>
-      <div class="composer-main">
-        <input id="message-input" type="text" maxlength="2500" placeholder="Load the model to start chatting…" required disabled autocomplete="off">
-        <button id="chat-attach-button" class="attach-button" type="button" aria-label="Attach files to chat">Attach</button>
-        <button id="send-button" type="submit" disabled>Send</button>
-        <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
-      </div>
-      <input id="chat-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
-      <div class="attachment-list" id="chat-attachments" aria-live="polite" hidden></div>
-      <div class="composer-options">
-        <span class="composer-local-note">Conversations stay on this device</span>
-        <span id="response-note" class="response-note" hidden></span>
-      </div>
-    </form>
-    <p class="notice"></p>
-    </section>
-    <section class="workspace-panel coding-workspace" id="coding-workspace" role="tabpanel" aria-labelledby="coding-tab" hidden>
-      <div class="coding-toolbar">
-        <div><h2>Coding</h2><p class="coding-progress" id="coding-progress" role="status" aria-live="polite" hidden></p></div>
-        <button class="clear-button" id="coding-clear-chat" type="button">New chat</button>
-      </div>
-      <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
-        <div class="welcome" id="coding-welcome">
-          <span class="welcome-mark" aria-hidden="true">J</span>
-          <span class="welcome-eyebrow">CODING WORKSPACE</span>
-          <h2>What are we building?</h2>
-          <p>Describe the result you want. Jimmy will create a complete file.</p>
-        </div>
-        <div class="messages" id="coding-messages"></div>
-      </section>
-      <form class="composer coding-composer" id="coding-form">
-        <div class="composer-main">
-          <label class="sr-only" for="coding-input">Coding prompt</label>
-          <input id="coding-input" type="text" maxlength="5000" placeholder="Describe what you want Jimmy to develop" required disabled autocomplete="off">
-          <button id="coding-attach-button" class="attach-button" type="button" aria-label="Attach files to Coding">Attach</button>
-          <button id="coding-send-button" type="submit" disabled>Generate</button>
-          <button id="coding-stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop code generation">Stop</button>
-        </div>
-        <input id="coding-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
-        <div class="attachment-list" id="coding-attachments" aria-live="polite" hidden></div>
-        <details class="coding-settings" id="coding-settings">
-          <summary>Options</summary>
-          <div class="composer-options coding-options">
-            <label class="coding-creativity" for="coding-temperature">Creativity <output id="coding-temperature-value">0.3</output>
-              <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
-            </label>
-            <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Auto-continue</label>
-            <label class="coding-option" for="coding-auto-fix"><input id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox runtime errors</label>
-            <label class="coding-option" for="coding-full-review"><input id="coding-full-review" type="checkbox"> Full AI review</label>
-          </div>
-          <p class="performance-note coding-disclosure">Jimmy automatically reviews generated code against your request. Auto-fix repairs confirmed sandbox runtime errors; Full AI review adds a broader review. Only complete HTML documents are sandbox-tested. The sandbox catches load/runtime errors, but cannot interrupt synchronous infinite loops. Other languages aren't executed.</p>
-        </details>
-      </form>
-      <p class="notice"></p>
     </section>
     </div>
   </main>

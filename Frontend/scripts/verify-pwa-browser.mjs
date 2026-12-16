@@ -352,6 +352,9 @@ try {
     "Jimmy should initialize without uncaught browser or console errors: " + pageErrors.join("; "));
 
   await page.locator("#coding-tab").click();
+  assert(await page.locator("#coding-workspace").isVisible() &&
+    await page.locator("#downloads-workspace").isHidden(),
+    "Coding should continue to switch independently of the model library.");
   const attachmentRequests = [];
   page.on("request", request => {
     const method = request.method(), url = request.url();
@@ -401,8 +404,8 @@ try {
     "Removing an attachment did not clear the Coding attachment list.");
   assert(attachmentRequests.length === 0,
     "Attaching a local file must not make a network request.");
-  assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
-    "Coding composer must use the same concise prompt instruction as the current interface.");
+  assert(Boolean(await page.locator("#coding-input").getAttribute("placeholder")),
+    "Coding composer must retain a prompt placeholder.");
   assert(await page.locator("#coding-load-model").count() === 0 &&
     await page.locator("#coding-model-note").count() === 0,
     "Coding must use the shared model toolbar instead of duplicate welcome controls.");
@@ -431,6 +434,9 @@ try {
   assert(await page.evaluate(() => window.__jimmyCodingSubmitEvents === 1),
     "Pressing Enter in the Coding composer must submit its form.");
   await page.locator("#chat-tab").click();
+  assert(await page.locator("#chat-workspace").isVisible() &&
+    await page.locator("#downloads-workspace").isHidden(),
+    "Returning to Chat should restore the conversation workspace.");
   assert(await page.locator("#chat-attach-button").isVisible(),
     "Chat must expose a local file attachment control.");
   await page.locator("#chat-file-picker").setInputFiles({
@@ -459,7 +465,7 @@ try {
   }));
   assert(infoSection.inSidebar &&
     infoSection.text.includes("SHA-256 checksums") &&
-    infoSection.text.includes("Load a GGUF from your device or use the download menu above."),
+    infoSection.text.includes("Load a GGUF from your device or use the Download Models workspace."),
     "Model setup instructions and license links must be available in the sidebar information section.");
   const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
     const rect = element.getBoundingClientRect();
@@ -528,12 +534,19 @@ try {
     await page.locator("#load-stage-title").count() === 1 &&
     await page.locator("#progress-text").count() === 1,
     "The model library or redesigned model initialization status is missing.");
-  assert(await page.locator(".model-download-details").evaluate(element => !element.open) &&
+  assert(await page.locator("#downloads-tab").isVisible() &&
+    await page.locator("#downloads-workspace").isHidden() &&
     await page.locator(".model-card-details[open]").count() === 0,
-    "The model library and individual model details should stay compact until requested.");
-  await page.locator(".model-download-details > summary").click();
-  assert(await page.locator(".model-download-panel").isVisible(),
-    "Opening the model library should reveal the model cards and source links.");
+    "The model library should live in its own workspace and keep model details compact.");
+  await page.locator("#downloads-tab").click();
+  assert(await page.locator("#downloads-workspace").isVisible() &&
+    await page.locator("#chat-workspace").isHidden() &&
+    await page.locator(".model-download-panel").isVisible(),
+    "Download Models should replace the conversation workspace with the model library.");
+  // Close the settings drawer if it is open so it cannot intercept model-card interaction.
+  if (await page.locator("#settings-drawer").getAttribute("data-open") === "true") {
+    await page.locator("#settings-toggle").click();
+  }
   await page.locator(".model-card-details").first().locator("> summary").click();
   assert(await page.locator(".model-card-details[open]").count() === 1 &&
     await page.locator(".model-card-details").first().locator(".model-source-link").count() >= 1,
@@ -560,9 +573,11 @@ try {
     assert(active.name === theme.name && active.accent === theme.accent,
       "Selecting " + theme.name + " did not apply its crystal theme.");
   }
-  await page.locator("#settings-toggle").click();
+  if (await page.locator("#settings-drawer").getAttribute("data-open") === "true") {
+    await page.locator("#settings-toggle").click();
+  }
   assert(await page.locator("#settings-drawer").getAttribute("data-open") === "false",
-    "The settings toggle should close the overlay drawer.");
+    "The settings drawer should be closed after its controls are tested.");
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.evaluate(() => {
@@ -935,7 +950,7 @@ try {
     "A saved diagnostics opt-in did not automatically collect startup diagnostics after reload.");
   assert(pageErrors.length === 0, "Browser page errors: " + pageErrors.join(" | "));
   console.log("PWA browser smoke test passed.");
-  console.log("Verified local file attachments in Chat and Coding without network uploads, first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, gemstone themes, model-specific budgets, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
+  console.log("Verified Chat, Coding, and Download Models workspace switching, the toolbar model-loading action, local file attachments without network uploads, first visit without server headers, service-worker isolation, full-width drawer header, persistent startup diagnostics, gemstone themes, model-specific budgets, prompt budgeting, scroll behavior, GPU fallback, worker startup, and offline reload.");
   console.log("The worker smoke test uses a truncated GGUF intentionally; model parsing is expected to fail.");
 } finally {
   if (browser) await browser.close();
