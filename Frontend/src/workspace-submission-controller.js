@@ -377,7 +377,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   }
                   if (sandboxResult.status === "failed" &&
                       Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0 &&
-                      codingSettingsSnapshot.autoFix !== false && !fullReviewEnabled) {
+                      codingSettingsSnapshot.autoFix !== false && !fullReviewEnabled && !staticAudit?.findings.length) {
                     reviewUnavailable = true;
                     reviewUnavailableReason = "no_correction";
                     reviewStatus = "failed";
