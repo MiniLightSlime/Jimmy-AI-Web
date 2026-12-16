@@ -4,6 +4,11 @@ name: Mirror Jimmy model downloads
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/mirror-models.yml"
+      - "Model/README.md"
+      - "Frontend/index.html"
   push:
     branches:
       - main
@@ -142,6 +147,7 @@ jobs:
           EOF
 
       - name: Create or update the model mirror release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
