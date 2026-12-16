@@ -1252,6 +1252,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   generateWithContinuations,
   getCodingSettings: () => ({ ...codingSettings }),
   getGenerationSettings: () => ({ ...generationSettings }),
+  getReasoningGuidance: () => getModelReasoningGuidance(getSelectedModelPreset(), generationSettings.reasoningMode),
   runHtmlInSandbox,
   reviewCodingOutput,
   mergeTokenStats,
