@@ -5,7 +5,7 @@ import { createSamplingOptions } from "../src/sampling-options.js";
 const cases = [
   ["deepseek-coder-1.3b-instruct-Q4_K_M.gguf", { temperature: 0.7, topK: 50, topP: 0.95, repeatPenalty: 1 }],
   ["Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 }],
-  ["Qwen3-0.6B-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1 }],
+  ["Qwen3-0.6B-Q4_K_M.gguf", { temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1, presencePenalty: 1.5 }],
   ["LFM2.5-350M-QAD-Q4_0.gguf", { temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 }],
   ["MiniCPM5-1B-Q4_K_M.gguf", { temperature: 0.9, topK: 40, topP: 0.95, repeatPenalty: 1 }],
   ["LFM2.5-1.2B-Thinking-Q4_K_M.gguf", { temperature: 0.05, topK: 50, topP: 1, repeatPenalty: 1.05 }],
@@ -48,8 +48,8 @@ assert.equal(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf").reason
 assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").contextLength, 262144);
 assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoning, true);
 assert.equal(getModelGenerationPreset("gemma-4-12B-it-Q4_0.gguf").reasoningConfig.default, "thinking");
-assert.deepEqual(createSamplingOptions({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.05 }),
-  { temperature: 0.7, top_k: 20, top_p: 0.8, penalty_repeat: 1.05 });
+assert.deepEqual(createSamplingOptions({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 }),
+  { temperature: 0.7, top_k: 20, top_p: 0.8, penalty_repeat: 1.1, seed: 42 });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "auto"), { enable_thinking: true });
 assert.deepEqual(getModelChatTemplateKwargs(getModelGenerationPreset("MiniCPM5-1B-Q4_K_M.gguf"), "direct"), { enable_thinking: false });
 assert.equal(getModelChatTemplateKwargs(getModelGenerationPreset("LFM2.5-1.2B-Thinking-Q4_K_M.gguf"), "auto"), null);
