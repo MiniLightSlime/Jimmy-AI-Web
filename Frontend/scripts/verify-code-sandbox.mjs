@@ -77,7 +77,9 @@ assert.match(sandbox, /nativeApply\(nativeStopImmediatePropagation,\s*event,\s*\
   "Generated message listeners must not be able to intercept the private channel handoff.");
 assert.match(sandbox, /iframe\.contentWindow\.postMessage/,
   "The parent must transfer the private channel to the sandbox after it loads.");
-assert.match(sandbox, /markStage\("iframe_loaded"\)/, "The sandbox must record iframe load completion.");
+assert.match(sandbox, /iframe_loaded/, "The sandbox must record iframe load completion.");
+assert.match(sandbox, /bridge_booted/, "The child must announce bridge startup before the parent transfers its private port.");
+assert.match(sandbox, /event\.source !== iframe\.contentWindow/, "The parent must accept bridge startup only from the sandbox frame.");
 assert.match(sandbox, /markStage\("port_transferred"\)/, "The sandbox must record private port transfer.");
 assert.match(sandbox, /bridge_ready/, "The sandbox must record child bridge readiness.");
 assert.match(sandbox, /document_loaded/, "The sandbox must record child document readiness.");
