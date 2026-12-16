@@ -134,8 +134,10 @@ const codingWelcome = document.querySelector("#coding-welcome");
 const codingProgress = document.querySelector("#coding-progress");
 const chatTabButton = document.querySelector("#chat-tab");
 const codingTabButton = document.querySelector("#coding-tab");
+const downloadsTabButton = document.querySelector("#downloads-tab");
 const chatWorkspacePanel = document.querySelector("#chat-workspace");
 const codingWorkspacePanel = document.querySelector("#coding-workspace");
+const downloadsWorkspacePanel = document.querySelector("#downloads-workspace");
 const codingTemperature = document.querySelector("#coding-temperature");
 const codingTemperatureValue = document.querySelector("#coding-temperature-value");
 const codingAutoContinue = document.querySelector("#coding-auto-continue");
@@ -834,16 +836,23 @@ function setWorkspaceConversation(mode, next) {
   workspaceState.setConversation(mode, next);
 }
 function setActiveWorkspace(mode) {
-  const coding = mode === "coding";
-  chatWorkspacePanel.hidden = coding;
-  codingWorkspacePanel.hidden = !coding;
-  chatTabButton.setAttribute("aria-selected", String(!coding));
-  codingTabButton.setAttribute("aria-selected", String(coding));
-  chatTabButton.tabIndex = coding ? -1 : 0;
-  codingTabButton.tabIndex = coding ? 0 : -1;
+  const activeTabs = {
+    chat: chatTabButton,
+    coding: codingTabButton,
+    downloads: downloadsTabButton
+  };
+  chatWorkspacePanel.hidden = mode !== "chat";
+  codingWorkspacePanel.hidden = mode !== "coding";
+  downloadsWorkspacePanel.hidden = mode !== "downloads";
+  for (const [name, tab] of Object.entries(activeTabs)) {
+    const selected = name === mode;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
 }
 chatTabButton.addEventListener("click", () => setActiveWorkspace("chat"));
 codingTabButton.addEventListener("click", () => setActiveWorkspace("coding"));
+downloadsTabButton.addEventListener("click", () => setActiveWorkspace("downloads"));
 function getWorkspaceTranscript(mode) {
   return workspaceState.getTranscript(mode);
 }
@@ -890,11 +899,14 @@ const {
 } = savedChatController;
 restoreSavedChatWorkspaces();
 renderSavedChatList();
-for (const tab of [chatTabButton, codingTabButton]) {
+const workspaceTabs = [chatTabButton, codingTabButton, downloadsTabButton];
+for (const tab of workspaceTabs) {
   tab.addEventListener("keydown", event => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const next = tab === chatTabButton ? codingTabButton : chatTabButton;
+    const currentIndex = workspaceTabs.indexOf(tab);
+    const direction = event.key === "ArrowRight" ? 1 : -1;
+    const next = workspaceTabs[(currentIndex + direction + workspaceTabs.length) % workspaceTabs.length];
     next.focus();
     next.click();
   });
