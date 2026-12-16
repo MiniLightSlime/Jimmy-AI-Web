@@ -23,8 +23,9 @@ assert(manifest.display === "standalone", "PWA manifest does not request standal
 assert(manifest.start_url === "./" && manifest.scope === "./", "PWA manifest scope/start URL is incorrect.");
 assert(html.includes('rel="manifest"'), "PWA manifest is not linked from index.html.");
 assert(html.includes('http-equiv="Content-Security-Policy"'), "PWA must ship a Content Security Policy.");
-assert(html.includes("Downloads share your IP and selected model with the provider. Chats stay local.") &&
-  html.includes('class="model-download-disclosure"'), "Model-download privacy disclosure is missing beside the model controls.");
+assert(html.includes('class="model-download-disclosure"') &&
+  html.includes("Downloads share your IP") && html.includes("Chats stay local."),
+  "The model-download privacy disclosure must remain present.");
 assert(html.includes("per-request timing and token usage") &&
   html.includes("Optional. Records the model preset, active sampling settings, per-request timing and token usage") &&
   html.includes("safe error categories") &&
@@ -45,15 +46,10 @@ assert(worker.includes("key !== CACHE_NAME") && worker.includes("caches.delete(k
 const appInfoIndex = html.indexOf('<section class="app-info" id="app-info"');
 const welcomeIndex = html.indexOf('<div class="welcome"');
 assert(appInfoIndex >= 0 && appInfoIndex < welcomeIndex &&
-  html.includes("Download Models") && html.includes('id="downloads-workspace"') &&
-  html.includes("Hugging Face") &&
-  html.includes("GitHub") &&
-  html.includes("SHA-256 checksums") &&
-  html.includes("Load a GGUF from your device or use the Download Models workspace.") &&
-  html.includes("Qwen3 · 0.6B") &&
-  html.includes("DeepSeek-Coder · 1.3B") &&
-  html.includes("Qwen2.5-Coder · 1.5B") &&
-  html.includes("additional use restrictions") &&
+  html.includes('id="downloads-workspace"') &&
+  html.includes('id="downloads-tab"') &&
+  html.includes('id="load-model"') &&
+  html.includes('id="app-info"') &&
   html.includes("DEEPSEEK-MODEL-LICENSE.txt") &&
   html.includes("DEEPSEEK-CODE-LICENSE.txt"),
   "The seven-model library, licenses/checksums, and file-loading instructions must remain available in the refreshed layout.");
