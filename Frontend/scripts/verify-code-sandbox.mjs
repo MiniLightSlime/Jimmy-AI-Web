@@ -6,8 +6,9 @@ const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
 const review = await readFile(new URL("../src/coding-review.js", import.meta.url), "utf8");
+const agent = await readFile(new URL("../src/coding-agent-loop.js", import.meta.url), "utf8");
 const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
-const app = main + "\\n" + submission;
+const app = main + "\\n" + submission + "\\n" + agent;
 
 assert.match(sandbox, /setAttribute\("sandbox",\s*"allow-scripts"\)/, "sandbox must not grant same-origin access");
 assert.match(sandbox, /connect-src[^;]*none/, "sandbox must block network connections");
@@ -25,8 +26,20 @@ assert.doesNotMatch(sandbox, /nonce/,
 assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding HTML must be sandbox-tested automatically");
 assert.match(app, /const shouldRunAiReview = true/,
   "Every generated code response must receive a semantic requirements audit.");
-assert.match(app, /sandboxResult\.status === "failed" &&\s+Array\.isArray\(sandboxResult\.errors\) && sandboxResult\.errors\.length > 0/,
-  "Only concrete page runtime findings are classified as actionable sandbox errors");
+assert.match(app, /runCodingAgentLoop/,
+  "Coding must use the iterative agent controller rather than a single correction pass.");
+assert.match(app, /maxRepairAttempts:\s*3/,
+  "The agent must have a bounded repair budget.");
+assert.match(app, /verifyImplementation:\s*async/,
+  "Every changed candidate must be independently executed and checked.");
+assert.match(app, /runHtmlInSandbox\(candidate\)/,
+  "The corrected candidate must be rerun in the isolated browser sandbox.");
+assert.match(agent, /hasRuntimeErrors/,
+  "Concrete page runtime errors must remain actionable.");
+assert.match(agent, /isSandboxInconclusive/,
+  "Infrastructure timeouts must remain inconclusive rather than being treated as code failures.");
+assert.match(agent, /reviewedReply === "NO_CHANGES"/,
+  "A review cannot approve code while actionable findings remain.");
 assert.match(app, /sandboxResult\.status === "timeout" \? "sandbox_timeout"/,
   "Diagnostics must distinguish sandbox timeouts from actionable runtime failures");
 assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "requirements"/,
