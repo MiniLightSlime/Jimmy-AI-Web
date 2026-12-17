@@ -353,7 +353,29 @@ h1 { font-size: 19px; letter-spacing: .01em; }
   white-space: pre-wrap;
 }
 .message--user { align-self: flex-end; border-color: var(--crystal); border-bottom-right-radius: 5px; background: var(--crystal-bright); color: #151820; }
-.message--assistant, .message--thinking { align-self: flex-start; border-bottom-left-radius: 5px; background: rgba(25, 34, 27, .72); border-color: rgba(var(--crystal-rgb), .28); color: #f0f5f0; }
+.message--assistant { align-self: flex-start; border-bottom-left-radius: 5px; background: rgba(25, 34, 27, .72); border-color: rgba(var(--crystal-rgb), .28); color: #f0f5f0; }
+.message--thinking {
+  align-self: flex-start;
+  border-bottom-left-radius: 5px;
+  border-color: rgba(164, 174, 190, .2);
+  background: rgba(48, 54, 64, .72);
+  color: #c5cbd5;
+  font-style: normal;
+}
+.message--thinking::after {
+  content: " ···";
+  display: inline-block;
+  color: #aeb7c5;
+  letter-spacing: .12em;
+  animation: thinking-dots-pulse 1.25s ease-in-out infinite;
+}
+@keyframes thinking-dots-pulse {
+  0%, 100% { opacity: .3; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .message--thinking::after { animation: none; opacity: .75; }
+}
 .message-text-batch { animation: message-text-fade-in 135ms ease-out both; }
 @keyframes message-text-fade-in {
   from { opacity: 0; }
