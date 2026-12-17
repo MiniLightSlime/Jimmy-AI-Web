@@ -1,6 +1,7 @@
 import { buildCodingPlan, buildCodingPlanInstruction, inspectCodingImplementation } from "./coding-pipeline.js";
 import { runCodingAgentLoop } from "./coding-agent-loop.js";
 import { extractRunnableHtml } from "./code-sandbox.js";
+import { createSubmissionDiagnostics } from "./workspace-submission-diagnostics.js";
 
 // Owns the shared chat/coding submission lifecycle. Workspace-specific UI and
 // runtime services are injected by main.js so this controller stays testable.
@@ -104,92 +105,24 @@ export function createWorkspaceSubmissionController(dependencies) {
     workspaceConversation.push({ role: "user", content: messageContent });
     const diagnosticsEnabled = isRuntimeDiagnosticsEnabled();
     const diagnosticsStartedAt = diagnosticsEnabled ? performance.now() : null;
-    const diagnosticStages = [];
-    let diagnosticsPublished = false;
-    let diagnosticFinalStatus = "completed";
     let reply = "";
-    const isDiagnosticsActive = () => diagnosticsEnabled && isRuntimeDiagnosticsEnabled();
     let tokenStats = createTokenStats(getActivePerformanceConfig() ? getActivePerformanceConfig().n_ctx : 0);
-
-    const startDiagnosticStage = () => isDiagnosticsActive() ? performance.now() : null;
-    const finishDiagnosticStage = (name, status, startedAt, details = {}, finishedAt = null) => {
-      if (!isDiagnosticsActive()) return;
-      const completedAt = Number.isFinite(finishedAt) ? finishedAt : performance.now();
-      diagnosticStages.push({
-        name,
-        status,
-        startedAtMs: startedAt === null ? null : Math.max(0, startedAt - diagnosticsStartedAt),
-        durationMs: startedAt === null ? null : Math.max(0, completedAt - startedAt),
-        ...details
-      });
-    };
-    const publishDiagnostics = finalReply => {
-      if (!isDiagnosticsActive() || diagnosticsPublished) return;
-      diagnosticsPublished = true;
-      const requests = Array.isArray(tokenStats.requests) ? tokenStats.requests : [];
-      const sumRequestField = key => {
-        let total = 0;
-        let found = false;
-        for (const request of requests) {
-          if (!Number.isFinite(request?.[key])) continue;
-          total += request[key];
-          found = true;
-        }
-        return found ? total : null;
-      };
-      const visibleText = typeof finalReply === "string" ? finalReply : "";
-      try {
-        renderRuntimeDiagnostics({
-        backend: getActiveRuntimeBackend() || "unknown",
-        mode,
-        modelPresetId: getModelPresetId() || "unknown",
-        codingSettings: mode === "coding" ? {
-          autoContinue: Boolean(codingSettingsSnapshot.autoContinue),
-          autoFix: codingSettingsSnapshot.autoFix !== false,
-          fullReview: codingSettingsSnapshot.fullReview === true
-        } : null,
-        finalStatus: diagnosticFinalStatus,
-        pipelineMs: Math.max(0, performance.now() - diagnosticsStartedAt),
-        output: {
-          words: visibleText.trim() ? visibleText.trim().split(/\s+/).filter(Boolean).length : 0,
-          characters: visibleText.length
-        },
-        stages: [...diagnosticStages].sort((a, b) => {
-          if (a.startedAtMs === null) return b.startedAtMs === null ? 0 : 1;
-          if (b.startedAtMs === null) return -1;
-          return a.startedAtMs - b.startedAtMs;
-        }),
-        requests,
-        omittedRequestRecords: tokenStats.omittedRequestRecords || 0,
-        tokens: {
-          contextSize: tokenStats.contextSize,
-          promptTokensEstimate: tokenStats.promptTokens,
-          promptTokensReported: tokenStats.promptTokensReportedKnown
-            ? tokenStats.promptTokensReported
-            : sumRequestField("promptTokensReported"),
-          outputAllowance: tokenStats.outputAllowance,
-          completionTokensReported: tokenStats.completionTokensReportedKnown
-            ? tokenStats.completionTokensReported
-            : sumRequestField("completionTokensReported"),
-          outputTokensEstimated: tokenStats.outputTokensEstimatedKnown
-            ? tokenStats.outputTokensEstimated
-            : sumRequestField("outputTokensEstimated"),
-          totalTokensReported: tokenStats.totalTokensReportedKnown
-            ? tokenStats.totalTokensReported
-            : sumRequestField("totalTokensReported"),
-          reasoningTokensReported: tokenStats.reasoningTokensReported
-            ? tokenStats.reasoningTokens
-            : sumRequestField("reasoningTokens"),
-          attempts: tokenStats.attempts || requests.length,
-          continuations: tokenStats.continuations || 0,
-          truncated: Boolean(tokenStats.truncated),
-          continuationFailed: Boolean(tokenStats.continuationFailed)
-        }
-        });
-      } catch {
-        // Diagnostics must never interrupt generation or cleanup.
-      }
-    };
+    const diagnostics = createSubmissionDiagnostics({
+      enabled: diagnosticsEnabled,
+      isEnabled: isRuntimeDiagnosticsEnabled,
+      startedAt: diagnosticsStartedAt,
+      mode,
+      codingSettingsSnapshot,
+      getTokenStats: () => tokenStats,
+      getActiveRuntimeBackend,
+      getModelPresetId,
+      renderRuntimeDiagnostics
+    });
+    const {
+      startStage: startDiagnosticStage,
+      finishStage: finishDiagnosticStage,
+      publish: publishDiagnostics
+    } = diagnostics;
     let fullReviewCompleted = false;
     let requirementReviewCompleted = false;
     let correctionVerificationInconclusive = false;
@@ -271,7 +204,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       }
       reply = generation.reply;
       tokenStats = generation.stats;
-      if (tokenStats.truncated) diagnosticFinalStatus = "truncated";
+      if (tokenStats.truncated) diagnostics.setFinalStatus("truncated");
       finishDiagnosticStage(
         "generation",
         generationController.signal.aborted ? "stopped" : tokenStats.truncated ? "truncated" : "completed",
@@ -629,19 +562,19 @@ export function createWorkspaceSubmissionController(dependencies) {
       setStatus("Ready", "connected");
       announceCompletion();
     } catch (error) {
-      diagnosticFinalStatus = generationController.signal.aborted || error?.name === "AbortError" ? "stopped" : "failed";
+      diagnostics.setFinalStatus(generationController.signal.aborted || error?.name === "AbortError" ? "stopped" : "failed");
       if (error?.generationStats) tokenStats = error.generationStats;
       if (mode === "coding") {
         const skippedReason = generationController.signal.aborted || error?.name === "AbortError"
           ? "aborted"
           : "generation_failed";
-        if (!diagnosticStages.some(stage => stage.name === "sandbox-test")) {
+        if (!diagnostics.hasStage("sandbox-test")) {
           finishDiagnosticStage("sandbox-test", "skipped", null, { reason: skippedReason });
         }
-        if (!diagnosticStages.some(stage => stage.name === "ai-review")) {
+        if (!diagnostics.hasStage("ai-review")) {
           finishDiagnosticStage("ai-review", "skipped", null, { reason: skippedReason });
         }
-        if (!diagnosticStages.some(stage => stage.name === "final-verification")) {
+        if (!diagnostics.hasStage("final-verification")) {
           finishDiagnosticStage("final-verification", "skipped", null, { reason: "no_reviewed_change" });
         }
       }
