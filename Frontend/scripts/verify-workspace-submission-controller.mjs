@@ -95,6 +95,7 @@ function makeHarness(generate, overrides = {}) {
     },
     runHtmlInSandbox: overrides.runHtmlInSandbox || (async () => ({ status: "passed", errors: [] })),
     reviewCodingOutput: overrides.reviewCodingOutput || (async () => ({ reply: "", stats: {} })),
+    generateCodingTestPlan: overrides.generateCodingTestPlan || (async () => ({ valid: false, tests: [], reason: "not_configured" })),
     mergeTokenStats: overrides.mergeTokenStats || (() => {}),
     looksLikeCode: overrides.looksLikeCode || (() => false),
     renderRuntimeDiagnostics: stats => state.runtimeDiagnostics.push(stats),
@@ -566,6 +567,46 @@ assert.match(thinkingOutput(tutorialRejected).children.at(-1).textContent, /Stat
 assert.ok(tutorialRejected.state.runtimeDiagnostics.at(-1).stages.some(stage =>
   stage.name === "static-analysis" && stage.findingCategories.includes("missing_artifact")
 ));
+
+const acceptancePlan = { valid: true, totalSteps: 2, tests: [{ name: "The main action updates the result", steps: [
+  { action: "click", selector: "#action" },
+  { assert: "text_equals", selector: "#result", value: "Done" }
+] }] };
+let sandboxAcceptanceRuns = 0;
+let acceptanceReviewCalls = 0;
+let receivedPlanCount = 0;
+const acceptanceRepair = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  looksLikeCode: value => /<html/i.test(value),
+  generateCodingTestPlan: async () => acceptancePlan,
+  runHtmlInSandbox: async (_code, _timeout, plan) => {
+    receivedPlanCount += Array.isArray(plan?.tests) ? plan.tests.length : 0;
+    sandboxAcceptanceRuns += 1;
+    return sandboxAcceptanceRuns === 1
+      ? { status: "failed", errors: [], testResults: { passed: 1, failed: 1, total: 2, tests: [{ name: "The main action updates the result", passed: false, steps: [{ index: 0, passed: true, action: "click", detail: "" }, { index: 1, passed: false, action: "text_equals", detail: "Expected Done; observed empty" }] }] } }
+      : { status: "passed", errors: [], testResults: { passed: 2, failed: 0, total: 2, tests: [{ name: "The main action updates the result", passed: true, steps: [] }] } };
+  },
+  reviewCodingOutput: async (_request, code, _history, _signal, context, mode) => {
+    acceptanceReviewCalls += 1;
+    if (acceptanceReviewCalls === 1) {
+      assert.match(context, /Requirement-driven acceptance tests: 1 passed, 1 failed/);
+      assert.match(context, /Expected Done/);
+      return { reply: correctedHtml, stats: { truncated: false } };
+    }
+    assert.equal(mode, "correction");
+    assert.match(context, /2 passed, 0 failed/);
+    return { reply: "NO_CHANGES", stats: { truncated: false } };
+  }
+});
+acceptanceRepair.ui.coding.input.value = "Create a small HTML app with a working action button.";
+await acceptanceRepair.submit({ preventDefault() {} }, "coding");
+assert.equal(acceptanceReviewCalls, 2, "A failed requirement-driven test must trigger correction and a fresh review.");
+assert.equal(sandboxAcceptanceRuns, 2, "The corrected candidate must be re-executed against the same acceptance suite.");
+assert.equal(receivedPlanCount, 2, "The same validated acceptance suite must be reused for each candidate.");
+assert.equal(acceptanceRepair.state.conversations.coding.at(-1).content, correctedHtml);
+assert.ok(acceptanceRepair.state.codingProgress.some(value => /acceptance tests/i.test(value)));
 
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");
 
