@@ -314,7 +314,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             finishDiagnosticStage("acceptance-test-design", "unavailable", testPlanStartedAt, { reason: "generation_failed" });
           }
         }
-        output.textContent = hasRunnableCode ? "Running acceptance tests…" : "Checking implementation…";
+        output.textContent = acceptanceTestPlan ? "Running acceptance tests…" : hasRunnableCode ? "Testing HTML…" : "Checking implementation…";
         setStatus(output.textContent, "loading");
         setCodingProgress(output.textContent);
         const sandboxStartedAt = startDiagnosticStage();
