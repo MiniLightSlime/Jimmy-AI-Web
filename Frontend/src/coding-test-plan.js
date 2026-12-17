@@ -101,5 +101,5 @@ export function parseCodingTestPlan(response) {
     }
     tests.push({ name: test.name.slice(0, 100), steps });
   }
-  return { valid: true, tests, totalSteps, reason: tests.length ? null : "no_tests_generated" };
+  return { valid: tests.length > 0, tests, totalSteps, reason: tests.length ? null : "no_tests_generated" };
 }
