@@ -13,10 +13,11 @@ export function buildCodingPlan(request) {
   const implementationIntent = /\b(create|build|write|implement|develop|generate|make)\b/i.test(text) &&
     /\b(game|website|web app|application|program|script|code|html|python|tool|component|page|calculator|editor|dashboard)\b/i.test(text) &&
     !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report|tutorial|guide|overview)\b/i.test(text);
+  const requiresInteractionBehavior = implementationIntent && /\b(click(?:er|ing)?|press|keyboard|interact(?:ion)?|input|submit|drag|select|toggle|control|button)\b/i.test(text);
   const singleFile = implementationIntent &&
     (/\b(single|one)\s+html\s+file\b|\bself[- ]contained\s+html\b/.test(normalized) ||
       /\b(single|one)\s+file\b/.test(normalized));
-  return { requirements, implementationIntent, singleFile, requiresTimeDrivenBehavior };
+  return { requirements, implementationIntent, singleFile, requiresTimeDrivenBehavior, requiresInteractionBehavior };
 }
 
 export function buildCodingPlanInstruction(plan) {
@@ -30,7 +31,7 @@ export function buildCodingPlanInstruction(plan) {
   const constraintList = constraints.length
     ? "\nDetected implementation constraints:\n- " + constraints.join("\n- ")
     : "";
-  return "CODING PIPELINE: Interpret the user's request and derive functional requirements and acceptance criteria without assuming an application type, genre, or unrequested feature. Plan the necessary data/state, program structure, user interactions, event handling, lifecycle, and error handling. Implement the requested artifact directly; do not substitute a tutorial or overview. Build an internal requirement trace: for each requirement, identify the code that performs it, the trigger or input, the state/data it changes, and the observable result. A label, comment, placeholder, or explanation does not count as implementation. When the request depends on recurring or time-driven behavior, implement a real lifecycle-driven timer or equivalent scheduler, update the relevant state, and keep the displayed result synchronized. Trace each important flow end-to-end and implement any missing step before responding. Use sensible defaults for unspecified details. Do not output the private plan unless asked." + checklist + constraintList;
+  return "CODING PIPELINE: Interpret the user's request and derive functional requirements and acceptance criteria without assuming an application type, genre, or unrequested feature. Plan the necessary data/state, program structure, user interactions, event handling, lifecycle, and error handling. Implement the requested artifact directly; do not substitute a tutorial or overview. Build an internal requirement trace: for each requirement, identify the code that performs it, the trigger or input, the state/data it changes, and the observable result. Derive an acceptance test with a starting state, action or elapsed-time trigger, expected state change, and observable result. A label, comment, placeholder, or explanation does not count as implementation. When the request depends on recurring or time-driven behavior, implement a real lifecycle-driven timer or equivalent scheduler, update the relevant state, and keep the displayed result synchronized. Trace each important flow end-to-end and implement any missing step before responding. Use sensible defaults for unspecified details. Do not output the private plan unless asked." + checklist + constraintList;
 }
 
 export function inspectCodingImplementation(request, implementation) {
@@ -42,6 +43,10 @@ export function inspectCodingImplementation(request, implementation) {
   const hasCodeArtifact = /`{3}|<!doctype\s+html|<html\b|<script\b|\bfunction\s+\w+\s*\(|\bclass\s+\w+\s*(?:\{|extends\b)|\b(?:const|let|var)\s+\w+\s*=|\bdef\s+\w+\s*\(|\basync\s+function\b/i.test(code);
   if (expectsArtifact && !hasCodeArtifact) {
     add("missing_artifact", "The request asks for a working implementation, but the response contains no recognizable code artifact.");
+  }
+
+  if (plan.requiresInteractionBehavior && !/\baddEventListener\s*\(|\bon(?:click|input|change|submit|keydown|keyup)\s*=|\.on(?:click|input|change|submit|keydown|keyup)\s*=/i.test(code)) {
+    add("missing_interaction_wiring", "The request requires user interaction, but no recognizable event-handler wiring exists.");
   }
 
   if (plan.requiresTimeDrivenBehavior && !/\b(setInterval|setTimeout|requestAnimationFrame|requestIdleCallback|new\s+Worker)\b/.test(code)) {

@@ -171,7 +171,8 @@ const sourceFiles = await Promise.all([
   "main.js",
   "model-session-controller.js",
   "workspace-submission-controller.js",
-  "coding-review.js"
+  "coding-review.js",
+  "coding-agent-loop.js"
 ].map(file => readFile(new URL("../src/" + file, import.meta.url), "utf8")));
 const source = sourceFiles.join("\\n");
 const [indexHtml, styles, savedChatController] = await Promise.all([
@@ -232,14 +233,16 @@ assert.ok(codingReviewSource.includes('reasoningMode: "direct"') &&
   codingReviewSource.includes("temperature: 0.2"),
   "The review stage must use direct template mode and deterministic sampling without changing initial generation settings.");
 assert.ok(source.includes("const shouldRunAiReview = true") &&
-  source.includes('sandboxResult.status === "failed"') &&
-  source.includes("correctedSandboxInconclusive"),
-  "Every code response must receive requirements review, while inconclusive sandbox failures remain distinct from runtime errors");
+  source.includes("runCodingAgentLoop") &&
+  source.includes("verifyImplementation") &&
+  source.includes("hasRuntimeErrors") &&
+  source.includes("isSandboxInconclusive"),
+  "Every code response must enter the iterative review, repair, and re-verification loop, while infrastructure failures remain distinct from runtime errors");
 assert.ok(codingReviewSource.includes("compactPriorRequirements") &&
   codingReviewSource.includes('message?.role === "user"') &&
   codingReviewSource.includes(".slice(-2)"),
   "Automatic Coding review must retain only a small amount of prior user requirements, not prior assistant code.");
-assert.ok(source.includes("messageContent, originalReply, recentMessages, generationController.signal"), "Automatic Coding review must include the active conversation history");
+assert.ok(source.includes("messageContent, code, recentMessages, generationController.signal"), "Each review round must include the active request and current candidate code with conversation history.");
 assert.ok(source.includes('getWorkspaceTranscript(mode).push({ role: "user", content: visibleText })') &&
   source.includes('getWorkspaceTranscript(mode).push({ role: "assistant", content: completedReply })') &&
   source.includes("saveWorkspaceTranscript(mode);") && source.includes("restoreSavedChatWorkspaces();"),

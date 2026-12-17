@@ -18,6 +18,7 @@ assert.equal("upgrades" in platformerPlan, false);
 const instruction = buildCodingPlanInstruction(platformerPlan);
 assert.match(instruction, /functional requirements and acceptance criteria/i);
 assert.match(instruction, /user interactions/i);
+assert.match(instruction, /derive an acceptance test/i);
 assert.match(instruction, /without assuming an application type, genre, or unrequested feature/i);
 assert.doesNotMatch(instruction, /idle game|cookie clicker|passive income|upgrade purchase/i);
 
@@ -29,6 +30,19 @@ const timeDrivenRequest = "Create an idle game with upgrades for passive income 
 const timeDrivenPlan = buildCodingPlan(timeDrivenRequest);
 assert.equal(timeDrivenPlan.requiresTimeDrivenBehavior, true,
   "Recurring behavior should be derived from the request without adding game-specific implementation rules.");
+
+const interactiveRequest = "Create a small web app with a button that changes the displayed result.";
+const interactivePlan = buildCodingPlan(interactiveRequest);
+assert.equal(interactivePlan.requiresInteractionBehavior, true,
+  "Interactive requirements should be derived from the request rather than an application genre.");
+const missingInteractionAudit = inspectCodingImplementation(interactiveRequest,
+  '<!doctype html><html><body><button>Run</button><output>Ready</output></body></html>');
+assert.ok(missingInteractionAudit.categories.includes("missing_interaction_wiring"),
+  "A requested interactive feature must be flagged when no event-handler wiring exists.");
+const wiredInteractionAudit = inspectCodingImplementation(interactiveRequest,
+  '<!doctype html><html><body><button id="run">Run</button><output>Ready</output><script>document.querySelector("#run").addEventListener("click", () => document.querySelector("output").textContent = "Done");</script></body></html>');
+assert.equal(wiredInteractionAudit.categories.includes("missing_interaction_wiring"), false,
+  "Recognizable event wiring should satisfy the generic interaction-structure check.");
 const missingTimerAudit = inspectCodingImplementation(timeDrivenRequest,
   "<!doctype html><html><body><button>Buy upgrade</button><script>let balance = 0; function buyUpgrade() { balance += 1; }</script></body></html>");
 assert.ok(missingTimerAudit.categories.includes("missing_time_driven_behavior"),

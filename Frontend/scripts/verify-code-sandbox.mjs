@@ -6,8 +6,10 @@ const sandbox = await readFile(new URL("../src/code-sandbox.js", import.meta.url
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
 const review = await readFile(new URL("../src/coding-review.js", import.meta.url), "utf8");
+const agent = await readFile(new URL("../src/coding-agent-loop.js", import.meta.url), "utf8");
+const testPlan = await readFile(new URL("../src/coding-test-plan.js", import.meta.url), "utf8");
 const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
-const app = main + "\\n" + submission;
+const app = main + "\\n" + submission + "\\n" + agent;
 
 assert.match(sandbox, /setAttribute\("sandbox",\s*"allow-scripts"\)/, "sandbox must not grant same-origin access");
 assert.match(sandbox, /connect-src[^;]*none/, "sandbox must block network connections");
@@ -18,15 +20,32 @@ assert.match(sandbox, /event\.preventDefault\(\)/, "Sandbox link activation and 
 assert.match(sandbox, /beforeunload/, "Sandbox self-navigation must be cancelled where the browser permits.");
 assert.match(sandbox, /navigation-blocked/, "Sandbox navigation attempts must be reported to the review process.");
 assert.match(sandbox, /SANDBOX_TIMEOUT_MS\s*=\s*15000/, "sandbox must have a bounded execution timeout");
+assert.match(sandbox, /runAcceptanceTests/, "The sandbox must execute structured acceptance assertions.");
+assert.match(sandbox, /testsReceived/, "The sandbox must wait for the private test-plan handoff before completing.");
+assert.match(sandbox, /testResults/, "The sandbox must return per-step acceptance outcomes.");
 assert.match(sandbox, /parentPort\.onmessage/,
   "The parent must accept sandbox results only through the transferred MessagePort.");
 assert.doesNotMatch(sandbox, /nonce/,
   "The bridge must not expose a forgeable token or trust a window-message nonce.");
-assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding HTML must be sandbox-tested automatically");
+assert.match(app, /runHtmlInSandbox\(originalReply, undefined, acceptanceTestPlan\)/, "coding HTML must run requirement-derived tests in the sandbox");
+assert.match(app, /generateCodingTestPlan/, "Coding must generate acceptance tests from the user request and current implementation.");
+assert.match(testPlan, /parseCodingTestPlan/, "Generated test plans must be validated before execution.");
 assert.match(app, /const shouldRunAiReview = true/,
   "Every generated code response must receive a semantic requirements audit.");
-assert.match(app, /sandboxResult\.status === "failed" &&\s+Array\.isArray\(sandboxResult\.errors\) && sandboxResult\.errors\.length > 0/,
-  "Only concrete page runtime findings are classified as actionable sandbox errors");
+assert.match(app, /runCodingAgentLoop/,
+  "Coding must use the iterative agent controller rather than a single correction pass.");
+assert.match(app, /maxRepairAttempts:\s*3/,
+  "The agent must have a bounded repair budget.");
+assert.match(app, /verifyImplementation:\s*async/,
+  "Every changed candidate must be independently executed and checked.");
+assert.match(app, /runHtmlInSandbox\(candidate, undefined, acceptanceTestPlan\)/,
+  "The corrected candidate must be rerun in the isolated browser sandbox.");
+assert.match(agent, /hasRuntimeErrors/,
+  "Concrete page runtime errors must remain actionable.");
+assert.match(agent, /isSandboxInconclusive/,
+  "Infrastructure timeouts must remain inconclusive rather than being treated as code failures.");
+assert.match(agent, /reviewedReply === "NO_CHANGES"/,
+  "A review cannot approve code while actionable findings remain.");
 assert.match(app, /sandboxResult\.status === "timeout" \? "sandbox_timeout"/,
   "Diagnostics must distinguish sandbox timeouts from actionable runtime failures");
 assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "requirements"/,
@@ -36,11 +55,12 @@ assert.match(review, /reviewMode === "correction"/, "The review builder must ret
 assert.match(review, /Audit every requested feature against the implementation/, "Mandatory requirement review must check generated code against the prompt");
 assert.match(review, /no external libraries, packages, CDNs, remote assets, or network imports/, "Review instructions must enforce the no-external-dependency policy");
 assert.match(review, /reviewMode === "full"/, "Full AI review must remain available as a separate mode");
-assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedCode\)/,
-  "Corrected HTML must be sandbox-verified before it replaces the original");
-assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original");
-assert.match(app, /correctedSandboxInconclusive/,
-  "Sandbox timeouts and infrastructure failures must be reported as inconclusive rather than confirmed code defects.");
+assert.match(app, /verifyImplementation:\s*async/,
+  "Each candidate correction must be checked before acceptance.");
+assert.match(agent, /return \{\s*accepted: false,\s*code: original/,
+  "The original implementation must be retained when verification cannot establish a safe correction.");
+assert.match(agent, /repairAttempts >= maxRepairAttempts/,
+  "Repeated repairs must remain bounded.");
 assert.match(app, /safe controls were smoke-tested/,
   "A successful review must describe the interaction smoke test without claiming complete feature verification");
 assert.match(main, /autoFix: true/,
@@ -63,6 +83,9 @@ assert.match(extractRunnableHtml(mixedBlocks), /<html>/i, "The sandbox must find
 const protectedBridge = buildSandboxDocument("<html><head></head><body>safe</body></html>", "private-test-token");
 assert.doesNotMatch(protectedBridge, /private-test-token/,
   "The bridge must not embed a token that generated scripts can read from their own document.");
+assert.match(sandbox, /runAcceptanceTests/, "The sandbox must execute structured acceptance actions and assertions.");
+assert.match(sandbox, /run_tests/, "Acceptance tests must be handed to the iframe through the private sandbox port.");
+assert.match(sandbox, /testResults/, "Sandbox results must report individual acceptance test outcomes.");
 assert.match(sandbox, /new MessageChannel\(\)/,
   "Sandbox results must travel over a private MessagePort rather than a forgeable window message.");
 assert.match(sandbox, /event\.ports\?\.\[0\]/,

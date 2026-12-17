@@ -95,6 +95,7 @@ function makeHarness(generate, overrides = {}) {
     },
     runHtmlInSandbox: overrides.runHtmlInSandbox || (async () => ({ status: "passed", errors: [] })),
     reviewCodingOutput: overrides.reviewCodingOutput || (async () => ({ reply: "", stats: {} })),
+    generateCodingTestPlan: overrides.generateCodingTestPlan || (async () => ({ valid: false, tests: [], reason: "not_configured" })),
     mergeTokenStats: overrides.mergeTokenStats || (() => {}),
     looksLikeCode: overrides.looksLikeCode || (() => false),
     renderRuntimeDiagnostics: stats => state.runtimeDiagnostics.push(stats),
@@ -226,19 +227,19 @@ const fastPass = makeHarness(() => async ({ onChunk }) => {
   },
   reviewCodingOutput: async () => {
     reviewCalls += 1;
-    return { reply: correctedHtml, stats: { truncated: false } };
+    return { reply: reviewCalls === 1 ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await fastPass.submit({ preventDefault() {} }, "coding");
 assert.equal(sandboxCalls, 2, "Generated HTML and any semantic-review correction must be sandbox-tested.");
-assert.equal(reviewCalls, 1, "Every generated code response must receive a semantic requirements review.");
+assert.equal(reviewCalls, 2, "A correction must receive a fresh independent review after verification.");
 assert.ok(fastPass.state.codingProgress.includes("Writing code…"), "Coding should show when code generation starts.");
 assert.ok(fastPass.state.codingProgress.includes("Generating code…"), "Coding should show when streamed code generation begins.");
 assert.equal(fastPass.state.conversations.coding.at(-1).content, correctedHtml,
   "A semantic-review correction should be kept when the corrected HTML passes the sandbox.");
 assert.ok(fastPass.state.codingProgress.includes("Testing HTML…"), "The Coding workspace should show the sandbox-test step.");
 assert.equal(fastPass.state.codingProgress.at(-1), "", "The progress line should clear when testing finishes.");
-assert.match(thinkingOutput(fastPass).children.at(-1).textContent, /Requirement review corrected the implementation/i);
+assert.match(thinkingOutput(fastPass).children.at(-1).textContent, /Requirement review repaired the implementation/i);
 
 let correctionContext = "";
 let correctionMode = "";
@@ -265,17 +266,19 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
       ? { status: "failed", reason: "ReferenceError: score is not defined", errors: [{ message: "ReferenceError: score is not defined", line: 12 }] }
       : { status: "passed", errors: [] };
   },
-  reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
+  reviewCodingOutput: async (_request, code, _history, _signal, context, mode) => {
     reviewCalls += 1;
-    correctionContext = context;
-    correctionMode = mode;
+    if (reviewCalls === 1) {
+      correctionContext = context;
+      correctionMode = mode;
+    }
     return {
-      reply: correctedHtml,
+      reply: reviewCalls === 1 ? correctedHtml : "NO_CHANGES",
       stats: {
         contextSize: 4096, promptTokens: 18, outputAllowance: 3000,
         generatedTokens: 42, attempts: 1, continuations: 0,
         truncated: false, continuationFailed: false,
-        requests: [sampleRequestDiagnostics("ai-review", "correction")]
+        requests: [sampleRequestDiagnostics("ai-review", reviewCalls === 1 ? "requirements" : "correction")]
       }
     };
   },
@@ -289,16 +292,16 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
   }
 });
 await autoCorrected.submit({ preventDefault() {} }, "coding");
-assert.equal(reviewCalls, 1, "A sandbox runtime failure must trigger an AI correction.");
+assert.equal(reviewCalls, 2, "A corrected implementation must be reviewed again after browser verification.");
 assert.equal(correctionMode, "requirements", "Generated code must receive the mandatory requirements audit.");
-assert.match(correctionContext, /Browser sandbox findings/i);
-assert.match(correctionContext, /ReferenceError: score is not defined/, "An empty errors array must not hide the sandbox reason.");
+assert.match(correctionContext, /Browser runtime errors/i);
+assert.match(correctionContext, /score is not defined/, "An empty errors array must not hide the sandbox reason.");
 assert.equal(sandboxCalls, 2, "Corrected HTML must be sandbox-verified before replacing the original.");
 assert.equal(autoCorrected.state.conversations.coding.at(-1).content, correctedHtml);
 assert.ok(autoCorrected.state.codingProgress.includes("Checking requested features…"), "The Coding workspace should show when the semantic requirements audit is running.");
-assert.ok(autoCorrected.state.codingProgress.includes("Rechecking HTML…"), "The Coding workspace should show when corrected HTML is being verified.");
+assert.ok(autoCorrected.state.codingProgress.includes("Re-running browser and requirement tests…"), "The Coding workspace should show when corrected HTML is being re-verified.");
 assert.equal(autoCorrected.state.codingProgress.at(-1), "");
-assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /corrected.*passed verification/i);
+assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /repaired.*follow-up review passed/i);
 const correctionDiagnostics = autoCorrected.state.runtimeDiagnostics.at(-1);
 assert.equal(correctionDiagnostics.mode, "coding");
 assert.deepEqual(correctionDiagnostics.codingSettings, {
@@ -307,20 +310,24 @@ assert.deepEqual(correctionDiagnostics.codingSettings, {
 assert.equal(correctionDiagnostics.finalStatus, "completed");
 assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
   "planning", "generation", "static-analysis", "sandbox-test", "ai-review", "final-verification"
-], "Coding diagnostics must preserve the actual agent-pipeline stage order.");
+], "Coding diagnostics must preserve the actual iterative agent stage order.");
 assert.equal(correctionDiagnostics.stages[0].status, "completed");
 assert.equal(correctionDiagnostics.stages[1].status, "completed");
 assert.equal(correctionDiagnostics.stages[2].status, "passed");
 assert.equal(correctionDiagnostics.stages[3].status, "failed");
 assert.equal(correctionDiagnostics.stages[3].scope, "load_runtime_and_safe_interaction_smoke_test");
+assert.equal(correctionDiagnostics.stages[4].status, "completed");
 assert.equal(correctionDiagnostics.stages[4].mode, "requirements");
 assert.equal(correctionDiagnostics.stages[4].outcome, "corrected");
 assert.equal(correctionDiagnostics.stages[5].status, "passed");
-assert.equal(correctionDiagnostics.stages[5].scope, "load_runtime_and_safe_interaction_smoke_test");
+assert.equal(correctionDiagnostics.stages[5].scope, "static_analysis_and_load_runtime_safe_interaction");
 assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
-  "generation", "ai-review"
-], "Generation and correction requests must remain separate.");
-assert.equal(correctionDiagnostics.tokens.attempts, 2);
+  "generation", "ai-review", "ai-review"
+], "Each independent review round must be represented in diagnostics.");
+assert.equal(correctionDiagnostics.tokens.attempts, 3);
+assert.equal(correctionDiagnostics.stages[4].reviewRounds, 2);
+assert.equal(correctionDiagnostics.stages[4].verificationRuns, 1);
+assert.equal(correctionDiagnostics.stages[4].repairBudget, 3);
 assert.doesNotMatch(JSON.stringify(correctionDiagnostics), /<html|Original|Corrected|test request/,
   "Detailed diagnostics must never include prompts or generated code.");
 
@@ -348,7 +355,7 @@ const settingsSnapshot = makeHarness(() => async options => {
   reviewCodingOutput: async (_request, _reply, _history, _signal, _context, _mode, reviewSnapshot) => {
     snapshotReviewCalls += 1;
     observedReviewSnapshot = reviewSnapshot;
-    return { reply: correctedHtml, stats: { truncated: false } };
+    return { reply: snapshotReviewCalls === 1 ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await settingsSnapshot.submit({ preventDefault() {} }, "coding");
@@ -358,8 +365,8 @@ assert.deepEqual(observedSnapshot.coding, {
 }, "Coding settings must be snapshotted before asynchronous generation.");
 assert.equal(observedSnapshot.generation.temperature, 0.2,
   "Sampling settings must be snapshotted before asynchronous generation.");
-assert.equal(snapshotReviewCalls, 1,
-  "Mandatory requirement review must run using the submission's captured settings.");
+assert.equal(snapshotReviewCalls, 2,
+  "The corrected candidate must be reviewed again using the submission's captured settings.");
 assert.deepEqual(observedReviewSnapshot.coding, {
   autoContinue: false, autoFix: false, fullReview: false
 }, "The semantic review must use the same immutable settings snapshot as initial generation.");
@@ -380,13 +387,15 @@ const fullReview = makeHarness(() => async ({ onChunk }) => {
   reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
     fullReviewMode = mode;
     reviewCalls += 1;
-    assert.match(context, /does not prove feature completeness/i);
-    return { reply: correctedHtml, stats: { truncated: false } };
+    if (reviewCalls === 1) assert.equal(mode, "full");
+    else assert.equal(mode, "correction");
+    assert.match(context, /Browser verification passed/i);
+    return { reply: reviewCalls === 1 ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await fullReview.submit({ preventDefault() {} }, "coding");
-assert.equal(reviewCalls, 1, "Enabling full AI review must run it even when the sandbox passes.");
-assert.equal(fullReviewMode, "full");
+assert.equal(reviewCalls, 2, "Full review must independently recheck any corrected candidate.");
+assert.equal(fullReviewMode, "correction");
 assert.ok(fullReview.state.codingProgress.includes("Full AI review…"), "The Coding workspace should show when full AI review is running.");
 assert.equal(sandboxCalls, 2, "Changed output from a full review must be sandbox-verified.");
 assert.equal(fullReview.state.conversations.coding.at(-1).content, correctedHtml);
@@ -442,7 +451,7 @@ const failedVerification = makeHarness(() => async ({ onChunk }) => {
       ? { status: "failed", errors: [{ message: "syntax error" }] }
       : { status: "failed", errors: [{ message: "syntax error remains" }] };
   },
-  reviewCodingOutput: async () => ({ reply: correctedHtml, stats: { truncated: false } })
+  reviewCodingOutput: async (_request, code) => ({ reply: code === originalHtml ? correctedHtml : "NO_CHANGES", stats: { truncated: false } })
 });
 await failedVerification.submit({ preventDefault() {} }, "coding");
 assert.equal(failedVerification.state.conversations.coding.at(-1).content, originalHtml,
@@ -473,13 +482,13 @@ const skippedSandbox = makeHarness(() => async ({ onChunk }) => {
   runHtmlInSandbox: async () => ({ status: "skipped", reason: "No complete HTML document was found.", errors: [] }),
   reviewCodingOutput: async () => {
     skippedReviewCalls += 1;
-    return { reply: "const answer = 43;", stats: { truncated: false } };
+    return { reply: skippedReviewCalls === 1 ? "const answer = 43;" : "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await skippedSandbox.submit({ preventDefault() {} }, "coding");
-assert.equal(skippedReviewCalls, 1, "Code snippets must receive a requirements audit even when browser execution is unavailable.");
+assert.equal(skippedReviewCalls, 2, "Code snippets must receive a requirements audit and a post-correction review even when browser execution is unavailable.");
 assert.equal(skippedSandbox.state.conversations.coding.at(-1).content, "const answer = 43;");
-assert.match(thinkingOutput(skippedSandbox).children.at(-1).textContent, /Automatic requirement review complete/i);
+assert.match(thinkingOutput(skippedSandbox).children.at(-1).textContent, /browser verification was inconclusive/i);
 
 let disabledAutoFixCalls = 0;
 const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
@@ -495,7 +504,7 @@ const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
   }
 });
 await disabledAutoFix.submit({ preventDefault() {} }, "coding");
-assert.equal(disabledAutoFixCalls, 1, "Disabling runtime auto-fix must not disable the mandatory requirements audit.");
+assert.equal(disabledAutoFixCalls, 4, "Unresolved runtime errors must trigger bounded repair and re-review attempts.");
 assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, originalHtml,
   "A semantic-review change that still has confirmed runtime errors must be rejected.");
 assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /failed sandbox verification/i);
@@ -520,14 +529,14 @@ const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
   reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
     staticReviewContext = context;
     staticReviewCalls += 1;
-    if (mode === "correction") assert.match(context, /MANDATORY CORRECTION RETRY/);
+    if (mode === "correction") assert.match(context, /Static implementation findings/);
     return { reply: "NO_CHANGES", stats: { truncated: false } };
   }
 });
 staticAuditRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
 await staticAuditRejected.submit({ preventDefault() {} }, "coding");
 assert.match(staticReviewContext, /single_file_boundary/);
-assert.equal(staticReviewCalls, 2, "Unresolved static findings must trigger one targeted correction retry.");
+assert.equal(staticReviewCalls, 4, "Unresolved static findings must receive bounded correction retries rather than a single retry.");
 assert.equal(staticAuditRejected.state.conversations.coding.at(-1).content, incompleteSingleFileApp,
   "An unchanged AI review must not silently accept code with concrete static requirement failures.");
 assert.match(thinkingOutput(staticAuditRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
@@ -553,11 +562,51 @@ const tutorialRejected = makeHarness(() => async ({ onChunk }) => {
 });
 tutorialRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
 await tutorialRejected.submit({ preventDefault() {} }, "coding");
-assert.equal(tutorialReviewCalls, 2, "A prose-only response with a static missing-artifact finding must receive a targeted correction retry.");
+assert.equal(tutorialReviewCalls, 4, "A prose-only response must receive bounded attempts to produce the missing artifact.");
 assert.match(thinkingOutput(tutorialRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
 assert.ok(tutorialRejected.state.runtimeDiagnostics.at(-1).stages.some(stage =>
   stage.name === "static-analysis" && stage.findingCategories.includes("missing_artifact")
 ));
+
+const acceptancePlan = { valid: true, totalSteps: 2, tests: [{ name: "The main action updates the result", steps: [
+  { action: "click", selector: "#action" },
+  { assert: "text_equals", selector: "#result", value: "Done" }
+] }] };
+let sandboxAcceptanceRuns = 0;
+let acceptanceReviewCalls = 0;
+let receivedPlanCount = 0;
+const acceptanceRepair = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  looksLikeCode: value => /<html/i.test(value),
+  generateCodingTestPlan: async () => acceptancePlan,
+  runHtmlInSandbox: async (_code, _timeout, plan) => {
+    receivedPlanCount += Array.isArray(plan?.tests) ? plan.tests.length : 0;
+    sandboxAcceptanceRuns += 1;
+    return sandboxAcceptanceRuns === 1
+      ? { status: "failed", errors: [], testResults: { passed: 0, failed: 1, total: 1, stepsPassed: 1, stepsFailed: 1, tests: [{ name: "The main action updates the result", passed: false, steps: [{ index: 0, passed: true, action: "click", detail: "" }, { index: 1, passed: false, action: "text_equals", detail: "Expected Done; observed empty" }] }] } }
+      : { status: "passed", errors: [], testResults: { passed: 1, failed: 0, total: 1, stepsPassed: 2, stepsFailed: 0, tests: [{ name: "The main action updates the result", passed: true, steps: [] }] } };
+  },
+  reviewCodingOutput: async (_request, code, _history, _signal, context, mode) => {
+    acceptanceReviewCalls += 1;
+    if (acceptanceReviewCalls === 1) {
+      assert.match(context, /Requirement-driven acceptance tests: 0 tests passed, 1 failed/);
+      assert.match(context, /Expected Done/);
+      return { reply: correctedHtml, stats: { truncated: false } };
+    }
+    assert.equal(mode, "correction");
+    assert.match(context, /1 tests passed, 0 failed/);
+    return { reply: "NO_CHANGES", stats: { truncated: false } };
+  }
+});
+acceptanceRepair.ui.coding.input.value = "Create a small HTML app.";
+await acceptanceRepair.submit({ preventDefault() {} }, "coding");
+assert.equal(sandboxAcceptanceRuns, 2, "The corrected candidate must be re-executed against the same acceptance suite; observed runs: " + sandboxAcceptanceRuns + ", plan deliveries: " + receivedPlanCount + ".");
+assert.equal(acceptanceReviewCalls, 2, "A failed requirement-driven test must trigger correction and a fresh review; observed calls: " + acceptanceReviewCalls + ".");
+assert.equal(receivedPlanCount, 2, "The same validated acceptance suite must be reused for each candidate.");
+assert.equal(acceptanceRepair.state.conversations.coding.at(-1).content, correctedHtml);
+assert.ok(acceptanceRepair.state.codingProgress.some(value => /acceptance tests/i.test(value)));
 
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");
 
@@ -571,13 +620,13 @@ const timedOutSandbox = makeHarness(() => async ({ onChunk }) => {
   codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "watchdog elapsed", errors: [] }),
-  reviewCodingOutput: async () => {
+  reviewCodingOutput: async (_request, code) => {
     inconclusiveReviewCalls += 1;
-    return { reply: correctedHtml, stats: { truncated: false } };
+    return { reply: code === originalHtml ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await timedOutSandbox.submit({ preventDefault() {} }, "coding");
-assert.equal(inconclusiveReviewCalls, 1, "A sandbox timeout must not suppress the independent requirements audit.");
+assert.equal(inconclusiveReviewCalls, 2, "A sandbox timeout must not suppress the independent requirements audit or the post-repair review.");
 assert.equal(timedOutSandbox.state.conversations.coding.at(-1).content, correctedHtml,
   "A semantic correction may be retained when re-verification is inconclusive, with that limitation reported.");
 assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "bridge_startup_timeout");
@@ -594,14 +643,14 @@ const infrastructureFailure = makeHarness(() => async ({ onChunk }) => {
   codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "failed", reason: "private message bridge unavailable", errors: [] }),
-  reviewCodingOutput: async () => {
+  reviewCodingOutput: async (_request, code) => {
     infrastructureReviewCalls += 1;
-    return { reply: correctedHtml, stats: { truncated: false } };
+    return { reply: code === originalHtml ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await infrastructureFailure.submit({ preventDefault() {} }, "coding");
-assert.equal(infrastructureReviewCalls, 1,
-  "A sandbox infrastructure failure must not suppress semantic requirements review.");
+assert.equal(infrastructureReviewCalls, 2,
+  "A sandbox infrastructure failure must not suppress semantic requirements review or post-repair review.");
 assert.equal(infrastructureFailure.state.conversations.coding.at(-1).content, correctedHtml,
   "A requirements correction may be retained when sandbox verification is inconclusive.");
 

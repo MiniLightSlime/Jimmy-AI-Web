@@ -74,6 +74,58 @@ try {
   assert.ok(inputPassed.interactions?.tested >= 1 && inputPassed.interactions?.responded >= 1,
     "The sandbox should exercise form inputs and detect their visible response.");
 
+  const acceptancePassed = await page.evaluate(async () => {
+    const { runHtmlInSandbox } = await import("/code-sandbox.js");
+    const html = `<!doctype html><html><body>
+      <output id="cookies">0</output>
+      <output id="income">0</output>
+      <button id="buy">Buy producer</button>
+      <script>
+        let cookies = 0;
+        let income = 0;
+        document.getElementById("buy").addEventListener("click", () => {
+          income += 2;
+          document.getElementById("income").textContent = String(income);
+          setInterval(() => {
+            cookies += income;
+            document.getElementById("cookies").textContent = String(cookies);
+          }, 100);
+        });
+      </script>
+    </body></html>`;
+    const tests = { tests: [{
+      name: "Buying a producer creates passive income",
+      steps: [
+        { assert: "text_equals", selector: "#income", value: "0" },
+        { action: "click", selector: "#buy" },
+        { assert: "number_increased", selector: "#income" },
+        { action: "wait", ms: 250 },
+        { assert: "number_increased", selector: "#cookies" }
+      ]
+    }] };
+    return runHtmlInSandbox(html, undefined, tests);
+  });
+  assert.equal(acceptancePassed.status, "passed", "A program meeting a requirement-derived acceptance test should pass.");
+  assert.equal(acceptancePassed.testResults?.passed, 1);
+  assert.equal(acceptancePassed.testResults?.stepsPassed, 5);
+  assert.equal(acceptancePassed.testResults?.failed, 0);
+  assert.equal(acceptancePassed.testResults?.tests?.[0]?.name, "Buying a producer creates passive income");
+
+  const acceptanceFailed = await page.evaluate(async () => {
+    const { runHtmlInSandbox } = await import("/code-sandbox.js");
+    return runHtmlInSandbox(`<!doctype html><html><body>
+      <output id="income">0</output><button id="buy">Buy producer</button>
+      <script>document.getElementById("buy").addEventListener("click", () => { document.getElementById("income").textContent = "0"; });</script>
+    </body></html>`, undefined, { tests: [{ name: "Upgrade increases income", steps: [
+      { action: "click", selector: "#buy" },
+      { assert: "number_greater_than", selector: "#income", value: 0 }
+    ] }] });
+  });
+  assert.equal(acceptanceFailed.status, "failed", "A failed acceptance assertion must fail browser verification.");
+  assert.equal(acceptanceFailed.testResults?.failed, 1);
+  assert.equal(acceptanceFailed.testResults?.stepsFailed, 1);
+  assert.match(acceptanceFailed.testResults?.tests?.[0]?.steps?.[1]?.detail || "", /Expected number_greater_than/);
+
   const failed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");
     return runHtmlInSandbox('<!doctype html><html><head></head><body><script>throw new Error("known sandbox integration error");</script></body></html>');

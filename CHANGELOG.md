@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Improved
+- Add requirement-derived acceptance tests with baseline-relative assertions for state changes, real browser actions, and timed behavior; feed failures into the repair loop.
+- Replace Coding's single correction pass with a bounded iterative agent loop that can attempt up to three repairs, rerun static and browser checks after each candidate, and independently review the tested candidate before accepting it.
+- Keep the original implementation when known defects remain or the repair budget is exhausted; distinguish browser infrastructure timeouts from confirmed runtime errors.
+- Derive generic interaction checks and concrete acceptance-test guidance from each request, without adding application- or game-specific behavior.
+- Record privacy-safe review, repair, and verification counts in opt-in diagnostics.
+
 ## [0.11.1] - 2026-12-17
 
 ### Improved
