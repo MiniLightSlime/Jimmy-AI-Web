@@ -185,7 +185,7 @@ assert.equal(interrupted.state.status, "Ready · generation error");
 assert.equal(interrupted.state.completionAnnouncements, 0, "An interrupted response must not be announced as complete.");
 assert.equal(interrupted.state.generating, false);
 assert.equal(interrupted.state.activeController, null);
-assert.ok(interrupted.state.saves >= 2, "User and partial assistant turns should both be persisted.");
+assert.ok(interrupted.state.saves >= 1, "The user request should be persisted even when incomplete Coding output is discarded.");
 
 const originalHtml = "<!doctype html><html><body><button>Original</button></body></html>";
 const correctedHtml = "<!doctype html><html><body><button>Corrected</button></body></html>";
