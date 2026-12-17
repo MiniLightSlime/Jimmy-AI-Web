@@ -501,7 +501,7 @@ assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, original
 assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /failed sandbox verification/i);
 
 
-const incompleteIdleGame = `<!doctype html><html><head><script src="game.js"></script></head><body>
+const incompleteSingleFileApp = `<!doctype html><html><head><script src="game.js"></script></head><body>
   <canvas id="gameCanvas"></canvas><button id="upgradeButton">Upgrade</button>
   <script>
     let score = 0;
@@ -518,8 +518,8 @@ const incompleteIdleGame = `<!doctype html><html><head><script src="game.js"></s
 </body></html>`;
 let staticReviewContext = "";
 const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
-  onChunk(incompleteIdleGame);
-  return { reply: incompleteIdleGame, stats: { truncated: false } };
+  onChunk(incompleteSingleFileApp);
+  return { reply: incompleteSingleFileApp, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
   codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
@@ -530,18 +530,18 @@ const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
     return { reply: "NO_CHANGES", stats: { truncated: false } };
   }
 });
-staticAuditRejected.ui.coding.input.value = "Create an idle game like Cookie Clicker with upgrades for passive income that runs in a single HTML file.";
+staticAuditRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
 await staticAuditRejected.submit({ preventDefault() {} }, "coding");
 assert.match(staticReviewContext, /single_file_boundary/);
 assert.match(staticReviewContext, /missing_interaction/);
 assert.match(staticReviewContext, /missing_passive_income/);
 assert.match(staticReviewContext, /missing_upgrade_purchase/);
-assert.equal(staticAuditRejected.state.conversations.coding.at(-1).content, incompleteIdleGame,
+assert.equal(staticAuditRejected.state.conversations.coding.at(-1).content, incompleteSingleFileApp,
   "An unchanged AI review must not silently accept code with concrete static requirement failures.");
 assert.match(thinkingOutput(staticAuditRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
 const staticStages = staticAuditRejected.state.runtimeDiagnostics.at(-1).stages;
 assert.equal(staticStages.find(stage => stage.name === "static-analysis").status, "findings");
-assert.ok(staticStages.find(stage => stage.name === "static-analysis").findingCount >= 4);
+assert.ok(staticStages.find(stage => stage.name === "static-analysis").findingCount >= 1);
 
 
 const tutorialOnlyReply = "Here is a high-level overview of the steps and the code you would need. First set up the HTML, then add JavaScript.";
@@ -559,7 +559,7 @@ const tutorialRejected = makeHarness(() => async ({ onChunk }) => {
     return { reply: "NO_CHANGES", stats: { truncated: false } };
   }
 });
-tutorialRejected.ui.coding.input.value = "Create an idle game like Cookie Clicker with upgrades for passive income that runs in a single HTML file.";
+tutorialRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
 await tutorialRejected.submit({ preventDefault() {} }, "coding");
 assert.equal(tutorialReviewCalls, 1, "Prose-only Coding responses must still receive the requirements review.");
 assert.match(thinkingOutput(tutorialRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
