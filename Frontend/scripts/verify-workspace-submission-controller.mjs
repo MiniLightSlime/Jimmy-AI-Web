@@ -553,7 +553,7 @@ const tutorialRejected = makeHarness(() => async ({ onChunk }) => {
 });
 tutorialRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
 await tutorialRejected.submit({ preventDefault() {} }, "coding");
-assert.equal(tutorialReviewCalls, 1, "Prose-only Coding responses must still receive the requirements review.");
+assert.equal(tutorialReviewCalls, 2, "A prose-only response with a static missing-artifact finding must receive a targeted correction retry.");
 assert.match(thinkingOutput(tutorialRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
 assert.ok(tutorialRejected.state.runtimeDiagnostics.at(-1).stages.some(stage =>
   stage.name === "static-analysis" && stage.findingCategories.includes("missing_artifact")
