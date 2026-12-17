@@ -47,6 +47,7 @@ export function parseCodingTestPlan(response) {
   }
   const tests = [];
   let totalSteps = 0;
+  let totalWaitMs = 0;
   for (const test of parsed.tests) {
     if (!test || typeof test.name !== "string" || !Array.isArray(test.steps) ||
         test.steps.length === 0 || test.steps.length > MAX_STEPS_PER_TEST) {
@@ -61,6 +62,8 @@ export function parseCodingTestPlan(response) {
       if (ALLOWED_ACTIONS.has(step.action)) {
         if (step.action === "wait") {
           if (!Number.isFinite(step.ms) || step.ms < 0 || step.ms > 3000) return { valid: false, tests: [], reason: "invalid_wait" };
+          totalWaitMs += step.ms;
+          if (totalWaitMs > 5000) return { valid: false, tests: [], reason: "test_wait_budget_exceeded" };
           steps.push({ action: "wait", ms: Math.round(step.ms) });
           continue;
         }
