@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-17
+
+### Improved
+- Add a requirement-driven browser acceptance-test environment for HTML/JavaScript programs, including real interactions, timed waits, and baseline-relative assertions.
+- Rerun acceptance tests and static/browser verification after each of up to three repair attempts, followed by independent review before accepting a candidate.
+- Preserve the original implementation when defects remain or verification is inconclusive; keep test plans data-only and execution inside the isolated browser sandbox.
+
+
 ### Improved
 - Add requirement-derived acceptance tests with baseline-relative assertions for state changes, real browser actions, and timed behavior; feed failures into the repair loop.
 - Replace Coding's single correction pass with a bounded iterative agent loop that can attempt up to three repairs, rerun static and browser checks after each candidate, and independently review the tested candidate before accepting it.
