@@ -45,6 +45,7 @@ export async function runCodingAgentLoop({
   initialSandbox,
   signal,
   maxRepairAttempts = DEFAULT_MAX_CODING_REPAIR_ATTEMPTS,
+  initialReviewMode = "requirements",
   reviewImplementation,
   verifyImplementation,
   isImplementation = value => /<!doctype\\s+html|<html\\b|\\bfunction\\s+\\w+\\s*\\(|\\b(?:const|let|var)\\s+\\w+\\s*=|\\bdef\\s+\\w+\\s*\\(/i.test(value),
@@ -61,7 +62,7 @@ export async function runCodingAgentLoop({
 
   for (let round = 0; round <= maxRepairAttempts; round += 1) {
     if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
-    const mode = round === 0 ? "requirements" : "correction";
+    const mode = round === 0 ? initialReviewMode : "correction";
     const context = buildEvidence(currentAudit, currentSandbox, round);
     onProgress({ stage: "review", round, mode });
     const review = await reviewImplementation({
