@@ -48,7 +48,7 @@ export async function runCodingAgentLoop({
   initialReviewMode = "requirements",
   reviewImplementation,
   verifyImplementation,
-  isImplementation = value => /<!doctype\\s+html|<html\\b|\\bfunction\\s+\\w+\\s*\\(|\\b(?:const|let|var)\\s+\\w+\\s*=|\\bdef\\s+\\w+\\s*\\(/i.test(value),
+  isImplementation = value => /<html\b|\bfunction\b|\b(?:const|let|var)\b|\bdef\b/i.test(value),
   onProgress = () => {}
 }) {
   const original = String(initialCode || "");
