@@ -354,6 +354,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             let reviewOutcome = "unchanged";
             let reviewReason = "none";
             let reviewErrorCategory = null;
+            let correctionRetryCount = 0;
             try {
               let review = await reviewCodingOutput(
                 messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode, settingsSnapshot
@@ -364,7 +365,6 @@ export function createWorkspaceSubmissionController(dependencies) {
               const initialReviewReply = typeof review?.reply === "string" ? review.reply.trim() : "";
               const hasActionableFindings = Boolean(staticAudit?.findings.length) ||
                 (sandboxResult.status === "failed" && Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0);
-              let correctionRetryCount = 0;
               if (initialReviewReply === "NO_CHANGES" && hasActionableFindings && codingSettingsSnapshot.autoFix !== false) {
                 correctionRetryCount = 1;
                 output.textContent = "Retrying targeted corrections…";
