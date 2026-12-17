@@ -57,8 +57,8 @@ assert.match(review, /no external libraries, packages, CDNs, remote assets, or n
 assert.match(review, /reviewMode === "full"/, "Full AI review must remain available as a separate mode");
 assert.match(app, /verifyImplementation:\s*async/,
   "Each candidate correction must be checked before acceptance.");
-assert.match(agent, /return \{\s*accepted: false,\s*code: original/,
-  "The original implementation must be retained when verification cannot establish a safe correction.");
+assert.match(agent, /return \{\s*accepted: false,\s*code: currentCode/,
+  "The latest complete implementation must be retained when verification cannot establish a fully safe result.");
 assert.match(agent, /repairAttempts >= maxRepairAttempts/,
   "Repeated repairs must remain bounded.");
 assert.match(app, /safe controls were smoke-tested/,
