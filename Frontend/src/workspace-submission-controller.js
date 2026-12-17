@@ -381,7 +381,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 initialAudit: staticAudit,
                 initialSandbox: sandboxResult,
                 signal: generationController.signal,
-                maxRepairAttempts: 3,
+                maxRepairAttempts: 1,
                 initialReviewMode: reviewMode,
                 isImplementation: value => Boolean(value && looksLikeCode(value)),
                 reviewImplementation: async ({ code, context, mode, round }) => {
@@ -462,7 +462,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 correctionCompleted = reply !== originalReply && agentResult.reason === "verified";
                 correctionVerificationInconclusive = Boolean(agentResult.verificationInconclusive);
               } else {
-                reply = originalReply;
+                reply = agentResult.code || originalReply;
                 reviewStatus = "failed";
                 reviewReason = agentResult.reason;
                 reviewUnavailable = true;
@@ -589,20 +589,20 @@ export function createWorkspaceSubmissionController(dependencies) {
               ? "Requirement review corrected the implementation, but browser verification was inconclusive."
               : reviewUnavailable
               ? reviewUnavailableReason === "output_limit"
-                ? "AI review reached its output limit; the original code was kept."
+                ? "AI review reached its output limit; the latest complete implementation was kept."
                 : reviewUnavailableReason === "verification_failed"
-                  ? "AI correction failed sandbox verification; the original code was kept."
+                  ? "AI correction did not pass verification; the latest complete implementation was kept."
                   : reviewUnavailableReason === "no_correction"
-                    ? "AI correction did not resolve the sandbox failure; the original code was kept."
+                    ? "AI correction did not resolve every issue; the latest complete implementation was kept."
                     : reviewUnavailableReason === "static_findings_unresolved"
-                      ? "Static analysis found missing or incomplete requirements that the AI review did not resolve; the original code was kept."
+                      ? "Static analysis still found missing or incomplete requirements; the latest complete implementation was kept."
                       : reviewUnavailableReason === "acceptance_tests_unresolved"
-                        ? "Requirement-driven acceptance tests still failed after the repair attempts; the original code was kept."
+                        ? "Some requirement-driven acceptance tests still failed; the latest complete implementation was kept."
                       : reviewUnavailableReason === "incomplete_response"
-                      ? "AI review did not return a complete code response; the original code was kept."
+                      ? "AI review did not return a usable correction; the latest complete implementation was kept."
                       : reviewUnavailableReason === "empty_response"
-                        ? "AI review returned no usable response; the original code was kept."
-                        : "AI review could not finish; the original code was kept."
+                        ? "AI review returned no usable correction; the latest complete implementation was kept."
+                        : "AI review could not finish; the latest complete implementation was kept."
               : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
                   ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime and safe-control smoke checks; feature correctness is not guaranteed."
