@@ -293,8 +293,8 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
 await autoCorrected.submit({ preventDefault() {} }, "coding");
 assert.equal(reviewCalls, 2, "A corrected implementation must be reviewed again after browser verification.");
 assert.equal(correctionMode, "requirements", "Generated code must receive the mandatory requirements audit.");
-assert.match(correctionContext, /Browser sandbox findings/i);
-assert.match(correctionContext, /ReferenceError: score is not defined/, "An empty errors array must not hide the sandbox reason.");
+assert.match(correctionContext, /Browser verification is inconclusive/i);
+assert.match(correctionContext, /score is not defined/, "An empty errors array must not hide the sandbox reason.");
 assert.equal(sandboxCalls, 2, "Corrected HTML must be sandbox-verified before replacing the original.");
 assert.equal(autoCorrected.state.conversations.coding.at(-1).content, correctedHtml);
 assert.ok(autoCorrected.state.codingProgress.includes("Checking requested features…"), "The Coding workspace should show when the semantic requirements audit is running.");
@@ -350,7 +350,7 @@ const settingsSnapshot = makeHarness(() => async options => {
   reviewCodingOutput: async (_request, _reply, _history, _signal, _context, _mode, reviewSnapshot) => {
     snapshotReviewCalls += 1;
     observedReviewSnapshot = reviewSnapshot;
-    return { reply: correctedHtml, stats: { truncated: false } };
+    return { reply: snapshotReviewCalls === 1 ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await settingsSnapshot.submit({ preventDefault() {} }, "coding");
