@@ -23,6 +23,8 @@ const built = buildCodingReviewRequest({
 assert.equal(codingReviewSystemPrompt.role, "system");
 assert.match(codingReviewSystemPrompt.content, /undefined identifiers/i);
 assert.match(codingReviewSystemPrompt.content, /accidental recursion/i);
+assert.match(codingReviewSystemPrompt.content, /derive a practical acceptance test from each requirement/i);
+assert.match(codingReviewSystemPrompt.content, /a handler that does nothing/i);
 assert.match(codingReviewSystemPrompt.content, /specific requirements in the user.s request/i);
 assert.doesNotMatch(codingReviewSystemPrompt.content, /For games|idle game|cookie clicker|passive income|currency\/progression/i,
   "The review prompt must not prescribe mechanics for a particular game genre.");
