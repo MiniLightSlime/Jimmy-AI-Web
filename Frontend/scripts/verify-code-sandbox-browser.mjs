@@ -35,7 +35,7 @@ try {
     const html = `<!doctype html><html><head></head><body>
       <button id="ready">Ready</button>
       <button>No operation</button>
-      <div id="legacy-control" role="button" tabindex="0" style="display:block;min-height:24px" onclick="this.textContent = &quot;Legacy clicked&quot;">Legacy clickable</div>
+      <div id="legacy-control" role="button" tabindex="0" style="display:block;min-width:120px;min-height:24px" onclick="this.textContent = &quot;Legacy clicked&quot;">Legacy clickable</div>
       <output id="result"></output>
       <script>
         document.getElementById("ready").addEventListener("click", () => {
