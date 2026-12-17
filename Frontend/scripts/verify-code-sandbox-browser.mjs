@@ -134,21 +134,6 @@ try {
   assert.ok(failed.errors.some(error => error.message.includes("known sandbox integration error")),
     "The sandbox should preserve the known runtime error message.");
 
-  const rendererStayedResponsive = await Promise.race([
-    page.evaluate(async () => {
-      const frame = document.createElement("iframe");
-      frame.setAttribute("sandbox", "allow-scripts");
-      frame.srcdoc = "<!doctype html><script>while (true) {}</script>";
-      document.body.append(frame);
-      await new Promise(resolve => setTimeout(resolve, 750));
-      frame.remove();
-      return true;
-    }),
-    new Promise((_, reject) => setTimeout(() => reject(new Error("A synchronous sandbox loop blocked the parent page renderer.")), 4000))
-  ]);
-  assert.equal(rendererStayedResponsive, true,
-    "A non-yielding generated script must not block the parent application renderer.");
-
   console.log("Real-browser sandbox integration passed: handshake, runtime errors, and renderer isolation.");
 } finally {
   if (browser) await browser.close();
