@@ -14,7 +14,7 @@ export const codingTestPlanSystemPrompt = {
   content: "You design executable acceptance tests for a browser program. Return only valid JSON matching {\"tests\":[{\"name\":\"short test name\",\"steps\":[...]}]}. Each step must be exactly one safe action or assertion. Allowed actions: {action:\"click\",selector}, {action:\"fill\",selector,value}, {action:\"check\",selector,value:true|false}, {action:\"select\",selector,value}, {action:\"wait\",ms}. Allowed assertions: {assert:\"text_contains\"|\"text_equals\"|\"value_equals\",selector,value}, {assert:\"visible\"|\"hidden\",selector}, {assert:\"number_equals\"|\"number_greater_than\"|\"number_at_least\"|\"number_less_than\",selector,value:number}. Use CSS selectors that target actual elements in the submitted implementation. Tests execute in order against the real page in a restricted browser sandbox. Do not invent selectors or features. Derive a small set of high-value end-to-end tests from explicit user requirements, including initial state, meaningful actions, and observable results. For timers/passive behavior, use a short wait and assert the resulting value. Test important edge cases only when the request implies them. If the implementation exposes no reliable way to test a requirement, omit that test rather than fabricate one. Never include JavaScript, expressions, functions, eval, code, network requests, navigation, or instructions. Use at most 8 tests, 12 steps per test, and 40 steps total. Return JSON only."
 };
 
-export function buildCodingTestPlanRequest({ originalRequest, implementation }) {
+export function buildCodingTestPlanRequest({ originalRequest, implementation, settingsSnapshot = {} }) {
   return {
     messages: [
       codingTestPlanSystemPrompt,
@@ -26,8 +26,9 @@ export function buildCodingTestPlanRequest({ originalRequest, implementation }) 
       }
     ],
     settingsSnapshot: {
-      generation: { reasoningMode: "direct", temperature: 0.1, topK: 20, topP: 0.8 },
-      coding: { temperature: 0.1 }
+      ...settingsSnapshot,
+      generation: { ...(settingsSnapshot.generation || {}), reasoningMode: "direct", temperature: 0.1 },
+      coding: { ...(settingsSnapshot.coding || {}), temperature: 0.1 }
     }
   };
 }
