@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./jimmy-icon.svg" type="image/svg+xml">
-  <title>Jimmy v0.11.0</title>
-  <script type="module" crossorigin src="./assets/index-CiWGY_Pl.js"></script>
+  <title>Jimmy v0.11.1</title>
+  <script type="module" crossorigin src="./assets/index-DLVJf616.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-cRJ6yJ75.css">
 </head>
 <body>
@@ -17,7 +17,7 @@
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">J</span>
         <div class="brand-copy">
-          <h1>Jimmy <span class="brand-version" id="app-version">v0.11.0</span></h1>
+          <h1>Jimmy <span class="brand-version" id="app-version">v0.11.1</span></h1>
           <p>Local AI workspace</p>
         </div>
       </div>
@@ -249,18 +249,7 @@
         </div>
         <input id="coding-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
         <div class="attachment-list" id="coding-attachments" aria-live="polite" hidden></div>
-        <details class="coding-settings" id="coding-settings">
-          <summary>Options</summary>
-          <div class="composer-options coding-options">
-            <label class="coding-creativity" for="coding-temperature">Creativity <output id="coding-temperature-value">0.3</output>
-              <input id="coding-temperature" type="range" min="0" max="1" step="0.05" value="0.3">
-            </label>
-            <label class="coding-option" for="coding-auto-continue"><input id="coding-auto-continue" type="checkbox" checked> Auto-continue</label>
-            <label class="coding-option" for="coding-auto-fix"><input id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox runtime errors</label>
-            <label class="coding-option" for="coding-full-review"><input id="coding-full-review" type="checkbox"> Full AI review</label>
-          </div>
-          <p class="performance-note coding-disclosure">Jimmy automatically reviews generated code against your request. Auto-fix repairs confirmed sandbox runtime errors; Full AI review adds a broader review. Only complete HTML documents are sandbox-tested. The sandbox catches load/runtime errors, but cannot interrupt synchronous infinite loops. Other languages aren't executed.</p>
-        </details>
+        <p class="performance-note coding-disclosure">Automatic requirement review and correction run after generation. Browser smoke tests cover HTML only and cannot interrupt synchronous infinite loops.</p>
       </form>
       <p class="notice"></p>
     </section>
