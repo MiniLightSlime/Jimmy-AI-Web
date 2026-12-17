@@ -58,7 +58,7 @@ const twoRepairs = await runCodingAgentLoop({
   verifyImplementation: async code => {
     verifications += 1;
     return {
-      audit: code === repairedTwice ? passed : finding,
+      audit: finding,
       sandbox: cleanSandbox
     };
   }
