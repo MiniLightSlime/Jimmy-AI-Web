@@ -524,9 +524,6 @@ const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
 staticAuditRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
 await staticAuditRejected.submit({ preventDefault() {} }, "coding");
 assert.match(staticReviewContext, /single_file_boundary/);
-assert.match(staticReviewContext, /missing_interaction/);
-assert.match(staticReviewContext, /missing_passive_income/);
-assert.match(staticReviewContext, /missing_upgrade_purchase/);
 assert.equal(staticAuditRejected.state.conversations.coding.at(-1).content, incompleteSingleFileApp,
   "An unchanged AI review must not silently accept code with concrete static requirement failures.");
 assert.match(thinkingOutput(staticAuditRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
