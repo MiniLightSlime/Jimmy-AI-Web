@@ -18,7 +18,7 @@ assert.equal("upgrades" in platformerPlan, false);
 const instruction = buildCodingPlanInstruction(platformerPlan);
 assert.match(instruction, /functional requirements and acceptance criteria/i);
 assert.match(instruction, /user interactions/i);
-assert.match(instruction, /Do not invent features or assume a particular application or game genre/i);
+assert.match(instruction, /without assuming an application type, genre, or unrequested feature/i);
 assert.doesNotMatch(instruction, /idle game|cookie clicker|passive income|upgrade purchase/i);
 
 const singleFileRequest = "Create a self-contained HTML game in one file with a start screen and keyboard controls.";
