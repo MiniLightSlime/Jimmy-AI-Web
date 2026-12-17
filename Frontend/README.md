@@ -49,7 +49,7 @@ node scripts/make-standalone.mjs
 npm run verify:standalone
 ```
 
-GitHub Actions also builds and verifies the PWA and standalone packages. The manual real-model workflow checks instruction following and generated HTML, but its results are smoke tests—not a replacement for human review.
+GitHub Actions also builds and verifies the PWA and standalone packages. The manual real-model workflow can load any of the seven catalog models, verify each downloaded file against its SHA-256 value, and run instruction-following and arithmetic smoke tests. Select an individual model or all seven in the workflow's manual dispatch options. These checks do not measure coding quality or replace human review.
 
 ## Releases
 
