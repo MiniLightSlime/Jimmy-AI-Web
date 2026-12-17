@@ -1199,6 +1199,7 @@ async function generateCodingTestPlan(originalRequest, implementation, conversat
   const request = buildCodingTestPlanRequest({
     originalRequest,
     implementation,
+    conversationHistory,
     settingsSnapshot: settingsSnapshot || {
       generation: { ...generationSettings },
       coding: { ...codingSettings }
