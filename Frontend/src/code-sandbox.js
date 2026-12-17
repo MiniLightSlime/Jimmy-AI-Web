@@ -52,7 +52,7 @@ export function buildSandboxDocument(html) {
     "    for (const test of acceptanceTests) {",
     "      const result = { name: test.name, passed: true, steps: [] };",
     "      const baseline = new Map();",
-    "      for (const plannedStep of test.steps) { if (!plannedStep.selector || baseline.has(plannedStep.selector)) continue; const target = document.querySelector(plannedStep.selector); if (!target) continue; const initialText = (target.innerText || target.textContent || \"\").trim(); const initialValue = \"value\" in target ? nativeString(target.value) : initialText; baseline.set(plannedStep.selector, { text: initialText, value: initialValue, number: Number.parseFloat(initialValue.replace(/[^0-9+-.]/g, \"\")) }); }",
+    "      for (const plannedStep of test.steps) { try { if (!plannedStep.selector || baseline.has(plannedStep.selector)) continue; const target = document.querySelector(plannedStep.selector); if (!target) continue; const initialText = (target.innerText || target.textContent || \"\").trim(); const initialValue = \"value\" in target ? nativeString(target.value) : initialText; baseline.set(plannedStep.selector, { text: initialText, value: initialValue, number: Number.parseFloat(initialValue.replace(/[^0-9+-.]/g, \"\")) }); } catch {} }",
     "      for (let index = 0; index < test.steps.length; index += 1) {",
     "        const step = test.steps[index]; let passed = false; let detail = \"\";",
     "        try {",
