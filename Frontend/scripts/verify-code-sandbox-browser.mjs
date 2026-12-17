@@ -32,7 +32,21 @@ try {
   await page.goto("http://127.0.0.1:4181/");
   const passed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");
-    return runHtmlInSandbox("<!doctype html><html><head></head><body><button id=\\"ready\\">Ready</button><button>No operation</button><input id=\\"field\\"><output id=\\"result\\"></output><script>document.getElementById(\\"ready\\").addEventListener(\\"click\\", () => { document.getElementById(\\"result\\").textContent = \\"clicked\\"; }); document.getElementById(\\"field\\").addEventListener(\\"input\\", event => { document.getElementById(\\"result\\").textContent = event.target.value; });</script></body></html>");
+    const html = `<!doctype html><html><head></head><body>
+      <button id="ready">Ready</button>
+      <button>No operation</button>
+      <input id="field">
+      <output id="result"></output>
+      <script>
+        document.getElementById("ready").addEventListener("click", () => {
+          document.getElementById("result").textContent = "clicked";
+        });
+        document.getElementById("field").addEventListener("input", event => {
+          document.getElementById("result").textContent = event.target.value;
+        });
+      </script>
+    </body></html>`;
+    return runHtmlInSandbox(html);
   });
   assert.equal(passed.status, "passed", "A minimal valid HTML document should complete the sandbox handshake.");
   const milestoneIndex = name => passed.milestones.indexOf(name);
@@ -50,7 +64,7 @@ try {
 
   const failed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");
-    return runHtmlInSandbox("<!doctype html><html><head></head><body><script>throw new Error(\"known sandbox integration error\");</script></body></html>");
+    return runHtmlInSandbox('<!doctype html><html><head></head><body><script>throw new Error("known sandbox integration error");</script></body></html>');
   });
   assert.equal(failed.status, "failed", "A known JavaScript error should be reported as a runtime failure.");
   assert.ok(failed.errors.some(error => error.message.includes("known sandbox integration error")),
