@@ -34,8 +34,8 @@ assert.match(app, /const shouldRunAiReview = true/,
   "Every generated code response must receive a semantic requirements audit.");
 assert.match(app, /runCodingAgentLoop/,
   "Coding must use the iterative agent controller rather than a single correction pass.");
-assert.match(app, /maxRepairAttempts:\s*3/,
-  "The agent must have a bounded repair budget.");
+assert.match(app, /maxRepairAttempts:\s*1/,
+  "The default repair budget should stay small and bounded.");
 assert.match(app, /verifyImplementation:\s*async/,
   "Every changed candidate must be independently executed and checked.");
 assert.match(app, /runHtmlInSandbox\(candidate, undefined, acceptanceTestPlan\)/,
