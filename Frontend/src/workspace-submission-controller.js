@@ -336,6 +336,8 @@ export function createWorkspaceSubmissionController(dependencies) {
             let reviewReason = "none";
             let reviewErrorCategory = null;
             let correctionRetryCount = 0;
+            let agentReviewCalls = 0;
+            let agentVerificationRuns = 0;
             try {
               const agentResult = await runCodingAgentLoop({
                 originalRequest: messageContent,
@@ -398,7 +400,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 },
                 onProgress: progress => {
                   if (progress.stage === "verification") {
-                    output.textContent = "Verifying correction " + (progress.round) + "…";
+                    output.textContent = "Verifying correction " + (progress.round + 1) + "…";
                     setStatus(output.textContent, "loading");
                     setCodingProgress(output.textContent);
                   }
@@ -406,6 +408,8 @@ export function createWorkspaceSubmissionController(dependencies) {
               });
               reviewFinishedAt = diagnosticsEnabled ? performance.now() : null;
               correctionRetryCount = agentResult.repairAttempts;
+              agentReviewCalls = agentResult.reviewCalls;
+              agentVerificationRuns = agentResult.verificationRuns;
               if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
               if (agentResult.accepted) {
@@ -447,6 +451,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                 outcome: reviewOutcome,
                 reason: reviewReason,
                 correctionRetries: correctionRetryCount,
+                reviewRounds: agentReviewCalls,
+                verificationRuns: agentVerificationRuns,
+                repairBudget: 3,
                 errorCategory: reviewErrorCategory
               }, reviewFinishedAt);
               reviewStageRecorded = true;
@@ -532,7 +539,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             ? "Full AI review complete. HTML loaded and safe controls were smoke-tested; feature correctness is not guaranteed."
             : "Full AI review complete. Browser verification was inconclusive."
           : correctionCompleted
-            ? "Requirement review corrected the implementation; the updated HTML passed verification."
+            ? "Requirement review repaired the implementation; static checks, browser smoke tests, and a follow-up review passed. Untested behavior may still be incorrect."
             : correctionVerificationInconclusive
               ? "Requirement review corrected the implementation, but browser verification was inconclusive."
               : reviewUnavailable
