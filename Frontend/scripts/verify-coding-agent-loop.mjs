@@ -105,6 +105,34 @@ assert.equal(inconclusive.verificationInconclusive, true);
 assert.equal(inconclusive.reason, "reviewed_browser_inconclusive",
   "Infrastructure timeouts must remain inconclusive rather than being misreported as code failures.");
 
+const failedAcceptanceTests = await runCodingAgentLoop({
+  originalRequest: "Create a program that increases income when an upgrade is purchased.",
+  initialCode: original,
+  initialAudit: passed,
+  initialSandbox: {
+    status: "failed",
+    errors: [],
+    testResults: {
+      passed: 1, failed: 1, total: 2,
+      tests: [{ name: "Upgrade increases income", passed: false, steps: [
+        { index: 0, passed: true, action: "click", detail: "" },
+        { index: 1, passed: false, action: "number_greater_than", detail: "Expected number_greater_than 0; observed 0" }
+      ] }]
+    }
+  },
+  maxRepairAttempts: 1,
+  reviewImplementation: async ({ context }) => {
+    assert.match(context, /Requirement-driven acceptance tests: 1 passed, 1 failed/);
+    assert.match(context, /Upgrade increases income/);
+    assert.match(context, /observed 0/);
+    return { reply: "NO_CHANGES", stats: { truncated: false } };
+  },
+  verifyImplementation: async () => { throw new Error("Failed acceptance tests must not be approved."); }
+});
+assert.equal(failedAcceptanceTests.accepted, false);
+assert.equal(failedAcceptanceTests.reason, "review_ignored_actionable_findings",
+  "A reviewer cannot approve code while a requirement-derived acceptance assertion fails.");
+
 const truncated = await runCodingAgentLoop({
   originalRequest: "Create a working program.",
   initialCode: original,
