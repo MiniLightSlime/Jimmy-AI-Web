@@ -768,7 +768,21 @@ button[type="submit"]:hover:not(:disabled) {
 .model-download-heading h3 { font-size: 14px; }
 .model-download-heading p { max-width: 470px; font-size: 11px; line-height: 1.5; }
 .model-download-count { font-size: 10px; }
-.model-catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.model-catalog { display: flex; flex-direction: column; gap: 0; }
+.model-catalog-group { padding: 0 0 14px; }
+.model-catalog-group + .model-catalog-group {
+  padding-top: 13px;
+  border-top: 1px solid rgba(157, 180, 216, .2);
+}
+.model-catalog-group:last-child { padding-bottom: 0; }
+.model-catalog-group-heading {
+  margin: 0 0 9px;
+  color: #cbd8ed;
+  font-size: 11px;
+  font-weight: 780;
+  letter-spacing: .045em;
+}
+.model-catalog-group-list { display: flex; flex-direction: column; gap: 8px; }
 .model-catalog-card {
   display: flex;
   min-width: 0;
@@ -845,13 +859,11 @@ button[type="submit"]:hover:not(:disabled) {
 .load-warning { color: #d8bd8e; font-size: 10px; }
 @media (max-width: 760px) {
   .model-download-panel { width: min(620px, calc(100vw - 26px)); max-height: 68vh; padding: 12px; }
-  .model-catalog { grid-template-columns: minmax(0, 1fr); }
-  .model-catalog-card-large { grid-column: auto; }
 }
 
 
 /* Keep the model library scannable; reveal technical details on demand. */
-.model-catalog { gap: 7px; }
+.model-catalog-group-list { gap: 7px; }
 .model-catalog-card { padding: 0; }
 .model-card-details > summary { list-style: none; cursor: pointer; }
 .model-card-details > summary::-webkit-details-marker { display: none; }
