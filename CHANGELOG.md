@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep Coding output in its progress state while the agent reviews, tests, and repairs; reveal only the final completed implementation.
+
 ### Improved
 - Show Coding pipeline stages as neutral grey, animated progress messages while Jimmy plans, tests, reviews, and repairs implementations; respect reduced-motion preferences.
 
