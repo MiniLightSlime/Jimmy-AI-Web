@@ -12,10 +12,10 @@ function hasActionableFindings(audit, sandbox) {
   return Boolean(audit && !audit.passed) || hasRuntimeErrors(sandbox);
 }
 
-function buildEvidence(audit, sandbox, previousRound) {
+function buildEvidence(audit, sandbox, previousRound, maxRepairAttempts) {
   const sections = [];
   if (previousRound > 0) {
-    sections.push("Agent repair round " + previousRound + " of " + DEFAULT_MAX_CODING_REPAIR_ATTEMPTS + ".");
+    sections.push("Agent repair round " + previousRound + " of " + maxRepairAttempts + ".");
   }
   sections.push(sandbox?.status === "passed"
     ? "Browser verification passed: the document loaded and the sandbox interaction smoke test completed without reported runtime errors. This is not proof of semantic correctness."
@@ -63,7 +63,7 @@ export async function runCodingAgentLoop({
   for (let round = 0; round <= maxRepairAttempts; round += 1) {
     if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
     const mode = round === 0 ? initialReviewMode : "correction";
-    const context = buildEvidence(currentAudit, currentSandbox, round);
+    const context = buildEvidence(currentAudit, currentSandbox, round, maxRepairAttempts);
     onProgress({ stage: "review", round, mode });
     const review = await reviewImplementation({
       code: currentCode,
