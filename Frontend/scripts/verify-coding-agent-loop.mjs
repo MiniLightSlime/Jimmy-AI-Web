@@ -113,7 +113,7 @@ const failedAcceptanceTests = await runCodingAgentLoop({
     status: "failed",
     errors: [],
     testResults: {
-      passed: 1, failed: 1, total: 2,
+      passed: 0, failed: 1, total: 1, stepsPassed: 1, stepsFailed: 1,
       tests: [{ name: "Upgrade increases income", passed: false, steps: [
         { index: 0, passed: true, action: "click", detail: "" },
         { index: 1, passed: false, action: "number_greater_than", detail: "Expected number_greater_than 0; observed 0" }
@@ -122,7 +122,7 @@ const failedAcceptanceTests = await runCodingAgentLoop({
   },
   maxRepairAttempts: 1,
   reviewImplementation: async ({ context }) => {
-    assert.match(context, /Requirement-driven acceptance tests: 1 passed, 1 failed/);
+    assert.match(context, /Requirement-driven acceptance tests: 0 tests passed, 1 failed/);
     assert.match(context, /Upgrade increases income/);
     assert.match(context, /observed 0/);
     return { reply: "NO_CHANGES", stats: { truncated: false } };
