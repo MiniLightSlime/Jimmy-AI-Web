@@ -9,8 +9,8 @@ The table describes each model's native context, not the context allocated by Ji
 | Model | GGUF quantization | Approx. file size | Native context | Default sampling |
 |---|---|---:|---:|---|
 | LFM2.5-350M QAD | Q4_0 | 219 MB | 32,768 | Temp 0.1 · top-k 50 · top-p 1.0 · repeat 1.05 |
-| Qwen3-0.6B | Q4_K_M | 484 MB | 32,768 | Temp 0.7 · top-k 20 · top-p 0.8 · repeat 1.0 · presence 1.5 |
-| MiniCPM5-1B | Q4_K_M | 688 MB | 131,072 | Temp 0.9 · top-k 40 · top-p 0.95 · repeat 1.0 |
+| Qwen3-0.6B | Q4_K_M | 484 MB | 32,768 | Temp 0.7 · top-k 20 · top-p 0.8 · repeat 1.0 |
+| MiniCPM5-1B | Q4_K_M | 688 MB | 131,072 | Temp 0.7 · top-k 40 · top-p 0.95 · repeat 1.0 |
 | LFM2.5-1.2B Thinking | Q4_K_M | 731 MB | 32,768 | Temp 0.05 · top-k 50 · top-p 1.0 · repeat 1.05 |
 | DeepSeek-Coder-1.3B Instruct | Q4_K_M | 813 MB | 16,384 | Temp 0 · top-k 50 · top-p 0.95 · repeat 1.0 |
 | Qwen2.5-Coder-1.5B Instruct | Q4_K_M | 986 MB | 32,768 | Temp 0.7 · top-k 20 · top-p 0.8 · repeat 1.1 |
@@ -20,8 +20,8 @@ These are model-specific starting presets, not guaranteed optimal settings. User
 
 ## Reasoning behavior
 
-- **Qwen3-0.6B:** Direct/non-thinking mode by default. Thinking can be selected; Jimmy uses a 512-token reasoning budget for that mode.
-- **MiniCPM5-1B:** Thinking is enabled by default, with a Direct option.
+- **Qwen3-0.6B:** Uses the GGUF chat template's `enable_thinking: false` setting; Jimmy does not expose a Thinking toggle for this model.
+- **MiniCPM5-1B:** Direct/non-thinking mode is the default for lower latency. A Thinking/Direct toggle is available; Thinking uses the model-specific soft guidance.
 - **LFM2.5-1.2B Thinking:** Uses its reasoning parser and model-specific soft reasoning guidance. It has no separate Direct mode.
 - **Gemma 4 12B:** Thinking is enabled by default through the GGUF chat-template option; Direct mode is selectable.
 - **LFM2.5-350M, DeepSeek-Coder-1.3B, and Qwen2.5-Coder-1.5B:** Use standard chat behavior without a separate reasoning mode.
