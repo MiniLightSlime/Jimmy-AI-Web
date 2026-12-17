@@ -493,8 +493,8 @@ const failedVerification = makeHarness(() => async ({ onChunk }) => {
   reviewCodingOutput: async (_request, code) => ({ reply: code === originalHtml ? correctedHtml : "NO_CHANGES", stats: { truncated: false } })
 });
 await failedVerification.submit({ preventDefault() {} }, "coding");
-assert.equal(failedVerification.state.conversations.coding.at(-1).content, originalHtml,
-  "A correction that fails sandbox verification must not replace the original code.");
+assert.equal(failedVerification.state.conversations.coding.at(-1).content, correctedHtml,
+  "The latest complete correction should remain the default even when sandbox verification still finds errors.");
 assert.match(thinkingOutput(failedVerification).children.at(-1).textContent, /failed sandbox verification/i);
 
 const truncatedReview = makeHarness(() => async ({ onChunk }) => {
@@ -543,9 +543,9 @@ const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
   }
 });
 await disabledAutoFix.submit({ preventDefault() {} }, "coding");
-assert.equal(disabledAutoFixCalls, 4, "Unresolved runtime errors must trigger bounded repair and re-review attempts.");
-assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, originalHtml,
-  "A semantic-review change that still has confirmed runtime errors must be rejected.");
+assert.equal(disabledAutoFixCalls, 2, "The agent should make one correction attempt by default.");
+assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, correctedHtml,
+  "The latest complete correction should be shown even when runtime errors remain.");
 assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /failed sandbox verification/i);
 
 
@@ -575,7 +575,7 @@ const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
 staticAuditRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
 await staticAuditRejected.submit({ preventDefault() {} }, "coding");
 assert.match(staticReviewContext, /single_file_boundary/);
-assert.equal(staticReviewCalls, 4, "Unresolved static findings must receive bounded correction retries rather than a single retry.");
+assert.equal(staticReviewCalls, 2, "Static findings should receive one targeted correction attempt by default.");
 assert.equal(staticAuditRejected.state.conversations.coding.at(-1).content, incompleteSingleFileApp,
   "An unchanged AI review must not silently accept code with concrete static requirement failures.");
 assert.match(thinkingOutput(staticAuditRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
@@ -601,7 +601,7 @@ const tutorialRejected = makeHarness(() => async ({ onChunk }) => {
 });
 tutorialRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
 await tutorialRejected.submit({ preventDefault() {} }, "coding");
-assert.equal(tutorialReviewCalls, 4, "A prose-only response must receive bounded attempts to produce the missing artifact.");
+assert.equal(tutorialReviewCalls, 2, "A prose-only response should receive one targeted correction attempt by default.");
 assert.match(thinkingOutput(tutorialRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
 assert.ok(tutorialRejected.state.runtimeDiagnostics.at(-1).stages.some(stage =>
   stage.name === "static-analysis" && stage.findingCategories.includes("missing_artifact")
