@@ -4,8 +4,8 @@
 
 ### Improved
 - Replace the iframe-load-triggered sandbox handoff with a child-initiated bridge handshake; distinguish bridge startup, port transfer, and document-completion timeouts.
-- Guide Coding through an internal requirements checklist and implementation plan before generation, then run static analysis, sandbox checks, AI review/correction, and final verification.
-- Detect common incomplete implementations, including tutorial-only responses, external files in single-file requests, and missing idle-game click, passive-income, currency, or upgrade-purchase mechanics.
+- Guide Coding to derive a task-specific requirements checklist and implementation approach from the user's request, without assuming a particular application or game genre.
+- Keep static checks general: detect missing implementation artifacts and single-file boundary violations; use browser interaction results and AI review to investigate task-specific behavior.
 - Keep pipeline diagnostics limited to stage timings, counts, and finding categories; prompts and generated code remain excluded.
 
 ### Verification
