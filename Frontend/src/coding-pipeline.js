@@ -9,7 +9,7 @@ export function buildCodingPlan(request) {
     .slice(0, 8)
     .map(item => item.slice(0, 160));
   const normalized = text.toLowerCase();
-  const requiresTimeDrivenBehavior = /\\b(passive|periodically|per second|every\\s+\\d+\\s+(?:seconds?|minutes?)|over time|timer|countdown|scheduled|background task)\\b/i.test(text);
+  const requiresTimeDrivenBehavior = /\b(passive|periodically|per second|every\s+\d+\s+(?:seconds?|minutes?)|over time|timer|countdown|scheduled|background task)\b/i.test(text);
   const implementationIntent = /\b(create|build|write|implement|develop|generate|make)\b/i.test(text) &&
     /\b(game|website|web app|application|program|script|code|html|python|tool|component|page|calculator|editor|dashboard)\b/i.test(text) &&
     !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report|tutorial|guide|overview)\b/i.test(text);
@@ -44,7 +44,7 @@ export function inspectCodingImplementation(request, implementation) {
     add("missing_artifact", "The request asks for a working implementation, but the response contains no recognizable code artifact.");
   }
 
-  if (plan.requiresTimeDrivenBehavior && !/\\b(setInterval|setTimeout|requestAnimationFrame|requestIdleCallback|new\\s+Worker)\\b/.test(code)) {
+  if (plan.requiresTimeDrivenBehavior && !/\b(setInterval|setTimeout|requestAnimationFrame|requestIdleCallback|new\s+Worker)\b/.test(code)) {
     add("missing_time_driven_behavior", "The request depends on recurring or time-driven behavior, but the implementation contains no recognizable timer or scheduler.");
   }
 
