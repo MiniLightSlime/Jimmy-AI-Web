@@ -25,8 +25,9 @@ export function buildCodingTestPlanRequest({ originalRequest, implementation, co
       codingTestPlanSystemPrompt,
       {
         role: "user",
-        content: "User request:\n" + String(originalRequest || "").slice(0, 5000) +
-          "\n\nImplementation to test:\n" + String(implementation || "").slice(0, 18000) +
+        content: (priorRequirements.length ? "Earlier user requirements:\n" + priorRequirements.join("\n---\n") + "\n\n" : "") +
+          "User request:\n" + String(originalRequest || "").slice(0, 3000) +
+          "\n\nImplementation to test:\n" + String(implementation || "").slice(0, 14000) +
           "\n\nCreate acceptance tests only for behavior that can be observed in this implementation. Return JSON only."
       }
     ],
