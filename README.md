@@ -26,7 +26,7 @@ Hugging Face hosts all seven models. GitHub mirrors the six smaller downloads. G
 
 - Separate Chat and Coding workspaces with saved conversations.
 - Local file attachments for common text, code, and document formats.
-- Automatic sandbox testing for complete HTML documents. AI correction runs after a failed test by default; **Full AI review** is optional and off by default.
+- Automatic sandbox testing for complete HTML documents. AI correction runs after a failed test by default; The requirements review and bounded correction process run automatically.
 - Color themes and adjustable generation settings.
 - Optional diagnostics for troubleshooting.
 
