@@ -265,17 +265,19 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
       ? { status: "failed", reason: "ReferenceError: score is not defined", errors: [{ message: "ReferenceError: score is not defined", line: 12 }] }
       : { status: "passed", errors: [] };
   },
-  reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
+  reviewCodingOutput: async (_request, code, _history, _signal, context, mode) => {
     reviewCalls += 1;
-    correctionContext = context;
-    correctionMode = mode;
+    if (reviewCalls === 1) {
+      correctionContext = context;
+      correctionMode = mode;
+    }
     return {
-      reply: correctedHtml,
+      reply: reviewCalls === 1 ? correctedHtml : "NO_CHANGES",
       stats: {
         contextSize: 4096, promptTokens: 18, outputAllowance: 3000,
         generatedTokens: 42, attempts: 1, continuations: 0,
         truncated: false, continuationFailed: false,
-        requests: [sampleRequestDiagnostics("ai-review", "correction")]
+        requests: [sampleRequestDiagnostics("ai-review", reviewCalls === 1 ? "requirements" : "correction")]
       }
     };
   },
@@ -289,7 +291,7 @@ const autoCorrected = makeHarness(() => async ({ onChunk }) => {
   }
 });
 await autoCorrected.submit({ preventDefault() {} }, "coding");
-assert.equal(reviewCalls, 1, "A sandbox runtime failure must trigger an AI correction.");
+assert.equal(reviewCalls, 2, "A corrected implementation must be reviewed again after browser verification.");
 assert.equal(correctionMode, "requirements", "Generated code must receive the mandatory requirements audit.");
 assert.match(correctionContext, /Browser sandbox findings/i);
 assert.match(correctionContext, /ReferenceError: score is not defined/, "An empty errors array must not hide the sandbox reason.");
@@ -313,9 +315,9 @@ assert.equal(correctionDiagnostics.stages[1].status, "completed");
 assert.equal(correctionDiagnostics.stages[2].status, "passed");
 assert.equal(correctionDiagnostics.stages[3].status, "failed");
 assert.equal(correctionDiagnostics.stages[3].scope, "load_runtime_and_safe_interaction_smoke_test");
-assert.equal(correctionDiagnostics.stages[4].mode, "requirements");
-assert.equal(correctionDiagnostics.stages[4].outcome, "corrected");
-assert.equal(correctionDiagnostics.stages[5].status, "passed");
+assert.equal(correctionDiagnostics.stages[4].status, "passed");
+assert.equal(correctionDiagnostics.stages[5].mode, "requirements");
+assert.equal(correctionDiagnostics.stages[5].outcome, "corrected");
 assert.equal(correctionDiagnostics.stages[5].scope, "static_analysis_and_load_runtime_safe_interaction");
 assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
   "generation", "ai-review", "ai-review"
@@ -479,7 +481,7 @@ const skippedSandbox = makeHarness(() => async ({ onChunk }) => {
   }
 });
 await skippedSandbox.submit({ preventDefault() {} }, "coding");
-assert.equal(skippedReviewCalls, 1, "Code snippets must receive a requirements audit even when browser execution is unavailable.");
+assert.equal(skippedReviewCalls, 2, "Code snippets must receive a requirements audit and a post-correction review even when browser execution is unavailable.");
 assert.equal(skippedSandbox.state.conversations.coding.at(-1).content, "const answer = 43;");
 assert.match(thinkingOutput(skippedSandbox).children.at(-1).textContent, /Automatic requirement review complete/i);
 
@@ -497,7 +499,7 @@ const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
   }
 });
 await disabledAutoFix.submit({ preventDefault() {} }, "coding");
-assert.equal(disabledAutoFixCalls, 1, "Disabling runtime auto-fix must not disable the mandatory requirements audit.");
+assert.equal(disabledAutoFixCalls, 4, "Unresolved runtime errors must trigger bounded repair and re-review attempts.");
 assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, originalHtml,
   "A semantic-review change that still has confirmed runtime errors must be rejected.");
 assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /failed sandbox verification/i);
@@ -573,9 +575,9 @@ const timedOutSandbox = makeHarness(() => async ({ onChunk }) => {
   codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "watchdog elapsed", errors: [] }),
-  reviewCodingOutput: async () => {
+  reviewCodingOutput: async (_request, code) => {
     inconclusiveReviewCalls += 1;
-    return { reply: correctedHtml, stats: { truncated: false } };
+    return { reply: code === originalHtml ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await timedOutSandbox.submit({ preventDefault() {} }, "coding");
@@ -596,9 +598,9 @@ const infrastructureFailure = makeHarness(() => async ({ onChunk }) => {
   codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "failed", reason: "private message bridge unavailable", errors: [] }),
-  reviewCodingOutput: async () => {
+  reviewCodingOutput: async (_request, code) => {
     infrastructureReviewCalls += 1;
-    return { reply: correctedHtml, stats: { truncated: false } };
+    return { reply: code === originalHtml ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
   }
 });
 await infrastructureFailure.submit({ preventDefault() {} }, "coding");
