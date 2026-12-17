@@ -308,7 +308,7 @@ assert.deepEqual(correctionDiagnostics.codingSettings, {
 });
 assert.equal(correctionDiagnostics.finalStatus, "completed");
 assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
-  "planning", "generation", "static-analysis", "sandbox-test", "final-verification", "ai-review"
+  "planning", "generation", "static-analysis", "sandbox-test", "ai-review", "final-verification"
 ], "Coding diagnostics must preserve the actual iterative agent stage order.");
 assert.equal(correctionDiagnostics.stages[0].status, "completed");
 assert.equal(correctionDiagnostics.stages[1].status, "completed");
@@ -322,9 +322,9 @@ assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
   "generation", "ai-review", "ai-review"
 ], "Each independent review round must be represented in diagnostics.");
 assert.equal(correctionDiagnostics.tokens.attempts, 3);
-assert.equal(correctionDiagnostics.stages.at(-1).reviewRounds, 2);
-assert.equal(correctionDiagnostics.stages.at(-1).verificationRuns, 1);
-assert.equal(correctionDiagnostics.stages.at(-1).repairBudget, 3);
+assert.equal(correctionDiagnostics.stages[4].reviewRounds, 2);
+assert.equal(correctionDiagnostics.stages[4].verificationRuns, 1);
+assert.equal(correctionDiagnostics.stages[4].repairBudget, 3);
 assert.doesNotMatch(JSON.stringify(correctionDiagnostics), /<html|Original|Corrected|test request/,
   "Detailed diagnostics must never include prompts or generated code.");
 
