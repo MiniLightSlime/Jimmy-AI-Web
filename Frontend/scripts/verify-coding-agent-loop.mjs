@@ -49,8 +49,12 @@ const twoRepairs = await runCodingAgentLoop({
   maxRepairAttempts: 1,
   reviewImplementation: async ({ code }) => {
     reviews += 1;
-    assert.equal(code, original);
-    return { reply: repairedOnce, stats: { truncated: false } };
+    if (reviews === 1) {
+      assert.equal(code, original);
+      return { reply: repairedOnce, stats: { truncated: false } };
+    }
+    assert.equal(code, repairedOnce);
+    return { reply: "NO_CHANGES", stats: { truncated: false } };
   },
   verifyImplementation: async code => {
     verifications += 1;
@@ -63,9 +67,9 @@ const twoRepairs = await runCodingAgentLoop({
 assert.equal(twoRepairs.accepted, false);
 assert.equal(twoRepairs.code, repairedOnce);
 assert.equal(twoRepairs.repairAttempts, 1);
-assert.equal(twoRepairs.reviewCalls, 1);
+assert.equal(twoRepairs.reviewCalls, 2);
 assert.equal(twoRepairs.verificationRuns, 1,
-  "The default budget should verify one correction without spending extra model calls re-reviewing it.");
+  "The default budget should permit one correction and one final independent review.");
 
 reviews = 0;
 const falseApproval = await runCodingAgentLoop({
