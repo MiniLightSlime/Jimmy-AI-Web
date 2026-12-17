@@ -424,10 +424,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                 reviewUnavailableReason = agentResult.reason === "output_limit" ? "output_limit"
                   : agentResult.reason === "incomplete_response" || agentResult.reason === "empty_response"
                     ? agentResult.reason
-                    : agentResult.reason === "candidate_requires_independent_review" ||
-                      agentResult.reason === "findings_remain_after_correction" ||
-                      agentResult.reason === "review_ignored_actionable_findings"
-                      ? "verification_failed" : "static_findings_unresolved";
+                    : agentResult.audit?.findings?.length
+                      ? "static_findings_unresolved" : "verification_failed";
               }
             } catch (error) {
               if (generationController.signal.aborted || error?.name === "AbortError") {
