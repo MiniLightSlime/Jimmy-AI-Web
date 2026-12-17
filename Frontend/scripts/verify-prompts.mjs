@@ -62,7 +62,7 @@ if (/prefer a complete, small working implementation|prefer simple HTML, CSS, an
   throw new Error("The Coding prompt must not prescribe a particular implementation size or web technology.");
 }
 
-if (/For games|idle game|cookie clicker|passive income|currency\\/progression/i.test(codingSystemPrompt.content)) {
+if (/For games|idle game|cookie clicker|passive income|currency/i.test(codingSystemPrompt.content)) {
   throw new Error("The Coding prompt must not prescribe mechanics for a particular game genre.");
 }
 
