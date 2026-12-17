@@ -177,10 +177,10 @@ const interrupted = makeHarness(() => async ({ onChunk }) => {
   throw error;
 });
 await interrupted.submit({ preventDefault() {} }, "coding");
-assert.equal(interrupted.state.conversations.coding.at(-1).content, "Partial response",
-  "A worker error must preserve its partial response in the active conversation.");
-assert.equal(interrupted.state.transcripts.coding.at(-1).content, "Partial response",
-  "A worker error must persist its partial response to the visible transcript.");
+assert.equal(interrupted.state.conversations.coding.length, 1,
+  "An interrupted Coding run must not save an incomplete implementation as an assistant turn.");
+assert.equal(interrupted.state.transcripts.coding.some(message => message.content === "Partial response"), false,
+  "An interrupted Coding run must not reveal or persist partial generated code.");
 assert.equal(interrupted.state.status, "Ready · generation error");
 assert.equal(interrupted.state.completionAnnouncements, 0, "An interrupted response must not be announced as complete.");
 assert.equal(interrupted.state.generating, false);
@@ -248,6 +248,37 @@ assert.equal(fastPass.state.conversations.coding.at(-1).content, correctedHtml,
 assert.ok(fastPass.state.codingProgress.includes("Testing HTML…"), "The Coding workspace should show the sandbox-test step.");
 assert.equal(fastPass.state.codingProgress.at(-1), "", "The progress line should clear when testing finishes.");
 assert.match(thinkingOutput(fastPass).children.at(-1).textContent, /Requirement review repaired the implementation/i);
+
+let releaseFirstSandbox;
+let delayedSandboxCalls = 0;
+let delayedReviewCalls = 0;
+const delayedCoding = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  codingSettings: { autoContinue: false, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    delayedSandboxCalls += 1;
+    if (delayedSandboxCalls === 1) return await new Promise(resolve => { releaseFirstSandbox = resolve; });
+    return { status: "passed", errors: [] };
+  },
+  reviewCodingOutput: async () => {
+    delayedReviewCalls += 1;
+    return { reply: delayedReviewCalls === 1 ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
+  }
+});
+const delayedRun = delayedCoding.submit({ preventDefault() {} }, "coding");
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.equal(delayedSandboxCalls, 1, "The agent should reach browser verification before revealing its implementation.");
+assert.equal(thinkingOutput(delayedCoding).textContent, "Testing HTML…",
+  "Coding should keep its progress state visible while generated code is being tested.");
+assert.ok(!JSON.stringify(thinkingOutput(delayedCoding).children).includes(originalHtml),
+  "Generated code must not be appended to the visible progress bubble.");
+releaseFirstSandbox({ status: "passed", errors: [] });
+await delayedRun;
+assert.ok(thinkingOutput(delayedCoding).textContent.includes("Corrected"),
+  "Only the final reviewed implementation should replace the progress message.");
 
 let releaseFirstSandbox;
 let delayedSandboxCalls = 0;
