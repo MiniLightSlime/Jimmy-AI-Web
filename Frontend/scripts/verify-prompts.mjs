@@ -50,7 +50,8 @@ const codingRules = [
   ["explicit dependency exception", /Only use an external dependency when the user explicitly requests that specific dependency or explicitly asks for external libraries/i],
   ["feature completeness check", /compare the implementation against every requested feature/i],
   ["interactive behavior verification", /controls have working event handlers, state changes are connected to the interface/i],
-  ["no placeholder substitutions", /Do not replace requested functionality with setup code, placeholders, mock interfaces, or a plan/i]
+  ["no placeholder substitutions", /Do not replace requested functionality with setup code, placeholders, mock interfaces, or a plan/i],
+  ["derive behavior from requested requirements", /Infer the relevant behavior and acceptance criteria from the user.s stated requirements/i]
 ];
 
 for (const [label, pattern] of codingRules) {
@@ -59,6 +60,10 @@ for (const [label, pattern] of codingRules) {
 
 if (/prefer a complete, small working implementation|prefer simple HTML, CSS, and JavaScript|for small browser apps/i.test(codingSystemPrompt.content)) {
   throw new Error("The Coding prompt must not prescribe a particular implementation size or web technology.");
+}
+
+if (/For games|idle game|cookie clicker|passive income|currency\\/progression/i.test(codingSystemPrompt.content)) {
+  throw new Error("The Coding prompt must not prescribe mechanics for a particular game genre.");
 }
 
 console.log("General Coding workspace prompt verification passed.");
