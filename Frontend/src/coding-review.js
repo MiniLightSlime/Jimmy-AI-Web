@@ -24,7 +24,7 @@ export function buildCodingReviewRequest({
   const modeInstruction = reviewMode === "correction"
     ? "Prioritize the supplied static-analysis and runtime findings while preserving every requested feature. Resolve each finding in the returned implementation."
     : reviewMode === "requirements"
-      ? "Audit every requested feature against the implementation. Trace initialization and each important interaction. Reject setup-only scaffolding, dead controls, undefined references, accidental recursion, missing progression, and unimplemented automatic behavior."
+      ? "Audit every requested feature against the implementation. Trace initialization and each important interaction. Reject setup-only scaffolding, dead controls, undefined references, accidental recursion, and unimplemented requested behavior."
       : reviewMode === "full"
         ? "Also inspect broader logic and maintainability issues when they affect correctness."
         : "Audit the latest request for concrete implementation defects.";
