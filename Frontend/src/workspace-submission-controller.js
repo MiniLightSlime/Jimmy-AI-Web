@@ -35,6 +35,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     getGenerationSettings = () => ({}),
     runHtmlInSandbox,
     reviewCodingOutput,
+    generateCodingTestPlan = async () => ({ tests: [], valid: false, reason: "unavailable" }),
     mergeTokenStats,
     looksLikeCode,
     renderRuntimeDiagnostics,
@@ -277,6 +278,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       if (!reply.trim()) throw new Error("The model returned an empty response.");
   
       let sandboxResult = null;
+      let acceptanceTestPlan = null;
       let sandboxChecked = false;
       let sandboxStageRecorded = false;
       let reviewStageRecorded = false;
@@ -292,13 +294,32 @@ export function createWorkspaceSubmissionController(dependencies) {
         const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
         output.className = "message message--thinking";
         const hasRunnableCode = looksLikeCode(originalReply);
-        output.textContent = hasRunnableCode ? "Testing HTML…" : "Checking implementation…";
+        if (hasRunnableCode && codingPlan?.implementationIntent) {
+          const testPlanStartedAt = startDiagnosticStage();
+          output.textContent = "Designing acceptance tests…";
+          setStatus(output.textContent, "loading");
+          setCodingProgress(output.textContent);
+          try {
+            const generatedPlan = await generateCodingTestPlan(messageContent, originalReply, recentMessages, generationController.signal, settingsSnapshot);
+            if (generatedPlan?.stats) mergeTokenStats(tokenStats, generatedPlan.stats);
+            if (generatedPlan?.valid && Array.isArray(generatedPlan.tests)) acceptanceTestPlan = generatedPlan;
+            finishDiagnosticStage("acceptance-test-design", acceptanceTestPlan ? "completed" : "unavailable", testPlanStartedAt, {
+              testCount: acceptanceTestPlan?.tests.length || 0,
+              stepCount: acceptanceTestPlan?.totalSteps || 0,
+              reason: acceptanceTestPlan ? null : generatedPlan?.reason || "no_valid_tests"
+            });
+          } catch (error) {
+            if (generationController.signal.aborted || error?.name === "AbortError") throw error;
+            finishDiagnosticStage("acceptance-test-design", "unavailable", testPlanStartedAt, { reason: "generation_failed" });
+          }
+        }
+        output.textContent = hasRunnableCode ? "Running acceptance tests…" : "Checking implementation…";
         setStatus(output.textContent, "loading");
         setCodingProgress(output.textContent);
         const sandboxStartedAt = startDiagnosticStage();
         try {
           try {
-            sandboxResult = await runHtmlInSandbox(originalReply);
+            sandboxResult = await runHtmlInSandbox(originalReply, undefined, acceptanceTestPlan);
           } catch (error) {
             if (generationController.signal.aborted || error?.name === "AbortError") throw error;
             sandboxResult = {
@@ -309,7 +330,10 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           sandboxChecked = true;
           finishDiagnosticStage("sandbox-test", sandboxResult.status, sandboxStartedAt, {
-            scope: "load_runtime_and_safe_interaction_smoke_test",
+            scope: acceptanceTestPlan ? "requirement_driven_acceptance_tests_and_interaction_smoke_test" : "load_runtime_and_safe_interaction_smoke_test",
+            acceptanceTestCount: Number(sandboxResult.testResults?.tests?.length) || 0,
+            acceptanceTestsPassed: Number(sandboxResult.testResults?.passed) || 0,
+            acceptanceTestsFailed: Number(sandboxResult.testResults?.failed) || 0,
             lastStage: sandboxResult.lastStage || null,
             milestones: Array.isArray(sandboxResult.milestones) ? sandboxResult.milestones : [],
             errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
@@ -370,7 +394,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   const audit = inspectCodingImplementation(messageContent, candidate);
                   let tested;
                   try {
-                    tested = await runHtmlInSandbox(candidate);
+                    tested = await runHtmlInSandbox(candidate, undefined, acceptanceTestPlan);
                   } catch (error) {
                     if (generationController.signal.aborted || error?.name === "AbortError") throw error;
                     tested = {
@@ -382,7 +406,10 @@ export function createWorkspaceSubmissionController(dependencies) {
                   staticAudit = audit;
                   sandboxResult = tested;
                   finishDiagnosticStage("final-verification", tested.status, verificationStartedAt, {
-                    scope: "static_analysis_and_load_runtime_safe_interaction",
+                    scope: acceptanceTestPlan ? "static_analysis_acceptance_tests_and_interaction_smoke_test" : "static_analysis_and_load_runtime_safe_interaction",
+                    acceptanceTestCount: Number(tested.testResults?.tests?.length) || 0,
+                    acceptanceTestsPassed: Number(tested.testResults?.passed) || 0,
+                    acceptanceTestsFailed: Number(tested.testResults?.failed) || 0,
                     repairAttempt: details.repairAttempts,
                     findingCount: audit.findings.length,
                     findingCategories: audit.categories,
