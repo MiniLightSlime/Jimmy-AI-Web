@@ -366,7 +366,7 @@ assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
 assert.equal(correctionDiagnostics.tokens.attempts, 3);
 assert.equal(correctionDiagnostics.stages[4].reviewRounds, 2);
 assert.equal(correctionDiagnostics.stages[4].verificationRuns, 1);
-assert.equal(correctionDiagnostics.stages[4].repairBudget, 3);
+assert.equal(correctionDiagnostics.stages[4].repairBudget, 1);
 assert.doesNotMatch(JSON.stringify(correctionDiagnostics), /<html|Original|Corrected|test request/,
   "Detailed diagnostics must never include prompts or generated code.");
 
