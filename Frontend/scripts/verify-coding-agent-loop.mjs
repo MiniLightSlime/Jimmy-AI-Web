@@ -46,16 +46,11 @@ const twoRepairs = await runCodingAgentLoop({
   initialCode: original,
   initialAudit: finding,
   initialSandbox: cleanSandbox,
-  maxRepairAttempts: 3,
+  maxRepairAttempts: 1,
   reviewImplementation: async ({ code }) => {
     reviews += 1;
-    if (reviews === 1) return { reply: repairedOnce, stats: { truncated: false } };
-    if (reviews === 2) {
-      assert.equal(code, repairedOnce);
-      return { reply: repairedTwice, stats: { truncated: false } };
-    }
-    assert.equal(code, repairedTwice);
-    return { reply: "NO_CHANGES", stats: { truncated: false } };
+    assert.equal(code, original);
+    return { reply: repairedOnce, stats: { truncated: false } };
   },
   verifyImplementation: async code => {
     verifications += 1;
@@ -65,12 +60,12 @@ const twoRepairs = await runCodingAgentLoop({
     };
   }
 });
-assert.equal(twoRepairs.accepted, true);
-assert.equal(twoRepairs.code, repairedTwice);
-assert.equal(twoRepairs.repairAttempts, 2);
-assert.equal(twoRepairs.reviewCalls, 3);
-assert.equal(twoRepairs.verificationRuns, 2,
-  "Every repair must be executed and checked before another review can approve it.");
+assert.equal(twoRepairs.accepted, false);
+assert.equal(twoRepairs.code, repairedOnce);
+assert.equal(twoRepairs.repairAttempts, 1);
+assert.equal(twoRepairs.reviewCalls, 1);
+assert.equal(twoRepairs.verificationRuns, 1,
+  "The default budget should verify one correction without spending extra model calls re-reviewing it.");
 
 reviews = 0;
 const falseApproval = await runCodingAgentLoop({
@@ -143,6 +138,7 @@ const truncated = await runCodingAgentLoop({
 });
 assert.equal(truncated.accepted, false);
 assert.equal(truncated.reason, "output_limit");
+assert.equal(truncated.code, original, "A truncated review must preserve the latest complete implementation.");
 
 const abortController = new AbortController();
 abortController.abort();
@@ -157,3 +153,16 @@ await assert.rejects(() => runCodingAgentLoop({
 }), error => error.name === "AbortError");
 
 console.log("Iterative Coding agent repair and verification tests passed.");
+
+const retainedCorrection = await runCodingAgentLoop({
+  originalRequest: "Create a working program.",
+  initialCode: original,
+  initialAudit: finding,
+  initialSandbox: cleanSandbox,
+  maxRepairAttempts: 1,
+  reviewImplementation: async () => ({ reply: repairedOnce, stats: { truncated: false } }),
+  verifyImplementation: async () => ({ audit: finding, sandbox: { status: "failed", errors: [{ message: "still broken" }] } })
+});
+assert.equal(retainedCorrection.accepted, false);
+assert.equal(retainedCorrection.code, repairedOnce,
+  "The latest complete correction must be returned even when verification still finds issues.");
