@@ -280,6 +280,7 @@ export function createWorkspaceSubmissionController(dependencies) {
   
       let sandboxResult = null;
       let acceptanceTestPlan = null;
+      let acceptanceTestPlanStatus = "not_applicable";
       let sandboxChecked = false;
       let sandboxStageRecorded = false;
       let reviewStageRecorded = false;
@@ -296,6 +297,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         output.className = "message message--thinking";
         const hasRunnableCode = looksLikeCode(originalReply);
         if (extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
+          acceptanceTestPlanStatus = "unavailable";
           const testPlanStartedAt = startDiagnosticStage();
           output.textContent = "Designing acceptance tests…";
           setStatus(output.textContent, "loading");
@@ -303,7 +305,10 @@ export function createWorkspaceSubmissionController(dependencies) {
           try {
             const generatedPlan = await generateCodingTestPlan(messageContent, originalReply, recentMessages, generationController.signal, settingsSnapshot);
             if (generatedPlan?.stats) mergeTokenStats(tokenStats, generatedPlan.stats);
-            if (generatedPlan?.valid && Array.isArray(generatedPlan.tests)) acceptanceTestPlan = generatedPlan;
+            if (generatedPlan?.valid && Array.isArray(generatedPlan.tests)) {
+              acceptanceTestPlan = generatedPlan;
+              acceptanceTestPlanStatus = "ready";
+            }
             finishDiagnosticStage("acceptance-test-design", acceptanceTestPlan ? "completed" : "unavailable", testPlanStartedAt, {
               testCount: acceptanceTestPlan?.tests.length || 0,
               stepCount: acceptanceTestPlan?.totalSteps || 0,
@@ -605,6 +610,11 @@ export function createWorkspaceSubmissionController(dependencies) {
                   : tokenStats.continuationFailed
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";
+        if (acceptanceTestPlan && sandboxResult?.testResults) {
+          note.textContent += " Acceptance tests: " + sandboxResult.testResults.passed + " passed, " + sandboxResult.testResults.failed + " failed.";
+        } else if (acceptanceTestPlanStatus === "unavailable") {
+          note.textContent += " Requirement-driven acceptance tests could not be generated; only static and generic browser checks were available.";
+        }
         output.append(note);
       }
       ui.scroll.scrollToBottom("auto");
