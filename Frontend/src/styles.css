@@ -359,22 +359,23 @@ h1 { font-size: 19px; letter-spacing: .01em; }
   border-bottom-left-radius: 5px;
   border-color: rgba(164, 174, 190, .2);
   background: rgba(48, 54, 64, .72);
-  color: #c5cbd5;
-  font-style: normal;
-}
-.message--thinking::after {
-  content: " ···";
-  display: inline-block;
   color: #aeb7c5;
-  letter-spacing: .12em;
-  animation: thinking-dots-pulse 1.25s ease-in-out infinite;
+  font-style: normal;
+  animation: thinking-text-pulse 1.8s ease-in-out infinite;
 }
-@keyframes thinking-dots-pulse {
-  0%, 100% { opacity: .3; }
-  50% { opacity: 1; }
+@keyframes thinking-text-pulse {
+  0%, 100% { color: #8792a2; }
+  50% { color: #e1e6ee; }
+}
+.coding-progress:not([hidden]) {
+  animation: thinking-text-pulse 1.8s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .message--thinking::after { animation: none; opacity: .75; }
+  .message--thinking,
+  .coding-progress:not([hidden]) {
+    animation: none;
+    color: #c5cbd5;
+  }
 }
 .message-text-batch { animation: message-text-fade-in 135ms ease-out both; }
 @keyframes message-text-fade-in {

@@ -13,6 +13,9 @@ on:
           - "minicpm5-1b"
           - "lfm-thinking-1.2b"
           - "gemma4-12b"
+          - "qwen3-0.6b"
+          - "deepseek-coder-1.3b"
+          - "qwen2.5-coder-1.5b"
           - "all"
 
 permissions:
@@ -61,6 +64,18 @@ jobs:
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/LFM2.5-1.2B-Thinking-Q4_K_M.gguf "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/b71945805f7d4d87dabd73e26098d44bcad6c35f/LFM2.5-1.2B-Thinking-Q4_K_M.gguf?download=true"
             echo "4a1e1824f71091f368137b6966094461019f6af3a5aadd96033bee59fc9eaeea  models/LFM2.5-1.2B-Thinking-Q4_K_M.gguf" >> models/SHA256SUMS.txt
           fi
+          if [[ "$MODEL_SET" == "qwen3-0.6b" || "$MODEL_SET" == "all" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/Qwen3-0.6B-Q4_K_M.gguf "https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true"
+            echo "cd47557a67d7e8f2891d98b5e1dbf2988544569fdf4f1bdb30e92b71aa61b548  models/Qwen3-0.6B-Q4_K_M.gguf" >> models/SHA256SUMS.txt
+          fi
+          if [[ "$MODEL_SET" == "deepseek-coder-1.3b" || "$MODEL_SET" == "all" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/deepseek-coder-1.3b-instruct-Q4_K_M.gguf "https://huggingface.co/tensorblock/deepseek-coder-1.3b-instruct-GGUF/resolve/f843c6918a94f97f58705d75d55a9c65d1d848c2/deepseek-coder-1.3b-instruct-Q4_K_M.gguf?download=true"
+            echo "8c4693963806b5c9d7d3bd8faeb70a2b25dc5d1bc76701364f88fd43c8cdc806  models/deepseek-coder-1.3b-instruct-Q4_K_M.gguf" >> models/SHA256SUMS.txt
+          fi
+          if [[ "$MODEL_SET" == "qwen2.5-coder-1.5b" || "$MODEL_SET" == "all" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf "https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true"
+            echo "1d83cb9a0d38610fd6e44a56f92856eb96ae12304edf67b6fed023345928f5a5  models/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf" >> models/SHA256SUMS.txt
+          fi
           if [[ "$MODEL_SET" == "gemma4-12b" || "$MODEL_SET" == "all" ]]; then
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --output models/gemma-4-12B-it-Q4_0.gguf "https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true"
             echo "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70  models/gemma-4-12B-it-Q4_0.gguf" >> models/SHA256SUMS.txt
@@ -93,8 +108,11 @@ jobs:
             minicpm5-1b) JIMMY_MODEL_PATHS="models/MiniCPM5-1B-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
             lfm-thinking-1.2b) JIMMY_MODEL_PATHS="models/LFM2.5-1.2B-Thinking-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
             gemma4-12b) JIMMY_DEVICE_MEMORY=16 JIMMY_HARDWARE_THREADS=8 JIMMY_MODEL_PATHS="models/gemma-4-12B-it-Q4_0.gguf" node scripts/verify-real-model-browser.mjs ;;
+            qwen3-0.6b) JIMMY_MODEL_PATHS="models/Qwen3-0.6B-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
+            deepseek-coder-1.3b) JIMMY_MODEL_PATHS="models/deepseek-coder-1.3b-instruct-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
+            qwen2.5-coder-1.5b) JIMMY_MODEL_PATHS="models/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf" node scripts/verify-real-model-browser.mjs ;;
             all)
-              JIMMY_DEVICE_MEMORY=16 JIMMY_HARDWARE_THREADS=8 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf:models/MiniCPM5-1B-Q4_K_M.gguf:models/LFM2.5-1.2B-Thinking-Q4_K_M.gguf:models/gemma-4-12B-it-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
+              JIMMY_DEVICE_MEMORY=16 JIMMY_HARDWARE_THREADS=8 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf:models/Qwen3-0.6B-Q4_K_M.gguf:models/MiniCPM5-1B-Q4_K_M.gguf:models/LFM2.5-1.2B-Thinking-Q4_K_M.gguf:models/deepseek-coder-1.3b-instruct-Q4_K_M.gguf:models/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf:models/gemma-4-12B-it-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
               JIMMY_DEVICE_MEMORY=4 JIMMY_HARDWARE_THREADS=2 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
               JIMMY_DEVICE_MEMORY=2 JIMMY_HARDWARE_THREADS=1 JIMMY_MODEL_PATHS="models/LFM2.5-350M-QAD-Q4_0.gguf" node scripts/verify-real-model-browser.mjs
               ;;

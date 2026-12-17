@@ -134,7 +134,7 @@ try {
   assert.ok(failed.errors.some(error => error.message.includes("known sandbox integration error")),
     "The sandbox should preserve the known runtime error message.");
 
-  console.log("Real-browser sandbox integration passed: handshake milestones and runtime-error reporting.");
+  console.log("Real-browser sandbox integration passed: handshake, runtime errors, and renderer isolation.");
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));

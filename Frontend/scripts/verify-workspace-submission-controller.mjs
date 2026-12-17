@@ -6,7 +6,15 @@ import { createStreamBatcher } from "../src/stream-batcher.js";
 class FakeElement {
   constructor() {
     this.className = "";
-    this.textContent = "";
+    this._textContent = "";
+    this.textHistory = [];
+    Object.defineProperty(this, "textContent", {
+      get: () => this._textContent,
+      set: value => {
+        this._textContent = String(value ?? "");
+        this.textHistory.push(this._textContent);
+      }
+    });
     this.value = "";
     this.hidden = false;
     this.disabled = false;
@@ -122,16 +130,24 @@ globalThis.window = {
 };
 
 const workspaceStyles = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
-assert.match(workspaceStyles, /\.message--thinking::after\s*\{[\s\S]*?animation:\s*thinking-dots-pulse/,
-  "Pipeline progress messages should show an animated activity indicator.");
+assert.match(workspaceStyles, /\.message--thinking\s*\{[\s\S]*?animation:\s*thinking-text-pulse/,
+  "The complete thinking message text should animate.");
+assert.match(workspaceStyles, /\.coding-progress:not\(\[hidden\]\)\s*\{[\s\S]*?animation:\s*thinking-text-pulse/,
+  "The complete Coding progress label should animate.");
 assert.match(workspaceStyles, /prefers-reduced-motion:\s*reduce/,
   "Progress animation must respect reduced-motion preferences.");
+assert.doesNotMatch(workspaceStyles, /\.message--thinking::after/,
+  "Thinking animation should apply to the message text, not appended decorative dots.");
 const reasoningProgress = makeHarness(() => async ({ onReasoning, onChunk }) => {
   onReasoning?.("reasoning_content");
   onChunk("A generated answer.");
   return { reply: "A generated answer.", stats: { truncated: false } };
 });
 await reasoningProgress.submit({ preventDefault() {} }, "coding");
+assert.ok(thinkingOutput(reasoningProgress).textHistory.includes("Reasoning before code…"),
+  "The thinking message should update when reasoning begins.");
+assert.ok(thinkingOutput(reasoningProgress).textHistory.includes("Generating code…"),
+  "The thinking message should update when generation begins.");
 
 
 const successful = makeHarness(() => async ({ onChunk }) => {
