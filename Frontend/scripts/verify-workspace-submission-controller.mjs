@@ -280,37 +280,6 @@ await delayedRun;
 assert.ok(thinkingOutput(delayedCoding).textContent.includes("Corrected"),
   "Only the final reviewed implementation should replace the progress message.");
 
-let releaseFirstSandbox;
-let delayedSandboxCalls = 0;
-let delayedReviewCalls = 0;
-const delayedCoding = makeHarness(() => async ({ onChunk }) => {
-  onChunk(originalHtml);
-  return { reply: originalHtml, stats: { truncated: false } };
-}, {
-  codingSettings: { autoContinue: false, fullReview: false },
-  looksLikeCode: value => /<html/i.test(value),
-  runHtmlInSandbox: async () => {
-    delayedSandboxCalls += 1;
-    if (delayedSandboxCalls === 1) return await new Promise(resolve => { releaseFirstSandbox = resolve; });
-    return { status: "passed", errors: [] };
-  },
-  reviewCodingOutput: async () => {
-    delayedReviewCalls += 1;
-    return { reply: delayedReviewCalls === 1 ? correctedHtml : "NO_CHANGES", stats: { truncated: false } };
-  }
-});
-const delayedRun = delayedCoding.submit({ preventDefault() {} }, "coding");
-await new Promise(resolve => setTimeout(resolve, 0));
-assert.equal(delayedSandboxCalls, 1, "The agent should reach browser verification before revealing its implementation.");
-assert.equal(thinkingOutput(delayedCoding).textContent, "Testing HTML…",
-  "Coding should keep its progress state visible while generated code is being tested.");
-assert.ok(!JSON.stringify(thinkingOutput(delayedCoding).children).includes(originalHtml),
-  "Generated code must not be appended to the visible progress bubble.");
-releaseFirstSandbox({ status: "passed", errors: [] });
-await delayedRun;
-assert.ok(thinkingOutput(delayedCoding).textContent.includes("Corrected"),
-  "Only the final reviewed implementation should replace the progress message.");
-
 let correctionContext = "";
 let correctionMode = "";
 sandboxCalls = 0;
