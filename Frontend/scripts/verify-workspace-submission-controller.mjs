@@ -600,7 +600,7 @@ const acceptanceRepair = makeHarness(() => async ({ onChunk }) => {
     return { reply: "NO_CHANGES", stats: { truncated: false } };
   }
 });
-acceptanceRepair.ui.coding.input.value = "Create a small HTML app with a working action button.";
+acceptanceRepair.ui.coding.input.value = "Create a small HTML app.";
 await acceptanceRepair.submit({ preventDefault() {} }, "coding");
 assert.equal(acceptanceReviewCalls, 2, "A failed requirement-driven test must trigger correction and a fresh review.");
 assert.equal(sandboxAcceptanceRuns, 2, "The corrected candidate must be re-executed against the same acceptance suite.");
