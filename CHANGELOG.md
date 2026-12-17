@@ -5,33 +5,16 @@
 ## [0.11.3] - 2026-12-17
 
 ### Improved
-- Show animated Coding pipeline progress messages and keep incomplete generated code hidden until the final implementation is ready.
-- Reduce default repair attempts to one while retaining the latest complete implementation if issues remain.
-- Streamline regression checks around core behavior, verification, runtime safety, and privacy instead of brittle dialogue or implementation-specific assertions.
-
-
-- Simplify Coding regression checks to focus on complete output, bounded correction, verification, runtime safety, privacy, and core behavior rather than exact prompt wording, status dialogue, function names, or CSS block counts.
-- Reduce default Coding repair attempts to one and retain the latest complete implementation when review or verification cannot resolve every issue.
-
-- Keep Coding output in its progress state while the agent reviews, tests, and repairs; reveal only the final completed implementation.
-
-### Improved
-- Show Coding pipeline stages as neutral grey, animated progress messages while Jimmy plans, tests, reviews, and repairs implementations; respect reduced-motion preferences.
+- Show animated Coding pipeline progress and reveal only complete generated code after review and verification.
+- Limit the default repair budget to one correction attempt while retaining the latest complete implementation when issues remain.
+- Simplify regression checks around core behavior, verification, runtime safety, and privacy.
 
 ## [0.11.2] - 2026-12-17
 
 ### Improved
-- Add a requirement-driven browser acceptance-test environment for HTML/JavaScript programs, including real interactions, timed waits, and baseline-relative assertions.
-- Rerun acceptance tests and static/browser verification after each of up to three repair attempts, followed by independent review before accepting a candidate.
-- Preserve the original implementation when defects remain or verification is inconclusive; keep test plans data-only and execution inside the isolated browser sandbox.
-
-
-### Improved
-- Add requirement-derived acceptance tests with baseline-relative assertions for state changes, real browser actions, and timed behavior; feed failures into the repair loop.
-- Replace Coding's single correction pass with a bounded iterative agent loop that can attempt up to three repairs, rerun static and browser checks after each candidate, and independently review the tested candidate before accepting it.
-- Keep the original implementation when known defects remain or the repair budget is exhausted; distinguish browser infrastructure timeouts from confirmed runtime errors.
-- Derive generic interaction checks and concrete acceptance-test guidance from each request, without adding application- or game-specific behavior.
-- Record privacy-safe review, repair, and verification counts in opt-in diagnostics.
+- Add requirement-derived browser acceptance tests for HTML/JavaScript programs, including real interactions, timed waits, and baseline-relative assertions.
+- Recheck corrected candidates with static analysis, browser tests, and independent review; preserve a complete implementation if defects remain.
+- Keep acceptance plans data-only and execute them inside the browser sandbox.
 
 ## [0.11.1] - 2026-12-17
 
