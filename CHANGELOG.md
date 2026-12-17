@@ -2,14 +2,17 @@
 
 ## [Unreleased]
 
-### Improved
-- Replace the iframe-load-triggered sandbox handoff with a child-initiated bridge handshake; distinguish bridge startup, port transfer, and document-completion timeouts.
-- Guide Coding to derive a task-specific requirements checklist and implementation approach from the user's request, without assuming a particular application or game genre.
-- Keep static checks general: detect missing implementation artifacts and single-file boundary violations; use browser interaction results and AI review to investigate task-specific behavior.
-- Keep pipeline diagnostics limited to stage timings, counts, and finding categories; prompts and generated code remain excluded.
+## [0.11.0] - 2026-12-17
 
-### Verification
-- Add Coding pipeline regression tests and a real-Chromium sandbox handshake test, including runtime-error reporting.
+### Added
+- Add a genre-neutral Coding pipeline that derives requirements and acceptance criteria from the user's request, then guides implementation without prescribing application types or game mechanics.
+- Exercise safe visible controls in the browser sandbox and pass observable interaction results to AI review alongside static findings.
+- Add a child-initiated sandbox bridge handshake with clearer startup, port-transfer, and document-completion diagnostics.
+- Add real-browser sandbox integration coverage for handshake milestones, control interaction, and runtime-error reporting.
+
+### Improved
+- Run general implementation-artifact and single-file boundary checks before AI review, then verify corrected output when applicable.
+- Keep Coding diagnostics limited to stage timings, counts, and finding categories; do not record prompts or generated code.
 
 ## [0.10.1] - 2026-12-16
 
