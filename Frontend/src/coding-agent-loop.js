@@ -8,8 +8,12 @@ function isSandboxInconclusive(sandbox) {
   return !sandbox || sandbox.status !== "passed" && !hasRuntimeErrors(sandbox);
 }
 
+function hasFailedAcceptanceTests(sandbox) {
+  return Number(sandbox?.testResults?.failed) > 0;
+}
+
 function hasActionableFindings(audit, sandbox) {
-  return Boolean(audit && !audit.passed) || hasRuntimeErrors(sandbox);
+  return Boolean(audit && !audit.passed) || hasRuntimeErrors(sandbox) || hasFailedAcceptanceTests(sandbox);
 }
 
 function buildEvidence(audit, sandbox, previousRound, maxRepairAttempts) {
@@ -26,6 +30,13 @@ function buildEvidence(audit, sandbox, previousRound, maxRepairAttempts) {
     sections.push("Static implementation findings:\n" + audit.findings.map(item => "- [" + item.category + "] " + item.detail).join("\n"));
   } else {
     sections.push("Static implementation checks found no known structural defects.");
+  }
+  if (sandbox?.testResults) {
+    sections.push("Requirement-driven acceptance tests: " + sandbox.testResults.passed + " passed, " + sandbox.testResults.failed + " failed, " + sandbox.testResults.total + " steps executed.");
+    for (const test of sandbox.testResults.tests || []) {
+      if (test.passed) continue;
+      sections.push("Failed acceptance test: " + test.name + "\n" + test.steps.filter(step => !step.passed).map(step => "- Step " + (step.index + 1) + " (" + step.action + "): " + step.detail).join("\n"));
+    }
   }
   if (sandbox?.errors?.length) {
     sections.push("Browser runtime errors:\n" + sandbox.errors.map(item => "- " + item.message + (item.line ? " (line " + item.line + ")" : "")).join("\n"));
