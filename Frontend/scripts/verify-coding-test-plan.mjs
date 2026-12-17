@@ -25,6 +25,8 @@ const request = buildCodingTestPlanRequest({
   settingsSnapshot: { generation: { temperature: 0.7 }, coding: { temperature: 0.7 } }
 });
 assert.match(request.messages[0].content, /Return only valid JSON/);
+assert.match(request.messages[0].content, /number_increased/);
+assert.match(request.messages[0].content, /text_changed/);
 assert.match(request.messages[1].content, /passive income/);
 assert.equal(request.settingsSnapshot.generation.reasoningMode, "direct");
 assert.equal(request.settingsSnapshot.generation.temperature, 0.1);
