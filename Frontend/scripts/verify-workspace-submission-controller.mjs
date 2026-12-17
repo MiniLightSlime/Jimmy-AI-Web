@@ -6,7 +6,15 @@ import { createStreamBatcher } from "../src/stream-batcher.js";
 class FakeElement {
   constructor() {
     this.className = "";
-    this.textContent = "";
+    this._textContent = "";
+    this.textHistory = [];
+    Object.defineProperty(this, "textContent", {
+      get: () => this._textContent,
+      set: value => {
+        this._textContent = String(value ?? "");
+        this.textHistory.push(this._textContent);
+      }
+    });
     this.value = "";
     this.hidden = false;
     this.disabled = false;
@@ -136,6 +144,10 @@ const reasoningProgress = makeHarness(() => async ({ onReasoning, onChunk }) => 
   return { reply: "A generated answer.", stats: { truncated: false } };
 });
 await reasoningProgress.submit({ preventDefault() {} }, "coding");
+assert.ok(thinkingOutput(reasoningProgress).textHistory.includes("Reasoning before code…"),
+  "The thinking message should update when reasoning begins.");
+assert.ok(thinkingOutput(reasoningProgress).textHistory.includes("Generating code…"),
+  "The thinking message should update when generation begins.");
 
 
 const successful = makeHarness(() => async ({ onChunk }) => {
