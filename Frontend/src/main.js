@@ -19,6 +19,7 @@ import { createSavedChatController } from "./saved-chat-controller.js";
 import { createAttachmentController } from "./attachment-controller.js";
 import { createWorkspaceSubmissionController } from "./workspace-submission-controller.js";
 import { buildCodingReviewRequest } from "./coding-review.js";
+import { buildCodingTestPlanRequest, parseCodingTestPlan } from "./coding-test-plan.js";
 import { createModelSessionController } from "./model-session-controller.js";
 import { createSamplingOptions } from "./sampling-options.js";
 import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
@@ -1193,6 +1194,30 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     stageMode: reviewMode
   });
 }
+
+async function generateCodingTestPlan(originalRequest, implementation, conversationHistory, signal, settingsSnapshot = null) {
+  const request = buildCodingTestPlanRequest({
+    originalRequest,
+    implementation,
+    settingsSnapshot: settingsSnapshot || {
+      generation: { ...generationSettings },
+      coding: { ...codingSettings }
+    }
+  });
+  const generated = await generateWithContinuations({
+    messages: request.messages,
+    mode: "coding",
+    signal,
+    onChunk: () => {},
+    maxContinuations: 0,
+    originalRequest: "Create executable acceptance tests for the current implementation.",
+    settingsSnapshot: request.settingsSnapshot,
+    stage: "acceptance-test-design",
+    stageMode: "direct"
+  });
+  if (generated.stats?.truncated) return { valid: false, tests: [], reason: "output_truncated", stats: generated.stats };
+  return { ...parseCodingTestPlan(generated.reply), stats: generated.stats };
+}
 const submitWorkspaceMessage = createWorkspaceSubmissionController({
   getWorkspaceUI,
   clearCompletionAnnouncement: () => { responseAnnouncement.textContent = ""; },
@@ -1224,6 +1249,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   getGenerationSettings: () => ({ ...generationSettings }),
   runHtmlInSandbox,
   reviewCodingOutput,
+  generateCodingTestPlan,
   mergeTokenStats,
   looksLikeCode,
   renderRuntimeDiagnostics,
