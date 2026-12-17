@@ -201,6 +201,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
+        if (mode === "coding") return;
         const batch = document.createElement("span");
         batch.className = "message-text-batch";
         batch.textContent = batchText;
@@ -239,11 +240,14 @@ export function createWorkspaceSubmissionController(dependencies) {
             if (mode === "coding") setCodingProgress(progress);
           },
           onChunk: piece => {
-            if (output.classList.contains("message--thinking")) {
+            if (mode !== "coding" && output.classList.contains("message--thinking")) {
               output.className = "message message--assistant";
               output.replaceChildren();
-              setStatus(mode === "coding" ? "Generating code…" : "Replying…", "loading");
-              if (mode === "coding") setCodingProgress("Generating code…");
+              setStatus("Replying…", "loading");
+            }
+            if (mode === "coding" && output.classList.contains("message--thinking")) {
+              setStatus("Generating code…", "loading");
+              setCodingProgress("Generating code…");
             }
             streamBatcher.push(piece);
           },
@@ -642,7 +646,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         }
       }
       if (generationController.signal.aborted || error?.name === "AbortError") {
-        const partialReply = reply.trim();
+        const partialReply = mode === "coding" ? "" : reply.trim();
         reply = partialReply;
         if (partialReply) {
           workspaceConversation.push({ role: "assistant", content: partialReply });
@@ -663,7 +667,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         addDiagnostic("Generation", "Stopped by user");
         setStatus("Stopped", "connected");
       } else {
-        const partialReply = (reply.trim()
+        const partialReply = mode === "coding" ? "" : (reply.trim()
           ? reply
           : (typeof error?.partialReply === "string" ? error.partialReply : "")).trim();
         reply = partialReply;
