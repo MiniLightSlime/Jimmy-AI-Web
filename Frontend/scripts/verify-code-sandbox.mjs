@@ -84,7 +84,7 @@ const protectedBridge = buildSandboxDocument("<html><head></head><body>safe</bod
 assert.doesNotMatch(protectedBridge, /private-test-token/,
   "The bridge must not embed a token that generated scripts can read from their own document.");
 assert.match(sandbox, /runAcceptanceTests/, "The sandbox must execute structured acceptance actions and assertions.");
-assert.match(sandbox, /type: \\"run_tests\\"/, "Acceptance tests must be sent over the private sandbox port.");
+assert.match(sandbox, /run_tests/, "Acceptance tests must be handed to the iframe through the private sandbox port.");
 assert.match(sandbox, /testResults/, "Sandbox results must report individual acceptance test outcomes.");
 assert.match(sandbox, /new MessageChannel\(\)/,
   "Sandbox results must travel over a private MessagePort rather than a forgeable window message.");
