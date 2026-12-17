@@ -300,7 +300,7 @@ assert.equal(autoCorrected.state.conversations.coding.at(-1).content, correctedH
 assert.ok(autoCorrected.state.codingProgress.includes("Checking requested features…"), "The Coding workspace should show when the semantic requirements audit is running.");
 assert.ok(autoCorrected.state.codingProgress.includes("Re-running browser and requirement tests…"), "The Coding workspace should show when corrected HTML is being re-verified.");
 assert.equal(autoCorrected.state.codingProgress.at(-1), "");
-assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /corrected.*passed verification/i);
+assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /repaired.*follow-up review passed/i);
 const correctionDiagnostics = autoCorrected.state.runtimeDiagnostics.at(-1);
 assert.equal(correctionDiagnostics.mode, "coding");
 assert.deepEqual(correctionDiagnostics.codingSettings, {
