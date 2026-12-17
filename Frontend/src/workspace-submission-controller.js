@@ -354,14 +354,30 @@ export function createWorkspaceSubmissionController(dependencies) {
             let reviewOutcome = "unchanged";
             let reviewReason = "none";
             let reviewErrorCategory = null;
+            let correctionRetryCount = 0;
             try {
-              const review = await reviewCodingOutput(
+              let review = await reviewCodingOutput(
                 messageContent, originalReply, recentMessages, generationController.signal, reviewContext, reviewMode, settingsSnapshot
               );
-              reviewFinishedAt = diagnosticsEnabled ? performance.now() : null;
               if (review?.stats) mergeTokenStats(tokenStats, review.stats);
               if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
 
+              const initialReviewReply = typeof review?.reply === "string" ? review.reply.trim() : "";
+              const hasActionableFindings = Boolean(staticAudit?.findings.length) ||
+                (sandboxResult.status === "failed" && Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0);
+              if (initialReviewReply === "NO_CHANGES" && hasActionableFindings && codingSettingsSnapshot.autoFix !== false) {
+                correctionRetryCount = 1;
+                output.textContent = "Retrying targeted corrections…";
+                setStatus(output.textContent, "loading");
+                setCodingProgress(output.textContent);
+                const retryContext = reviewContext + "\n\nMANDATORY CORRECTION RETRY: The previous review left actionable findings unresolved. Correct every listed static-analysis and browser runtime finding in the complete implementation. Do not return NO_CHANGES unless each finding is demonstrably resolved in code.";
+                review = await reviewCodingOutput(
+                  messageContent, originalReply, recentMessages, generationController.signal, retryContext, "correction", settingsSnapshot
+                );
+                if (review?.stats) mergeTokenStats(tokenStats, review.stats);
+                if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
+              }
+              reviewFinishedAt = diagnosticsEnabled ? performance.now() : null;
               const reviewedReply = typeof review?.reply === "string" ? review.reply.trim() : "";
               const reviewReturnedNoChange = reviewedReply === "NO_CHANGES";
               const reviewedCode = reviewReturnedNoChange ? originalReply : reviewedReply;
@@ -477,6 +493,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 mode: reviewMode,
                 outcome: reviewOutcome,
                 reason: reviewReason,
+                correctionRetries: typeof correctionRetryCount === "number" ? correctionRetryCount : 0,
                 errorCategory: reviewErrorCategory
               }, reviewFinishedAt);
               reviewStageRecorded = true;

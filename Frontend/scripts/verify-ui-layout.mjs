@@ -58,9 +58,14 @@ const requiredIds = [
   "stop-button", "chat-file-picker", "chat-attachments", "response-note",
   "coding-progress", "coding-clear-chat", "coding-conversation", "coding-welcome",
   "coding-messages", "coding-form", "coding-input", "coding-attach-button",
-  "coding-file-picker", "coding-attachments", "coding-settings", "coding-temperature",
-  "coding-temperature-value", "coding-auto-continue", "coding-auto-fix", "coding-full-review"
+  "coding-file-picker", "coding-attachments"
 ];
+assert.doesNotMatch(html, /<details class="coding-settings"|<summary>Options<\/summary>|coding-temperature|coding-auto-continue|coding-auto-fix|coding-full-review/,
+  "The retired Coding Options panel and its controls must not appear in the workspace.");
+assert.doesNotMatch(main, /codingTemperature|codingAutoContinue|codingAutoFix|codingFullReview|readCodingSettings|persistCodingSettings/,
+  "The Coding workspace must not retain dead references to retired option controls or saved settings.");
+assert.match(main, /const samplingSettings = generationOptions;/,
+  "Coding must use the selected model sampling preset instead of a separate temperature override.");
 for (const id of requiredIds) {
   const count = (html.match(new RegExp('\\bid="' + id + '"', "g")) || []).length;
   assert.equal(count, 1, "Expected exactly one element with id=" + id);

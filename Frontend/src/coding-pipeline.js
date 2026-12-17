@@ -9,13 +9,14 @@ export function buildCodingPlan(request) {
     .slice(0, 8)
     .map(item => item.slice(0, 160));
   const normalized = text.toLowerCase();
+  const requiresTimeDrivenBehavior = /\b(passive|periodically|per second|every\s+\d+\s+(?:seconds?|minutes?)|over time|timer|countdown|scheduled|background task)\b/i.test(text);
   const implementationIntent = /\b(create|build|write|implement|develop|generate|make)\b/i.test(text) &&
     /\b(game|website|web app|application|program|script|code|html|python|tool|component|page|calculator|editor|dashboard)\b/i.test(text) &&
     !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report|tutorial|guide|overview)\b/i.test(text);
   const singleFile = implementationIntent &&
     (/\b(single|one)\s+html\s+file\b|\bself[- ]contained\s+html\b/.test(normalized) ||
       /\b(single|one)\s+file\b/.test(normalized));
-  return { requirements, implementationIntent, singleFile };
+  return { requirements, implementationIntent, singleFile, requiresTimeDrivenBehavior };
 }
 
 export function buildCodingPlanInstruction(plan) {
@@ -29,7 +30,7 @@ export function buildCodingPlanInstruction(plan) {
   const constraintList = constraints.length
     ? "\nDetected implementation constraints:\n- " + constraints.join("\n- ")
     : "";
-  return "CODING PIPELINE: Interpret the user's request and identify its functional requirements and acceptance criteria. Plan the necessary data/state, program structure, user interactions, event handling, lifecycle, and error handling that are relevant to this particular task. Implement the requested artifact directly; when an implementation is requested, do not substitute a tutorial or a high-level overview. Use sensible defaults for unspecified details. After drafting, check each requested requirement against the implementation and trace important user flows from input through state changes to visible results. Do not invent features or assume a particular application or game genre. Do not output the private plan unless the user asks for it." + checklist + constraintList;
+  return "CODING PIPELINE: Interpret the user's request and derive functional requirements and acceptance criteria without assuming an application type, genre, or unrequested feature. Plan the necessary data/state, program structure, user interactions, event handling, lifecycle, and error handling. Implement the requested artifact directly; do not substitute a tutorial or overview. Build an internal requirement trace: for each requirement, identify the code that performs it, the trigger or input, the state/data it changes, and the observable result. A label, comment, placeholder, or explanation does not count as implementation. When the request depends on recurring or time-driven behavior, implement a real lifecycle-driven timer or equivalent scheduler, update the relevant state, and keep the displayed result synchronized. Trace each important flow end-to-end and implement any missing step before responding. Use sensible defaults for unspecified details. Do not output the private plan unless asked." + checklist + constraintList;
 }
 
 export function inspectCodingImplementation(request, implementation) {
@@ -41,6 +42,10 @@ export function inspectCodingImplementation(request, implementation) {
   const hasCodeArtifact = /`{3}|<!doctype\s+html|<html\b|<script\b|\bfunction\s+\w+\s*\(|\bclass\s+\w+\s*(?:\{|extends\b)|\b(?:const|let|var)\s+\w+\s*=|\bdef\s+\w+\s*\(|\basync\s+function\b/i.test(code);
   if (expectsArtifact && !hasCodeArtifact) {
     add("missing_artifact", "The request asks for a working implementation, but the response contains no recognizable code artifact.");
+  }
+
+  if (plan.requiresTimeDrivenBehavior && !/\b(setInterval|setTimeout|requestAnimationFrame|requestIdleCallback|new\s+Worker)\b/.test(code)) {
+    add("missing_time_driven_behavior", "The request depends on recurring or time-driven behavior, but the implementation contains no recognizable timer or scheduler.");
   }
 
   if (plan.singleFile) {

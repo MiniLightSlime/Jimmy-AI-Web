@@ -191,8 +191,9 @@ assert.doesNotMatch(indexHtml, /id="messages" aria-live=/,
 assert.doesNotMatch(indexHtml, /id="coding-messages" aria-live=/,
   "The Coding transcript must not be announced on every streamed update.");
 assert.match(source, /function updateGenerationControlAvailability\(\)/);
-assert.match(source, /function updateCodingControlAvailability\(\)/);
-assert.match(source, /const shouldCountForContinuation = mode === "coding" && codingOptions\.autoContinue && !streamResult\.finishReason/);
+assert.doesNotMatch(source, /function updateCodingControlAvailability\(\)/,
+  "The retired Coding options controls must not remain in the application.");
+assert.match(source, /const shouldCountForContinuation = mode === "coding" && !streamResult\.finishReason/);
 assert.match(source, /const generatedTokens = Number\.isFinite\(streamResult\.usage\?\.completionTokens\)\s*\? streamResult\.usage\.completionTokens\s*:\s*Number\.isFinite\(streamResult\.timings\?\.predicted_n\)\s*\? streamResult\.timings\.predicted_n\s*:\s*shouldCountForContinuation \? outputTokensEstimated : null/,
   "Opt-in diagnostics must not turn a natural stop into an automatic continuation based only on the visible-text estimate.");
 assert.match(source, /const defaultWasm = await inspectWasm\("Default WebAssembly"/);
@@ -275,14 +276,15 @@ const combinedStyles = baseStyles + "\\n" + workspaceStyles;
 assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id="coding-tab"') &&
   workspaceHtml.includes('id="chat-workspace"') && workspaceHtml.includes('id="coding-workspace"'),
   "Separate Chat and Coding workspaces are missing.");
-assert.ok(workspaceHtml.includes('id="coding-auto-continue"') && workspaceHtml.includes('id="coding-auto-fix"') &&
-  workspaceHtml.includes('id="coding-full-review"') &&
-  workspaceHtml.includes('id="generation-reasoning"') &&
+assert.doesNotMatch(workspaceHtml, /id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"/,
+  "The legacy Coding Options controls must be removed from the workspace.");
+assert.ok(workspaceHtml.includes('id="generation-reasoning"') &&
   workspaceHtml.includes("Context uses a shared 6,144-token target across devices and models.") &&
   !workspaceHtml.includes('id="extended-context-toggle"'),
-  "Coding automation, reasoning, or the memory-aware testing context notice is missing.");
+  "Model reasoning or the memory-aware testing context notice is missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
-  runtimeSource.includes("finishReason") && mainSource.includes("codingSettings.autoContinue") &&
+  runtimeSource.includes("finishReason") && mainSource.includes("autoContinue: true") &&
+  mainSource.includes("maxContinuations: MAX_AUTO_CONTINUATIONS") &&
   generationDiagnostics.includes("inferred_length") && generationDiagnostics.includes("request.generatedTokens >="),
   "Separate coding history, model reasoning, or token-aware continuation is missing.");
 assert.ok(combinedStyles.includes(".workspace-tabs") && combinedStyles.includes(".coding-workspace"));

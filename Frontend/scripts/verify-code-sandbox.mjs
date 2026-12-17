@@ -43,10 +43,12 @@ assert.match(app, /correctedSandboxInconclusive/,
   "Sandbox timeouts and infrastructure failures must be reported as inconclusive rather than confirmed code defects.");
 assert.match(app, /safe controls were smoke-tested/,
   "A successful review must describe the interaction smoke test without claiming complete feature verification");
-assert.match(appHtml, /id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox runtime errors/,
-  "Automatic correction after sandbox failures must be enabled by default");
-assert.match(appHtml, /id="coding-full-review" type="checkbox"> Full AI review/,
-  "The full AI review checkbox must be present and unchecked by default");
+assert.match(main, /autoFix: true/,
+  "The agent pipeline must automatically correct confirmed sandbox failures.");
+assert.match(main, /fullReview: false/,
+  "The pipeline must use its single automatic requirements review instead of a separate full-review option.");
+assert.doesNotMatch(appHtml, /coding-auto-fix|coding-full-review|<summary>Options<\/summary>/,
+  "Retired Coding options must not remain in the workspace UI.");
 
 const strippedRefresh = buildSandboxDocument(
   "<!doctype html><html><head><meta http-equiv=\"refresh\" content=\"0;url=https://example.invalid\"></head><body>ok</body></html>",

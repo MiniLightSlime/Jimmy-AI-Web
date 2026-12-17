@@ -42,6 +42,9 @@ if (codingSystemPrompt.role !== "system" || codingSystemPrompt.content.length <=
 
 const codingRules = [
   ["produce code directly", /Provide the implementation directly rather than substituting a plan/i],
+  ["trace requirements to code", /Map every requirement to concrete implementation evidence/i],
+  ["trace interactive and timed behavior", /trace the complete path from user input or time-based trigger/i],
+  ["reject comment-only implementation", /A feature is not implemented merely because its name appears/i],
   ["single-file requests", /single-file request, return one complete self-contained file/i],
   ["preserve existing behavior", /preserve working behavior/i],
   ["review syntax and logic", /Check syntax and important logic/i],
@@ -49,6 +52,7 @@ const codingRules = [
   ["strict external dependency policy", /Do not use external libraries, frameworks, packages, CDNs, remote scripts, remote stylesheets, network imports, or other third-party runtime dependencies/i],
   ["explicit dependency exception", /Only use an external dependency when the user explicitly requests that specific dependency or explicitly asks for external libraries/i],
   ["feature completeness check", /compare the implementation against every requested feature/i],
+  ["verify code path for each requirement", /verify the exact code path that fulfills it/i],
   ["interactive behavior verification", /controls have working event handlers, state changes are connected to the interface/i],
   ["no placeholder substitutions", /Do not replace requested functionality with setup code, placeholders, mock interfaces, or a plan/i],
   ["derive behavior from requested requirements", /Infer the relevant behavior and acceptance criteria from the user.s stated requirements/i]

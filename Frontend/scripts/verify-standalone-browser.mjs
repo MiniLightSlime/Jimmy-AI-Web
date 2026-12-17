@@ -133,10 +133,10 @@ try {
   await page.locator("#coding-tab").click();
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Standalone Coding composer prompt is incorrect.");
-  assert(await page.locator("#coding-auto-fix").isChecked(),
-    "Standalone automatic correction after sandbox failures must be enabled by default.");
-  assert(await page.locator("#coding-full-review").isChecked() === false,
-    "Standalone full AI review must be disabled by default.");
+  assert(await page.locator("#coding-settings, #coding-auto-continue, #coding-auto-fix, #coding-full-review").count() === 0,
+    "Standalone Coding must not expose the retired Options controls.");
+  assert((await page.locator(".coding-disclosure").innerText()).includes("Automatic requirement review and correction"),
+    "Standalone Coding must explain that agent review and correction are automatic.");
   assert(await page.locator("#coding-progress").count() === 1,
     "The Coding workspace should include a live review-status line.");
   await page.evaluate(() => {

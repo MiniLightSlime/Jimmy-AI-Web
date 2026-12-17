@@ -18,12 +18,25 @@ assert.equal("upgrades" in platformerPlan, false);
 const instruction = buildCodingPlanInstruction(platformerPlan);
 assert.match(instruction, /functional requirements and acceptance criteria/i);
 assert.match(instruction, /user interactions/i);
-assert.match(instruction, /Do not invent features or assume a particular application or game genre/i);
+assert.match(instruction, /without assuming an application type, genre, or unrequested feature/i);
 assert.doesNotMatch(instruction, /idle game|cookie clicker|passive income|upgrade purchase/i);
 
 const singleFileRequest = "Create a self-contained HTML game in one file with a start screen and keyboard controls.";
 const singleFilePlan = buildCodingPlan(singleFileRequest);
 assert.equal(singleFilePlan.singleFile, true);
+
+const timeDrivenRequest = "Create an idle game with upgrades for passive income that runs in a single HTML file.";
+const timeDrivenPlan = buildCodingPlan(timeDrivenRequest);
+assert.equal(timeDrivenPlan.requiresTimeDrivenBehavior, true,
+  "Recurring behavior should be derived from the request without adding game-specific implementation rules.");
+const missingTimerAudit = inspectCodingImplementation(timeDrivenRequest,
+  "<!doctype html><html><body><button>Buy upgrade</button><script>let balance = 0; function buyUpgrade() { balance += 1; }</script></body></html>");
+assert.ok(missingTimerAudit.categories.includes("missing_time_driven_behavior"),
+  "A request that depends on recurring behavior must be flagged when no timer or scheduler exists.");
+const timedImplementationAudit = inspectCodingImplementation(timeDrivenRequest,
+  "<!doctype html><html><body><script>let balance = 0; setInterval(() => { balance += 1; }, 1000);</script></body></html>");
+assert.equal(timedImplementationAudit.categories.includes("missing_time_driven_behavior"), false,
+  "A recognizable timer should satisfy the generic time-driven implementation check.");
 const singleFileAudit = inspectCodingImplementation(singleFileRequest,
   '<!doctype html><html><head><script src="game.js"></script></head><body><button>Start</button></body></html>');
 assert.ok(singleFileAudit.categories.includes("single_file_boundary"));

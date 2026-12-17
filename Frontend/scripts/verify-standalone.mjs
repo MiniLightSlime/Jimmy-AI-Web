@@ -205,9 +205,10 @@ assert(html.includes("<span>Appearance</span>") && html.includes("<span>Performa
   html.includes("Conversations stay on this device"),
   "The standalone app must contain the grouped settings and simplified composer.");
 assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"') &&
-  html.includes('id="coding-auto-continue"') && html.includes('id="coding-auto-fix"') &&
-  html.includes('id="coding-full-review"') && html.includes('id="coding-progress"'),
-  "The separate Coding workspace and its continuation, auto-fix, and full-review controls are missing.");
+  html.includes('id="coding-progress"') &&
+  !/id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"|id="coding-settings"/.test(html) &&
+  html.includes("Automatic requirement review and correction run after generation."),
+  "The separate Coding workspace must use automatic agent review without the retired Options controls.");
 assert(html.includes("Context uses a shared 6,144-token target across devices and models.") &&
   !html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&

@@ -35,14 +35,11 @@ try {
     const html = `<!doctype html><html><head></head><body>
       <button id="ready">Ready</button>
       <button>No operation</button>
-      <input id="field">
+      <div id="legacy-control" role="button" tabindex="0" style="display:block;min-width:120px;min-height:24px" onclick="this.textContent = &quot;Legacy clicked&quot;">Legacy clickable</div>
       <output id="result"></output>
       <script>
         document.getElementById("ready").addEventListener("click", () => {
           document.getElementById("result").textContent = "clicked";
-        });
-        document.getElementById("field").addEventListener("input", event => {
-          document.getElementById("result").textContent = event.target.value;
         });
       </script>
     </body></html>`;
@@ -58,9 +55,24 @@ try {
   assert.ok(milestoneIndex("bridge_ready") < milestoneIndex("document_loaded"));
   assert.ok(milestoneIndex("document_loaded") < milestoneIndex("completion_received"));
   assert.equal(passed.lastStage, "completion_received");
-  assert.ok(passed.interactions?.tested >= 2, "The sandbox should exercise visible interactive controls.");
-  assert.ok(passed.interactions?.responded >= 2, "Working buttons and fields should produce observable UI responses.");
+  assert.ok(passed.interactions?.tested >= 3, "The sandbox should exercise visible buttons and inline-click elements: " + JSON.stringify(passed.interactions));
+  assert.ok(passed.interactions?.responded >= 2, "Working buttons and inline-click elements should produce observable UI responses: " + JSON.stringify(passed.interactions));
   assert.ok(passed.interactions?.unresponsive?.includes("No operation"), "The sandbox should report controls with no observable response.");
+
+  const inputPassed = await page.evaluate(async () => {
+    const { runHtmlInSandbox } = await import("/code-sandbox.js");
+    return runHtmlInSandbox(`<!doctype html><html><body>
+      <input id="field"><output id="result"></output>
+      <script>
+        document.getElementById("field").addEventListener("input", event => {
+          document.getElementById("result").textContent = event.target.value;
+        });
+      </script>
+    </body></html>`);
+  });
+  assert.equal(inputPassed.status, "passed");
+  assert.ok(inputPassed.interactions?.tested >= 1 && inputPassed.interactions?.responded >= 1,
+    "The sandbox should exercise form inputs and detect their visible response.");
 
   const failed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");
