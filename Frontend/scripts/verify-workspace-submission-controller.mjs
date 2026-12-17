@@ -585,18 +585,18 @@ const acceptanceRepair = makeHarness(() => async ({ onChunk }) => {
     receivedPlanCount += Array.isArray(plan?.tests) ? plan.tests.length : 0;
     sandboxAcceptanceRuns += 1;
     return sandboxAcceptanceRuns === 1
-      ? { status: "failed", errors: [], testResults: { passed: 1, failed: 1, total: 2, tests: [{ name: "The main action updates the result", passed: false, steps: [{ index: 0, passed: true, action: "click", detail: "" }, { index: 1, passed: false, action: "text_equals", detail: "Expected Done; observed empty" }] }] } }
-      : { status: "passed", errors: [], testResults: { passed: 2, failed: 0, total: 2, tests: [{ name: "The main action updates the result", passed: true, steps: [] }] } };
+      ? { status: "failed", errors: [], testResults: { passed: 0, failed: 1, total: 1, stepsPassed: 1, stepsFailed: 1, tests: [{ name: "The main action updates the result", passed: false, steps: [{ index: 0, passed: true, action: "click", detail: "" }, { index: 1, passed: false, action: "text_equals", detail: "Expected Done; observed empty" }] }] } }
+      : { status: "passed", errors: [], testResults: { passed: 1, failed: 0, total: 1, stepsPassed: 2, stepsFailed: 0, tests: [{ name: "The main action updates the result", passed: true, steps: [] }] } };
   },
   reviewCodingOutput: async (_request, code, _history, _signal, context, mode) => {
     acceptanceReviewCalls += 1;
     if (acceptanceReviewCalls === 1) {
-      assert.match(context, /Requirement-driven acceptance tests: 1 passed, 1 failed/);
+      assert.match(context, /Requirement-driven acceptance tests: 0 tests passed, 1 failed/);
       assert.match(context, /Expected Done/);
       return { reply: correctedHtml, stats: { truncated: false } };
     }
     assert.equal(mode, "correction");
-    assert.match(context, /2 passed, 0 failed/);
+    assert.match(context, /1 tests passed, 0 failed/);
     return { reply: "NO_CHANGES", stats: { truncated: false } };
   }
 });
