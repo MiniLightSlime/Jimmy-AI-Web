@@ -130,7 +130,7 @@ assert.match(mainSource, /maxAutoContinuations: MAX_AUTO_CONTINUATIONS/,
   "The application must pass its shared continuation cap to the workspace controller.");
 assert.match(controllerSource, /maxContinuations: mode === "coding" && codingSettingsSnapshot\.autoContinue \? maxAutoContinuations : 0/,
   "Coding continuation must use the explicitly configured bounded request budget.");
-assert.match(mainSource, /autoContinue \? MAX_AUTO_CONTINUATIONS : 0/,
+assert.match(mainSource, /maxContinuations: MAX_AUTO_CONTINUATIONS,/,
   "AI review continuation must use the same bounded request budget.");
 assert.match(mainSource, /continuationBaseMessages = Array\.isArray\(options\.messages\) \? options\.messages\.slice\(0, -1\) : \[\]/,
   "Continuation requests must retain prior conversation context.");
