@@ -409,16 +409,10 @@ try {
   assert(await page.locator("#coding-load-model").count() === 0 &&
     await page.locator("#coding-model-note").count() === 0,
     "Coding must use the shared model toolbar instead of duplicate welcome controls.");
-  assert(await page.locator("#coding-settings").evaluate(element => element.open === false),
-    "Coding options should be collapsed by default.");
-  await page.locator("#coding-settings > summary").click();
-  assert(await page.locator("#coding-auto-fix").isVisible() &&
-    await page.locator("#coding-full-review").isVisible(),
-    "Opening Coding options must expose the advanced controls.");
-  assert(await page.locator("#coding-auto-fix").isChecked(),
-    "Automatic correction after sandbox failures must be enabled by default.");
-  assert(await page.locator("#coding-full-review").isChecked() === false,
-    "Full AI review must be disabled by default.");
+  assert(await page.locator("#coding-settings, #coding-temperature, #coding-auto-continue, #coding-auto-fix, #coding-full-review").count() === 0,
+    "The retired Coding Options panel and its controls must not be present.");
+  assert((await page.locator(".coding-disclosure").innerText()).includes("Automatic requirement review and correction"),
+    "The Coding workspace should explain that review and correction are now automatic.");
   assert(await page.locator("#coding-progress").count() === 1,
     "The Coding workspace should include a live review-status line.");
   await page.evaluate(() => {
