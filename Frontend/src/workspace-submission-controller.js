@@ -169,6 +169,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           onReasoning: () => {
             if (!output.classList.contains("message--thinking")) return;
             const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
+            output.textContent = progress;
             setStatus(progress, "loading");
             if (mode === "coding") setCodingProgress(progress);
           },
@@ -179,6 +180,7 @@ export function createWorkspaceSubmissionController(dependencies) {
               setStatus("Replying…", "loading");
             }
             if (mode === "coding" && output.classList.contains("message--thinking")) {
+              output.textContent = "Generating code…";
               setStatus("Generating code…", "loading");
               setCodingProgress("Generating code…");
             }
