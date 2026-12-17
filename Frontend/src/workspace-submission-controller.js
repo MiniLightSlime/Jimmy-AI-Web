@@ -457,7 +457,9 @@ export function createWorkspaceSubmissionController(dependencies) {
                   : agentResult.reason === "incomplete_response" || agentResult.reason === "empty_response"
                     ? agentResult.reason
                     : agentResult.audit?.findings?.length
-                      ? "static_findings_unresolved" : "verification_failed";
+                      ? "static_findings_unresolved"
+                      : agentResult.sandbox?.testResults?.failed > 0
+                        ? "acceptance_tests_unresolved" : "verification_failed";
               }
             } catch (error) {
               if (generationController.signal.aborted || error?.name === "AbortError") {
@@ -567,7 +569,9 @@ export function createWorkspaceSubmissionController(dependencies) {
             ? "Full AI review complete. HTML loaded and safe controls were smoke-tested; feature correctness is not guaranteed."
             : "Full AI review complete. Browser verification was inconclusive."
           : correctionCompleted
-            ? "Requirement review repaired the implementation; static checks, browser smoke tests, and a follow-up review passed. Untested behavior may still be incorrect."
+            ? acceptanceTestPlan
+              ? "Requirement review repaired the implementation; " + (sandboxResult?.testResults?.passed || 0) + " acceptance-test steps passed, followed by an independent review. Other untested behavior may still be incorrect."
+              : "Requirement review repaired the implementation; static checks, browser smoke tests, and a follow-up review passed. Untested behavior may still be incorrect."
             : correctionVerificationInconclusive
               ? "Requirement review corrected the implementation, but browser verification was inconclusive."
               : reviewUnavailable
@@ -579,6 +583,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                     ? "AI correction did not resolve the sandbox failure; the original code was kept."
                     : reviewUnavailableReason === "static_findings_unresolved"
                       ? "Static analysis found missing or incomplete requirements that the AI review did not resolve; the original code was kept."
+                      : reviewUnavailableReason === "acceptance_tests_unresolved"
+                        ? "Requirement-driven acceptance tests still failed after the repair attempts; the original code was kept."
                       : reviewUnavailableReason === "incomplete_response"
                       ? "AI review did not return a complete code response; the original code was kept."
                       : reviewUnavailableReason === "empty_response"
