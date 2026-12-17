@@ -123,6 +123,14 @@ globalThis.window = {
 
 const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const controllerSource = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
+const workspaceStyles = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+assert.match(workspaceStyles, /\.message--thinking::after\s*\{[\s\S]*?animation:\s*thinking-dots-pulse/,
+  "Pipeline progress messages should show an animated activity indicator.");
+assert.match(workspaceStyles, /prefers-reduced-motion:\s*reduce/,
+  "Progress animation must respect reduced-motion preferences.");
+assert.match(workspaceStyles, /\.message--thinking\s*\{[\s\S]*?background:\s*rgba\(48, 54, 64/,
+  "Pipeline progress messages should use a neutral grey bubble.");
+
 assert.match(mainSource, /const MAX_HISTORY_MESSAGES = 8;/,
   "Jimmy should retain up to eight recent messages across workspaces.");
 assert.match(mainSource, /const MAX_AUTO_CONTINUATIONS = 2;/,
