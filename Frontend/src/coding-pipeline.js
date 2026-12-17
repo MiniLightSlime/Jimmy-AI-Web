@@ -10,10 +10,10 @@ export function buildCodingPlan(request) {
     .map(item => item.slice(0, 160));
   const normalized = text.toLowerCase();
   const requiresTimeDrivenBehavior = /\b(passive|periodically|per second|every\s+\d+\s+(?:seconds?|minutes?)|over time|timer|countdown|scheduled|background task)\b/i.test(text);
-  const requiresInteractionBehavior = /\b(click(?:er|ing)?|press|keyboard|interact(?:ion)?|input|submit|drag|select|toggle|control|button)\b/i.test(text);
   const implementationIntent = /\b(create|build|write|implement|develop|generate|make)\b/i.test(text) &&
     /\b(game|website|web app|application|program|script|code|html|python|tool|component|page|calculator|editor|dashboard)\b/i.test(text) &&
     !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report|tutorial|guide|overview)\b/i.test(text);
+  const requiresInteractionBehavior = implementationIntent && /\b(click(?:er|ing)?|press|keyboard|interact(?:ion)?|input|submit|drag|select|toggle|control|button)\b/i.test(text);
   const singleFile = implementationIntent &&
     (/\b(single|one)\s+html\s+file\b|\bself[- ]contained\s+html\b/.test(normalized) ||
       /\b(single|one)\s+file\b/.test(normalized));
