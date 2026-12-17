@@ -347,7 +347,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             interactionResponses: Number(sandboxResult.interactions?.responded) || 0,
             unresponsiveControlCount: Array.isArray(sandboxResult.interactions?.unresponsive) ? sandboxResult.interactions.unresponsive.length : 0,
             errorCategory: sandboxResult.errorCategory || (sandboxResult.status === "failed"
-              ? (Array.isArray(sandboxResult.errors) && sandboxResult.errors.length ? "runtime_error" : "sandbox_error")
+              ? (sandboxResult.testResults?.failed > 0 ? "acceptance_test_failure" : Array.isArray(sandboxResult.errors) && sandboxResult.errors.length ? "runtime_error" : "sandbox_error")
               : sandboxResult.status === "timeout" ? "sandbox_timeout" : null)
           });
           sandboxStageRecorded = true;
@@ -423,7 +423,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                     interactionCount: Number(tested.interactions?.tested) || 0,
                     interactionResponses: Number(tested.interactions?.responded) || 0,
                     errorCategory: tested.errorCategory || (tested.status === "failed"
-                      ? (tested.errors?.length ? "runtime_error" : "sandbox_error")
+                      ? (tested.testResults?.failed > 0 ? "acceptance_test_failure" : tested.errors?.length ? "runtime_error" : "sandbox_error")
                       : tested.status === "timeout" ? "sandbox_timeout" : null),
                     lastStage: tested.lastStage || null,
                     milestones: Array.isArray(tested.milestones) ? tested.milestones : []
