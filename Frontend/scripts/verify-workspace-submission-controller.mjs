@@ -218,10 +218,8 @@ const fastPass = makeHarness(() => async ({ onChunk }) => {
 await fastPass.submit({ preventDefault() {} }, "coding");
 assert.equal(sandboxCalls, 2, "Generated HTML and any semantic-review correction must be sandbox-tested.");
 assert.equal(reviewCalls, 2, "A correction must receive a fresh independent review after verification.");
-Generating code…"), "Coding should show when streamed code generation begins.");
 assert.equal(fastPass.state.conversations.coding.at(-1).content, correctedHtml,
   "A semantic-review correction should be kept when the corrected HTML passes the sandbox.");
-", "The progress line should clear when testing finishes.");
 
 let releaseFirstSandbox;
 let delayedSandboxCalls = 0;
