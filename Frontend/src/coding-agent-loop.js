@@ -93,6 +93,10 @@ export async function runCodingAgentLoop({
       }
       lastReviewReason = "review_ignored_actionable_findings";
     } else if (isImplementation(reviewedReply)) {
+      if (reviewedReply !== currentCode && repairAttempts >= maxRepairAttempts) {
+        lastReviewReason = "repair_budget_exhausted";
+        break;
+      }
       if (reviewedReply === currentCode) {
         lastReviewReason = hasActionableFindings(currentAudit, currentSandbox)
           ? "review_ignored_actionable_findings" : "review_returned_unchanged_code";
@@ -113,7 +117,7 @@ export async function runCodingAgentLoop({
       lastReviewReason = reviewedReply ? "incomplete_response" : "empty_response";
     }
 
-    if (repairAttempts >= maxRepairAttempts || round >= maxRepairAttempts) break;
+    if (round >= maxRepairAttempts) break;
   }
 
   return {
