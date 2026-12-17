@@ -60,7 +60,7 @@ try {
   assert.ok(milestoneIndex("document_loaded") < milestoneIndex("completion_received"));
   assert.equal(passed.lastStage, "completion_received");
   assert.ok(passed.interactions?.tested >= 3, "The sandbox should exercise visible interactive controls, including inline-click elements.");
-  assert.ok(passed.interactions?.responded >= 3, "Working buttons, inline-click elements, and fields should produce observable UI responses.");
+  assert.ok(passed.interactions?.responded >= 3, "Working buttons, inline-click elements, and fields should produce observable UI responses: " + JSON.stringify(passed.interactions));
   assert.ok(passed.interactions?.unresponsive?.includes("No operation"), "The sandbox should report controls with no observable response.");
 
   const failed = await page.evaluate(async () => {
