@@ -298,7 +298,7 @@ assert.match(correctionContext, /score is not defined/, "An empty errors array m
 assert.equal(sandboxCalls, 2, "Corrected HTML must be sandbox-verified before replacing the original.");
 assert.equal(autoCorrected.state.conversations.coding.at(-1).content, correctedHtml);
 assert.ok(autoCorrected.state.codingProgress.includes("Checking requested features…"), "The Coding workspace should show when the semantic requirements audit is running.");
-assert.ok(autoCorrected.state.codingProgress.includes("Rechecking HTML…"), "The Coding workspace should show when corrected HTML is being verified.");
+assert.ok(autoCorrected.state.codingProgress.includes("Re-running browser and requirement tests…"), "The Coding workspace should show when corrected HTML is being re-verified.");
 assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 assert.match(thinkingOutput(autoCorrected).children.at(-1).textContent, /corrected.*passed verification/i);
 const correctionDiagnostics = autoCorrected.state.runtimeDiagnostics.at(-1);
@@ -485,7 +485,7 @@ const skippedSandbox = makeHarness(() => async ({ onChunk }) => {
 await skippedSandbox.submit({ preventDefault() {} }, "coding");
 assert.equal(skippedReviewCalls, 2, "Code snippets must receive a requirements audit and a post-correction review even when browser execution is unavailable.");
 assert.equal(skippedSandbox.state.conversations.coding.at(-1).content, "const answer = 43;");
-assert.match(thinkingOutput(skippedSandbox).children.at(-1).textContent, /Automatic requirement review complete/i);
+assert.match(thinkingOutput(skippedSandbox).children.at(-1).textContent, /browser verification was inconclusive/i);
 
 let disabledAutoFixCalls = 0;
 const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
