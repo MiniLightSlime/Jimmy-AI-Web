@@ -328,6 +328,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           // failures remain inconclusive and must not suppress this independent review.
           const shouldRunAiReview = true;
           if (shouldRunAiReview) {
+            const reviewMode = fullReviewEnabled ? "full" : "requirements";
             const reviewStartedAt = startDiagnosticStage();
             let reviewFinishedAt = null;
             let reviewStatus = "completed";
