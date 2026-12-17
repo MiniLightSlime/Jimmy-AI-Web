@@ -602,8 +602,8 @@ const acceptanceRepair = makeHarness(() => async ({ onChunk }) => {
 });
 acceptanceRepair.ui.coding.input.value = "Create a small HTML app.";
 await acceptanceRepair.submit({ preventDefault() {} }, "coding");
-assert.equal(acceptanceReviewCalls, 2, "A failed requirement-driven test must trigger correction and a fresh review.");
-assert.equal(sandboxAcceptanceRuns, 2, "The corrected candidate must be re-executed against the same acceptance suite.");
+assert.equal(sandboxAcceptanceRuns, 2, "The corrected candidate must be re-executed against the same acceptance suite; observed runs: " + sandboxAcceptanceRuns + ", plan deliveries: " + receivedPlanCount + ".");
+assert.equal(acceptanceReviewCalls, 2, "A failed requirement-driven test must trigger correction and a fresh review; observed calls: " + acceptanceReviewCalls + ".");
 assert.equal(receivedPlanCount, 2, "The same validated acceptance suite must be reused for each candidate.");
 assert.equal(acceptanceRepair.state.conversations.coding.at(-1).content, correctedHtml);
 assert.ok(acceptanceRepair.state.codingProgress.some(value => /acceptance tests/i.test(value)));
