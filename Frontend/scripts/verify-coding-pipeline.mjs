@@ -18,6 +18,7 @@ assert.equal("upgrades" in platformerPlan, false);
 const instruction = buildCodingPlanInstruction(platformerPlan);
 assert.match(instruction, /functional requirements and acceptance criteria/i);
 assert.match(instruction, /user interactions/i);
+assert.match(instruction, /derive an acceptance test/i);
 assert.match(instruction, /without assuming an application type, genre, or unrequested feature/i);
 assert.doesNotMatch(instruction, /idle game|cookie clicker|passive income|upgrade purchase/i);
 
