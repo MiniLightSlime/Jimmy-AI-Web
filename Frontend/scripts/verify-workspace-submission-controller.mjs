@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { createWorkspaceSubmissionController } from "../src/workspace-submission-controller.js";
 import { createStreamBatcher } from "../src/stream-batcher.js";
