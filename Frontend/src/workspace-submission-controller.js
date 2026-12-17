@@ -340,6 +340,8 @@ export function createWorkspaceSubmissionController(dependencies) {
             acceptanceTestCount: Number(sandboxResult.testResults?.tests?.length) || 0,
             acceptanceTestsPassed: Number(sandboxResult.testResults?.passed) || 0,
             acceptanceTestsFailed: Number(sandboxResult.testResults?.failed) || 0,
+            acceptanceTestStepsPassed: Number(sandboxResult.testResults?.stepsPassed) || 0,
+            acceptanceTestStepsFailed: Number(sandboxResult.testResults?.stepsFailed) || 0,
             lastStage: sandboxResult.lastStage || null,
             milestones: Array.isArray(sandboxResult.milestones) ? sandboxResult.milestones : [],
             errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
@@ -416,6 +418,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                     acceptanceTestCount: Number(tested.testResults?.tests?.length) || 0,
                     acceptanceTestsPassed: Number(tested.testResults?.passed) || 0,
                     acceptanceTestsFailed: Number(tested.testResults?.failed) || 0,
+                    acceptanceTestStepsPassed: Number(tested.testResults?.stepsPassed) || 0,
+                    acceptanceTestStepsFailed: Number(tested.testResults?.stepsFailed) || 0,
                     repairAttempt: details.repairAttempts,
                     findingCount: audit.findings.length,
                     findingCategories: audit.categories,
@@ -575,7 +579,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             : "Full AI review complete. Browser verification was inconclusive."
           : correctionCompleted
             ? acceptanceTestPlan
-              ? "Requirement review repaired the implementation; " + (sandboxResult?.testResults?.passed || 0) + " acceptance-test steps passed, followed by an independent review. Other untested behavior may still be incorrect."
+              ? "Requirement review repaired the implementation; " + (sandboxResult?.testResults?.passed || 0) + " acceptance tests passed and " + (sandboxResult?.testResults?.stepsPassed || 0) + " assertion steps passed, followed by an independent review. Other untested behavior may still be incorrect."
               : "Requirement review repaired the implementation; static checks, browser smoke tests, and a follow-up review passed. Untested behavior may still be incorrect."
             : correctionVerificationInconclusive
               ? "Requirement review corrected the implementation, but browser verification was inconclusive."
@@ -611,7 +615,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";
         if (acceptanceTestPlan && sandboxResult?.testResults) {
-          note.textContent += " Acceptance tests: " + sandboxResult.testResults.passed + " passed, " + sandboxResult.testResults.failed + " failed.";
+          note.textContent += " Acceptance tests: " + sandboxResult.testResults.passed + " passed, " + sandboxResult.testResults.failed + " failed (" + (sandboxResult.testResults.stepsPassed || 0) + "/" + ((sandboxResult.testResults.stepsPassed || 0) + (sandboxResult.testResults.stepsFailed || 0)) + " assertions passed).";
         } else if (acceptanceTestPlanStatus === "unavailable") {
           note.textContent += " Requirement-driven acceptance tests could not be generated; only static and generic browser checks were available.";
         }
