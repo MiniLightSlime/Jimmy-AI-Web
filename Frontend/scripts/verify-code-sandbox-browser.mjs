@@ -138,7 +138,7 @@ try {
     page.evaluate(async () => {
       const frame = document.createElement("iframe");
       frame.setAttribute("sandbox", "allow-scripts");
-      frame.srcdoc = "<!doctype html><script>while (true) {}<\\/script>";
+      frame.srcdoc = "<!doctype html><script>while (true) {}</script>";
       document.body.append(frame);
       await new Promise(resolve => setTimeout(resolve, 750));
       frame.remove();
