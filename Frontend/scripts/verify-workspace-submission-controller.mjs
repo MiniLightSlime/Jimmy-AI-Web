@@ -444,7 +444,7 @@ const failedVerification = makeHarness(() => async ({ onChunk }) => {
       ? { status: "failed", errors: [{ message: "syntax error" }] }
       : { status: "failed", errors: [{ message: "syntax error remains" }] };
   },
-  reviewCodingOutput: async () => ({ reply: correctedHtml, stats: { truncated: false } })
+  reviewCodingOutput: async (_request, code) => ({ reply: code === originalHtml ? correctedHtml : "NO_CHANGES", stats: { truncated: false } })
 });
 await failedVerification.submit({ preventDefault() {} }, "coding");
 assert.equal(failedVerification.state.conversations.coding.at(-1).content, originalHtml,
@@ -579,7 +579,7 @@ const timedOutSandbox = makeHarness(() => async ({ onChunk }) => {
   }
 });
 await timedOutSandbox.submit({ preventDefault() {} }, "coding");
-assert.equal(inconclusiveReviewCalls, 1, "A sandbox timeout must not suppress the independent requirements audit.");
+assert.equal(inconclusiveReviewCalls, 2, "A sandbox timeout must not suppress the independent requirements audit or the post-repair review.");
 assert.equal(timedOutSandbox.state.conversations.coding.at(-1).content, correctedHtml,
   "A semantic correction may be retained when re-verification is inconclusive, with that limitation reported.");
 assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "bridge_startup_timeout");
@@ -602,8 +602,8 @@ const infrastructureFailure = makeHarness(() => async ({ onChunk }) => {
   }
 });
 await infrastructureFailure.submit({ preventDefault() {} }, "coding");
-assert.equal(infrastructureReviewCalls, 1,
-  "A sandbox infrastructure failure must not suppress semantic requirements review.");
+assert.equal(infrastructureReviewCalls, 2,
+  "A sandbox infrastructure failure must not suppress semantic requirements review or post-repair review.");
 assert.equal(infrastructureFailure.state.conversations.coding.at(-1).content, correctedHtml,
   "A requirements correction may be retained when sandbox verification is inconclusive.");
 
