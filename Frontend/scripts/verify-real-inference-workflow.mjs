@@ -17,5 +17,9 @@ for (const [selection, filename, checksum] of models) {
   assert.ok(workflow.includes(filename), "The workflow should download and run " + filename);
   assert.ok(workflow.includes(checksum), "The workflow should verify SHA-256 for " + filename);
 }
-assert.match(workflow, /MODEL_SET" == "all"/, "The all-model selection should download the complete catalog.");
+const allCase = workflow.match(/all\)\s*([\s\S]*?)\n\s*;;/);
+assert.ok(allCase, "The all-model selection should have a dedicated execution case.");
+for (const [, filename] of models) {
+  assert.ok(allCase[1].includes(filename), "The all-model run should load " + filename);
+}
 console.log("Real-inference workflow covers all seven model files and checksums.");
