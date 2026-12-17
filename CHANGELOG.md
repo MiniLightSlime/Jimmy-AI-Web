@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-17
+
 ### Improved
 - Strengthen Coding's requirement-to-code tracing and make unresolved static findings trigger a targeted correction retry before the original response can be accepted.
 - Remove the legacy Coding Options panel; Coding now uses the selected model's sampling preset and automatically runs bounded continuation, requirement review, correction, and verification.
