@@ -35,6 +35,7 @@ try {
     const html = `<!doctype html><html><head></head><body>
       <button id="ready">Ready</button>
       <button>No operation</button>
+      <div id="legacy-control" onclick="this.textContent = &quot;Legacy clicked&quot;">Legacy clickable</div>
       <input id="field">
       <output id="result"></output>
       <script>
@@ -58,8 +59,8 @@ try {
   assert.ok(milestoneIndex("bridge_ready") < milestoneIndex("document_loaded"));
   assert.ok(milestoneIndex("document_loaded") < milestoneIndex("completion_received"));
   assert.equal(passed.lastStage, "completion_received");
-  assert.ok(passed.interactions?.tested >= 2, "The sandbox should exercise visible interactive controls.");
-  assert.ok(passed.interactions?.responded >= 2, "Working buttons and fields should produce observable UI responses.");
+  assert.ok(passed.interactions?.tested >= 3, "The sandbox should exercise visible interactive controls, including inline-click elements.");
+  assert.ok(passed.interactions?.responded >= 3, "Working buttons, inline-click elements, and fields should produce observable UI responses.");
   assert.ok(passed.interactions?.unresponsive?.includes("No operation"), "The sandbox should report controls with no observable response.");
 
   const failed = await page.evaluate(async () => {
