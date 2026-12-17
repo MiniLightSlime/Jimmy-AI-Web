@@ -5,7 +5,7 @@ function hasRuntimeErrors(sandbox) {
 }
 
 function isSandboxInconclusive(sandbox) {
-  return !sandbox || sandbox.status !== "passed" && !hasRuntimeErrors(sandbox);
+  return !sandbox || sandbox.status !== "passed" && !hasRuntimeErrors(sandbox) && !hasFailedAcceptanceTests(sandbox);
 }
 
 function hasFailedAcceptanceTests(sandbox) {
@@ -23,9 +23,11 @@ function buildEvidence(audit, sandbox, previousRound, maxRepairAttempts) {
   }
   sections.push(sandbox?.status === "passed"
     ? "Browser verification passed: the document loaded and the sandbox interaction smoke test completed without reported runtime errors. This is not proof of semantic correctness."
-    : hasRuntimeErrors(sandbox)
-      ? "Browser execution reported runtime errors. Correct each concrete error and rerun the program."
-      : "Browser verification is inconclusive (" + (sandbox?.status || "unavailable") + "): " + (sandbox?.reason || sandbox?.errorCategory || "No conclusive browser result was available.") + ". Do not infer a code defect from a bridge timeout alone.");
+    : hasFailedAcceptanceTests(sandbox)
+      ? "Requirement-driven acceptance tests failed. Correct the specific failed expectations and rerun the program."
+      : hasRuntimeErrors(sandbox)
+        ? "Browser execution reported runtime errors. Correct each concrete error and rerun the program."
+        : "Browser verification is inconclusive (" + (sandbox?.status || "unavailable") + "): " + (sandbox?.reason || sandbox?.errorCategory || "No conclusive browser result was available.") + ". Do not infer a code defect from a bridge timeout alone.");
   if (audit?.findings?.length) {
     sections.push("Static implementation findings:\n" + audit.findings.map(item => "- [" + item.category + "] " + item.detail).join("\n"));
   } else {
