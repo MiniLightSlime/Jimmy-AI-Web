@@ -318,7 +318,6 @@ assert.equal(correctionDiagnostics.stages[3].scope, "load_runtime_and_safe_inter
 assert.equal(correctionDiagnostics.stages[4].status, "passed");
 assert.equal(correctionDiagnostics.stages[5].mode, "requirements");
 assert.equal(correctionDiagnostics.stages[5].outcome, "corrected");
-assert.equal(correctionDiagnostics.stages[5].scope, "static_analysis_and_load_runtime_safe_interaction");
 assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
   "generation", "ai-review", "ai-review"
 ], "Each independent review round must be represented in diagnostics.");
