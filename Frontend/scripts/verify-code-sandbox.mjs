@@ -49,11 +49,12 @@ assert.match(review, /reviewMode === "correction"/, "The review builder must ret
 assert.match(review, /Audit every requested feature against the implementation/, "Mandatory requirement review must check generated code against the prompt");
 assert.match(review, /no external libraries, packages, CDNs, remote assets, or network imports/, "Review instructions must enforce the no-external-dependency policy");
 assert.match(review, /reviewMode === "full"/, "Full AI review must remain available as a separate mode");
-assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedCode\)/,
-  "Corrected HTML must be sandbox-verified before it replaces the original");
-assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original");
-assert.match(app, /correctedSandboxInconclusive/,
-  "Sandbox timeouts and infrastructure failures must be reported as inconclusive rather than confirmed code defects.");
+assert.match(app, /verifyImplementation:\s*async/,
+  "Each candidate correction must be checked before acceptance.");
+assert.match(agent, /return \{\s*accepted: false,\s*code: original/,
+  "The original implementation must be retained when verification cannot establish a safe correction.");
+assert.match(agent, /repairAttempts >= maxRepairAttempts/,
+  "Repeated repairs must remain bounded.");
 assert.match(app, /safe controls were smoke-tested/,
   "A successful review must describe the interaction smoke test without claiming complete feature verification");
 assert.match(main, /autoFix: true/,
