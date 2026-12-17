@@ -98,9 +98,9 @@ try {
       steps: [
         { assert: "text_equals", selector: "#income", value: "0" },
         { action: "click", selector: "#buy" },
-        { assert: "number_greater_than", selector: "#income", value: 0 },
+        { assert: "number_increased", selector: "#income" },
         { action: "wait", ms: 250 },
-        { assert: "number_greater_than", selector: "#cookies", value: 0 }
+        { assert: "number_increased", selector: "#cookies" }
       ]
     }] };
     return runHtmlInSandbox(html, undefined, tests);
