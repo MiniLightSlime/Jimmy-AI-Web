@@ -1373,7 +1373,6 @@ function recordStartupDiagnostics() {
 runtimeDiagnosticsToggle.checked = runtimeDiagnosticsEnabled;
 runtimeDiagnosticsPanel.hidden = !runtimeDiagnosticsEnabled;
 setActiveWorkspace("chat");
-updateCodingSettingsUI();
 updateReasoningControl();
 
 runtimeDiagnosticsToggle.addEventListener("change", () => {
