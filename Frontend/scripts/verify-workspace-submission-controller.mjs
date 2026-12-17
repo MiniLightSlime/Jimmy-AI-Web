@@ -508,6 +508,7 @@ const incompleteSingleFileApp = `<!doctype html><html><head><script src="app.js"
   </script>
 </body></html>`;
 let staticReviewContext = "";
+let staticReviewCalls = 0;
 const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
   onChunk(incompleteSingleFileApp);
   return { reply: incompleteSingleFileApp, stats: { truncated: false } };
@@ -516,14 +517,17 @@ const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
   codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "bridge did not start", errors: [] }),
-  reviewCodingOutput: async (_request, _reply, _history, _signal, context) => {
+  reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
     staticReviewContext = context;
+    staticReviewCalls += 1;
+    if (mode === "correction") assert.match(context, /MANDATORY CORRECTION RETRY/);
     return { reply: "NO_CHANGES", stats: { truncated: false } };
   }
 });
 staticAuditRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
 await staticAuditRejected.submit({ preventDefault() {} }, "coding");
 assert.match(staticReviewContext, /single_file_boundary/);
+assert.equal(staticReviewCalls, 2, "Unresolved static findings must trigger one targeted correction retry.");
 assert.equal(staticAuditRejected.state.conversations.coding.at(-1).content, incompleteSingleFileApp,
   "An unchanged AI review must not silently accept code with concrete static requirement failures.");
 assert.match(thinkingOutput(staticAuditRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
