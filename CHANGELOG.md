@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-17
+
+### Improved
+- Show animated Coding pipeline progress messages and keep incomplete generated code hidden until the final implementation is ready.
+- Reduce default repair attempts to one while retaining the latest complete implementation if issues remain.
+- Streamline regression checks around core behavior, verification, runtime safety, and privacy instead of brittle dialogue or implementation-specific assertions.
+
+
 - Simplify Coding regression checks to focus on complete output, bounded correction, verification, runtime safety, privacy, and core behavior rather than exact prompt wording, status dialogue, function names, or CSS block counts.
 - Reduce default Coding repair attempts to one and retain the latest complete implementation when review or verification cannot resolve every issue.
 
