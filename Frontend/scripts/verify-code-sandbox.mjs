@@ -7,6 +7,7 @@ const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const submission = await readFile(new URL("../src/workspace-submission-controller.js", import.meta.url), "utf8");
 const review = await readFile(new URL("../src/coding-review.js", import.meta.url), "utf8");
 const agent = await readFile(new URL("../src/coding-agent-loop.js", import.meta.url), "utf8");
+const testPlan = await readFile(new URL("../src/coding-test-plan.js", import.meta.url), "utf8");
 const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const app = main + "\\n" + submission + "\\n" + agent;
 
@@ -23,7 +24,9 @@ assert.match(sandbox, /parentPort\.onmessage/,
   "The parent must accept sandbox results only through the transferred MessagePort.");
 assert.doesNotMatch(sandbox, /nonce/,
   "The bridge must not expose a forgeable token or trust a window-message nonce.");
-assert.match(app, /runHtmlInSandbox\(originalReply\)/, "coding HTML must be sandbox-tested automatically");
+assert.match(app, /runHtmlInSandbox\(originalReply, undefined, acceptanceTestPlan\)/, "coding HTML must run requirement-derived tests in the sandbox");
+assert.match(app, /generateCodingTestPlan/, "Coding must generate acceptance tests from the user request and current implementation.");
+assert.match(testPlan, /parseCodingTestPlan/, "Generated test plans must be validated before execution.");
 assert.match(app, /const shouldRunAiReview = true/,
   "Every generated code response must receive a semantic requirements audit.");
 assert.match(app, /runCodingAgentLoop/,
@@ -77,6 +80,9 @@ assert.match(extractRunnableHtml(mixedBlocks), /<html>/i, "The sandbox must find
 const protectedBridge = buildSandboxDocument("<html><head></head><body>safe</body></html>", "private-test-token");
 assert.doesNotMatch(protectedBridge, /private-test-token/,
   "The bridge must not embed a token that generated scripts can read from their own document.");
+assert.match(sandbox, /runAcceptanceTests/, "The sandbox must execute structured acceptance actions and assertions.");
+assert.match(sandbox, /type: \\"run_tests\\"/, "Acceptance tests must be sent over the private sandbox port.");
+assert.match(sandbox, /testResults/, "Sandbox results must report individual acceptance test outcomes.");
 assert.match(sandbox, /new MessageChannel\(\)/,
   "Sandbox results must travel over a private MessagePort rather than a forgeable window message.");
 assert.match(sandbox, /event\.ports\?\.\[0\]/,
