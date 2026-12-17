@@ -60,6 +60,21 @@ const requiredIds = [
   "coding-messages", "coding-form", "coding-input", "coding-attach-button",
   "coding-file-picker", "coding-attachments"
 ];
+const modelCatalogStart = html.indexOf('<div class="model-catalog" aria-label="Available GGUF models">');
+const modelCatalogEnd = html.indexOf("</div>", html.indexOf('class="model-download-disclosure"', modelCatalogStart));
+const modelCatalog = html.slice(modelCatalogStart, modelCatalogEnd);
+assert.deepEqual(
+  [...modelCatalog.matchAll(/<h4 class="model-catalog-group-heading" id="model-group-([^"]+)">([^<]+)<\/h4>/g)]
+    .map(match => [match[1], match[2]]),
+  [["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"]],
+  "The model library should be divided into Light, Medium, and Heavy groups in that order."
+);
+assert.equal((modelCatalog.match(/<article class="model-catalog-card/g) || []).length, 7,
+  "All model download cards should remain available in the grouped catalog.");
+assert.match(workspaceCss, /\.model-catalog-group-list\s*\{\s*display:\s*flex;\s*flex-direction:\s*column;/,
+  "Each model size group should use a single-column card layout.");
+assert.match(workspaceCss, /\.model-catalog-group\s*\+\s*\.model-catalog-group\s*\{[^}]*border-top:/,
+  "Adjacent model groups should be separated by dividers.");
 assert.doesNotMatch(html, /<details class="coding-settings"|<summary>Options<\/summary>|coding-temperature|coding-auto-continue|coding-auto-fix|coding-full-review/,
   "The retired Coding Options panel and its controls must not appear in the workspace.");
 assert.doesNotMatch(main, /codingTemperature|codingAutoContinue|codingAutoFix|codingFullReview|readCodingSettings|persistCodingSettings/,
