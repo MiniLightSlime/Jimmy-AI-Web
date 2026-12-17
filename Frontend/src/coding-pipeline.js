@@ -10,6 +10,7 @@ export function buildCodingPlan(request) {
     .map(item => item.slice(0, 160));
   const normalized = text.toLowerCase();
   const requiresTimeDrivenBehavior = /\b(passive|periodically|per second|every\s+\d+\s+(?:seconds?|minutes?)|over time|timer|countdown|scheduled|background task)\b/i.test(text);
+  const requiresInteractionBehavior = /\b(click(?:er|ing)?|press|keyboard|interact(?:ion)?|input|submit|drag|select|toggle|control|button)\b/i.test(text);
   const implementationIntent = /\b(create|build|write|implement|develop|generate|make)\b/i.test(text) &&
     /\b(game|website|web app|application|program|script|code|html|python|tool|component|page|calculator|editor|dashboard)\b/i.test(text) &&
     !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report|tutorial|guide|overview)\b/i.test(text);
@@ -42,6 +43,10 @@ export function inspectCodingImplementation(request, implementation) {
   const hasCodeArtifact = /`{3}|<!doctype\s+html|<html\b|<script\b|\bfunction\s+\w+\s*\(|\bclass\s+\w+\s*(?:\{|extends\b)|\b(?:const|let|var)\s+\w+\s*=|\bdef\s+\w+\s*\(|\basync\s+function\b/i.test(code);
   if (expectsArtifact && !hasCodeArtifact) {
     add("missing_artifact", "The request asks for a working implementation, but the response contains no recognizable code artifact.");
+  }
+
+  if (plan.requiresInteractionBehavior && !/\baddEventListener\s*\(|\bon(?:click|input|change|submit|keydown|keyup)\s*=|\.on(?:click|input|change|submit|keydown|keyup)\s*=/i.test(code)) {
+    add("missing_interaction_wiring", "The request requires user interaction, but no recognizable event-handler wiring exists.");
   }
 
   if (plan.requiresTimeDrivenBehavior && !/\b(setInterval|setTimeout|requestAnimationFrame|requestIdleCallback|new\s+Worker)\b/.test(code)) {
