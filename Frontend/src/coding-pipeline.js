@@ -16,7 +16,7 @@ export function buildCodingPlan(request) {
   const singleFile = implementationIntent &&
     (/\b(single|one)\s+html\s+file\b|\bself[- ]contained\s+html\b/.test(normalized) ||
       /\b(single|one)\s+file\b/.test(normalized));
-  return { requirements, implementationIntent, singleFile, requiresTimeDrivenBehavior };
+  return { requirements, implementationIntent, singleFile, requiresTimeDrivenBehavior, requiresInteractionBehavior };
 }
 
 export function buildCodingPlanInstruction(plan) {
