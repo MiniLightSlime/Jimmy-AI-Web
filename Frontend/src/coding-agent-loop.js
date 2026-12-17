@@ -94,7 +94,8 @@ export async function runCodingAgentLoop({
       lastReviewReason = "review_ignored_actionable_findings";
     } else if (isImplementation(reviewedReply)) {
       if (reviewedReply === currentCode) {
-        lastReviewReason = "review_returned_unchanged_code";
+        lastReviewReason = hasActionableFindings(currentAudit, currentSandbox)
+          ? "review_ignored_actionable_findings" : "review_returned_unchanged_code";
       } else {
         repairAttempts += 1;
         currentCode = reviewedReply;
