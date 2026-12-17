@@ -35,7 +35,7 @@ assert.match(app, /maxRepairAttempts:\s*3/,
   "The agent must have a bounded repair budget.");
 assert.match(app, /verifyImplementation:\s*async/,
   "Every changed candidate must be independently executed and checked.");
-assert.match(app, /runHtmlInSandbox\(candidate\)/,
+assert.match(app, /runHtmlInSandbox\(candidate, undefined, acceptanceTestPlan\)/,
   "The corrected candidate must be rerun in the isolated browser sandbox.");
 assert.match(agent, /hasRuntimeErrors/,
   "Concrete page runtime errors must remain actionable.");
