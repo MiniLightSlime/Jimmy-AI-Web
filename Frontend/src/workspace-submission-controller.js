@@ -1,5 +1,6 @@
 import { buildCodingPlan, buildCodingPlanInstruction, inspectCodingImplementation } from "./coding-pipeline.js";
 import { runCodingAgentLoop } from "./coding-agent-loop.js";
+import { extractRunnableHtml } from "./code-sandbox.js";
 
 // Owns the shared chat/coding submission lifecycle. Workspace-specific UI and
 // runtime services are injected by main.js so this controller stays testable.
@@ -294,7 +295,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
         output.className = "message message--thinking";
         const hasRunnableCode = looksLikeCode(originalReply);
-        if (hasRunnableCode && codingPlan?.implementationIntent) {
+        if (extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
           const testPlanStartedAt = startDiagnosticStage();
           output.textContent = "Designing acceptance tests…";
           setStatus(output.textContent, "loading");
