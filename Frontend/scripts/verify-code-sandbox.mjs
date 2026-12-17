@@ -34,8 +34,8 @@ assert.match(app, /const shouldRunAiReview = true/,
   "Every generated code response must receive a semantic requirements audit.");
 assert.match(app, /runCodingAgentLoop/,
   "Coding must use the iterative agent controller rather than a single correction pass.");
-assert.match(app, /maxRepairAttempts:\s*3/,
-  "The agent must have a bounded repair budget.");
+assert.match(app, /maxRepairAttempts:\s*1/,
+  "The default repair budget should stay small and bounded.");
 assert.match(app, /verifyImplementation:\s*async/,
   "Every changed candidate must be independently executed and checked.");
 assert.match(app, /runHtmlInSandbox\(candidate, undefined, acceptanceTestPlan\)/,
@@ -57,8 +57,8 @@ assert.match(review, /no external libraries, packages, CDNs, remote assets, or n
 assert.match(review, /reviewMode === "full"/, "Full AI review must remain available as a separate mode");
 assert.match(app, /verifyImplementation:\s*async/,
   "Each candidate correction must be checked before acceptance.");
-assert.match(agent, /return \{\s*accepted: false,\s*code: original/,
-  "The original implementation must be retained when verification cannot establish a safe correction.");
+assert.match(agent, /return \{\s*accepted: false,\s*code: currentCode/,
+  "The latest complete implementation must be retained when verification cannot establish a fully safe result.");
 assert.match(agent, /repairAttempts >= maxRepairAttempts/,
   "Repeated repairs must remain bounded.");
 assert.match(app, /safe controls were smoke-tested/,

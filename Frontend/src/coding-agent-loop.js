@@ -1,4 +1,4 @@
-export const DEFAULT_MAX_CODING_REPAIR_ATTEMPTS = 3;
+export const DEFAULT_MAX_CODING_REPAIR_ATTEMPTS = 1;
 
 function hasRuntimeErrors(sandbox) {
   return Array.isArray(sandbox?.errors) && sandbox.errors.length > 0;
@@ -90,7 +90,7 @@ export async function runCodingAgentLoop({
     if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
     if (review?.stats?.truncated) {
       return {
-        accepted: false, code: original, reason: "output_limit",
+        accepted: false, code: currentCode, reason: "output_limit",
         repairAttempts, reviewCalls, verificationRuns, audit: currentAudit, sandbox: currentSandbox
       };
     }
@@ -137,7 +137,7 @@ export async function runCodingAgentLoop({
 
   return {
     accepted: false,
-    code: original,
+    code: currentCode,
     reason: lastReviewReason,
     repairAttempts,
     reviewCalls,

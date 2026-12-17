@@ -201,6 +201,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
+        if (mode === "coding") return;
         const batch = document.createElement("span");
         batch.className = "message-text-batch";
         batch.textContent = batchText;
@@ -239,11 +240,14 @@ export function createWorkspaceSubmissionController(dependencies) {
             if (mode === "coding") setCodingProgress(progress);
           },
           onChunk: piece => {
-            if (output.classList.contains("message--thinking")) {
+            if (mode !== "coding" && output.classList.contains("message--thinking")) {
               output.className = "message message--assistant";
               output.replaceChildren();
-              setStatus(mode === "coding" ? "Generating code…" : "Replying…", "loading");
-              if (mode === "coding") setCodingProgress("Generating code…");
+              setStatus("Replying…", "loading");
+            }
+            if (mode === "coding" && output.classList.contains("message--thinking")) {
+              setStatus("Generating code…", "loading");
+              setCodingProgress("Generating code…");
             }
             streamBatcher.push(piece);
           },
@@ -377,7 +381,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 initialAudit: staticAudit,
                 initialSandbox: sandboxResult,
                 signal: generationController.signal,
-                maxRepairAttempts: 3,
+                maxRepairAttempts: 1,
                 initialReviewMode: reviewMode,
                 isImplementation: value => Boolean(value && looksLikeCode(value)),
                 reviewImplementation: async ({ code, context, mode, round }) => {
@@ -458,7 +462,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 correctionCompleted = reply !== originalReply && agentResult.reason === "verified";
                 correctionVerificationInconclusive = Boolean(agentResult.verificationInconclusive);
               } else {
-                reply = originalReply;
+                reply = agentResult.code || originalReply;
                 reviewStatus = "failed";
                 reviewReason = agentResult.reason;
                 reviewUnavailable = true;
@@ -492,7 +496,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 correctionRetries: correctionRetryCount,
                 reviewRounds: agentReviewCalls,
                 verificationRuns: agentVerificationRuns,
-                repairBudget: 3,
+                repairBudget: 1,
                 errorCategory: reviewErrorCategory
               }, reviewFinishedAt);
               reviewStageRecorded = true;
@@ -585,20 +589,20 @@ export function createWorkspaceSubmissionController(dependencies) {
               ? "Requirement review corrected the implementation, but browser verification was inconclusive."
               : reviewUnavailable
               ? reviewUnavailableReason === "output_limit"
-                ? "AI review reached its output limit; the original code was kept."
+                ? "AI review reached its output limit; the latest complete implementation was kept."
                 : reviewUnavailableReason === "verification_failed"
-                  ? "AI correction failed sandbox verification; the original code was kept."
+                  ? "AI correction did not pass verification; the latest complete implementation was kept."
                   : reviewUnavailableReason === "no_correction"
-                    ? "AI correction did not resolve the sandbox failure; the original code was kept."
+                    ? "AI correction did not resolve every issue; the latest complete implementation was kept."
                     : reviewUnavailableReason === "static_findings_unresolved"
-                      ? "Static analysis found missing or incomplete requirements that the AI review did not resolve; the original code was kept."
+                      ? "Static analysis still found missing or incomplete requirements; the latest complete implementation was kept."
                       : reviewUnavailableReason === "acceptance_tests_unresolved"
-                        ? "Requirement-driven acceptance tests still failed after the repair attempts; the original code was kept."
+                        ? "Some requirement-driven acceptance tests still failed; the latest complete implementation was kept."
                       : reviewUnavailableReason === "incomplete_response"
-                      ? "AI review did not return a complete code response; the original code was kept."
+                      ? "AI review did not return a usable correction; the latest complete implementation was kept."
                       : reviewUnavailableReason === "empty_response"
-                        ? "AI review returned no usable response; the original code was kept."
-                        : "AI review could not finish; the original code was kept."
+                        ? "AI review returned no usable correction; the latest complete implementation was kept."
+                        : "AI review could not finish; the latest complete implementation was kept."
               : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
                   ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime and safe-control smoke checks; feature correctness is not guaranteed."
@@ -642,7 +646,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         }
       }
       if (generationController.signal.aborted || error?.name === "AbortError") {
-        const partialReply = reply.trim();
+        const partialReply = mode === "coding" ? "" : reply.trim();
         reply = partialReply;
         if (partialReply) {
           workspaceConversation.push({ role: "assistant", content: partialReply });
@@ -663,7 +667,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         addDiagnostic("Generation", "Stopped by user");
         setStatus("Stopped", "connected");
       } else {
-        const partialReply = (reply.trim()
+        const partialReply = mode === "coding" ? "" : (reply.trim()
           ? reply
           : (typeof error?.partialReply === "string" ? error.partialReply : "")).trim();
         reply = partialReply;
