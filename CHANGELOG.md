@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.11.4] - 2026-12-17
+
+### Improved
+- Animate the full thinking and Coding progress text with a smooth grey pulse instead of animating only trailing dots.
+- Keep the visible thinking message synchronized with reasoning and code-generation stages.
+
 ## [0.11.3] - 2026-12-17
 
 ### Improved
