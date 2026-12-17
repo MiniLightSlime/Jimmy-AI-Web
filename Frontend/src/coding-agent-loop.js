@@ -34,7 +34,7 @@ function buildEvidence(audit, sandbox, previousRound, maxRepairAttempts) {
     sections.push("Static implementation checks found no known structural defects.");
   }
   if (sandbox?.testResults) {
-    sections.push("Requirement-driven acceptance tests: " + sandbox.testResults.passed + " passed, " + sandbox.testResults.failed + " failed, " + sandbox.testResults.total + " steps executed.");
+    sections.push("Requirement-driven acceptance tests: " + sandbox.testResults.passed + " tests passed, " + sandbox.testResults.failed + " failed; " + (sandbox.testResults.stepsPassed || 0) + "/" + ((sandbox.testResults.stepsPassed || 0) + (sandbox.testResults.stepsFailed || 0)) + " assertion steps passed.");
     for (const test of sandbox.testResults.tests || []) {
       if (test.passed) continue;
       sections.push("Failed acceptance test: " + test.name + "\n" + test.steps.filter(step => !step.passed).map(step => "- Step " + (step.index + 1) + " (" + step.action + "): " + step.detail).join("\n"));
