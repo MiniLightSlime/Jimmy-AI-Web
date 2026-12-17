@@ -106,7 +106,8 @@ try {
     return runHtmlInSandbox(html, undefined, tests);
   });
   assert.equal(acceptancePassed.status, "passed", "A program meeting a requirement-derived acceptance test should pass.");
-  assert.equal(acceptancePassed.testResults?.passed, 5);
+  assert.equal(acceptancePassed.testResults?.passed, 1);
+  assert.equal(acceptancePassed.testResults?.stepsPassed, 5);
   assert.equal(acceptancePassed.testResults?.failed, 0);
   assert.equal(acceptancePassed.testResults?.tests?.[0]?.name, "Buying a producer creates passive income");
 
@@ -122,6 +123,7 @@ try {
   });
   assert.equal(acceptanceFailed.status, "failed", "A failed acceptance assertion must fail browser verification.");
   assert.equal(acceptanceFailed.testResults?.failed, 1);
+  assert.equal(acceptanceFailed.testResults?.stepsFailed, 1);
   assert.match(acceptanceFailed.testResults?.tests?.[0]?.steps?.[1]?.detail || "", /Expected number_greater_than/);
 
   const failed = await page.evaluate(async () => {
