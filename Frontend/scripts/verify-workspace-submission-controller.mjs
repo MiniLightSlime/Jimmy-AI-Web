@@ -308,7 +308,6 @@ assert.equal(correctionMode, "requirements", "Generated code must receive the ma
 assert.ok(correctionContext.length > 0);
 assert.equal(sandboxCalls, 2, "Corrected HTML must be sandbox-verified before replacing the original.");
 assert.equal(autoCorrected.state.conversations.coding.at(-1).content, correctedHtml);
-Re-running browser and requirement tests…"), "The Coding workspace should show when corrected HTML is being re-verified.");
 assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 const correctionDiagnostics = autoCorrected.state.runtimeDiagnostics.at(-1);
 assert.equal(correctionDiagnostics.mode, "coding");
