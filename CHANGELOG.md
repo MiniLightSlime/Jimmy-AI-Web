@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Reduce default Coding repair attempts to one and retain the latest complete implementation when review or verification cannot resolve every issue.
+
 - Keep Coding output in its progress state while the agent reviews, tests, and repairs; reveal only the final completed implementation.
 
 ### Improved
