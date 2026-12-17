@@ -37,11 +37,9 @@ import {
   clampNumber,
   DEFAULT_GENERATION_SETTINGS,
   migrateGpuPreferenceToCpuDefault,
-  readCodingSettings,
   readDiagnosticsPreference,
   readGenerationSettingsByModel,
   readPerformanceSettings,
-  saveCodingSettings as persistCodingSettings,
   saveDiagnosticsPreference,
   saveGenerationSettingsByModel,
   savePerformanceSettings as persistPerformanceSettings
@@ -138,11 +136,6 @@ const downloadsTabButton = document.querySelector("#downloads-tab");
 const chatWorkspacePanel = document.querySelector("#chat-workspace");
 const codingWorkspacePanel = document.querySelector("#coding-workspace");
 const downloadsWorkspacePanel = document.querySelector("#downloads-workspace");
-const codingTemperature = document.querySelector("#coding-temperature");
-const codingTemperatureValue = document.querySelector("#coding-temperature-value");
-const codingAutoContinue = document.querySelector("#coding-auto-continue");
-const codingAutoFix = document.querySelector("#coding-auto-fix");
-const codingFullReview = document.querySelector("#coding-full-review");
 const chatAttachButton = document.querySelector("#chat-attach-button");
 const chatFilePicker = document.querySelector("#chat-file-picker");
 const chatAttachmentList = document.querySelector("#chat-attachments");
@@ -172,7 +165,7 @@ migrateGpuPreferenceToCpuDefault(performanceSettings);
 let selectedCrystalTheme = readCrystalTheme();
 let generationSettings = { ...DEFAULT_GENERATION_SETTINGS };
 let generationSettingsByModel = readGenerationSettingsByModel();
-let codingSettings = readCodingSettings();
+const codingSettings = Object.freeze({ autoContinue: true, autoFix: true, fullReview: false });
 function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(selectedModel?.name);
@@ -323,12 +316,6 @@ function updateGenerationControlAvailability() {
     control.disabled = busy || (control === generationReasoning && !getSelectedModelPreset()?.reasoningConfig);
   }
 }
-function updateCodingControlAvailability() {
-  const busy = isGenerating || isLoadingModel;
-  for (const control of [codingTemperature, codingAutoContinue, codingAutoFix, codingFullReview]) {
-    control.disabled = busy;
-  }
-}
 function updateGenerationControls() {
   generationTemperature.value = String(generationSettings.temperature);
   generationTopK.value = String(generationSettings.topK);
@@ -350,18 +337,6 @@ function saveGenerationSettings() {
   };
   saveGenerationSettingsByModel(generationSettingsByModel);
 }
-function saveCodingSettings() {
-  persistCodingSettings(codingSettings);
-}
-function updateCodingSettingsUI() {
-  codingTemperature.value = String(codingSettings.temperature);
-  codingTemperatureValue.textContent = codingSettings.temperature.toFixed(2);
-  codingAutoContinue.checked = codingSettings.autoContinue;
-  codingAutoFix.checked = codingSettings.autoFix;
-  codingFullReview.checked = codingSettings.fullReview;
-  updateCodingControlAvailability();
-}
-
 function applyModelGenerationPreset(modelFile) {
   const preset = getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(modelFile?.name);
@@ -384,11 +359,6 @@ function applyModelGenerationPreset(modelFile) {
       ...(preset.reasoningConfig ? { reasoningMode: preset.reasoningConfig.default } : {})
     };
     saveGenerationSettingsByModel(generationSettingsByModel);
-    // Coding has a separate temperature control; initialize it from the same
-    // model recommendation so Coding and Chat start from a consistent preset.
-    codingSettings.temperature = defaults.temperature;
-    saveCodingSettings();
-    updateCodingSettingsUI();
   }
   updateGenerationControls();
   updateReasoningControl();
@@ -948,10 +918,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     });
     if (diagnosticsEnabled) promptFitMs = performance.now() - promptFitStartedAt;
 
-    const codingOptions = settingsSnapshot?.coding || codingSettings;
-    const samplingSettings = mode === "coding"
-      ? { ...generationOptions, temperature: codingOptions.temperature }
-      : generationOptions;
+    const samplingSettings = generationOptions;
     const templateKwargs = getSelectedModelChatTemplateKwargs(generationOptions.reasoningMode);
     if (diagnosticsEnabled) {
       samplingSnapshot = createDiagnosticSamplingSnapshot(samplingSettings, templateKwargs);
@@ -966,7 +933,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
       ...createSamplingOptions(samplingSettings),
       ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
       abortSignal: signal,
-      timings_per_token: diagnosticsEnabled || (mode === "coding" && codingOptions.autoContinue),
+      timings_per_token: diagnosticsEnabled || mode === "coding",
       stream: true
     });
     streamReadyAt = diagnosticsEnabled ? performance.now() : null;
@@ -979,7 +946,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
       onReasoning: requestMeta.onReasoning,
       collectMetrics: diagnosticsEnabled
     });
-    const shouldCountForContinuation = mode === "coding" && codingOptions.autoContinue && !streamResult.finishReason;
+    const shouldCountForContinuation = mode === "coding" && !streamResult.finishReason;
     if (diagnosticsEnabled || shouldCountForContinuation) {
       const tokenCountStartedAt = diagnosticsEnabled ? performance.now() : null;
       outputTokensEstimated = await countTextTokens(streamResult.reply);
@@ -1220,7 +1187,7 @@ async function reviewCodingOutput(originalRequest, generatedReply, conversationH
     mode: "coding",
     signal: signal,
     onChunk: () => {},
-    maxContinuations: (settingsSnapshot?.coding || codingSettings).autoContinue ? MAX_AUTO_CONTINUATIONS : 0,
+    maxContinuations: MAX_AUTO_CONTINUATIONS,
     originalRequest: originalRequest,
     settingsSnapshot: reviewRequest.settingsSnapshot,
     stage: "ai-review",
@@ -1372,26 +1339,6 @@ gpuAcceleration.addEventListener("change", () => {
   updatePerformanceUI();
 });
 generationReasoning.addEventListener("change", () => updateGenerationSetting("reasoningMode", generationReasoning.value));
-codingTemperature.addEventListener("input", () => {
-  codingTemperatureValue.textContent = Number(codingTemperature.value).toFixed(2);
-});
-codingTemperature.addEventListener("change", () => {
-  codingSettings.temperature = clampNumber(codingTemperature.value, 0, 1, 0.3);
-  saveCodingSettings();
-  updateCodingSettingsUI();
-});
-codingAutoContinue.addEventListener("change", () => {
-  codingSettings.autoContinue = codingAutoContinue.checked;
-  saveCodingSettings();
-});
-codingAutoFix.addEventListener("change", () => {
-  codingSettings.autoFix = codingAutoFix.checked;
-  saveCodingSettings();
-});
-codingFullReview.addEventListener("change", () => {
-  codingSettings.fullReview = codingFullReview.checked;
-  saveCodingSettings();
-});
 codingClearButton.addEventListener("click", () => startNewChat("coding"));
 generationTemperature.value = String(generationSettings.temperature);
 generationTopK.value = String(generationSettings.topK);
