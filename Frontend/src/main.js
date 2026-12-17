@@ -253,7 +253,6 @@ function updatePerformanceUI() {
   gpuAcceleration.disabled = runtimeSettingsBusy;
   updateReasoningControl();
   updateGenerationControlAvailability();
-  updateCodingControlAvailability();
   updateModelProfileUI();
   performanceMode.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
