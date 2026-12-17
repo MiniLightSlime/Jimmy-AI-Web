@@ -30,7 +30,7 @@ Hugging Face hosts all seven models. GitHub mirrors the six smaller downloads. G
 - Color themes and adjustable generation settings.
 - Optional diagnostics for troubleshooting.
 
-The HTML sandbox checks initial loading and runtime errors. It does not simulate every interaction or guarantee that a game or app works correctly. Other programming languages are not executed in the browser.
+Coding derives acceptance checks from the request when possible, then combines static analysis, browser execution, interaction smoke tests, and an AI requirements review. It makes one correction attempt by default and keeps the latest complete implementation if issues remain. A passing smoke test does not guarantee every feature is correct. Browser execution is currently limited to HTML/JavaScript; other programming languages are not executed. The sandbox blocks network access and navigation, but synchronous JavaScript that never yields can still block its browser renderer. The current sandbox is not a hardened security boundary.
 
 ## Privacy
 
