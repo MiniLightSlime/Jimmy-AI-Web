@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Improved
+- Show Coding pipeline stages as neutral grey, animated progress messages while Jimmy plans, tests, reviews, and repairs implementations; respect reduced-motion preferences.
+
 ## [0.11.2] - 2026-12-17
 
 ### Improved
