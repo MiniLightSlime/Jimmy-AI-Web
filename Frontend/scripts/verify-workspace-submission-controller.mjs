@@ -501,19 +501,10 @@ assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, original
 assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /failed sandbox verification/i);
 
 
-const incompleteSingleFileApp = `<!doctype html><html><head><script src="game.js"></script></head><body>
-  <canvas id="gameCanvas"></canvas><button id="upgradeButton">Upgrade</button>
+const incompleteSingleFileApp = `<!doctype html><html><head><script src="app.js"></script></head><body>
+  <main><h1>Example app</h1><button id="actionButton">Run</button></main>
   <script>
-    let score = 0;
-    let upgradeCost = 10;
-    function gameLoop() { requestAnimationFrame(gameLoop); }
-    gameLoop();
-    document.getElementById("upgradeButton").addEventListener("click", () => {
-      if (score >= upgradeCost) {
-        score += upgradeCost;
-        upgradeCost *= 2;
-      }
-    });
+    document.getElementById("actionButton").addEventListener("click", () => {});
   </script>
 </body></html>`;
 let staticReviewContext = "";
