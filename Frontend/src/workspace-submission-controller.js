@@ -1,3 +1,5 @@
+import { buildCodingPlan, buildCodingPlanInstruction, inspectCodingImplementation } from "./coding-pipeline.js";
+
 // Owns the shared chat/coding submission lifecycle. Workspace-specific UI and
 // runtime services are injected by main.js so this controller stays testable.
 export function createWorkspaceSubmissionController(dependencies) {
@@ -192,6 +194,8 @@ export function createWorkspaceSubmissionController(dependencies) {
     let reviewUnavailable = false;
     let reviewUnavailableReason = null;
     const streamFadeDurationMs = 135;
+    let codingPlan = null;
+    let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
         const batch = document.createElement("span");
@@ -203,15 +207,25 @@ export function createWorkspaceSubmissionController(dependencies) {
     });
   
     try {
-      setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
-      if (mode === "coding") setCodingProgress("Writing code…");
       const recentMessages = workspaceConversation.slice(1).slice(-maxHistoryMessages);
       if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
+      if (mode === "coding") {
+        const planningStartedAt = startDiagnosticStage();
+        codingPlan = buildCodingPlan(messageContent);
+        finishDiagnosticStage("planning", "completed", planningStartedAt, {
+          requirementCount: codingPlan.requirements.length
+        });
+      }
+      setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
+      if (mode === "coding") setCodingProgress("Writing code…");
       const generationStageStartedAt = startDiagnosticStage();
       let generation;
+      const generationSystemPrompt = mode === "coding" && codingPlan
+        ? { ...ui.systemPrompt, content: ui.systemPrompt.content + "\n\n" + buildCodingPlanInstruction(codingPlan) }
+        : ui.systemPrompt;
       try {
         generation = await generateWithContinuations({
-          messages: [ui.systemPrompt, ...recentMessages],
+          messages: [generationSystemPrompt, ...recentMessages],
           mode: mode,
           signal: generationController.signal,
           settingsSnapshot,
@@ -266,13 +280,20 @@ export function createWorkspaceSubmissionController(dependencies) {
       let sandboxStageRecorded = false;
       let reviewStageRecorded = false;
       let verificationStageRecorded = false;
-      if (mode === "coding" && !tokenStats.truncated && looksLikeCode(reply)) {
+      if (mode === "coding" && !tokenStats.truncated) {
+        const staticAnalysisStartedAt = startDiagnosticStage();
+        staticAudit = inspectCodingImplementation(messageContent, reply);
+        finishDiagnosticStage("static-analysis", staticAudit.passed ? "passed" : "findings", staticAnalysisStartedAt, {
+          findingCount: staticAudit.findings.length,
+          findingCategories: staticAudit.categories
+        });
         const originalReply = reply;
         const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
         output.className = "message message--thinking";
-        output.textContent = "Testing HTML…";
-        setStatus("Testing HTML…", "loading");
-        setCodingProgress("Testing HTML…");
+        const hasRunnableCode = looksLikeCode(originalReply);
+        output.textContent = hasRunnableCode ? "Testing HTML…" : "Checking implementation…";
+        setStatus(output.textContent, "loading");
+        setCodingProgress(output.textContent);
         const sandboxStartedAt = startDiagnosticStage();
         try {
           try {
@@ -287,13 +308,16 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           sandboxChecked = true;
           finishDiagnosticStage("sandbox-test", sandboxResult.status, sandboxStartedAt, {
-            scope: "load_and_runtime_errors_only",
+            scope: "load_runtime_and_safe_interaction_smoke_test",
             lastStage: sandboxResult.lastStage || null,
             milestones: Array.isArray(sandboxResult.milestones) ? sandboxResult.milestones : [],
             errorCount: Array.isArray(sandboxResult.errors) ? sandboxResult.errors.length : 0,
-            errorCategory: sandboxResult.status === "failed"
+            interactionCount: Number(sandboxResult.interactions?.tested) || 0,
+            interactionResponses: Number(sandboxResult.interactions?.responded) || 0,
+            unresponsiveControlCount: Array.isArray(sandboxResult.interactions?.unresponsive) ? sandboxResult.interactions.unresponsive.length : 0,
+            errorCategory: sandboxResult.errorCategory || (sandboxResult.status === "failed"
               ? (Array.isArray(sandboxResult.errors) && sandboxResult.errors.length ? "runtime_error" : "sandbox_error")
-              : sandboxResult.status === "timeout" ? "sandbox_timeout" : null
+              : sandboxResult.status === "timeout" ? "sandbox_timeout" : null)
           });
           sandboxStageRecorded = true;
           if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
@@ -304,13 +328,20 @@ export function createWorkspaceSubmissionController(dependencies) {
           const shouldRunAiReview = true;
           if (shouldRunAiReview) {
             const reviewMode = fullReviewEnabled ? "full" : "requirements";
-            const reviewContext = sandboxResult.status === "passed"
+            const sandboxContext = sandboxResult.status === "passed"
               ? "The HTML document loaded in the browser sandbox without reported runtime errors. This does not prove feature completeness or interaction correctness."
               : sandboxResult.status === "skipped"
                 ? "The browser sandbox could not execute this response: " + (sandboxResult.reason || "No complete HTML document was available.") + " Review the implementation without claiming it was executed."
                 : "Browser sandbox findings (" + sandboxResult.status + "): " + JSON.stringify(
                   sandboxResult.errors?.length ? sandboxResult.errors : sandboxResult.reason || []
                 );
+            const staticContext = staticAudit?.findings.length
+              ? "\n\nStatic implementation findings:\n" + staticAudit.findings.map(finding => "- [" + finding.category + "] " + finding.detail).join("\n")
+              : "";
+            const interactionContext = sandboxResult.interactions
+              ? "\\n\\nBrowser interaction smoke test: " + sandboxResult.interactions.tested + " controls exercised, " + sandboxResult.interactions.responded + " produced an observable UI change, " + sandboxResult.interactions.unresponsive.length + " had no observable change. Controls with no observed change: " + sandboxResult.interactions.unresponsive.join(", ") + ". This is heuristic evidence, not proof that a control is broken; consider the requested behavior and inspect its handler before changing code."
+              : "";
+            const reviewContext = sandboxContext + staticContext + interactionContext;
 
             output.textContent = fullReviewEnabled
               ? "Full AI review…"
@@ -342,11 +373,18 @@ export function createWorkspaceSubmissionController(dependencies) {
                 reply = originalReply;
               } else if (reviewReturnedNoChange || (reviewedCode && looksLikeCode(reviewedCode))) {
                 if (reviewedCode === originalReply) {
-                  fullReviewCompleted = fullReviewEnabled;
-                  requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
+                  if (staticAudit?.findings.length) {
+                    reviewUnavailable = true;
+                    reviewUnavailableReason = "static_findings_unresolved";
+                    reviewStatus = "failed";
+                    reviewReason = "static_findings_unresolved";
+                  } else {
+                    fullReviewCompleted = fullReviewEnabled;
+                    requirementReviewCompleted = reviewMode === "requirements" || fullReviewEnabled;
+                  }
                   if (sandboxResult.status === "failed" &&
                       Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0 &&
-                      codingSettingsSnapshot.autoFix !== false && !fullReviewEnabled) {
+                      codingSettingsSnapshot.autoFix !== false && !fullReviewEnabled && !staticAudit?.findings.length) {
                     reviewUnavailable = true;
                     reviewUnavailableReason = "no_correction";
                     reviewStatus = "failed";
@@ -365,7 +403,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   } catch (error) {
                     if (generationController.signal.aborted || error?.name === "AbortError") {
                       finishDiagnosticStage("final-verification", "stopped", verificationStartedAt, {
-                        scope: "load_and_runtime_errors_only",
+                        scope: "load_runtime_and_safe_interaction_smoke_test",
                         errorCategory: "aborted"
                       });
                       verificationStageRecorded = true;
@@ -374,11 +412,13 @@ export function createWorkspaceSubmissionController(dependencies) {
                     correctedSandbox = { status: "failed", errors: [] };
                   }
                   finishDiagnosticStage("final-verification", correctedSandbox.status, verificationStartedAt, {
-                    scope: "load_and_runtime_errors_only",
+                    scope: "load_runtime_and_safe_interaction_smoke_test",
                     errorCount: Array.isArray(correctedSandbox.errors) ? correctedSandbox.errors.length : 0,
-                    errorCategory: correctedSandbox.status === "failed"
+                    errorCategory: correctedSandbox.errorCategory || (correctedSandbox.status === "failed"
                       ? (Array.isArray(correctedSandbox.errors) && correctedSandbox.errors.length ? "runtime_error" : "sandbox_error")
-                      : correctedSandbox.status === "timeout" ? "sandbox_timeout" : null
+                      : correctedSandbox.status === "timeout" ? "sandbox_timeout" : null),
+                    lastStage: correctedSandbox.lastStage || null,
+                    milestones: Array.isArray(correctedSandbox.milestones) ? correctedSandbox.milestones : []
                   });
                   verificationStageRecorded = true;
                   if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
@@ -388,7 +428,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                     correctedSandbox.errors.length > 0;
                   const correctedSandboxInconclusive = ["timeout", "failed"].includes(correctedSandbox.status) &&
                     !correctedSandboxHasRuntimeErrors;
-                  const correctionFailed = correctedSandboxHasRuntimeErrors ||
+                  const correctedStaticAudit = inspectCodingImplementation(messageContent, reviewedCode);
+                  const correctionFailed = !correctedStaticAudit.passed || correctedSandboxHasRuntimeErrors ||
                     (correctedSandbox.status === "skipped" && originalWasRunnable) ||
                     (correctedSandbox.status === "failed" && !correctedSandboxInconclusive) ||
                     (correctedSandbox.status === "timeout" && !correctedSandboxInconclusive);
@@ -456,7 +497,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           if (generationController.signal.aborted || error?.name === "AbortError") {
             if (!sandboxStageRecorded) {
               finishDiagnosticStage("sandbox-test", "stopped", sandboxStartedAt, {
-                scope: "load_and_runtime_errors_only",
+                scope: "load_runtime_and_safe_interaction_smoke_test",
                 errorCategory: "aborted"
               });
               sandboxStageRecorded = true;
@@ -473,7 +514,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
           if (!sandboxStageRecorded) {
             finishDiagnosticStage("sandbox-test", "failed", sandboxStartedAt, {
-              scope: "load_and_runtime_errors_only",
+              scope: "load_runtime_and_safe_interaction_smoke_test",
               errorCount: 0,
               errorCategory: "sandbox_error"
             });
@@ -522,7 +563,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         note.className = "message-stopped-note";
         note.textContent = fullReviewCompleted
           ? sandboxResult?.status === "passed"
-            ? "Full AI review complete. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed."
+            ? "Full AI review complete. HTML loaded and safe controls were smoke-tested; feature correctness is not guaranteed."
             : "Full AI review complete. Browser verification was inconclusive."
           : correctionCompleted
             ? "Requirement review corrected the implementation; the updated HTML passed verification."
@@ -535,14 +576,16 @@ export function createWorkspaceSubmissionController(dependencies) {
                   ? "AI correction failed sandbox verification; the original code was kept."
                   : reviewUnavailableReason === "no_correction"
                     ? "AI correction did not resolve the sandbox failure; the original code was kept."
-                    : reviewUnavailableReason === "incomplete_response"
+                    : reviewUnavailableReason === "static_findings_unresolved"
+                      ? "Static analysis found missing or incomplete requirements that the AI review did not resolve; the original code was kept."
+                      : reviewUnavailableReason === "incomplete_response"
                       ? "AI review did not return a complete code response; the original code was kept."
                       : reviewUnavailableReason === "empty_response"
                         ? "AI review returned no usable response; the original code was kept."
                         : "AI review could not finish; the original code was kept."
               : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
-                  ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime checks; interactions and feature correctness are not guaranteed."
+                  ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime and safe-control smoke checks; feature correctness is not guaranteed."
                   : sandboxResult?.status === "failed" && Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0
                     ? "Automatic requirement review complete, but the sandbox reported runtime errors that were not corrected and verified."
                     : "Automatic requirement review complete. Browser verification was inconclusive; no code defect was inferred from the sandbox failure."

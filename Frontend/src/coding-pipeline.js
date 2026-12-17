@@ -1,0 +1,64 @@
+const REQUIREMENT_SPLIT_PATTERN = /(?:^|\n)\s*(?:[-*•]\s+|\d+[.)]\s+)|(?<=[.!?])\s+/g;
+
+export function buildCodingPlan(request) {
+  const text = String(request || "").trim();
+  const requirements = text
+    .split(REQUIREMENT_SPLIT_PATTERN)
+    .map(item => item.replace(/^[-*•\d.)\s]+/, "").trim())
+    .filter(item => item.length >= 8)
+    .slice(0, 8)
+    .map(item => item.slice(0, 160));
+  const normalized = text.toLowerCase();
+  const implementationIntent = /\b(create|build|write|implement|develop|generate|make)\b/i.test(text) &&
+    /\b(game|website|web app|application|program|script|code|html|python|tool|component|page|calculator|editor|dashboard)\b/i.test(text) &&
+    !/\bhow\s+(?:do|can|to)\b|\bexplain\b|\bteach\b|\bshow me how\b|\b(?:essay|story|article|poem|email|message|report|tutorial|guide|overview)\b/i.test(text);
+  const singleFile = implementationIntent &&
+    (/\b(single|one)\s+html\s+file\b|\bself[- ]contained\s+html\b/.test(normalized) ||
+      /\b(single|one)\s+file\b/.test(normalized));
+  return { requirements, implementationIntent, singleFile };
+}
+
+export function buildCodingPlanInstruction(plan) {
+  const requirements = Array.isArray(plan?.requirements) ? plan.requirements : [];
+  const checklist = requirements.length
+    ? "\nExplicit request checklist:\n" + requirements.map((item, index) => (index + 1) + ". " + item).join("\n")
+    : "";
+  const constraints = [
+    plan?.singleFile ? "keep the requested implementation self-contained in one file" : ""
+  ].filter(Boolean);
+  const constraintList = constraints.length
+    ? "\nDetected implementation constraints:\n- " + constraints.join("\n- ")
+    : "";
+  return "CODING PIPELINE: Interpret the user's request and identify its functional requirements and acceptance criteria. Plan the necessary data/state, program structure, user interactions, event handling, lifecycle, and error handling that are relevant to this particular task. Implement the requested artifact directly; when an implementation is requested, do not substitute a tutorial or a high-level overview. Use sensible defaults for unspecified details. After drafting, check each requested requirement against the implementation and trace important user flows from input through state changes to visible results. Do not invent features or assume a particular application or game genre. Do not output the private plan unless the user asks for it." + checklist + constraintList;
+}
+
+export function inspectCodingImplementation(request, implementation) {
+  const plan = buildCodingPlan(request);
+  const code = String(implementation || "");
+  const findings = [];
+  const add = (category, detail) => findings.push({ category, detail });
+  const expectsArtifact = plan.implementationIntent;
+  const hasCodeArtifact = /`{3}|<!doctype\s+html|<html\b|<script\b|\bfunction\s+\w+\s*\(|\bclass\s+\w+\s*(?:\{|extends\b)|\b(?:const|let|var)\s+\w+\s*=|\bdef\s+\w+\s*\(|\basync\s+function\b/i.test(code);
+  if (expectsArtifact && !hasCodeArtifact) {
+    add("missing_artifact", "The request asks for a working implementation, but the response contains no recognizable code artifact.");
+  }
+
+  if (plan.singleFile) {
+    if (/\bhtml\b/i.test(request) && !/<!doctype\s+html|<html\b/i.test(code)) {
+      add("single_file_boundary", "The requested single-file HTML artifact does not contain an HTML document.");
+    }
+    if (/<script\b[^>]*\bsrc\s*=/i.test(code)) {
+      add("single_file_boundary", "The requested single-file artifact references an external JavaScript file.");
+    }
+    if (/<link\b(?=[^>]*\brel\s*=\s*["']?stylesheet)(?=[^>]*\bhref\s*=)[^>]*>/i.test(code)) {
+      add("single_file_boundary", "The requested single-file artifact references an external stylesheet.");
+    }
+  }
+
+  return {
+    passed: findings.length === 0,
+    findings,
+    requirementCount: plan.requirements.length,
+    categories: [...new Set(findings.map(finding => finding.category))]
+  };
+}

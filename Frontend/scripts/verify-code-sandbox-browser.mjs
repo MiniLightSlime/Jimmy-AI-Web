@@ -32,17 +32,39 @@ try {
   await page.goto("http://127.0.0.1:4181/");
   const passed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");
-    return runHtmlInSandbox("<!doctype html><html><head></head><body><button>Ready</button></body></html>");
+    const html = `<!doctype html><html><head></head><body>
+      <button id="ready">Ready</button>
+      <button>No operation</button>
+      <input id="field">
+      <output id="result"></output>
+      <script>
+        document.getElementById("ready").addEventListener("click", () => {
+          document.getElementById("result").textContent = "clicked";
+        });
+        document.getElementById("field").addEventListener("input", event => {
+          document.getElementById("result").textContent = event.target.value;
+        });
+      </script>
+    </body></html>`;
+    return runHtmlInSandbox(html);
   });
   assert.equal(passed.status, "passed", "A minimal valid HTML document should complete the sandbox handshake.");
-  assert.deepEqual(passed.milestones, [
-    "created", "iframe_loaded", "port_transferred", "bridge_ready", "document_loaded", "completion_received"
-  ], "The sandbox should report every handshake milestone in order.");
+  const milestoneIndex = name => passed.milestones.indexOf(name);
+  for (const milestone of ["iframe_loaded", "bridge_booted", "port_transferred", "bridge_ready", "document_loaded", "completion_received"]) {
+    assert.ok(milestoneIndex(milestone) >= 0, "The sandbox should report the " + milestone + " milestone.");
+  }
+  assert.ok(milestoneIndex("bridge_booted") < milestoneIndex("port_transferred"));
+  assert.ok(milestoneIndex("port_transferred") < milestoneIndex("bridge_ready"));
+  assert.ok(milestoneIndex("bridge_ready") < milestoneIndex("document_loaded"));
+  assert.ok(milestoneIndex("document_loaded") < milestoneIndex("completion_received"));
   assert.equal(passed.lastStage, "completion_received");
+  assert.ok(passed.interactions?.tested >= 2, "The sandbox should exercise visible interactive controls.");
+  assert.ok(passed.interactions?.responded >= 2, "Working buttons and fields should produce observable UI responses.");
+  assert.ok(passed.interactions?.unresponsive?.includes("No operation"), "The sandbox should report controls with no observable response.");
 
   const failed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");
-    return runHtmlInSandbox("<!doctype html><html><head></head><body><script>throw new Error(\"known sandbox integration error\");</script></body></html>");
+    return runHtmlInSandbox('<!doctype html><html><head></head><body><script>throw new Error("known sandbox integration error");</script></body></html>');
   });
   assert.equal(failed.status, "failed", "A known JavaScript error should be reported as a runtime failure.");
   assert.ok(failed.errors.some(error => error.message.includes("known sandbox integration error")),

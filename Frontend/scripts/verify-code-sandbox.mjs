@@ -31,7 +31,7 @@ assert.match(app, /sandboxResult\.status === "timeout" \? "sandbox_timeout"/,
   "Diagnostics must distinguish sandbox timeouts from actionable runtime failures");
 assert.match(app, /const reviewMode = fullReviewEnabled \? "full" : "requirements"/,
   "The optional full review must be distinct from targeted failure correction");
-assert.match(review, /Sandbox evidence/, "AI review must receive the sandbox context.");
+assert.match(review, /reviewContext/, "AI review must receive execution and static-analysis context.");
 assert.match(review, /reviewMode === "correction"/, "The review builder must retain a focused runtime-correction mode");
 assert.match(review, /Audit every requested feature against the implementation/, "Mandatory requirement review must check generated code against the prompt");
 assert.match(review, /no external libraries, packages, CDNs, remote assets, or network imports/, "Review instructions must enforce the no-external-dependency policy");
@@ -41,8 +41,8 @@ assert.match(app, /correctedSandbox = await runHtmlInSandbox\(reviewedCode\)/,
 assert.match(app, /correctionFailed/, "Corrections with runtime findings must not replace the original");
 assert.match(app, /correctedSandboxInconclusive/,
   "Sandbox timeouts and infrastructure failures must be reported as inconclusive rather than confirmed code defects.");
-assert.match(app, /Full AI review complete\. HTML loaded in the sandbox; feature correctness and interactions are not guaranteed\./,
-  "A successful full review must not be described as proof of feature correctness");
+assert.match(app, /safe controls were smoke-tested/,
+  "A successful review must describe the interaction smoke test without claiming complete feature verification");
 assert.match(appHtml, /id="coding-auto-fix" type="checkbox" checked> Auto-fix sandbox runtime errors/,
   "Automatic correction after sandbox failures must be enabled by default");
 assert.match(appHtml, /id="coding-full-review" type="checkbox"> Full AI review/,
@@ -77,7 +77,9 @@ assert.match(sandbox, /nativeApply\(nativeStopImmediatePropagation,\s*event,\s*\
   "Generated message listeners must not be able to intercept the private channel handoff.");
 assert.match(sandbox, /iframe\.contentWindow\.postMessage/,
   "The parent must transfer the private channel to the sandbox after it loads.");
-assert.match(sandbox, /markStage\("iframe_loaded"\)/, "The sandbox must record iframe load completion.");
+assert.match(sandbox, /iframe_loaded/, "The sandbox must record iframe load completion.");
+assert.match(sandbox, /bridge_booted/, "The child must announce bridge startup before the parent transfers its private port.");
+assert.match(sandbox, /event\.source !== iframe\.contentWindow/, "The parent must accept bridge startup only from the sandbox frame.");
 assert.match(sandbox, /markStage\("port_transferred"\)/, "The sandbox must record private port transfer.");
 assert.match(sandbox, /bridge_ready/, "The sandbox must record child bridge readiness.");
 assert.match(sandbox, /document_loaded/, "The sandbox must record child document readiness.");

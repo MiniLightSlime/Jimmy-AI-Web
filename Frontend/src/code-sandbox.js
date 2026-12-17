@@ -42,13 +42,34 @@ export function buildSandboxDocument(html) {
     "  const reportError = (message, line = null, type = \"error\") => {",
     "    nativeApply(nativeArrayPush, errors, [{ type, message: nativeString(message || \"Script error\"), line }]);",
     "  };",
+    "  let interactionStarted = false;",
+    "  const interactions = { tested: 0, responded: 0, unresponsive: [], skipped: 0 };",
+    "  const snapshot = () => document.body ? document.body.innerText + \"|\" + Array.from(document.querySelectorAll(\"input,select,textarea,button,[role=button]\")).map(el => [el.tagName, el.textContent, el.value, el.checked, el.disabled].join(\":\")).join(\"|\") : \"\";",
+    "  const runInteractionChecks = async () => {",
+    "    const controls = Array.from(document.querySelectorAll(\"button,[role=button],input:not([type=hidden]),select,textarea\")).filter(el => { const rect = el.getBoundingClientRect(); const style = getComputedStyle(el); return !el.disabled && rect.width > 0 && rect.height > 0 && style.visibility !== \"hidden\" && style.display !== \"none\"; }).slice(0, 12);",
+    "    for (const control of controls) {",
+    "      const label = (control.innerText || control.getAttribute(\"aria-label\") || control.name || control.id || control.type || control.tagName).trim().slice(0, 80);",
+    "      if ((control.tagName === \"BUTTON\" || control.getAttribute(\"role\") === \"button\") && /\\b(delete|remove|reset|clear|erase|quit|exit)\\b/i.test(label)) { interactions.skipped++; continue; }",
+    "      const before = snapshot();",
+    "      try {",
+    "        if (control.tagName === \"BUTTON\" || control.getAttribute(\"role\") === \"button\") control.click();",
+    "        else if (control.type === \"checkbox\" || control.type === \"radio\") { control.checked = !control.checked; control.dispatchEvent(new Event(\"input\", { bubbles: true })); control.dispatchEvent(new Event(\"change\", { bubbles: true })); }",
+    "        else if (control.tagName === \"SELECT\" && control.options.length > 1) { control.selectedIndex = control.selectedIndex === 0 ? 1 : 0; control.dispatchEvent(new Event(\"change\", { bubbles: true })); }",
+    "        else if (control.tagName === \"INPUT\" || control.tagName === \"TEXTAREA\") { control.value = control.type === \"number\" ? \"1\" : \"Jimmy test\"; control.dispatchEvent(new Event(\"input\", { bubbles: true })); control.dispatchEvent(new Event(\"change\", { bubbles: true })); }",
+    "        else { interactions.skipped++; continue; }",
+    "        await new Promise(resolve => nativeSetTimeout(resolve, 100));",
+    "        interactions.tested++;",
+    "        if (snapshot() !== before) interactions.responded++; else interactions.unresponsive.push(label);",
+    "      } catch (error) { reportError(\"Interaction test failed for \" + label + \": \" + nativeString(error?.message || error)); }",
+    "    }",
+    "  };",
     "  const completeIfReady = () => {",
-    "    if (!loaded || !port || completionSent) return;",
-    "    completionSent = true;",
-    "    send(\"complete\", { errors });",
+    "    if (!loaded || !port || completionSent || interactionStarted) return;",
+    "    interactionStarted = true;",
+    "    runInteractionChecks().then(() => { if (completionSent) return; completionSent = true; send(\"complete\", { errors, interactions }); }).catch(error => { reportError(\"Interaction checks failed: \" + nativeString(error?.message || error)); completionSent = true; send(\"complete\", { errors, interactions }); });",
     "  };",
     "  addEventListener(\"message\", event => {",
-    "    if (event.source !== parent || event.data?.channel !== \"jimmy-sandbox-init\" || !event.ports?.[0]) return;",
+    "    if (event.data?.channel !== \"jimmy-sandbox-init\" || !event.ports?.[0]) return;",
     "    nativeApply(nativeStopImmediatePropagation, event, []);",
     "    port = event.ports[0];",
     "    nativeApply(nativePortStart, port, []);",
@@ -74,12 +95,15 @@ export function buildSandboxDocument(html) {
     "  });",
     "  addEventListener(\"load\", event => {",
     "    if (!event.isTrusted) return;",
-    "    nativeSetTimeout(() => { loaded = true; send(\"document_loaded\"); completeIfReady(); }, 1000);",
+    "    nativeSetTimeout(() => { loaded = true; send(\"document_loaded\"); completeIfReady(); }, 250);",
     "  });",
+    "  // Announce only after the private-port listener is installed. The parent",
+    "  // transfers the port in response, avoiding a load-event/bridge-start race.",
+    "  parent.postMessage({ channel: \"jimmy-sandbox-init\", type: \"bridge_booted\" }, \"*\");",
     "})();",
     "<" + "/script>"
   ].join("\n");
-  const withoutRefresh = String(html).replace(/<meta\b(?=[^>]*\bhttp-equiv\s*=\s*["']?refresh["']?)[^>]*>/gi, "");
+  const withoutRefresh = String(html).replace(/<meta\b(?=[^>]*\bhttp-equiv\s*=\s*[\"']?refresh[\"']?)[^>]*>/gi, "");
   if (/<head\b[^>]*>/i.test(withoutRefresh)) {
     return withoutRefresh.replace(/<head\b[^>]*>/i, match => match + csp + bridge);
   }
@@ -114,19 +138,39 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
     const errors = [];
     const markStage = stage => {
       lastStage = stage;
-      milestones.push(stage);
+      if (milestones.at(-1) !== stage) milestones.push(stage);
     };
 
+    const removeListeners = () => {
+      window.removeEventListener("message", onBridgeBooted, true);
+      iframe.removeEventListener("load", onFrameLoad);
+    };
     const finish = result => {
       if (settled) return;
       settled = true;
       if (timer !== null) clearTimeout(timer);
+      removeListeners();
       parentPort.onmessage = null;
       parentPort.close();
       if (!portTransferred) channel.port2.close();
       iframe.remove();
-      resolve({ ...result, lastStage, milestones: [...milestones], errors: [...errors] });
+      resolve({ ...result, interactions: result.interactions || null, lastStage, milestones: [...milestones], errors: [...errors] });
     };
+    const onBridgeBooted = event => {
+      if (event.source !== iframe.contentWindow ||
+          event.data?.channel !== SANDBOX_INIT_CHANNEL ||
+          event.data?.type !== "bridge_booted" ||
+          portTransferred) return;
+      markStage("bridge_booted");
+      try {
+        iframe.contentWindow.postMessage({ channel: SANDBOX_INIT_CHANNEL }, "*", [channel.port2]);
+        portTransferred = true;
+        markStage("port_transferred");
+      } catch {
+        finish({ status: "failed", reason: "The sandbox could not establish a private message channel.", errorCategory: "message_channel_transfer" });
+      }
+    };
+    const onFrameLoad = () => markStage("iframe_loaded");
 
     parentPort.onmessage = event => {
       if (event.data?.type === "ready") { markStage("bridge_ready"); return; }
@@ -141,25 +185,25 @@ export function runHtmlInSandbox(source, timeoutMs = SANDBOX_TIMEOUT_MS) {
           line: Number.isFinite(item.line) ? item.line : null
         });
       }
-      finish({ status: errors.length ? "failed" : "passed" });
+      finish({ status: errors.length ? "failed" : "passed", interactions: event.data.interactions || null });
     };
     parentPort.start();
+    window.addEventListener("message", onBridgeBooted, true);
+    iframe.addEventListener("load", onFrameLoad);
 
-    timer = setTimeout(() => finish({
-      status: "timeout",
-      reason: "The sandbox did not report completion within the 15-second check window. Last successful stage: " + lastStage + ". This watchdog cannot interrupt synchronous JavaScript that blocks the browser thread."
-    }), Math.max(1000, timeoutMs));
+    timer = setTimeout(() => {
+      const errorCategory = !milestones.includes("bridge_booted")
+        ? "bridge_startup_timeout"
+        : !milestones.includes("bridge_ready")
+          ? "port_handshake_timeout"
+          : "document_completion_timeout";
+      finish({
+        status: "timeout",
+        errorCategory,
+        reason: "The sandbox did not complete its startup and page-load checks within the 15-second window. Last successful stage: " + lastStage + ". This watchdog cannot interrupt synchronous JavaScript that blocks the browser thread."
+      });
+    }, Math.max(1000, timeoutMs));
 
-    iframe.addEventListener("load", () => {
-      markStage("iframe_loaded");
-      try {
-        iframe.contentWindow.postMessage({ channel: SANDBOX_INIT_CHANNEL }, "*", [channel.port2]);
-        portTransferred = true;
-        markStage("port_transferred");
-      } catch {
-        finish({ status: "failed", reason: "The sandbox could not establish a private message channel.", errorCategory: "message_channel_transfer" });
-      }
-    }, { once: true });
     iframe.setAttribute("sandbox", "allow-scripts");
     iframe.referrerPolicy = "no-referrer";
     iframe.setAttribute("aria-hidden", "true");

@@ -306,14 +306,17 @@ assert.deepEqual(correctionDiagnostics.codingSettings, {
 });
 assert.equal(correctionDiagnostics.finalStatus, "completed");
 assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
-  "generation", "sandbox-test", "ai-review", "final-verification"
-], "Coding diagnostics must preserve the actual stage order.");
-assert.equal(correctionDiagnostics.stages[1].status, "failed");
-assert.equal(correctionDiagnostics.stages[1].scope, "load_and_runtime_errors_only");
-assert.equal(correctionDiagnostics.stages[2].mode, "requirements");
-assert.equal(correctionDiagnostics.stages[2].outcome, "corrected");
-assert.equal(correctionDiagnostics.stages[3].status, "passed");
-assert.equal(correctionDiagnostics.stages[3].scope, "load_and_runtime_errors_only");
+  "planning", "generation", "static-analysis", "sandbox-test", "ai-review", "final-verification"
+], "Coding diagnostics must preserve the actual agent-pipeline stage order.");
+assert.equal(correctionDiagnostics.stages[0].status, "completed");
+assert.equal(correctionDiagnostics.stages[1].status, "completed");
+assert.equal(correctionDiagnostics.stages[2].status, "passed");
+assert.equal(correctionDiagnostics.stages[3].status, "failed");
+assert.equal(correctionDiagnostics.stages[3].scope, "load_runtime_and_safe_interaction_smoke_test");
+assert.equal(correctionDiagnostics.stages[4].mode, "requirements");
+assert.equal(correctionDiagnostics.stages[4].outcome, "corrected");
+assert.equal(correctionDiagnostics.stages[5].status, "passed");
+assert.equal(correctionDiagnostics.stages[5].scope, "load_runtime_and_safe_interaction_smoke_test");
 assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
   "generation", "ai-review"
 ], "Generation and correction requests must remain separate.");
@@ -497,6 +500,61 @@ assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, original
   "A semantic-review change that still has confirmed runtime errors must be rejected.");
 assert.match(thinkingOutput(disabledAutoFix).children.at(-1).textContent, /failed sandbox verification/i);
 
+
+const incompleteSingleFileApp = `<!doctype html><html><head><script src="app.js"></script></head><body>
+  <main><h1>Example app</h1><button id="actionButton">Run</button></main>
+  <script>
+    document.getElementById("actionButton").addEventListener("click", () => {});
+  </script>
+</body></html>`;
+let staticReviewContext = "";
+const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
+  onChunk(incompleteSingleFileApp);
+  return { reply: incompleteSingleFileApp, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "bridge did not start", errors: [] }),
+  reviewCodingOutput: async (_request, _reply, _history, _signal, context) => {
+    staticReviewContext = context;
+    return { reply: "NO_CHANGES", stats: { truncated: false } };
+  }
+});
+staticAuditRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
+await staticAuditRejected.submit({ preventDefault() {} }, "coding");
+assert.match(staticReviewContext, /single_file_boundary/);
+assert.equal(staticAuditRejected.state.conversations.coding.at(-1).content, incompleteSingleFileApp,
+  "An unchanged AI review must not silently accept code with concrete static requirement failures.");
+assert.match(thinkingOutput(staticAuditRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
+const staticStages = staticAuditRejected.state.runtimeDiagnostics.at(-1).stages;
+assert.equal(staticStages.find(stage => stage.name === "static-analysis").status, "findings");
+assert.ok(staticStages.find(stage => stage.name === "static-analysis").findingCount >= 1);
+
+
+const tutorialOnlyReply = "Here is a high-level overview of the steps and the code you would need. First set up the HTML, then add JavaScript.";
+let tutorialReviewCalls = 0;
+const tutorialRejected = makeHarness(() => async ({ onChunk }) => {
+  onChunk(tutorialOnlyReply);
+  return { reply: tutorialOnlyReply, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  looksLikeCode: () => false,
+  runHtmlInSandbox: async () => ({ status: "skipped", reason: "No complete HTML document was found.", errors: [] }),
+  reviewCodingOutput: async () => {
+    tutorialReviewCalls += 1;
+    return { reply: "NO_CHANGES", stats: { truncated: false } };
+  }
+});
+tutorialRejected.ui.coding.input.value = "Create a small web app that runs in a single HTML file.";
+await tutorialRejected.submit({ preventDefault() {} }, "coding");
+assert.equal(tutorialReviewCalls, 1, "Prose-only Coding responses must still receive the requirements review.");
+assert.match(thinkingOutput(tutorialRejected).children.at(-1).textContent, /Static analysis found missing or incomplete requirements/i);
+assert.ok(tutorialRejected.state.runtimeDiagnostics.at(-1).stages.some(stage =>
+  stage.name === "static-analysis" && stage.findingCategories.includes("missing_artifact")
+));
+
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");
 
 
@@ -508,7 +566,7 @@ const timedOutSandbox = makeHarness(() => async ({ onChunk }) => {
   runtimeDiagnosticsEnabled: true,
   codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
-  runHtmlInSandbox: async () => ({ status: "timeout", reason: "watchdog elapsed", errors: [] }),
+  runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "watchdog elapsed", errors: [] }),
   reviewCodingOutput: async () => {
     inconclusiveReviewCalls += 1;
     return { reply: correctedHtml, stats: { truncated: false } };
@@ -518,7 +576,7 @@ await timedOutSandbox.submit({ preventDefault() {} }, "coding");
 assert.equal(inconclusiveReviewCalls, 1, "A sandbox timeout must not suppress the independent requirements audit.");
 assert.equal(timedOutSandbox.state.conversations.coding.at(-1).content, correctedHtml,
   "A semantic correction may be retained when re-verification is inconclusive, with that limitation reported.");
-assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "sandbox_timeout");
+assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "bridge_startup_timeout");
 assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "ai-review").mode, "requirements",
   "Diagnostics must show that the requirements audit ran despite the sandbox timeout.");
 assert.equal(timedOutSandbox.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "final-verification").status, "timeout");
