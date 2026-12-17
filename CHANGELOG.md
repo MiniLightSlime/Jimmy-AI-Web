@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Simplify Coding regression checks to focus on complete output, bounded correction, verification, runtime safety, privacy, and core behavior rather than exact prompt wording, status dialogue, function names, or CSS block counts.
 - Reduce default Coding repair attempts to one and retain the latest complete implementation when review or verification cannot resolve every issue.
 
 - Keep Coding output in its progress state while the agent reviews, tests, and repairs; reveal only the final completed implementation.
