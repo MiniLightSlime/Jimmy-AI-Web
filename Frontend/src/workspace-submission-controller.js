@@ -344,9 +344,12 @@ export function createWorkspaceSubmissionController(dependencies) {
                 initialSandbox: sandboxResult,
                 signal: generationController.signal,
                 maxRepairAttempts: 3,
+                initialReviewMode: reviewMode,
                 isImplementation: value => Boolean(value && looksLikeCode(value)),
                 reviewImplementation: async ({ code, context, mode, round }) => {
-                  const label = round === 0 ? "Checking requested features…" : "Repair review " + round + "…";
+                  const label = round === 0
+                    ? (mode === "full" ? "Full AI review…" : "Checking requested features…")
+                    : "Repair review " + round + "…";
                   output.textContent = label;
                   setStatus(label, "loading");
                   setCodingProgress(label);
