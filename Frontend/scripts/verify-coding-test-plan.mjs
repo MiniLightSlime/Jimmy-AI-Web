@@ -7,7 +7,8 @@ const plan = parseCodingTestPlan(JSON.stringify({
     steps: [
       { assert: "text_contains", selector: "#income", value: "0" },
       { action: "click", selector: "#buy-upgrade" },
-      { assert: "number_greater_than", selector: "#income", value: 0 },
+      { assert: "number_increased", selector: "#income" },
+      { assert: "text_changed", selector: "#status" },
       { action: "wait", ms: 1000 },
       { assert: "number_greater_than", selector: "#cookies", value: 0 }
     ]
@@ -15,8 +16,8 @@ const plan = parseCodingTestPlan(JSON.stringify({
 }));
 assert.equal(plan.valid, true);
 assert.equal(plan.tests.length, 1);
-assert.equal(plan.totalSteps, 5);
-assert.equal(plan.tests[0].steps[2].assert, "number_greater_than");
+assert.equal(plan.totalSteps, 6);
+assert.equal(plan.tests[0].steps[2].assert, "number_increased");
 
 const request = buildCodingTestPlanRequest({
   originalRequest: "Build an idle game with passive income.",
