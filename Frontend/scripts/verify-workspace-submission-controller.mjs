@@ -238,7 +238,7 @@ assert.equal(fastPass.state.conversations.coding.at(-1).content, correctedHtml,
   "A semantic-review correction should be kept when the corrected HTML passes the sandbox.");
 assert.ok(fastPass.state.codingProgress.includes("Testing HTML…"), "The Coding workspace should show the sandbox-test step.");
 assert.equal(fastPass.state.codingProgress.at(-1), "", "The progress line should clear when testing finishes.");
-assert.match(thinkingOutput(fastPass).children.at(-1).textContent, /Requirement review corrected the implementation/i);
+assert.match(thinkingOutput(fastPass).children.at(-1).textContent, /Requirement review repaired the implementation/i);
 
 let correctionContext = "";
 let correctionMode = "";
