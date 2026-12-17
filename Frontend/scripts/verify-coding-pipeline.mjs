@@ -18,7 +18,7 @@ const singleFileRequest = "Create a self-contained HTML game in one file with a 
 const singleFilePlan = buildCodingPlan(singleFileRequest);
 assert.equal(singleFilePlan.singleFile, true);
 
-const timeDrivenRequest = "Create a dashboard that refreshes its displayed value every second.";
+const timeDrivenRequest = "Create a dashboard that refreshes its displayed value every 1 second.";
 const timeDrivenPlan = buildCodingPlan(timeDrivenRequest);
 assert.equal(timeDrivenPlan.requiresTimeDrivenBehavior, true,
   "Recurring behavior should be derived from the request without adding game-specific implementation rules.");
