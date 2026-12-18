@@ -1,6 +1,12 @@
 name: Package Jimmy AI Web release
 
 on:
+  # One-time recovery trigger for the v0.12.1 release browser-check correction.
+  # The job-level condition prevents unrelated workflow-file edits from packaging.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/package-app-release.yml"
   workflow_dispatch:
     inputs:
       tag:
@@ -13,6 +19,7 @@ permissions:
 
 jobs:
   package-release:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Retry v0.12.1 release packaging'))
     name: Verify, package, and publish the static app
     permissions:
       contents: write
