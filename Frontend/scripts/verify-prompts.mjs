@@ -47,7 +47,7 @@ const codingRules = [
   ["reject comment-only implementation", /A feature is not implemented merely because its name appears/i],
   ["single-file requests", /single-file request, return one complete self-contained file/i],
   ["preserve existing behavior", /preserve working behavior/i],
-  ["use local inspection and execution tools", /use inspect_code to check a complete candidate[\\s\\S]*use run_html to execute complete HTML/i],
+  ["use local inspection and execution tools", /use inspect_code to check a complete candidate[\s\S]*use run_html to execute complete HTML/i],
   ["use tool results as evidence", /Read each tool result, fix concrete problems/i],
   ["state local tool boundaries", /do not provide a terminal, filesystem, Python runtime, or network access/i],
   ["review syntax and logic", /Check syntax and important logic/i],
