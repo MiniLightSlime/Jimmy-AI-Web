@@ -242,6 +242,7 @@ function setThinkingEnabled(enabled) {
   try { localStorage.setItem("jimmyThinkingEnabled", String(thinkingEnabled)); } catch {}
   syncThinkingToggles();
 }
+syncThinkingToggles();
 function getModelNativeContextLimit() {
   const metadataContext = Number(selectedModelMetadata?.contextLength);
   const preset = getSelectedModelPreset();
