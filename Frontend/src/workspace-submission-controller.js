@@ -75,7 +75,6 @@ export function createWorkspaceSubmissionController(dependencies) {
     }
     const sentAttachments = getPendingAttachments()[mode].filter(item => item.state === "ready");
     const messageContent = buildAttachmentPrompt(text, sentAttachments);
-    for (const attachment of sentAttachments) attachment.content = "";
     const visibleText = text + (sentAttachments.length
       ? "\n\nAttached: " + sentAttachments.map(item => item.name).join(", ")
       : "");
@@ -279,6 +278,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         );
         throw error;
       }
+      for (const attachment of sentAttachments) attachment.content = "";
       reply = generation.reply;
       tokenStats = generation.stats;
       if (tokenStats.truncated) diagnostics.setFinalStatus("truncated");
