@@ -386,7 +386,7 @@ assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 const correctionDiagnostics = autoCorrected.state.runtimeDiagnostics.at(-1);
 assert.equal(correctionDiagnostics.mode, "coding");
 assert.deepEqual(correctionDiagnostics.codingSettings, {
-  autoContinue: false, autoFix: true, fullReview: false
+  autoContinue: false, autoFix: true, fullReview: false, workflowProfile: "balanced"
 });
 assert.equal(correctionDiagnostics.finalStatus, "completed");
 assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
