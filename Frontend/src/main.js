@@ -306,7 +306,6 @@ function updatePerformanceUI() {
   performanceNote.textContent = "Limits adjust automatically based on available memory.";
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
   updateResponseUI();
-  updateModelInfoUI();
 }
 
 function updatePerformanceSetting(key, value) {
@@ -397,6 +396,7 @@ function updateGenerationControls() {
   generationSummary.textContent = "";
   updateGenerationControlAvailability();
   updateModelProfileUI();
+  updateModelInfoUI();
 }
 function saveGenerationSettings() {
   const key = getSelectedModelPreset()?.id || "unrecognized";
