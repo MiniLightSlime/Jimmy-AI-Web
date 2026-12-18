@@ -17,6 +17,7 @@ export function createSettingsDrawerController(options) {
   }
 
   function setSettingsOpen(open) {
+    const wasOpen = settingsDrawer.dataset.open === "true";
     const isOpen = hasPersistentSidebar() || Boolean(open);
     appElement.dataset.settingsOpen = String(isOpen);
     settingsDrawer.dataset.open = String(isOpen);
@@ -25,9 +26,9 @@ export function createSettingsDrawerController(options) {
     settingsToggle.textContent = isOpen ? "‹" : "›";
     settingsPanel.inert = !isOpen;
     settingsPanel.setAttribute("aria-hidden", String(!isOpen));
-    if (isOpen) {
+    if (isOpen && Boolean(open) && !wasOpen) {
       settingsPanel.querySelector(".sidebar-workspace-button, summary, select, input, button")?.focus();
-    } else {
+    } else if (!isOpen) {
       settingsToggle.focus();
     }
   }
