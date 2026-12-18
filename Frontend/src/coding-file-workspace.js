@@ -12,7 +12,6 @@ function validateFilename(value) {
     throw new Error("Use a simple filename with a supported extension; directories and path traversal are not allowed.");
   }
   const extension = filename.split(".").pop().toLowerCase();
-  if (!ALLOWED_EXTENSIONS.has(extension)) throw new Error("This file type is not supported in the task workspace.");
   return { filename, extension };
 }
 
@@ -58,6 +57,7 @@ export function createCodingFileWorkspace(attachments = []) {
       existing.generatedContent = args.content;
     } else {
       if (existing) throw new Error("A file with that exact filename already exists. Use write_file to replace it.");
+      if (!ALLOWED_EXTENSIONS.has(extension)) throw new Error("This file type is not supported for task-scoped file creation.");
       files.push({
         id: "created-" + files.length,
         name: filename,
