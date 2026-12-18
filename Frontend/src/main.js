@@ -1323,6 +1323,7 @@ async function generateWithContinuations(options) {
     finishReason = request.streamResult.finishReason;
     addRequestTokenStats(stats, request, { stage, stageMode, attemptIndex: attempt }, runtimeDiagnosticsEnabled);
     if (signal.aborted || request.streamResult.stopped) break;
+    if (toolCalls.length || finishReason === "tool_calls") break;
     if (!isLengthFinishReason(stats.finishReason)) break;
     if (reply.length === previousLength) {
       consecutiveEmptyContinuations += 1;
