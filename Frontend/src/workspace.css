@@ -420,6 +420,47 @@ button[type="submit"]:hover:not(:disabled) {
   font-size: 10px;
 }
 
+.message-reasoning {
+  width: 100%;
+  margin: 0 0 10px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--crystal-rgb), .24);
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(var(--crystal-rgb), .08), rgba(10, 18, 32, .72));
+}
+.message-reasoning > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  color: #b9c9e2;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.message-reasoning > summary::-webkit-details-marker { display: none; }
+.message-reasoning > summary::before {
+  content: "›";
+  color: var(--crystal-bright);
+  font-size: 16px;
+  transition: transform .16s ease;
+}
+.message-reasoning[open] > summary::before { transform: rotate(90deg); }
+.message-reasoning-content {
+  max-height: 320px;
+  overflow: auto;
+  padding: 0 12px 12px;
+  color: #aebdd4;
+  font-size: 11px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .message-reasoning > summary::before { transition: none; }
+}
+
 /* The side panel is an overlay, not a second layout column. */
 .settings-drawer {
   z-index: 30;
