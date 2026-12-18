@@ -63,8 +63,11 @@ function summarizeSandbox(result) {
   };
 }
 
-export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox }) {
+export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox, maxSandboxRuns = 2 }) {
   if (typeof runHtmlInSandbox !== "function") throw new TypeError("A sandbox runner is required.");
+
+  let sandboxRuns = 0;
+  const sandboxRunLimit = Math.max(0, Math.min(4, Math.floor(maxSandboxRuns)));
 
   return async function executeCodingTool(name, args, signal) {
     if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
@@ -91,6 +94,10 @@ export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox }) 
       if (!/<(?:!doctype\s+html|html\b)/i.test(html)) {
         throw new Error("run_html requires a complete HTML document.");
       }
+      if (sandboxRuns >= sandboxRunLimit) {
+        throw new Error("The sandbox execution budget for this workflow has been reached.");
+      }
+      sandboxRuns += 1;
       const result = await runHtmlInSandbox(html);
       if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
       return summarizeSandbox(result);
