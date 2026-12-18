@@ -8,7 +8,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "DeepSeek-Coder 1.3B model card (greedy decoding)",
     contextLength: 16384,
     contextSource: "DeepSeek-Coder model card (16K window)",
-    settings: Object.freeze({ temperature: 0, topK: 50, topP: 0.95, repeatPenalty: 1 })    reasoningTargetTokens: REASONING_TARGET_TOKENS,
+    settings: Object.freeze({ temperature: 0, topK: 50, topP: 0.95, repeatPenalty: 1 }),
+    reasoningTargetTokens: REASONING_TARGET_TOKENS,
   },
   {
     id: "qwen2.5-coder-1.5b-instruct",
