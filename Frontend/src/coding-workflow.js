@@ -76,8 +76,8 @@ export function getCodingWorkflowProfile(profileId, capabilities = {}) {
 export function getCodingWorkflowStages(profileId, options = {}) {
   const profile = getCodingWorkflowProfile(profileId, options.capabilities || {});
   const stages = ["understanding", "planning", "generation", "static-analysis"];
-  if (profile.acceptanceTests && options.hasRunnableHtml) stages.push("acceptance-test-design");
-  if (options.hasCode) stages.push("sandbox-test");
+  if (profile.acceptanceTests && options.hasRunnableHtml && !profile.sandboxUnavailable) stages.push("acceptance-test-design");
+  if (options.hasCode && !profile.sandboxUnavailable) stages.push("sandbox-test");
   if (profile.aiReview && options.hasCode) stages.push("ai-review");
   if (profile.aiReview && options.hasCode && profile.repairAttempts > 0) {
     stages.push("repair", "final-verification");
