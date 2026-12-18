@@ -79,3 +79,30 @@ await assert.rejects(() => runCodingToolLoop({
 assert.deepEqual(abortedProgress.map(event => event.status), [undefined, "stopped"]);
 
 console.log("Coding tool loop checks passed.");
+
+const malformedOnly = await runCodingToolLoop({
+  messages: [{ role: "system", content: "Coding system" }, task],
+  maxToolRounds: 1,
+  maxToolCalls: 2,
+  generate: async options => options.tool_choice === "none"
+    ? { reply: "Recovered without malformed tools.", stats: { requests: [] } }
+    : { reply: "", toolCalls: [{ id: "", function: { name: "inspect_code", arguments: "{}" } }], stats: { requests: [] } },
+  executeTool: async () => { throw new Error("A malformed call must never execute."); }
+});
+assert.equal(malformedOnly.toolErrors, 1, "Malformed model tool calls must be counted as tool errors.");
+assert.equal(malformedOnly.reply, "Recovered without malformed tools.");
+
+let boundedCalls = 0;
+const bounded = await runCodingToolLoop({
+  messages: [{ role: "system", content: "Coding system" }, task],
+  maxToolRounds: Number.NaN,
+  maxToolCalls: Number.NaN,
+  generate: async options => {
+    boundedCalls += 1;
+    return { reply: "No tools required.", toolCalls: [], stats: { requests: [] } };
+  },
+  executeTool: async () => ({})
+});
+assert.equal(boundedCalls, 1, "Non-finite workflow limits should safely use defaults.");
+assert.equal(bounded.toolCallsExecuted, 0);
+
