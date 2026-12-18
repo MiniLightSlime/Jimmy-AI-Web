@@ -11,7 +11,7 @@ const execute = createCodingToolExecutor({
     return { status: "passed", interactions: { tested: 1, responded: 1, unresponsive: [] }, errors: [] };
   }
 });
-const audit = await execute("inspect_code", { code: "<html><body><button onclick="this.textContent='Done'">Go</button></body></html>" });
+const audit = await execute("inspect_code", { code: "<html><body><button onclick='this.textContent="Done"'>Go</button></body></html>" });
 assert.equal(audit.requirementCount, 1);
 assert.equal(audit.findingCount, 0);
 const run = await execute("run_html", { html: "<html><body>Safe</body></html>" });
