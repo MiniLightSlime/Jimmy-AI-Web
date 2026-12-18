@@ -64,15 +64,12 @@ export function saveGenerationSettingsByModel(settingsByModel) {
   }
 }
 export function readCodingSettings() {
-  const defaults = { temperature: 0.3, autoContinue: true, autoFix: true, fullReview: false, profile: "balanced" };
+  const defaults = { temperature: 0.3, autoContinue: true, fullReview: false, profile: "balanced" };
   const saved = readStoredJson(CODING_SETTINGS_STORAGE_KEY);
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return defaults;
   return {
     temperature: clampNumber(saved.temperature, 0, 1, defaults.temperature),
     autoContinue: typeof saved.autoContinue === "boolean" ? saved.autoContinue : defaults.autoContinue,
-    autoFix: typeof saved.autoFix === "boolean"
-      ? saved.autoFix
-      : typeof saved.autoReview === "boolean" ? saved.autoReview : defaults.autoFix,
     fullReview: typeof saved.fullReview === "boolean" ? saved.fullReview : defaults.fullReview,
     profile: ["quick", "balanced", "thorough"].includes(saved.profile) ? saved.profile : defaults.profile
   };
