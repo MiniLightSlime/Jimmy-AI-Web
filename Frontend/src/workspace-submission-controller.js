@@ -154,9 +154,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     const streamFadeDurationMs = 135;
     let codingPlan = null;
     const workflowProfile = getCodingWorkflowProfile(codingSettingsSnapshot.profile);
-    const repairBudget = codingSettingsSnapshot.autoFix === false
-      ? 0
-      : workflowProfile.repairAttempts;
+    const repairBudget = workflowProfile.repairAttempts;
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
@@ -482,8 +480,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 reviewStatus = "failed";
                 reviewReason = agentResult.reason;
                 reviewUnavailable = true;
-                reviewUnavailableReason = codingSettingsSnapshot.autoFix === false && agentResult.reason === "repair_budget_exhausted" ? "auto_fix_disabled"
-                  : agentResult.reason === "output_limit" ? "output_limit"
+                reviewUnavailableReason = agentResult.reason === "output_limit" ? "output_limit"
                   : agentResult.reason === "incomplete_response" || agentResult.reason === "empty_response"
                     ? agentResult.reason
                     : agentResult.audit?.findings?.length
@@ -610,9 +607,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             : correctionVerificationInconclusive
               ? "Requirement review corrected the implementation, but browser verification was inconclusive."
               : reviewUnavailable
-              ? reviewUnavailableReason === "auto_fix_disabled"
-                ? "AI review could not clear every finding, and automatic fixes are disabled; the original implementation was kept."
-                : reviewUnavailableReason === "output_limit"
+              ? reviewUnavailableReason === "output_limit"
                   ? "AI review reached its output limit; the latest complete implementation was kept."
                   : reviewUnavailableReason === "verification_failed"
                   ? "AI correction did not pass verification; the latest complete implementation was kept."
