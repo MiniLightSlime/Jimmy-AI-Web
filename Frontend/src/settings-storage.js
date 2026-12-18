@@ -35,7 +35,9 @@ export function readPerformanceSettings() {
     useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
     memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
     memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB),
-    contextTarget: clampInteger(saved.contextTarget, 1024, 6144, defaults.contextTarget)
+    contextTarget: [2048, 4096, 6144].includes(Number(saved.contextTarget))
+      ? Number(saved.contextTarget)
+      : defaults.contextTarget
   };
 }
 export function migrateGpuPreferenceToCpuDefault(settings) {
