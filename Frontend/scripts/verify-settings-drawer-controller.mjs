@@ -84,4 +84,31 @@ assert.equal(observerDisconnected, true);
 assert.equal(settingsToggle.listeners.has("click"), false);
 assert.equal(documentObject.listeners.has("keydown"), false);
 
+const desktopApp = new FakeElement();
+const desktopHeader = new FakeElement(72);
+const desktopDrawer = new FakeElement();
+desktopDrawer.dataset.open = "false";
+const desktopToggle = new FakeElement();
+const desktopPanel = new FakeElement();
+const desktopDocument = new FakeElement();
+const desktopController = createSettingsDrawerController({
+  appElement: desktopApp,
+  headerElement: desktopHeader,
+  settingsDrawer: desktopDrawer,
+  settingsToggle: desktopToggle,
+  settingsPanel: desktopPanel,
+  windowObject: { matchMedia: () => ({ matches: true }) },
+  documentObject: desktopDocument
+});
+assert.equal(desktopDrawer.dataset.open, "true",
+  "The workspace sidebar should open persistently on desktop.");
+desktopToggle.listeners.get("click")();
+assert.equal(desktopDrawer.dataset.open, "true",
+  "The desktop sidebar should not collapse when its drawer toggle is invoked.");
+desktopDocument.listeners.get("keydown")({ key: "Escape" });
+assert.equal(desktopDrawer.dataset.open, "true",
+  "Escape should not hide the persistent desktop navigation.");
+assert.equal(desktopPanel.inert, false);
+desktopController.destroy();
+
 console.log("Settings drawer controller behavior tests passed.");
