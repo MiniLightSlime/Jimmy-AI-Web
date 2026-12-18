@@ -13,11 +13,21 @@ const drawerController = await readFile(path.join(root, "src", "settings-drawer-
 const combinedCss = css + "\\n" + workspaceCss;
 
 const header = html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>"));
-assert(header.includes('class="workspace-tabs"'), "Chat and Coding navigation must be in the main header.");
-assert(header.includes('id="chat-tab"') && header.includes('id="coding-tab"'),
-  "Both workspace tabs must remain available in the header.");
-assert(header.includes('class="workspace-tabs"'),
-  "Workspace navigation must not be pushed below the model toolbar.");
+assert(header.includes('id="load-model"') && header.includes('id="change-model"'),
+  "Model loading actions must stay in the top header.");
+assert(header.includes('id="status"') && header.includes('id="model-name"'),
+  "The top header must show model status and the selected model.");
+assert(!header.includes('class="workspace-tabs"'),
+  "Workspace navigation belongs in the left sidebar, not the header.");
+const sidebar = html.slice(html.indexOf('<aside class="settings-drawer"'), html.indexOf("</aside>"));
+assert(sidebar.includes('id="chat-tab"') && sidebar.includes('id="coding-tab"') && sidebar.includes('id="downloads-tab"'),
+  "Chat, Coding, and Models navigation must be available in the sidebar.");
+assert(sidebar.includes("Recent conversations") && sidebar.includes('id="saved-chat-list"'),
+  "The sidebar must expose recent saved conversations.");
+assert(sidebar.includes('id="sidebar-settings-toggle"') && sidebar.includes('id="sidebar-settings-content"'),
+  "Settings must be reachable from the sidebar without a permanent right-side controls column.");
+assert(sidebar.includes('id="sidebar-split-view"'),
+  "Split view must be reachable from the workspace sidebar.");
 
 const appearanceStart = html.indexOf('<details class="settings-group">');
 const appearanceEnd = html.indexOf("</details>", appearanceStart);
@@ -45,7 +55,14 @@ assert(html.includes('id="clear-chat"') && html.includes('id="coding-clear-chat"
 
 const requiredIds = [
   "status", "response-announcement", "settings-toggle", "performance-panel",
-  "saved-chat-list", "crystal-theme", "performance-mode", "gpu-acceleration",
+  "saved-chat-list", "sidebar-settings-toggle", "sidebar-settings-content",
+  "sidebar-split-view", "split-view-toggle", "model-name", "model-info-summary",
+  "model-info-architecture", "model-info-context", "model-info-runtime", "model-info-size",
+  "chat-system-prompt", "coding-system-prompt", "save-system-prompts", "system-prompt-status",
+  "context-target", "developer-mode-toggle", "developer-mode-panel", "developer-model-name",
+  "developer-model-architecture", "developer-model-context", "developer-runtime-backend",
+  "developer-effective-context", "export-chat", "export-coding",
+  "crystal-theme", "performance-mode", "gpu-acceleration",
   "memory-override-enabled", "memory-override-gb", "apply-performance-settings",
   "generation-temperature", "generation-top-k", "generation-top-p", "generation-repeat",
   "generation-reasoning", "model-profile-summary", "generation-summary",
@@ -91,9 +108,16 @@ assert.match(html, /cannot interrupt synchronous infinite loops/i,
   "The Coding disclosure must explain that the browser watchdog cannot stop a synchronous infinite loop.");
 
 assert(combinedCss.includes(".settings-drawer {") && combinedCss.includes("position: fixed;"),
-  "The settings panel must remain an overlay rather than pushing the workspace.");
-assert(combinedCss.includes("grid-template-columns: minmax(190px, 1fr) auto minmax(190px, 1fr)"),
-  "The refreshed header should have a clear brand, workspace navigation, and status hierarchy.");
+  "The sidebar must remain anchored to the workspace shell.");
+assert(combinedCss.includes(".sidebar-workspace-button") && combinedCss.includes(".sidebar-settings-toggle"),
+  "The sidebar navigation and settings controls must have dedicated visual styles.");
+assert(combinedCss.includes("grid-template-columns: minmax(0, 1fr) auto"),
+  "The header should prioritize branding and model actions without a redundant tab row.");
+assert(combinedCss.includes(".app-screen[data-split-view=\"true\"]"),
+  "Split view must have a dedicated responsive layout.");
+assert(combinedCss.includes(".model-info-popover") && combinedCss.includes(".developer-info-list"),
+  "Model details and Developer Mode must use compact disclosure panels.");
+
 assert(combinedCss.includes("linear-gradient(140deg, var(--crystal-gradient-start)"),
   "The UI should retain the diagonal crystal accent treatment.");
 assert(combinedCss.includes("@media (max-width: 760px)") && combinedCss.includes("@media (max-width: 420px)"),
@@ -105,4 +129,12 @@ assert(html.includes("per-request timing and token usage") &&
   html.includes("Diagnostics stay in this browser; nothing is sent."),
   "The expanded diagnostics privacy explanation must remain visible in Settings.");
 
+assert.match(main, /function exportWorkspaceTranscript\(mode\)/,
+  "Chat and Coding must support Markdown conversation export.");
+assert.match(main, /activeChatSystemPrompt = readSystemPromptOverride/,
+  "User-customized system prompts must load from local storage.");
+assert.match(main, /developerModeToggle.addEventListener/,
+  "Developer Mode must have a working preference control.");
+assert.match(main, /sidebarSettingsContent.hidden = expanded/,
+  "The Settings section must expand and collapse from the sidebar.");
 console.log("Jimmy workspace layout and responsive UI checks passed.");
