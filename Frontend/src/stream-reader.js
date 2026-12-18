@@ -34,6 +34,7 @@ export async function collectChatStream(stream, {
   now = () => performance.now()
 } = {}) {
   let reply = "";
+  let reasoning = "";
   let finishReason = null;
   let runtimeTimings = null;
   const usage = {
@@ -82,7 +83,7 @@ export async function collectChatStream(stream, {
         if (firstChunkAt === null) firstChunkAt = now();
       }
       if (signal?.aborted) {
-        return { reply, stopped: true, finishReason, usage, timings: runtimeTimings, metrics: buildMetrics() };
+        return { reply, reasoning, stopped: true, finishReason, usage, timings: runtimeTimings, metrics: buildMetrics() };
       }
 
       if (chunk?.timings && typeof chunk.timings === "object") runtimeTimings = { ...chunk.timings };
@@ -104,10 +105,9 @@ export async function collectChatStream(stream, {
         for (const field of REASONING_DELTA_FIELDS) {
           const reasoningPiece = delta[field];
           if (typeof reasoningPiece !== "string" || !reasoningPiece) continue;
-          if (!reasoningNotified) {
-            reasoningNotified = true;
-            try { onReasoning(field); } catch {}
-          }
+          reasoningNotified = true;
+          reasoning += reasoningPiece;
+          try { onReasoning(reasoningPiece, field); } catch {}
           if (collectMetrics) {
             reasoningFields.add(field);
             reasoningChunkCount += 1;
@@ -155,6 +155,7 @@ export async function collectChatStream(stream, {
 
   return {
     reply,
+    reasoning,
     stopped: Boolean(signal?.aborted),
     finishReason,
     usage,
