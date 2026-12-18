@@ -116,6 +116,8 @@ const responseNote = document.querySelector("#response-note");
 const modelNameElement = document.querySelector("#model-name");
 const modelInfoSummary = document.querySelector("#model-info-summary");
 const modelInfoArchitecture = document.querySelector("#model-info-architecture");
+const modelInfoPreset = document.querySelector("#model-info-preset");
+const modelInfoEffectiveContext = document.querySelector("#model-info-effective-context");
 const modelInfoContext = document.querySelector("#model-info-context");
 const modelInfoRuntime = document.querySelector("#model-info-runtime");
 const modelInfoSize = document.querySelector("#model-info-size");
@@ -357,6 +359,7 @@ function updateModelInfoUI() {
   modelNameElement.textContent = modelName;
   modelInfoSummary.textContent = engine ? "Loaded locally" : selectedModel ? "Selected · not loaded" : "Local model";
   modelInfoArchitecture.textContent = selectedModelMetadata?.architecture || "Not identified";
+  modelInfoPreset.textContent = getSelectedModelPreset()?.label || "Default";
   modelInfoContext.textContent = Number.isFinite(Number(nativeContext)) && Number(nativeContext) > 0
     ? Number(nativeContext).toLocaleString() + " tokens"
     : "Not reported";
@@ -370,7 +373,9 @@ function updateModelInfoUI() {
     ? Number(nativeContext).toLocaleString() + " tokens"
     : "Unknown";
   developerRuntimeBackend.textContent = backend;
-  developerEffectiveContext.textContent = (activePerformanceConfig?.n_ctx || getPerformanceConfig().config.n_ctx).toLocaleString() + " tokens";
+  const effectiveContext = activePerformanceConfig?.n_ctx || getPerformanceConfig().config.n_ctx;
+  modelInfoEffectiveContext.textContent = effectiveContext.toLocaleString() + " tokens";
+  developerEffectiveContext.textContent = effectiveContext.toLocaleString() + " tokens";
 }
 function updateModelProfileUI() {
   const preset = getSelectedModelPreset();
