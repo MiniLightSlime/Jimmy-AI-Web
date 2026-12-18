@@ -66,7 +66,7 @@ values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinu
 assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true, profile: "balanced" });
 saveCodingSettings({ temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false });
 assert.deepEqual(JSON.parse(values.get("jimmyCodingSettings")), {
-  temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false
+  temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false, profile: "balanced"
 });
 
 assert.equal(readDiagnosticsPreference(), false);
