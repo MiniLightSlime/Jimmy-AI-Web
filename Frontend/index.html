@@ -76,8 +76,10 @@
                 <select id="performance-mode"><option value="conservative">Conservative · lower memory use</option><option value="balanced">Balanced</option><option value="performance">Performance · faster when supported</option></select>
                 <p class="performance-summary" id="performance-summary"></p>
                 <label class="settings-field essential-setting-label" for="context-target">Context window</label>
-                <select id="context-target" disabled aria-label="Shared context window"><option value="4096" selected>4,096 tokens · fixed for all models</option></select>
-                <p class="performance-note">Jimmy uses a shared 4,096-token context target across all models and devices. A model with a smaller native limit will use that lower limit.</p>
+                <select id="context-target" aria-label="Target context window"><option value="1024">1,024 tokens · lowest memory</option><option value="2048">2,048 tokens · balanced</option><option value="4096" selected>4,096 tokens · largest supported</option></select>
+                <label class="settings-field essential-setting-label" for="batch-target">Prompt batch size</label>
+                <select id="batch-target" aria-label="Target prompt batch size"><option value="64">64 · lowest memory</option><option value="128" selected>128 · balanced</option><option value="256">256 · faster when supported</option></select>
+                <p class="performance-note">Jimmy applies your targets within model and device safety limits. A smaller model context, low-memory device, or conservative performance profile can reduce the effective values. Changes require a runtime restart.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
             </div>
