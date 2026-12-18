@@ -13,8 +13,13 @@ const drawerController = await readFile(path.join(root, "src", "settings-drawer-
 const combinedCss = css + "\\n" + workspaceCss;
 
 const header = html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>"));
-assert(header.includes('id="load-model"') && header.includes('id="change-model"'),
-  "Model loading actions must stay in the top header.");
+assert(!header.includes('id="load-model"') && !header.includes('id="change-model"'),
+  "Model loading actions must no longer occupy the top header.");
+const modelToolbar = html.slice(html.indexOf('<section class="model-toolbar"'), html.indexOf('</section>', html.indexOf('<section class="model-toolbar"')));
+assert(modelToolbar.includes('id="load-model"') && modelToolbar.includes('class="load-button model-load-button"'),
+  "A prominent model-loading action must live in the workspace toolbar.");
+assert(modelToolbar.includes('id="change-model"') && /id="change-model"[^>]*hidden/.test(modelToolbar),
+  "The old secondary model button must remain hidden as a compatibility hook.");
 assert(header.includes('id="status"') && header.includes('id="model-name"'),
   "The top header must show model status and the selected model.");
 assert(!header.includes('class="workspace-tabs"'),
@@ -29,19 +34,27 @@ assert(sidebar.includes('id="sidebar-settings-toggle"') && sidebar.includes('id=
 assert(sidebar.includes('id="sidebar-split-view"'),
   "Split view must be reachable from the workspace sidebar.");
 
-const appearanceStart = html.indexOf('<details class="settings-group">');
-const appearanceEnd = html.indexOf("</details>", appearanceStart);
-const appearance = html.slice(appearanceStart, appearanceEnd);
-assert(appearance.includes("<span>Appearance</span>") && appearance.includes('id="crystal-theme"'),
-  "The crystal theme selector must live inside the Appearance settings group.");
-assert.match(html, /<details class="settings-group"(?: id="[^"]+")?>\s*<summary><span>Performance<\/span>/,
-  "Performance controls must be grouped and collapsed by default.");
-assert.match(html, /<details class="settings-group">\s*<summary><span>Generation<\/span>/,
-  "Generation controls must have their own settings group.");
-assert.match(html, /<details class="settings-group">\s*<summary><span>Diagnostics<\/span>/,
-  "Diagnostics must be grouped separately.");
-assert.match(html, /<details class="settings-group">\s*<summary><span>About and licenses<\/span>/,
-  "Model information and licenses must be grouped separately.");
+const settingsContent = sidebar.slice(sidebar.indexOf('id="sidebar-settings-content"'), sidebar.indexOf("</section>"));
+assert.match(settingsContent, /<details class="settings-group essential-settings">\\s*<summary><span>Essential settings<\\/span>/,
+  "The Settings menu should contain one consolidated essential-settings dropdown.");
+assert(settingsContent.includes('id="crystal-theme"') &&
+  settingsContent.includes('id="performance-mode"') &&
+  settingsContent.includes('id="context-target"') &&
+  settingsContent.includes('id="apply-performance-settings"'),
+  "Essential settings must retain theme, performance mode, context window, and runtime apply controls.");
+assert(settingsContent.includes('class="legacy-settings-controls" hidden'),
+  "Advanced controls must stay hidden from the simplified Settings menu while preserving runtime compatibility.");
+assert(!settingsContent.includes('<summary><span>Appearance</span>') &&
+  !settingsContent.includes('<summary><span>Performance</span>') &&
+  !settingsContent.includes('<summary><span>Generation</span>'),
+  "The simplified Settings menu must not expose multiple nested settings groups.");
+const downloadWorkspace = html.slice(html.indexOf('id="downloads-workspace"'), html.indexOf('</section>', html.indexOf('id="downloads-workspace"')));
+assert(downloadWorkspace.includes('Small · Under 500 MB') &&
+  downloadWorkspace.includes('Medium · 500 MB–1 GB') &&
+  downloadWorkspace.includes('Large · Over 1 GB'),
+  "The model library must be separated into clear download-size groups.");
+assert.equal((downloadWorkspace.match(/class="model-catalog-card/g) || []).length, 7,
+  "All seven model choices must remain available across the size groups.");
 
 const chatComposerStart = html.indexOf('<form class="composer" id="chat-form">');
 const chatComposerEnd = html.indexOf("</form>", chatComposerStart);
