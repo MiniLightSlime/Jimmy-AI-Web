@@ -68,10 +68,10 @@ assert.ok(Number.isFinite(result.metrics.timeToFirstContentMs));
 assert.ok(Number.isFinite(result.metrics.timeToFirstReasoningMs));
 assert.ok(Number.isFinite(result.metrics.visibleContentSpanMs));
 assert.ok(Number.isFinite(result.metrics.streamDurationMs));
-assert.equal(result.reasoning, "private reasoning must not be copied",
-  "Model-emitted reasoning should be available separately from the assistant reply.");
-assert.doesNotMatch(JSON.stringify(result.metrics), /private reasoning|must not be copied/,
-  "Stream metrics must count reasoning metadata without retaining reasoning text.");
+assert.equal("reasoning" in result, false,
+  "Reasoning text should be delivered only to the live UI callback, not retained in the stream result.");
+assert.doesNotMatch(JSON.stringify(result), /private reasoning|must not be copied/,
+  "Stream results and diagnostics must not retain reasoning text.");
 
 const noMetricsReasoningNotices = [];
 const withoutMetrics = await collectChatStream(makeStream(), {
