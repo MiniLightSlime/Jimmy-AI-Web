@@ -762,7 +762,7 @@ try {
   const diagnosticsSettingsGroup = page.locator(".settings-group").filter({ hasText: "Optional troubleshooting" });
   await diagnosticsSettingsGroup.locator("summary").click();
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await page.locator(".diagnostics-toggle").waitFor({ state: "visible" });
+  await page.locator('label[for="runtime-diagnostics-toggle"]').waitFor({ state: "visible" });
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
   const disclosureText = (consentDisclosure || "").toLowerCase();
   assert(disclosureText.includes("records the model preset, active sampling settings") &&
