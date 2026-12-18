@@ -1475,8 +1475,8 @@ async function generateCodingWithTools(options) {
     const fileBlocks = stagedFiles.map(file => {
       const label = file.kind === "xlsx" ? file.name + " csv" : file.name;
       const fence = String.fromCharCode(96).repeat(3);
-      return "\\n\\n" + label + "\\n" + fence + label + "\\n" +
-        file.generatedContent + "\\n" + fence;
+      return "\n\n" + label + "\n" + fence + label + "\n" +
+        file.generatedContent + "\n" + fence;
     }).join("");
     result.reply = String(result.reply || "") + fileBlocks;
   }
