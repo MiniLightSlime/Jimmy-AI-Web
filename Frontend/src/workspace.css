@@ -1124,3 +1124,20 @@ button[type="submit"]:hover:not(:disabled) {
   .model-info-details > summary small { display: none; }
   .split-view-toggle { font-size: 8px; padding: 6px 5px; }
 }
+
+.saved-chat-search {
+  width: 100%;
+  min-height: 34px;
+  margin: 8px 0 9px;
+  padding: 7px 10px;
+  border: 1px solid rgba(157, 180, 216, .17);
+  border-radius: 9px;
+  background: rgba(7, 15, 27, .76);
+  color: #e8effb;
+  font-size: 11px;
+}
+.saved-chat-search::placeholder { color: #71839f; }
+.saved-chat-search:focus-visible { outline: 2px solid var(--crystal-bright); outline-offset: 2px; }
+@media (max-width: 420px) {
+  .model-info-details, .split-view-toggle { display: none; }
+}
