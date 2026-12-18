@@ -98,7 +98,7 @@ function makeHarness(generate, overrides = {}) {
     isRuntimeDiagnosticsEnabled: () => overrides.runtimeDiagnosticsEnabled === true,
     maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
-    getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoFix: true, fullReview: false },
+    getCodingSettings: () => overrides.codingSettings || { autoContinue: false, fullReview: false },
     getThinkingEnabled: () => overrides.thinkingEnabled === true,
     getGenerationSettings: () => overrides.generationSettings || {
       temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
@@ -386,7 +386,7 @@ assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 const correctionDiagnostics = autoCorrected.state.runtimeDiagnostics.at(-1);
 assert.equal(correctionDiagnostics.mode, "coding");
 assert.deepEqual(correctionDiagnostics.codingSettings, {
-  autoContinue: false, autoFix: true, fullReview: false, workflowProfile: "balanced"
+  autoContinue: false, fullReview: false, workflowProfile: "balanced"
 });
 assert.equal(correctionDiagnostics.finalStatus, "completed");
 assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
@@ -408,7 +408,7 @@ assert.equal(correctionDiagnostics.stages[4].repairBudget, 1);
 assert.doesNotMatch(JSON.stringify(correctionDiagnostics), /<html|Original|Corrected|test request/,
   "Detailed diagnostics must never include prompts or generated code.");
 
-const mutableCodingSettings = { autoContinue: false, autoFix: false, fullReview: false };
+const mutableCodingSettings = { autoContinue: false, fullReview: false };
 const mutableGenerationSettings = {
   temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
 };
@@ -420,8 +420,7 @@ const settingsSnapshot = makeHarness(() => async options => {
   observedSnapshot = options.settingsSnapshot;
   observedContinuationLimit = options.maxContinuations;
   mutableCodingSettings.autoContinue = true;
-  mutableCodingSettings.autoFix = true;
-  mutableCodingSettings.fullReview = true;
+    mutableCodingSettings.fullReview = true;
   mutableGenerationSettings.temperature = 1.8;
   return { reply: originalHtml, stats: { truncated: false } };
 }, {
@@ -438,14 +437,14 @@ const settingsSnapshot = makeHarness(() => async options => {
 await settingsSnapshot.submit({ preventDefault() {} }, "coding");
 assert.equal(observedContinuationLimit, 0, "Continuation behavior must use the settings captured when submission starts.");
 assert.deepEqual(observedSnapshot.coding, {
-  autoContinue: false, autoFix: false, fullReview: false
+  autoContinue: false, fullReview: false
 }, "Coding settings must be snapshotted before asynchronous generation.");
 assert.equal(observedSnapshot.generation.temperature, 0.2,
   "Sampling settings must be snapshotted before asynchronous generation.");
 assert.equal(snapshotReviewCalls, 1,
-  "The captured autoFix=false setting must prevent a second correction review.");
+  "The Quick profile must enforce its own correction budget.");
 assert.deepEqual(observedReviewSnapshot.coding, {
-  autoContinue: false, autoFix: false, fullReview: false
+  autoContinue: false, fullReview: false
 }, "The semantic review must use the same immutable settings snapshot as initial generation.");
 
 let fullReviewMode = "";
@@ -484,7 +483,7 @@ const thoroughWorkflow = makeHarness(() => async ({ onChunk }) => {
   return { reply: originalHtml, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: false, profile: "thorough" },
+  codingSettings: { autoContinue: false, fullReview: false, profile: "thorough" },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => {
     thoroughSandboxCalls += 1;
@@ -589,25 +588,6 @@ await skippedSandbox.submit({ preventDefault() {} }, "coding");
 assert.equal(skippedReviewCalls, 2, "Code snippets must receive a requirements audit and a post-correction review even when browser execution is unavailable.");
 assert.equal(skippedSandbox.state.conversations.coding.at(-1).content, "const answer = 43;");
 
-let disabledAutoFixCalls = 0;
-const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
-  onChunk(originalHtml);
-  return { reply: originalHtml, stats: { truncated: false } };
-}, {
-  codingSettings: { autoContinue: false, autoFix: false, fullReview: false },
-  looksLikeCode: value => /<html/i.test(value),
-  runHtmlInSandbox: async () => ({ status: "failed", errors: [{ message: "runtime error" }] }),
-  reviewCodingOutput: async () => {
-    disabledAutoFixCalls += 1;
-    return { reply: correctedHtml, stats: { truncated: false } };
-  }
-});
-await disabledAutoFix.submit({ preventDefault() {} }, "coding");
-assert.equal(disabledAutoFixCalls, 1, "Disabling auto-fix must prevent a correction generation.");
-assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, originalHtml,
-  "The original implementation should remain unchanged when auto-fix is disabled.");
-
-
 const incompleteSingleFileApp = `<!doctype html><html><head><script src="app.js"></script></head><body>
   <main><h1>Example app</h1><button id="actionButton">Run</button></main>
   <script>
@@ -621,7 +601,7 @@ const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
   return { reply: incompleteSingleFileApp, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  codingSettings: { autoContinue: false, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "bridge did not start", errors: [] }),
   reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
@@ -649,7 +629,7 @@ const tutorialRejected = makeHarness(() => async ({ onChunk }) => {
   return { reply: tutorialOnlyReply, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  codingSettings: { autoContinue: false, fullReview: false },
   looksLikeCode: () => false,
   runHtmlInSandbox: async () => ({ status: "skipped", reason: "No complete HTML document was found.", errors: [] }),
   reviewCodingOutput: async () => {
@@ -712,7 +692,7 @@ const timedOutSandbox = makeHarness(() => async ({ onChunk }) => {
   return { reply: originalHtml, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  codingSettings: { autoContinue: false, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "watchdog elapsed", errors: [] }),
   reviewCodingOutput: async (_request, code) => {
@@ -735,7 +715,7 @@ const infrastructureFailure = makeHarness(() => async ({ onChunk }) => {
   return { reply: originalHtml, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  codingSettings: { autoContinue: false, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "failed", reason: "private message bridge unavailable", errors: [] }),
   reviewCodingOutput: async (_request, code) => {
@@ -760,7 +740,7 @@ const quickFullReview = makeHarness(() => async ({ onChunk }) => {
   return { reply: originalHtml, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: true, profile: "quick" },
+  codingSettings: { autoContinue: false, fullReview: true, profile: "quick" },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => {
     quickFullReviewSandboxRuns += 1;
