@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { runCodingToolLoop } from "../src/coding-tool-loop.js";
+
+const task = { role: "user", content: "Build and verify a small page." };
+const assistantCall = {
+  id: "call_1",
+  type: "function",
+  function: { name: "inspect_code", arguments: JSON.stringify({ code: "<html><body><button>Go</button></body></html>" }) }
+};
+const calls = [];
+const toolResults = [];
+let generationIndex = 0;
+const result = await runCodingToolLoop({
+  messages: [{ role: "system", content: "Coding system" }, task],
+  maxToolRounds: 3,
+  maxToolCalls: 4,
+  generate: async options => {
+    calls.push(options);
+    generationIndex += 1;
+    if (generationIndex === 1) return { reply: "", toolCalls: [assistantCall], stats: { requests: [] } };
+    return { reply: "The implementation is ready.", toolCalls: [], stats: { requests: [] } };
+  },
+  executeTool: async (name, args) => {
+    toolResults.push({ name, args });
+    return { passed: true, findingCount: 0 };
+  }
+});
+assert.equal(result.reply, "The implementation is ready.");
+assert.equal(result.toolCallsExecuted, 1);
+assert.equal(result.toolRounds, 1);
+assert.equal(toolResults[0].name, "inspect_code");
+assert.equal(calls[0].tool_choice, "auto");
+assert.deepEqual(calls[0].preserveMessageIndices, [1]);
+const toolConversation = calls[1].messages;
+assert.equal(toolConversation[2].role, "assistant");
+assert.equal(toolConversation[2].tool_calls[0].id, "call_1");
+assert.equal(toolConversation[3].role, "tool");
+assert.equal(toolConversation[3].tool_call_id, "call_1");
+assert.equal(JSON.parse(toolConversation[3].content).passed, true);
+
+let finalChoice = null;
+const budgetResult = await runCodingToolLoop({
+  messages: [{ role: "system", content: "Coding system" }, task],
+  maxToolRounds: 1,
+  maxToolCalls: 1,
+  generate: async options => {
+    if (options.tool_choice === "none") {
+      finalChoice = options;
+      return { reply: "Finished with the available evidence.", stats: { requests: [] } };
+    }
+    return { reply: "", toolCalls: [assistantCall], stats: { requests: [] } };
+  },
+  executeTool: async () => ({ passed: true })
+});
+assert.equal(budgetResult.toolCallsExecuted, 1);
+assert.equal(finalChoice.tool_choice, "none");
+assert.deepEqual(finalChoice.preserveMessageIndices, [1, finalChoice.messages.length - 1]);
+console.log("Coding tool loop checks passed.");
