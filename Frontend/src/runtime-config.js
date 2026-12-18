@@ -1,6 +1,6 @@
-// Use one configurable context target across models; the hard maximum stays 6144 tokens.
-export const DEFAULT_CONTEXT_SIZE = 6144;
-export const MAX_CONTEXT_SIZE = 6144;
+// Keep the runtime context consistent across every model and device.
+export const DEFAULT_CONTEXT_SIZE = 4096;
+export const MAX_CONTEXT_SIZE = 4096;
 
 // Quantized KV cache reduces context memory compared with the default F16 cache.
 export const KV_CACHE_CONFIG = Object.freeze({ cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
