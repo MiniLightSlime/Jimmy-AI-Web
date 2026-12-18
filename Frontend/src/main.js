@@ -105,6 +105,7 @@ const runtimeDiagnosticsSummary = document.querySelector("#runtime-diagnostics-s
 const runtimeDiagnosticsLog = document.querySelector("#runtime-diagnostics-log");
 const performanceMode = document.querySelector("#performance-mode");
 const contextTargetSelect = document.querySelector("#context-target");
+const batchTargetSelect = document.querySelector("#batch-target");
 const memoryOverrideEnabled = document.querySelector("#memory-override-enabled");
 const memoryOverrideGB = document.querySelector("#memory-override-gb");
 const performanceSummary = document.querySelector("#performance-summary");
@@ -334,7 +335,11 @@ function updatePerformanceUI() {
   updateModelInfoUI();
   performanceMode.disabled = runtimeSettingsBusy;
   contextTargetSelect.value = String(performanceSettings.contextTarget);
-  contextTargetSelect.disabled = true;
+  contextTargetSelect.disabled = runtimeSettingsBusy;
+  if (batchTargetSelect) {
+    batchTargetSelect.value = String(performanceSettings.batchTarget);
+    batchTargetSelect.disabled = runtimeSettingsBusy;
+  }
   changeModelButton.disabled = runtimeSettingsBusy;
 
   performanceNote.textContent = "Limits adjust automatically based on available memory.";
