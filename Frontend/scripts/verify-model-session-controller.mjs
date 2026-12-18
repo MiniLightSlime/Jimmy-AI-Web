@@ -102,7 +102,9 @@ await successful.controller.loadModel();
 assert.equal(successful.state.engine, successEngine, "A successful load should install the returned engine.");
 assert.equal(successful.state.loading, false, "A successful load must clear the loading state.");
 assert.equal(successful.state.status, "Ready · CPU", "A successful CPU load should report ready.");
-assert.equal(successful.elements.loadButton.hidden, true, "The initial load button should hide after success.");
+assert.equal(successful.elements.loadButton.hidden, false, "The primary model action should remain visible after loading.");
+assert.equal(successful.elements.loadButton.textContent, "Change model · smoke-test.gguf",
+  "The primary model action should identify the loaded model and allow switching.");
 assert.equal(successful.elements.input.disabled, false, "Chat input should unlock after success.");
 assert.equal(successful.state.interval, null, "The elapsed timer must stop after success.");
 
