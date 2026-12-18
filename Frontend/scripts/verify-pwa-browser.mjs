@@ -414,8 +414,15 @@ try {
     "Coding must use the shared model toolbar instead of duplicate welcome controls.");
   assert(await page.locator("#coding-settings, #coding-temperature, #coding-auto-continue, #coding-auto-fix, #coding-full-review").count() === 0,
     "The retired Coding Options panel and its controls must not be present.");
-  assert((await page.locator(".coding-disclosure").innerText()).includes("Automatic requirement review and correction"),
-    "The Coding workspace should explain that review and correction are now automatic.");
+  const codingDisclosure = await page.locator(".coding-disclosure").innerText();
+  assert(codingDisclosure.includes("inspect code") && codingDisclosure.includes("restricted local sandbox"),
+    "The Coding workspace should explain its local inspection and sandbox tools.");
+  const workflowSelect = page.locator("#coding-workflow-profile");
+  assert(await workflowSelect.count() === 1, "The Coding workspace should expose its workflow selector.");
+  await workflowSelect.selectOption("thorough");
+  const storedCodingSettings = await page.evaluate(() => JSON.parse(localStorage.getItem("jimmyCodingSettings") || "{}"));
+  assert.equal(storedCodingSettings.profile, "thorough", "Changing the workflow should persist for the next task.");
+  await workflowSelect.selectOption("balanced");
   assert(await page.locator("#coding-progress").count() === 1,
     "The Coding workspace should include a live review-status line.");
   await page.evaluate(() => {
