@@ -59,4 +59,23 @@ const budgetResult = await runCodingToolLoop({
 assert.equal(budgetResult.toolCallsExecuted, 1);
 assert.equal(finalChoice.tool_choice, "none");
 assert.deepEqual(finalChoice.preserveMessageIndices, [1, finalChoice.messages.length - 1]);
+
+const abortController = new AbortController();
+const abortedProgress = [];
+await assert.rejects(() => runCodingToolLoop({
+  messages: [{ role: "system", content: "Coding system" }, task],
+  signal: abortController.signal,
+  maxToolRounds: 1,
+  maxToolCalls: 1,
+  generate: async () => ({ reply: "", toolCalls: [assistantCall], stats: { requests: [] } }),
+  executeTool: async () => {
+    abortController.abort();
+    const error = new Error("Stopped");
+    error.name = "AbortError";
+    throw error;
+  },
+  onProgress: event => abortedProgress.push(event)
+}), error => error.name === "AbortError");
+assert.deepEqual(abortedProgress.map(event => event.status), [undefined, "stopped"]);
+
 console.log("Coding tool loop checks passed.");
