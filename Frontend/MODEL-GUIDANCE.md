@@ -4,7 +4,7 @@ Jimmy runs GGUF models locally in the browser through Wllama/WebAssembly. Model 
 
 ## Active models
 
-The table describes each model's native context, not the context allocated by Jimmy. Jimmy currently caps active runtime context at **6,144 tokens** for consistent testing across devices. Output allowance is calculated from the actual prompt size and reserved chat-template overhead.
+The table describes each model's native context, not the context allocated by Jimmy. Jimmy caps active runtime context at **4,096 tokens** for consistent testing across devices. Output allowance is calculated from the actual prompt size and reserved chat-template overhead.
 
 | Model | GGUF quantization | Approx. file size | Native context | Default sampling |
 |---|---|---:|---:|---|
@@ -16,17 +16,19 @@ The table describes each model's native context, not the context allocated by Ji
 | Qwen2.5-Coder-1.5B Instruct | Q4_K_M | 986 MB | 32,768 | Temp 0.7 · top-k 20 · top-p 0.8 · repeat 1.1 |
 | Gemma 4 12B IT | Q4_0 | 7.22 GB | 262,144 | Temp 1.0 · top-k 64 · top-p 0.95 · repeat 1.0 |
 
-These are model-specific starting presets, not guaranteed optimal settings. Users can adjust sampling after selecting a model. The runtime applies the same model preset to Chat and Coding. The shared 6,144-token context cap is intentionally independent of each model's native context.
+These are model-specific starting presets, not guaranteed optimal settings. Users can adjust sampling after selecting a model. The runtime applies the same model preset to Chat and Coding. The shared 4,096-token context cap is independent of each model's native context; models with a smaller native limit use that lower limit. Sampling presets are applied automatically, and the simplified Settings menu exposes Theme and Performance rather than per-model sampling controls.
 
 ## Reasoning behavior
 
-- **Qwen3-0.6B:** Uses the GGUF chat template's `enable_thinking: false` setting; Jimmy does not expose a Thinking toggle for this model.
-- **MiniCPM5-1B:** Direct/non-thinking mode is the default for lower latency. A Thinking/Direct toggle is available; Thinking uses the model-specific soft guidance.
-- **LFM2.5-1.2B Thinking:** Uses its reasoning parser and model-specific soft reasoning guidance. It has no separate Direct mode.
-- **Gemma 4 12B:** Thinking is enabled by default through the GGUF chat-template option; Direct mode is selectable.
-- **LFM2.5-350M, DeepSeek-Coder-1.3B, and Qwen2.5-Coder-1.5B:** Use standard chat behavior without a separate reasoning mode.
+Jimmy provides one persistent Thinking toggle shared by Chat and Coding. When enabled, all seven model presets receive guidance to aim for about **1,024 generated reasoning tokens**. This is a soft target, not a hard cutoff; models can exceed it.
 
-Reasoning guidance is a soft prompt target, not a hard generation cutoff. It can increase latency, especially on CPU-only devices.
+- **Qwen3-0.6B:** The toggle controls the GGUF chat template's `enable_thinking` setting. Direct mode is the default.
+- **MiniCPM5-1B:** The toggle controls native Thinking/Direct mode. Direct mode is the default for lower latency.
+- **LFM2.5-1.2B Thinking:** This is a reasoning model without a separate native Direct mode. The app can control reasoning guidance and whether a separate reasoning stream is displayed, but cannot guarantee the model stops reasoning internally when the toggle is off.
+- **Gemma 4 12B:** The toggle controls the GGUF chat template's `enable_thinking` setting. Thinking is the model default.
+- **LFM2.5-350M, DeepSeek-Coder-1.3B, and Qwen2.5-Coder-1.5B:** Do not expose a native reasoning-mode switch; the shared Thinking toggle provides prompt guidance only.
+
+The toggle controls reasoning behavior where the model supports it and display of model-emitted reasoning text. Some models do not expose a separate reasoning stream. Thinking can increase latency, especially on CPU-only devices.
 
 ## Runtime compatibility and memory
 

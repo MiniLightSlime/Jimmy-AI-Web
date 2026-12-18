@@ -28,14 +28,14 @@ async function verifyRuntimeHelpers() {
   const words = async text => text.trim().split(/\s+/).filter(Boolean);
   const lowMemory = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 2, multithreadingAvailable: true });
   const lowMemoryResponse = getPromptSafeResponseLimit(lowMemory.config.n_ctx, lowMemory.config.n_ctx, { reserveTokens: 384, minimumResponseTokens: 128 });
-  assert(lowMemory.config.n_ctx === 6144 && lowMemoryResponse === 5760, "The shared 6,144-token context must apply on low-memory profiles, with reply space calculated after the template reserve.");
+  assert(lowMemory.config.n_ctx === 4096 && lowMemoryResponse === 3712, "The shared 4,096-token context must apply on low-memory profiles, with reply space calculated after the template reserve.");
   const fittedSystemPrompt = await fitPromptMessages([systemPrompt, { role: "user", content: "Hello Jimmy." }], {
     tokenize: words, contextSize: lowMemory.config.n_ctx, responseTokens: lowMemoryResponse, reserveTokens: 384, minimumResponseTokens: 128
   });
   assert(fittedSystemPrompt.promptTokens <= fittedSystemPrompt.promptBudget &&
     fittedSystemPrompt.responseTokens >= 128 &&
     fittedSystemPrompt.promptTokens + fittedSystemPrompt.responseTokens + 384 <= lowMemory.config.n_ctx,
-    "Jimmy must dynamically balance the full system prompt and reply within the shared 6,144-token context on a 2 GB profile.");
+    "Jimmy must dynamically balance the full system prompt and reply within the shared 4,096-token context on a 2 GB profile.");
   const fitted = await fitPromptMessages([
     { role: "system", content: "system ".repeat(8) },
     { role: "user", content: "old question ".repeat(20) },
@@ -235,6 +235,9 @@ try {
       localStorage.getItem("jimmyGpuDefaultMigrationV043") !== "complete" &&
       localStorage.getItem("jimmyPerformanceSettings") === null) {
       localStorage.setItem("jimmyPerformanceSettings", JSON.stringify({ mode: "balanced", useGPU: true }));
+    }
+    if (location.origin === "http://127.0.0.1:4178") {
+      localStorage.setItem("jimmyRuntimeDiagnosticsEnabled", "true");
     }
     window.__jimmyGpuAdapterRequests = 0;
     Object.defineProperty(navigator, "gpu", {
@@ -504,15 +507,28 @@ try {
   assert(JSON.stringify(themeOptions) === JSON.stringify(expectedThemes), "All six gemstone color themes must remain available.");
   assert(await page.locator("#crystal-theme").inputValue() === "amethyst",
     "New installations must default to the Amethyst theme.");
-  const appearanceGroup = page.locator("#sidebar-settings-content > details.settings-group").first();
-  assert(await appearanceGroup.evaluate(element => element.open === false),
-    "Appearance settings should be collapsed by default.");
+  assert(await page.locator("#sidebar-settings-content").isHidden(),
+    "The essential Settings dropdown should start collapsed.");
   await page.locator("#sidebar-settings-toggle").click();
-  assert(await page.locator("#sidebar-settings-content").isVisible(),
-    "The Settings section should expand inside the sidebar.");
-  await appearanceGroup.locator("summary").click();
-  assert(await page.locator("#crystal-theme").isVisible(),
-    "Opening Appearance settings should reveal the crystal theme selector.");
+  assert(await page.locator("#sidebar-settings-content").isVisible() &&
+    await page.locator("#sidebar-settings-toggle").getAttribute("aria-expanded") === "true",
+    "The Settings section should expand and expose its expanded state.");
+  assert(await page.locator("#crystal-theme").isVisible() &&
+    await page.locator("#performance-mode").isVisible() &&
+    await page.locator("#context-target").isVisible(),
+    "Opening Settings should expose the essential Theme, Performance, and Context controls.");
+  assert(await page.locator("#context-target").isDisabled() &&
+    await page.locator("#context-target").inputValue() === "4096",
+    "The context target should remain fixed at 4,096 tokens.");
+  assert(await page.locator("#sidebar-settings-content .essential-settings").isVisible() &&
+    await page.locator("#sidebar-settings-content .legacy-settings-controls").isHidden(),
+    "Advanced legacy controls should stay hidden while essential Settings remain available.");
+  const changeModelButton = page.locator("#change-model");
+  assert(await changeModelButton.isHidden(), "The secondary model picker action should stay hidden during normal startup.");
+  await changeModelButton.evaluate(element => { element.hidden = false; });
+  assert(await changeModelButton.isVisible(),
+    "The secondary model picker action must become visible when model loading fails or is blocked.");
+  await changeModelButton.evaluate(element => { element.hidden = true; });
 
   const sources = await page.evaluate(() => {
     const cards = [...document.querySelectorAll(".model-catalog-card")];
@@ -768,10 +784,12 @@ try {
   });
 
   await page.locator("#sidebar-settings-toggle").click();
-  const diagnosticsSettingsGroup = page.locator(".settings-group").filter({ hasText: "Optional troubleshooting" });
-  await diagnosticsSettingsGroup.locator("summary").click();
-  await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await page.locator('label[for="runtime-diagnostics-toggle"]').waitFor({ state: "visible" });
+  assert(await page.locator(".legacy-settings-controls").isHidden() &&
+    await page.locator("#runtime-diagnostics-toggle").isHidden() &&
+    await page.locator("#chat-system-prompt").isHidden() &&
+    await page.locator("#developer-mode-toggle").isHidden(),
+    "Diagnostics, prompt editing, and Developer Mode should remain outside the simplified essential Settings menu.");
+
   const consentDisclosure = await page.locator(".diagnostics-consent").textContent();
   const disclosureText = (consentDisclosure || "").toLowerCase();
   assert(disclosureText.includes("records the model preset, active sampling settings") &&
@@ -786,81 +804,20 @@ try {
     disclosureText.includes("raw error messages") &&
     disclosureText.includes("diagnostics stay in this browser") &&
     disclosureText.includes("nothing is sent"),
-    "The inline diagnostics disclosure does not describe the detailed local data collection and privacy limits.");
+    "The retained diagnostics disclosure does not describe its local data collection and privacy limits.");
 
-  let diagnosticsPromptShown = false;
-  const diagnosticsPromptHandler = async dialog => {
-    diagnosticsPromptShown = true;
-    await dialog.dismiss();
-  };
-  page.on("dialog", diagnosticsPromptHandler);
-  await page.evaluate(() => {
-    const toggle = document.querySelector("#runtime-diagnostics-toggle");
-    toggle.checked = false;
-    toggle.dispatchEvent(new Event("change", { bubbles: true }));
-    toggle.checked = true;
-    toggle.dispatchEvent(new Event("change", { bubbles: true }));
-  });
   const diagnosticsPanelState = await page.evaluate(() => ({
+    enabled: localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true",
     checked: document.querySelector("#runtime-diagnostics-toggle")?.checked,
-    panelHidden: document.querySelector("#runtime-diagnostics-panel")?.hidden,
-    logPresent: Boolean(document.querySelector("#diagnostic-log"))
+    panelExpanded: document.querySelector("#runtime-diagnostics-panel")?.hidden === false,
+    disclosureHidden: document.querySelector(".legacy-settings-controls")?.hidden === true
   }));
-  assert(diagnosticsPanelState.checked && diagnosticsPanelState.panelHidden === false,
-    "Diagnostics change handler did not open its panel: " + JSON.stringify({ diagnosticsPanelState, pageErrors }));
-  page.off("dialog", diagnosticsPromptHandler);
-  assert(!diagnosticsPromptShown, "Enabling diagnostics unexpectedly opened a confirmation prompt.");
-  assert(await page.locator("#runtime-diagnostics-toggle").isChecked() &&
-    !(await page.locator("#runtime-diagnostics-panel").isHidden()),
-    "Unified diagnostics panel did not open after opting in.");
-
-  const startupDiagnostics = await page.locator("#diagnostic-log").textContent();
-  assert(startupDiagnostics?.includes("Jimmy startup") &&
-    !startupDiagnostics.includes("Startup environment") &&
-    !startupDiagnostics.includes("Startup runtime configuration"),
-    "Startup diagnostics were not added to the shared diagnostics log.");
+  assert(diagnosticsPanelState.enabled && diagnosticsPanelState.checked &&
+    diagnosticsPanelState.panelExpanded && diagnosticsPanelState.disclosureHidden,
+    "Pre-enabled diagnostics should remain local and functional without exposing advanced controls in the simplified Settings menu.");
   assert(await page.evaluate(() => localStorage.getItem("jimmyRuntimeDiagnosticsEnabled") === "true"),
-    "The diagnostics opt-in preference was not saved in the browser.");
+    "The diagnostics preference should remain stored locally.");
 
-  const appearanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Appearance" });
-  if (!(await appearanceSettingsGroup.evaluate(element => element.open))) {
-    await appearanceSettingsGroup.locator("summary").click();
-  }
-  const performanceSettingsGroup = page.locator("#performance-settings-group");
-  if (!(await performanceSettingsGroup.evaluate(element => element.open))) {
-    await performanceSettingsGroup.locator("summary").click();
-  }
-  const contextSettingsGroup = page.locator(".settings-group").filter({ hasText: "Runtime limit" });
-  await contextSettingsGroup.locator("summary").click();
-  await page.locator("#context-target").selectOption("4096");
-  assert(JSON.parse(await page.evaluate(() => localStorage.getItem("jimmyPerformanceSettings"))).contextTarget === 4096,
-    "The context target should persist when changed.");
-  await page.locator("#context-target").selectOption("6144");
-  const systemPromptsGroup = page.locator(".settings-group").filter({ hasText: "Customize Jimmy" });
-  await systemPromptsGroup.locator("summary").click();
-  const originalChatPrompt = await page.locator("#chat-system-prompt").inputValue();
-  const originalCodingPrompt = await page.locator("#coding-system-prompt").inputValue();
-  await page.locator("#chat-system-prompt").fill("Temporary browser test chat prompt.");
-  await page.locator("#coding-system-prompt").fill("Temporary browser test coding prompt.");
-  await page.locator("#save-system-prompts").click();
-  assert(await page.evaluate(() =>
-    localStorage.getItem("jimmyChatSystemPrompt") === "Temporary browser test chat prompt." &&
-    localStorage.getItem("jimmyCodingSystemPrompt") === "Temporary browser test coding prompt."
-  ), "Custom system prompts should be saved locally.");
-  await page.locator("#chat-system-prompt").fill(originalChatPrompt);
-  await page.locator("#coding-system-prompt").fill(originalCodingPrompt);
-  await page.locator("#save-system-prompts").click();
-  const developerSettingsGroup = page.locator(".settings-group").filter({ hasText: "Technical model details" });
-  await developerSettingsGroup.locator("summary").click();
-  await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await page.locator('label[for="developer-mode-toggle"] .diagnostics-switch').click();
-  assert(await page.locator("#developer-mode-toggle").isChecked() &&
-    await page.locator("#developer-mode-panel").isVisible() &&
-    await page.evaluate(() => localStorage.getItem("jimmyDeveloperModeEnabled") === "true"),
-    "Developer Mode should reveal technical details and persist its preference.");
-  await page.locator('label[for="developer-mode-toggle"]').click({ force: true });
-  assert(!(await page.locator("#developer-mode-toggle").isChecked()),
-    "Developer Mode should be switchable off again.");
   const modeBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   await page.locator("#crystal-theme").selectOption("quartz");
   const modeAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
@@ -932,9 +889,15 @@ try {
   assert(!unexpectedDialog, "Loading diagnostics requested separate consent instead of using the Settings toggle.");
   assert((await page.locator("#status").textContent()).includes("Model unavailable"),
     "A malformed test model did not reach the expected failed-load state.");
-  assert((await page.locator("#load-model").textContent()).includes("Try loading again") ||
-    (await page.locator("#load-model").textContent()).includes("Reload page"),
-    "Failed model loading did not restore a retry or safe-reload action.");
+  const retryAction = await page.locator("#load-model").evaluate(button => ({
+    disabled: button.disabled,
+    label: button.textContent || ""
+  }));
+  assert(!retryAction.disabled || /reload page/i.test(retryAction.label),
+    "Failed model loading must leave a retry action enabled or explain that a page reload is required: " + JSON.stringify(retryAction));
+  assert(await page.locator("#change-model").isVisible() &&
+    await page.locator("#change-model").isEnabled(),
+    "Failed model loading must leave an enabled alternate model picker available.");
 
   const diagnostics = await page.locator("#diagnostic-log").textContent();
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);

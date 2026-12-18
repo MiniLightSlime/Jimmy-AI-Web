@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset, getModelReasoningGuidance } from "../src/model-generation-presets.js";
+import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset, getModelReasoningGuidance, REASONING_TARGET_TOKENS } from "../src/model-generation-presets.js";
 import { createSamplingOptions } from "../src/sampling-options.js";
 
 const cases = [
@@ -12,11 +12,13 @@ const cases = [
   ["gemma-4-12B-it-Q4_0.gguf", { temperature: 1, topK: 64, topP: 0.95, repeatPenalty: 1 }]
 ];
 
+assert.equal(REASONING_TARGET_TOKENS, 1024);
 for (const [filename, expectedSettings] of cases) {
   const preset = getModelGenerationPreset(filename);
   assert.ok(preset, "Missing generation preset for " + filename);
   assert.deepEqual(preset.settings, expectedSettings, "Incorrect settings for " + filename);
   assert.ok(preset.contextLength > 0, "Missing native context for " + filename);
+  assert.equal(preset.reasoningTargetTokens, REASONING_TARGET_TOKENS, "Every model must share the 1,024-token reasoning target: " + filename);
   assert.equal(Object.hasOwn(preset, "maxOutputTokens"), false, "Presets must not impose fixed output caps");
   assert.equal(Object.hasOwn(preset, "outputTokensSource"), false, "Presets must not contain fixed output-cap guidance");
 }
@@ -70,12 +72,16 @@ assert.ok(getModelReasoningGuidance(gemma, "auto"));
 assert.equal(getModelReasoningGuidance(gemma, "direct"), null);
 assert.equal(Object.hasOwn(minicpm, "reasoningBudgetTokens"), false, "Reasoning targets must not masquerade as hard runtime budgets.");
 const baseMessages = [{ role: "system", content: "Base instructions" }, { role: "user", content: "Test" }];
-const guidedMessages = applyModelReasoningGuidance(baseMessages, lfmThinking, "auto");
+const guidedMessages = applyModelReasoningGuidance(baseMessages, lfmThinking, "auto", true);
 assert.match(guidedMessages[0].content, /soft target, not a hard limit/i);
 assert.equal(baseMessages[0].content, "Base instructions", "Applying guidance must not mutate saved system prompts.");
 assert.equal(guidedMessages[1], baseMessages[1], "Non-system conversation messages should be preserved.");
-assert.equal(applyModelReasoningGuidance(baseMessages, minicpm, "direct"), baseMessages,
+assert.equal(applyModelReasoningGuidance(baseMessages, minicpm, "direct", false), baseMessages,
   "Direct mode must not add thinking guidance.");
 
 
-console.log("Model generation preset verification passed (7 models, native contexts, reasoning templates, sampling, and automatic output budgeting).");
+for (const [filename] of cases) {
+  const guided = applyModelReasoningGuidance(baseMessages, getModelGenerationPreset(filename), "thinking", true);
+  assert.match(guided[0].content, /1,024 generated reasoning tokens/);
+}
+console.log("Model generation preset verification passed (7 models, shared reasoning target, native contexts, templates, sampling, and automatic output budgeting).");

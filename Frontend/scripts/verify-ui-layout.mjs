@@ -13,8 +13,13 @@ const drawerController = await readFile(path.join(root, "src", "settings-drawer-
 const combinedCss = css + "\\n" + workspaceCss;
 
 const header = html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>"));
-assert(header.includes('id="load-model"') && header.includes('id="change-model"'),
-  "Model loading actions must stay in the top header.");
+assert(!header.includes('id="load-model"') && !header.includes('id="change-model"'),
+  "Model loading actions must no longer occupy the top header.");
+const modelToolbar = html.slice(html.indexOf('<section class="model-toolbar"'), html.indexOf('</section>', html.indexOf('<section class="model-toolbar"')));
+assert(modelToolbar.includes('id="load-model"') && modelToolbar.includes('class="load-button model-load-button"'),
+  "A prominent model-loading action must live in the workspace toolbar.");
+assert(modelToolbar.includes('id="change-model"') && /id="change-model"[^>]*hidden/.test(modelToolbar),
+  "The old secondary model button must remain hidden as a compatibility hook.");
 assert(header.includes('id="status"') && header.includes('id="model-name"'),
   "The top header must show model status and the selected model.");
 assert(!header.includes('class="workspace-tabs"'),
@@ -29,25 +34,50 @@ assert(sidebar.includes('id="sidebar-settings-toggle"') && sidebar.includes('id=
 assert(sidebar.includes('id="sidebar-split-view"'),
   "Split view must be reachable from the workspace sidebar.");
 
-const appearanceStart = html.indexOf('<details class="settings-group">');
-const appearanceEnd = html.indexOf("</details>", appearanceStart);
-const appearance = html.slice(appearanceStart, appearanceEnd);
-assert(appearance.includes("<span>Appearance</span>") && appearance.includes('id="crystal-theme"'),
-  "The crystal theme selector must live inside the Appearance settings group.");
-assert.match(html, /<details class="settings-group"(?: id="[^"]+")?>\s*<summary><span>Performance<\/span>/,
-  "Performance controls must be grouped and collapsed by default.");
-assert.match(html, /<details class="settings-group">\s*<summary><span>Generation<\/span>/,
-  "Generation controls must have their own settings group.");
-assert.match(html, /<details class="settings-group">\s*<summary><span>Diagnostics<\/span>/,
-  "Diagnostics must be grouped separately.");
-assert.match(html, /<details class="settings-group">\s*<summary><span>About and licenses<\/span>/,
-  "Model information and licenses must be grouped separately.");
+const settingsStart = sidebar.indexOf('id="sidebar-settings-content"');
+const settingsContent = sidebar.slice(settingsStart, sidebar.indexOf("</aside>"));
+assert(settingsContent.includes('class="essential-settings settings-group-content"'),
+  "The Settings dropdown should expose its essential controls directly, without nested menus.");
+assert(settingsContent.includes('id="crystal-theme"') &&
+  settingsContent.includes('id="performance-mode"') &&
+  settingsContent.includes('id="context-target"') &&
+  settingsContent.includes('id="apply-performance-settings"'),
+  "Essential settings must retain theme, performance mode, context window, and runtime apply controls.");
+assert(settingsContent.includes('class="legacy-settings-controls" hidden'),
+  "Advanced controls must stay hidden from the simplified Settings menu while preserving runtime compatibility.");
+const visibleSettingsContent = settingsContent.slice(0, settingsContent.indexOf('class="legacy-settings-controls"'));
+assert(!visibleSettingsContent.includes("<details") &&
+  !visibleSettingsContent.includes("<summary"),
+  "The simplified Settings menu must expose its essential controls without nested dropdowns.");
+assert.match(html, /id="context-target" disabled[^>]*>[\s\S]*?<option value="4096" selected>/,
+  "The context target must be fixed at 4,096 tokens for every model.");
+assert(!html.includes("6,144"), "The previous 6,144-token context target must be retired.");
+const codingComposerStart = html.indexOf('<form class="composer coding-composer" id="coding-form">');
+const codingComposerEnd = html.indexOf("</form>", codingComposerStart);
+const codingComposer = html.slice(codingComposerStart, codingComposerEnd);
+assert(codingComposer.indexOf('id="coding-attach-button"') < codingComposer.indexOf('id="coding-input"') && codingComposer.includes('>+</button>'),
+  "Coding attachments should be a plus control at the leading edge of the composer.");
+assert(codingComposer.includes('id="coding-thinking-toggle"') && codingComposer.indexOf('id="coding-thinking-toggle"') > codingComposer.indexOf('id="coding-send-button"'),
+  "The Coding Thinking toggle should sit beside Generate.");
+const downloadsStart = html.indexOf('id="downloads-workspace"');
+const downloadsEnd = html.indexOf('<p class="model-download-disclosure"', downloadsStart);
+const downloadWorkspace = html.slice(downloadsStart, downloadsEnd);
+assert(downloadWorkspace.includes('Small · Under 500 MB') &&
+  downloadWorkspace.includes('Medium · 500 MB–1 GB') &&
+  downloadWorkspace.includes('Large · Over 1 GB'),
+  "The model library must be separated into clear download-size groups.");
+assert.equal((downloadWorkspace.match(/class="model-catalog-card/g) || []).length, 7,
+  "All seven model choices must remain available across the size groups.");
 
 const chatComposerStart = html.indexOf('<form class="composer" id="chat-form">');
 const chatComposerEnd = html.indexOf("</form>", chatComposerStart);
 const chatComposer = html.slice(chatComposerStart, chatComposerEnd);
 assert(!chatComposer.includes('id="crystal-theme"'),
   "The theme selector should not take up space in the chat composer.");
+assert(chatComposer.indexOf('id="chat-attach-button"') < chatComposer.indexOf('id="message-input"') && chatComposer.includes('>+</button>'),
+  "Chat attachments should be a plus control at the leading edge of the composer.");
+assert(chatComposer.includes('id="chat-thinking-toggle"') && chatComposer.indexOf('id="chat-thinking-toggle"') > chatComposer.indexOf('id="send-button"'),
+  "The Chat Thinking toggle should sit beside Send.");
 assert(chatComposer.includes("Conversations stay on this device"),
   "The chat composer should keep the local-storage disclosure visible.");
 assert(html.includes('id="clear-chat"') && html.includes('id="coding-clear-chat"'),
@@ -74,10 +104,10 @@ const requiredIds = [
   "copy-diagnostics", "model-picker", "load-model", "change-model", "model-note",
   "load-progress", "progress-bar", "progress-text", "load-elapsed", "load-warning",
   "chat-tab", "coding-tab", "chat-workspace", "coding-workspace", "clear-chat",
-  "messages", "chat-form", "message-input", "chat-attach-button", "send-button",
+  "messages", "chat-form", "message-input", "chat-attach-button", "chat-thinking-toggle", "send-button",
   "stop-button", "chat-file-picker", "chat-attachments", "response-note",
   "coding-progress", "coding-clear-chat", "coding-conversation", "coding-welcome",
-  "coding-messages", "coding-form", "coding-input", "coding-attach-button",
+  "coding-messages", "coding-form", "coding-input", "coding-attach-button", "coding-thinking-toggle",
   "coding-file-picker", "coding-attachments"
 ];
 assert.doesNotMatch(html, /<details class="coding-settings"|<summary>Options<\/summary>|coding-temperature|coding-auto-continue|coding-auto-fix|coding-full-review/,

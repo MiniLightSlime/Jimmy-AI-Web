@@ -73,6 +73,30 @@ try {
   assert.equal(inputPassed.status, "passed");
   assert.ok(inputPassed.interactions?.tested >= 1 && inputPassed.interactions?.responded >= 1,
     "The sandbox should exercise form inputs and detect their visible response.");
+  const fileAndSubmitPassed = await page.evaluate(async () => {
+    const { runHtmlInSandbox } = await import("/code-sandbox.js");
+    return runHtmlInSandbox(`<!doctype html><html><body>
+      <form>
+        <input id="upload" type="file">
+        <output id="result">Waiting</output>
+        <input id="submit" type="submit" value="Upload">
+      </form>
+      <script>
+        document.getElementById("submit").addEventListener("click", event => {
+          event.preventDefault();
+          document.getElementById("result").textContent = "Submitted";
+        });
+      </script>
+    </body></html>`);
+  });
+  assert.equal(fileAndSubmitPassed.status, "passed",
+    "A valid file input must not cause the sandbox interaction smoke test to fail.");
+  assert.ok(fileAndSubmitPassed.interactions?.skipped >= 1,
+    "File inputs should be skipped because browser security prevents assigning a test file path.");
+  assert.ok(fileAndSubmitPassed.interactions?.tested >= 1 &&
+    fileAndSubmitPassed.interactions?.responded >= 1,
+    "Input submit controls should be clicked and their visible response detected.");
+
 
   const acceptancePassed = await page.evaluate(async () => {
     const { runHtmlInSandbox } = await import("/code-sandbox.js");

@@ -5,8 +5,8 @@ import { fitPromptMessages, getPromptSafeResponseLimit } from "../src/prompt-bud
 import { systemPrompt } from "../src/prompts.js";
 
 const tokenizeWords = async text => text.trim().split(/\s+/).filter(Boolean);
-assert.equal(DEFAULT_CONTEXT_SIZE, 6144);
-assert.equal(MAX_CONTEXT_SIZE, 6144);
+assert.equal(DEFAULT_CONTEXT_SIZE, 4096);
+assert.equal(MAX_CONTEXT_SIZE, 4096);
 const profiles = [
   { name: "2 GB LFM2.5-350M", memory: 2, native: 32768, expectedContext: DEFAULT_CONTEXT_SIZE },
   { name: "4 GB LFM2.5 Thinking", memory: 4, native: 32768, expectedContext: DEFAULT_CONTEXT_SIZE },
@@ -121,8 +121,8 @@ assert.ok(!main.includes("MINIMUM_PROMPT_BUDGET_TOKENS"), "A fixed 1,280-token p
 assert.ok(theme.includes('return "amethyst";'), "Amethyst must be the default gemstone theme");
 assert.ok(!main.includes("responseLevel"), "Gemstone themes must not set output-token limits");
 assert.ok(html.includes('id="crystal-theme"'), "The UI must expose gemstone theme selection");
-assert.ok(html.includes("Context uses a shared 6,144-token target across devices and models."), "The UI must explain memory-scaled context shared across models.");
+assert.ok(html.includes("Jimmy uses a shared 4,096-token context target across all models and devices."), "The UI must explain the fixed 4,096-token context shared across models.");
 assert.ok(!html.includes('id="extended-context-toggle"'), "The temporary fixed-context test configuration must not expose an ineffective extended-context toggle.");
 assert.ok(!html.includes('id="response-level"'), "The old response-tier selector must be removed");
 
-console.log("Prompt-budget verification passed with a shared 6,144-token context target and automatic prompt-aware generation budgets.");
+console.log("Prompt-budget verification passed with a shared 4,096-token context target and automatic prompt-aware generation budgets.");

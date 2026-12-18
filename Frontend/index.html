@@ -27,18 +27,14 @@
               <div><dt>Architecture</dt><dd id="model-info-architecture">Not available</dd></div>
               <div><dt>Sampling preset</dt><dd id="model-info-preset">Default</dd></div>
               <div><dt>Model context</dt><dd id="model-info-context">Not available</dd></div>
-              <div><dt>Jimmy context cap</dt><dd>6,144 tokens</dd></div>
-              <div><dt>Effective context</dt><dd id="model-info-effective-context">6,144 tokens</dd></div>
+              <div><dt>Jimmy context cap</dt><dd>4,096 tokens</dd></div>
+              <div><dt>Effective context</dt><dd id="model-info-effective-context">4,096 tokens</dd></div>
               <div><dt>Runtime</dt><dd id="model-info-runtime">Not loaded</dd></div>
               <div><dt>File size</dt><dd id="model-info-size">Not available</dd></div>
             </dl>
             <p>Model metadata is read locally from the selected GGUF file.</p>
           </div>
         </details>
-        <div class="workspace-tab-actions" aria-label="Model actions">
-          <button class="workspace-tab workspace-tab-action load-button" id="load-model" type="button">Load Model</button>
-          <button class="workspace-tab workspace-tab-action change-model-button" id="change-model" type="button" hidden>Change Model</button>
-        </div>
         <button class="split-view-toggle" id="split-view-toggle" type="button" aria-pressed="false">Split view</button>
         <span class="status" id="status" role="status">Not loaded</span>
         <span class="sr-only" id="response-announcement" role="status" aria-live="polite" aria-atomic="true"></span>
@@ -71,53 +67,30 @@
               </section>
           <button class="sidebar-settings-toggle" id="sidebar-settings-toggle" type="button" aria-expanded="false" aria-controls="sidebar-settings-content">Settings <span aria-hidden="true">⌄</span></button>
           <div id="sidebar-settings-content" hidden>
-          <h2 class="settings-title">SETTINGS</h2>
-          <details class="settings-group">
-            <summary><span>Appearance</span><small>Crystal color</small></summary>
-            <div class="settings-group-content">
-              <label class="settings-field" for="crystal-theme">Accent theme</label>
-              <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
-          <option value="quartz">Quartz</option>
-          <option value="amethyst" selected>Amethyst</option>
-          <option value="sapphire">Sapphire</option>
-          <option value="topaz">Topaz</option>
-          <option value="emerald">Emerald</option>
-          <option value="ruby">Ruby</option>
-        </select>
-              <p class="performance-note">Choose the color used across Jimmy.</p>
-            </div>
-          </details>
-          <details class="settings-group" id="performance-settings-group">
-            <summary><span>Performance</span><small>Memory and acceleration</small></summary>
-            <div class="settings-group-content">
-              <section class="performance-settings" aria-labelledby="performance-title">
-                <div class="performance-heading">
-                  <h3 id="performance-title">Runtime</h3>
-                  <label for="performance-mode">Mode</label>
-                  <select id="performance-mode">
-                    <option value="conservative">Conservative</option>
-                    <option value="balanced">Balanced</option>
-                    <option value="performance">Performance</option>
-                  </select>
-                </div>
+            <div class="essential-settings settings-group-content">
+                <label class="settings-field" for="crystal-theme">Theme</label>
+                <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
+                  <option value="quartz">Quartz</option><option value="amethyst" selected>Amethyst</option><option value="sapphire">Sapphire</option><option value="topaz">Topaz</option><option value="emerald">Emerald</option><option value="ruby">Ruby</option>
+                </select>
+                <label class="settings-field essential-setting-label" for="performance-mode">Performance</label>
+                <select id="performance-mode"><option value="conservative">Conservative · lower memory use</option><option value="balanced">Balanced</option><option value="performance">Performance · faster when supported</option></select>
                 <p class="performance-summary" id="performance-summary"></p>
-                <label class="gpu-setting" for="gpu-acceleration">
-                  <input id="gpu-acceleration" type="checkbox">
-                  Use GPU (WebGPU)
-                </label>
-                <p class="performance-note">Optional. Restart to apply.</p>
-                <label class="gpu-setting" for="memory-override-enabled"><input id="memory-override-enabled" type="checkbox"> Manually set installed RAM</label>
-                <label class="reasoning-setting" for="memory-override-gb">Installed RAM (GB)
-                  <input id="memory-override-gb" type="number" min="1" max="256" step="1" value="32" disabled>
-                </label>
-                <p class="performance-note">Enter installed RAM, not free RAM.</p>
-                <p class="performance-note">Context uses a shared 6,144-token target across devices and models.</p>
+                <label class="settings-field essential-setting-label" for="context-target">Context window</label>
+                <select id="context-target" disabled aria-label="Shared context window"><option value="4096" selected>4,096 tokens · fixed for all models</option></select>
+                <p class="performance-note">Jimmy uses a shared 4,096-token context target across all models and devices. A model with a smaller native limit will use that lower limit.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
-                
-              </section>
             </div>
-          </details>
+            <div class="legacy-settings-controls" hidden aria-hidden="true">
+              <label for="gpu-acceleration">Use GPU (WebGPU)</label>
+              <p>Optional. Restart to apply. WebGPU may underperform CPU on some devices and is disabled by default.</p>
+              <input id="gpu-acceleration" type="checkbox">
+              <input id="memory-override-enabled" type="checkbox">
+              <input id="memory-override-gb" type="number" value="32">
+
+          
+          
+          
           <details class="settings-group">
             <summary><span>Generation</span><small>Sampling and reasoning</small></summary>
             <div class="settings-group-content">
@@ -183,18 +156,7 @@
               <p class="performance-note" id="system-prompt-status" role="status">Prompts stay on this device.</p>
             </div>
           </details>
-          <details class="settings-group">
-            <summary><span>Context</span><small>Runtime limit</small></summary>
-            <div class="settings-group-content">
-              <label class="settings-field" for="context-target">Context window</label>
-              <select id="context-target">
-                <option value="2048">2,048 tokens · lower memory use</option>
-                <option value="4096">4,096 tokens · balanced</option>
-                <option value="6144" selected>6,144 tokens · maximum</option>
-              </select>
-              <p class="performance-note">The maximum remains 6,144 tokens across models and devices. Choose a smaller target to reduce memory use; the selected model and hardware safety limits may lower the effective context further. Changing this while a model is loaded requires a restart.</p>
-            </div>
-          </details>
+          
           <details class="settings-group">
             <summary><span>Developer Mode</span><small>Technical model details</small></summary>
             <div class="settings-group-content">
@@ -209,7 +171,7 @@
                   <div><dt>Architecture</dt><dd id="developer-model-architecture">Unknown</dd></div>
                   <div><dt>Model context</dt><dd id="developer-model-context">Unknown</dd></div>
                   <div><dt>Runtime backend</dt><dd id="developer-runtime-backend">Not loaded</dd></div>
-                  <div><dt>Effective context</dt><dd id="developer-effective-context">6,144 tokens maximum</dd></div>
+                  <div><dt>Effective context</dt><dd id="developer-effective-context">4,096 tokens maximum</dd></div>
                   <div><dt>Performance profile</dt><dd id="developer-performance-profile">Balanced</dd></div>
                   <div><dt>Batch / microbatch</dt><dd id="developer-batch">Not loaded</dd></div>
                   <div><dt>CPU threads</dt><dd id="developer-threads">Not loaded</dd></div>
@@ -244,13 +206,19 @@
               </section>
             </div>
           </details>
-          </div>
-        </section>
+
+            
+</div>
+          </div>        </section>
       </div>
     </aside>
     <div class="app-screen">
     <section class="model-toolbar" aria-label="Model status">
       <input id="model-picker" type="file" accept=".gguf,application/octet-stream" hidden>
+      <div class="model-load-action">
+        <button class="load-button model-load-button" id="load-model" type="button">Choose a model to load</button>
+        <button class="change-model-button" id="change-model" type="button" hidden>Choose another model</button>
+      </div>
       <p class="model-note" id="model-note" aria-live="polite">No model loaded.</p>
       <section class="load-progress" id="load-progress" hidden>
           <div class="load-progress-heading"><div><span class="load-progress-kicker">MODEL INITIALIZATION</span><h3 id="load-stage-title" aria-live="polite" aria-atomic="true">Preparing your model</h3></div><span id="load-elapsed" aria-hidden="true">Elapsed: 0:00</span></div>
@@ -281,9 +249,10 @@
     <form class="composer" id="chat-form">
       <label class="sr-only" for="message-input">Message Jimmy</label>
       <div class="composer-main">
+        <button id="chat-attach-button" class="attach-button" type="button" aria-label="Attach files to chat" title="Attach files">+</button>
         <input id="message-input" type="text" maxlength="2500" placeholder="Load the model to start chatting…" required disabled autocomplete="off">
-        <button id="chat-attach-button" class="attach-button" type="button" aria-label="Attach files to chat">Attach</button>
         <button id="send-button" type="submit" disabled>Send</button>
+        <button id="chat-thinking-toggle" class="thinking-toggle" type="button" aria-pressed="true" aria-label="Thinking mode on" title="Thinking on · shared 1,024-token soft target">Thinking</button>
         <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
       </div>
       <input id="chat-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
@@ -311,10 +280,11 @@
       </section>
       <form class="composer coding-composer" id="coding-form">
         <div class="composer-main">
+          <button id="coding-attach-button" class="attach-button" type="button" aria-label="Attach files to Coding" title="Attach files">+</button>
           <label class="sr-only" for="coding-input">Coding prompt</label>
           <input id="coding-input" type="text" maxlength="5000" placeholder="Describe what you want Jimmy to develop" required disabled autocomplete="off">
-          <button id="coding-attach-button" class="attach-button" type="button" aria-label="Attach files to Coding">Attach</button>
           <button id="coding-send-button" type="submit" disabled>Generate</button>
+          <button id="coding-thinking-toggle" class="thinking-toggle" type="button" aria-pressed="true" aria-label="Thinking mode on" title="Thinking on · shared 1,024-token soft target">Thinking</button>
           <button id="coding-stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop code generation">Stop</button>
         </div>
         <input id="coding-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
@@ -333,8 +303,8 @@
                 <div><h3>Choose your model</h3><p>Compare sizes and capabilities, then choose a download source.</p></div>
                 <span class="model-download-count">7 models</span>
               </div>
-              <div class="model-catalog" aria-label="Available GGUF models">
-                <article class="model-catalog-card">
+              <div class="model-size-groups" aria-label="Models grouped by download size">
+                <section class="model-size-group" aria-labelledby="models-under-500"><div class="model-size-heading"><h3 id="models-under-500">Small · Under 500 MB</h3><span>Best for limited memory</span></div><div class="model-catalog">                <article class="model-catalog-card">
                   <details class="model-card-details">
                     <summary class="model-card-summary">
                       <span class="model-card-name"><strong>LFM2.5 · 350M QAD</strong><span class="model-fit-tag">Smallest</span></span>
@@ -359,8 +329,8 @@
                       <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen3-0.6B-Q4_K_M.gguf">GitHub</a></div>
                     </div>
                   </details>
-                </article>
-                <article class="model-catalog-card">
+                </article></div></section>
+                <section class="model-size-group" aria-labelledby="models-500-1000"><div class="model-size-heading"><h3 id="models-500-1000">Medium · 500 MB–1 GB</h3><span>More capable everyday models</span></div><div class="model-catalog">                <article class="model-catalog-card">
                   <details class="model-card-details">
                     <summary class="model-card-summary">
                       <span class="model-card-name"><strong>MiniCPM5 · 1B</strong><span class="model-fit-tag">Balanced</span></span>
@@ -411,8 +381,8 @@
                       <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf">GitHub</a></div>
                     </div>
                   </details>
-                </article>
-                <article class="model-catalog-card model-catalog-card-large">
+                </article></div></section>
+                <section class="model-size-group" aria-labelledby="models-over-1gb"><div class="model-size-heading"><h3 id="models-over-1gb">Large · Over 1 GB</h3><span>Requires substantially more memory</span></div><div class="model-catalog">                <article class="model-catalog-card model-catalog-card-large">
                   <details class="model-card-details">
                     <summary class="model-card-summary">
                       <span class="model-card-name"><strong>Gemma 4 · 12B IT</strong><span class="model-fit-tag model-fit-large">PC recommended</span></span>
@@ -424,7 +394,7 @@
                       <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><span class="model-source-unavailable">GitHub mirror unavailable</span></div>
                     </div>
                   </details>
-                </article>
+                </article></div></section>
               </div>
               </div>
               <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local. Your browser handles the large file transfer. Review each model's license before use.</p>

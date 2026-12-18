@@ -22,12 +22,12 @@ function makeGguf(entries) {
 }
 function asFile(bytes) { return { size: bytes.length, slice(a, b) { return new Blob([bytes.slice(a, b)]); } }; }
 
-assert.equal(DEFAULT_CONTEXT_SIZE, 6144);
-assert.equal(MAX_CONTEXT_SIZE, 6144);
-assert.deepEqual(getModelRuntimeConfig(32768), { n_ctx: 6144, n_batch: 256 });
-assert.deepEqual(getModelRuntimeConfig(131072, 128), { n_ctx: 6144, n_batch: 128 });
+assert.equal(DEFAULT_CONTEXT_SIZE, 4096);
+assert.equal(MAX_CONTEXT_SIZE, 4096);
+assert.deepEqual(getModelRuntimeConfig(32768), { n_ctx: 4096, n_batch: 256 });
+assert.deepEqual(getModelRuntimeConfig(131072, 128), { n_ctx: 4096, n_batch: 128 });
 assert.deepEqual(getModelRuntimeConfig(2048), { n_ctx: 2048, n_batch: 256 });
-assert.deepEqual(getModelRuntimeConfig(null), { n_ctx: 6144, n_batch: 256 });
+assert.deepEqual(getModelRuntimeConfig(null), { n_ctx: 4096, n_batch: 256 });
 assert.deepEqual(getModelRuntimeConfig(32768, 256, 2048), { n_ctx: 2048, n_batch: 256 });
 assert.deepEqual(getModelRuntimeConfig(1024, 256, 4096), { n_ctx: 1024, n_batch: 256 },
   "A model's native context length must remain an upper bound on the selected target.");
@@ -39,20 +39,20 @@ assert.equal(selectedContext.config.n_ctx, 4096,
 const fourB = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768 });
 const fourP = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 131072 });
 const conservative = buildPerformanceConfig({ profile: "conservative", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([fourB.config.n_ctx, fourB.config.n_batch, fourB.config.n_ubatch, fourB.config.n_threads], [6144, 64, 32, 2]);
-assert.deepEqual([fourP.config.n_ctx, fourP.config.n_batch, fourP.config.n_ubatch, fourP.config.n_threads], [6144, 64, 32, 2]);
-assert.deepEqual([conservative.config.n_ctx, conservative.config.n_batch, conservative.config.n_ubatch, conservative.config.n_threads], [6144, 128, 64, 2],
+assert.deepEqual([fourB.config.n_ctx, fourB.config.n_batch, fourB.config.n_ubatch, fourB.config.n_threads], [4096, 64, 32, 2]);
+assert.deepEqual([fourP.config.n_ctx, fourP.config.n_batch, fourP.config.n_ubatch, fourP.config.n_threads], [4096, 64, 32, 2]);
+assert.deepEqual([conservative.config.n_ctx, conservative.config.n_batch, conservative.config.n_ubatch, conservative.config.n_threads], [4096, 128, 64, 2],
   "Conservative mode must retain the same shared context as other performance modes.");
 
 const eight = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [6144, 256, 128, 8]);
+assert.deepEqual([eight.config.n_ctx, eight.config.n_batch, eight.config.n_ubatch, eight.config.n_threads], [4096, 256, 128, 8]);
 assert.deepEqual(
   { cache_type_k: eight.config.cache_type_k, cache_type_v: eight.config.cache_type_v, flash_attn: eight.config.flash_attn },
   KV_CACHE_CONFIG
 );
 
 const unknown = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch, unknown.config.n_threads], [6144, 64, 2]);
+assert.deepEqual([unknown.config.n_ctx, unknown.config.n_batch, unknown.config.n_threads], [4096, 64, 2]);
 const unknownPerformance = buildPerformanceConfig({ profile: "performance", cores: 8, memory: null, multithreadingAvailable: true, modelContextLength: 131072 });
 assert.equal(unknownPerformance.config.n_threads, 2);
 const unknownWithoutIsolation = buildPerformanceConfig({ profile: "performance", cores: 8, memory: null, multithreadingAvailable: false, modelContextLength: 131072 });
@@ -69,9 +69,9 @@ assert.ok(gemmaReady.config.n_threads > 1);
 assert.equal(getModelLoadBlockReason("gemma-4-12B-it-Q4_0.gguf", gemmaReady), null);
 assert.equal(getModelLoadBlockReason("MiniCPM5-1B-Q4_K_M.gguf", gemmaBalancedOneThread), null);
 const sixteen = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 16, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([sixteen.config.n_ctx, sixteen.config.n_batch, sixteen.config.n_ubatch, sixteen.config.n_threads], [6144, 512, 256, 16]);
+assert.deepEqual([sixteen.config.n_ctx, sixteen.config.n_batch, sixteen.config.n_ubatch, sixteen.config.n_threads], [4096, 512, 256, 16]);
 const thirtyTwo = buildPerformanceConfig({ profile: "performance", cores: 16, memory: 32, multithreadingAvailable: true, modelContextLength: 131072 });
-assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [6144, 512, 256, 16]);
+assert.deepEqual([thirtyTwo.config.n_ctx, thirtyTwo.config.n_batch, thirtyTwo.config.n_ubatch, thirtyTwo.config.n_threads], [4096, 512, 256, 16]);
 
 // Model file size must not impose a separate runtime cap.
 const largeOnFourGB = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 262144, recommendedBatch: 256, modelSizeBytes: 7220000000 });
@@ -286,7 +286,7 @@ assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id=
 assert.doesNotMatch(workspaceHtml, /id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"/,
   "The legacy Coding Options controls must be removed from the workspace.");
 assert.ok(workspaceHtml.includes('id="generation-reasoning"') &&
-  workspaceHtml.includes("Context uses a shared 6,144-token target across devices and models.") &&
+  workspaceHtml.includes("Jimmy uses a shared 4,096-token context target across all models and devices.") &&
   !workspaceHtml.includes('id="extended-context-toggle"'),
   "Model reasoning or the memory-aware testing context notice is missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&

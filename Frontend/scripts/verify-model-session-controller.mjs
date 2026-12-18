@@ -102,7 +102,9 @@ await successful.controller.loadModel();
 assert.equal(successful.state.engine, successEngine, "A successful load should install the returned engine.");
 assert.equal(successful.state.loading, false, "A successful load must clear the loading state.");
 assert.equal(successful.state.status, "Ready · CPU", "A successful CPU load should report ready.");
-assert.equal(successful.elements.loadButton.hidden, true, "The initial load button should hide after success.");
+assert.equal(successful.elements.loadButton.hidden, false, "The primary model action should remain visible after loading.");
+assert.equal(successful.elements.loadButton.textContent, "Change model · smoke-test.gguf",
+  "The primary model action should identify the loaded model and allow switching.");
 assert.equal(successful.elements.input.disabled, false, "Chat input should unlock after success.");
 assert.equal(successful.state.interval, null, "The elapsed timer must stop after success.");
 
@@ -132,7 +134,7 @@ await failed.controller.loadModel();
 assert.equal(failed.state.engine, null, "A preflight failure must not install an engine.");
 assert.equal(failed.state.loading, false, "A preflight failure must clear the loading state.");
 assert.equal(failed.state.status, "Model unavailable", "A preflight failure should leave a clear unavailable state.");
-assert.equal(failed.elements.loadButton.textContent, "Try loading again",
+assert.equal(failed.elements.loadButton.textContent, "Retry loading smoke-test.gguf",
   "A recoverable preflight failure should offer a retry.");
 assert.equal(failed.elements.input.disabled, true, "Chat input must remain disabled without a model.");
 assert.equal(failed.state.interval, null, "The elapsed timer must stop after failure.");
