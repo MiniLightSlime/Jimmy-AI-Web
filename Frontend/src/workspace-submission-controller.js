@@ -108,9 +108,11 @@ export function createWorkspaceSubmissionController(dependencies) {
     let reasoningContent = null;
     let reasoningText = "";
     let reasoningStatus = null;
+    let currentOutputProgress = "Thinking…";
     const setOutputProgress = message => {
-      if (mode === "coding" && reasoningDetails && reasoningStatus) reasoningStatus.textContent = message;
-      else output.textContent = message;
+      currentOutputProgress = String(message);
+      if (mode === "coding" && reasoningDetails && reasoningStatus) reasoningStatus.textContent = currentOutputProgress;
+      else output.textContent = currentOutputProgress;
     };
     if (mode === "coding" && settingsSnapshot.thinkingEnabled) {
       reasoningDetails = document.createElement("details");
@@ -293,8 +295,8 @@ export function createWorkspaceSubmissionController(dependencies) {
           acceptanceTestPlanStatus = "unavailable";
           const testPlanStartedAt = startDiagnosticStage();
           setOutputProgress("Designing acceptance tests…");
-          setStatus(output.textContent, "loading");
-          setCodingProgress(output.textContent);
+          setStatus(currentOutputProgress, "loading");
+          setCodingProgress(currentOutputProgress);
           try {
             const generatedPlan = await generateCodingTestPlan(messageContent, originalReply, recentMessages, generationController.signal, settingsSnapshot);
             if (generatedPlan?.stats) mergeTokenStats(tokenStats, generatedPlan.stats);
@@ -313,8 +315,8 @@ export function createWorkspaceSubmissionController(dependencies) {
           }
         }
         setOutputProgress(acceptanceTestPlan ? "Running acceptance tests…" : hasRunnableCode ? "Testing HTML…" : "Checking implementation…");
-        setStatus(output.textContent, "loading");
-        setCodingProgress(output.textContent);
+        setStatus(currentOutputProgress, "loading");
+        setCodingProgress(currentOutputProgress);
         const sandboxStartedAt = startDiagnosticStage();
         try {
           try {
@@ -389,8 +391,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                 },
                 verifyImplementation: async (candidate, details) => {
                   setOutputProgress("Re-running browser and requirement tests…");
-                  setStatus(output.textContent, "loading");
-                  setCodingProgress(output.textContent);
+                  setStatus(currentOutputProgress, "loading");
+                  setCodingProgress(currentOutputProgress);
                   const verificationStartedAt = startDiagnosticStage();
                   const audit = inspectCodingImplementation(messageContent, candidate);
                   let tested;
@@ -431,8 +433,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                 onProgress: progress => {
                   if (progress.stage === "verification") {
                     setOutputProgress("Verifying correction " + (progress.round + 1) + "…");
-                    setStatus(output.textContent, "loading");
-                    setCodingProgress(output.textContent);
+                    setStatus(currentOutputProgress, "loading");
+                    setCodingProgress(currentOutputProgress);
                   }
                 }
               });
