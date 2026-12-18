@@ -289,6 +289,13 @@ await assert.rejects(
   /Unsupported file type/
 );
 
+const createdFile = { name: "generated.js", extension: "js", kind: "text", isNew: true, file: new Blob([], { type: "text/plain;charset=utf-8" }) };
+const fence = String.fromCharCode(96).repeat(3);
+const createdReply = "generated.js\\n" + fence + "generated.js\\nconsole.log(123);\\n" + fence;
+assert.equal(hasEditedFilePayload(createdReply, createdFile), true);
+const createdDownload = await createEditedFile(createdFile, createdReply);
+assert.equal(createdDownload.filename, "generated.js", "New files should keep their intended filename instead of receiving an -edited suffix.");
+assert.match(await createdDownload.blob.text(), /console.log/);
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
 const officeArchive = await readFile(new URL("../src/office-archive.js", import.meta.url), "utf8");
 const pdfExtractor = await readFile(new URL("../src/pdf-extractor.js", import.meta.url), "utf8");
