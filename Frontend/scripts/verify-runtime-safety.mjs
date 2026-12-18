@@ -276,6 +276,7 @@ console.log("Runtime safety tests passed.");
 
 const workspaceHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+const codingSettingsSource = await readFile(new URL("../src/settings-storage.js", import.meta.url), "utf8");
 const generationDiagnostics = await readFile(new URL("../src/generation-diagnostics.js", import.meta.url), "utf8");
 const baseStyles = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
 const workspaceStyles = await readFile(new URL("../src/workspace.css", import.meta.url), "utf8");
@@ -291,7 +292,7 @@ assert.ok(workspaceHtml.includes('id="generation-reasoning"') &&
   !workspaceHtml.includes('id="extended-context-toggle"'),
   "Model reasoning or the memory-aware testing context notice is missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
-  runtimeSource.includes("finishReason") && mainSource.includes("autoContinue: true") &&
+  runtimeSource.includes("finishReason") && codingSettingsSource.includes("autoContinue: true") &&
   mainSource.includes("maxContinuations: MAX_AUTO_CONTINUATIONS") &&
   generationDiagnostics.includes("inferred_length") && generationDiagnostics.includes("request.generatedTokens >="),
   "Separate coding history, model reasoning, or token-aware continuation is missing.");
