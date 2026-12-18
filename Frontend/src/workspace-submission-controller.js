@@ -114,21 +114,6 @@ export function createWorkspaceSubmissionController(dependencies) {
       if (mode === "coding" && reasoningDetails && reasoningStatus) reasoningStatus.textContent = currentOutputProgress;
       else output.textContent = currentOutputProgress;
     };
-    if (mode === "coding" && settingsSnapshot.thinkingEnabled) {
-      reasoningDetails = document.createElement("details");
-      reasoningDetails.className = "message-reasoning";
-      reasoningDetails.open = true;
-      const summary = document.createElement("summary");
-      summary.textContent = "Thinking · " + REASONING_TARGET_TOKENS.toLocaleString() + "-token target";
-      reasoningContent = document.createElement("div");
-      reasoningContent.className = "message-reasoning-content";
-      reasoningContent.textContent = "Waiting for the model to provide separate reasoning text…";
-      reasoningStatus = document.createElement("div");
-      reasoningStatus.className = "message-reasoning-status";
-      reasoningStatus.textContent = "Preparing implementation…";
-      reasoningDetails.append(summary, reasoningContent);
-      output.replaceChildren(reasoningDetails, reasoningStatus);
-    }
     const workspaceConversation = getWorkspaceConversation(mode);
     workspaceConversation.push({ role: "user", content: messageContent });
     const diagnosticsEnabled = isRuntimeDiagnosticsEnabled();
@@ -162,7 +147,6 @@ export function createWorkspaceSubmissionController(dependencies) {
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
-        if (mode === "coding") return;
         const batch = document.createElement("span");
         batch.className = "message-text-batch";
         batch.textContent = batchText;
@@ -258,9 +242,6 @@ export function createWorkspaceSubmissionController(dependencies) {
         throw error;
       }
       reply = generation.reply;
-      if (mode === "coding" && reasoningDetails && !reasoningText) {
-        reasoningContent.textContent = "This model did not expose a separate reasoning stream for this response. Coding progress is shown above.";
-      }
       tokenStats = generation.stats;
       if (tokenStats.truncated) diagnostics.setFinalStatus("truncated");
       finishDiagnosticStage(
