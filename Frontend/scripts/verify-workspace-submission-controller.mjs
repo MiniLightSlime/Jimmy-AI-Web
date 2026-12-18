@@ -751,3 +751,30 @@ assert.equal(infrastructureFailure.state.conversations.coding.at(-1).content, co
 
 assert.equal(infrastructureFailure.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "sandbox_error",
   "A sandbox bridge failure without page errors must be classified as infrastructure, not a generated-code runtime error.");
+
+
+let quickFullReviewCalls = 0;
+let quickFullReviewSandboxRuns = 0;
+const quickFullReview = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: true, profile: "quick" },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    quickFullReviewSandboxRuns += 1;
+    return { status: "passed", errors: [] };
+  },
+  reviewCodingOutput: async () => {
+    quickFullReviewCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await quickFullReview.submit({ preventDefault() {} }, "coding");
+assert.equal(quickFullReviewCalls, 1, "A full-review override may request a review in Quick mode.");
+assert.equal(quickFullReviewSandboxRuns, 1, "Quick mode must not exceed its total sandbox budget.");
+assert.equal(quickFullReview.state.conversations.coding.at(-1).content, originalHtml,
+  "Review depth must not silently increase the selected profile's repair budget.");
+assert.equal(quickFullReview.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "ai-review").repairBudget, 0,
+  "Diagnostics must report the profile's actual repair budget.");
