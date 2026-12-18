@@ -8,13 +8,14 @@ export function createSettingsDrawerController(options) {
   } = options;
   const windowObject = options.windowObject || window;
   const documentObject = options.documentObject || document;
+  const hasPersistentSidebar = () => windowObject.matchMedia?.("(min-width: 761px)").matches === true;
 
   function syncSettingsDrawerOffset() {
     appElement.style.setProperty("--settings-drawer-top", headerElement.getBoundingClientRect().height + "px");
   }
 
   function setSettingsOpen(open) {
-    const isOpen = Boolean(open);
+    const isOpen = hasPersistentSidebar() || Boolean(open);
     appElement.dataset.settingsOpen = String(isOpen);
     settingsDrawer.dataset.open = String(isOpen);
     settingsToggle.setAttribute("aria-expanded", String(isOpen));
@@ -31,7 +32,7 @@ export function createSettingsDrawerController(options) {
 
   const onToggle = () => setSettingsOpen(settingsDrawer.dataset.open !== "true");
   const onKeydown = event => {
-    if (event.key === "Escape" && settingsDrawer.dataset.open === "true") setSettingsOpen(false);
+    if (event.key === "Escape" && settingsDrawer.dataset.open === "true" && !hasPersistentSidebar()) setSettingsOpen(false);
   };
 
   syncSettingsDrawerOffset();
@@ -45,7 +46,7 @@ export function createSettingsDrawerController(options) {
     windowObject.addEventListener("resize", resizeHandler);
   }
 
-  const initiallyOpen = settingsDrawer.dataset.open === "true";
+  const initiallyOpen = hasPersistentSidebar() || settingsDrawer.dataset.open === "true";
   appElement.dataset.settingsOpen = String(initiallyOpen);
   settingsToggle.setAttribute("aria-expanded", String(initiallyOpen));
   settingsToggle.setAttribute("aria-label", initiallyOpen ? "Close chats and settings" : "Open chats and settings");
