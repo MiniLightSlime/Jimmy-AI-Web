@@ -853,11 +853,14 @@ try {
   const developerSettingsGroup = page.locator(".settings-group").filter({ hasText: "Technical model details" });
   await developerSettingsGroup.locator("summary").click();
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await page.locator("#developer-mode-toggle").check();
-  assert(await page.locator("#developer-mode-panel").isVisible() &&
+  await page.locator('label[for="developer-mode-toggle"]').click({ force: true });
+  assert(await page.locator("#developer-mode-toggle").isChecked() &&
+    await page.locator("#developer-mode-panel").isVisible() &&
     await page.evaluate(() => localStorage.getItem("jimmyDeveloperModeEnabled") === "true"),
     "Developer Mode should reveal technical details and persist its preference.");
-  await page.locator("#developer-mode-toggle").uncheck();
+  await page.locator('label[for="developer-mode-toggle"]').click({ force: true });
+  assert(!(await page.locator("#developer-mode-toggle").isChecked()),
+    "Developer Mode should be switchable off again.");
   const modeBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   await page.locator("#crystal-theme").selectOption("quartz");
   const modeAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
