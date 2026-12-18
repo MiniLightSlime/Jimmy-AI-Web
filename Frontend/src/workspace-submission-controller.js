@@ -239,6 +239,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           },
           maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? maxAutoContinuations : 0,
           originalRequest: messageContent,
+          attachments: mode === "coding" ? sentAttachments : [],
           onToolProgress: progress => {
             if (progress?.stage === "tool-execution") {
               toolStageStarts.set(progress.call, startDiagnosticStage());
