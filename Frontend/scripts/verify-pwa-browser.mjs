@@ -942,7 +942,7 @@ try {
     gpuAdapterRequests === 0 &&
     !diagnostics?.includes("WebGPU adapter"),
     "CPU-only default unexpectedly requested a WebGPU adapter or recorded its availability.");
-  assert(!(await page.locator("#runtime-diagnostics-panel").isHidden()), "Loading diagnostics are not in the Settings panel.");
+  assert(!(await page.locator("#runtime-diagnostics-panel").evaluate(element => element.hidden)), "Loading diagnostics should remain enabled in the collapsed Settings section.");
   assert(!diagnostics?.includes("worker-smoke-test.gguf") && !diagnostics?.includes("Mozilla/") &&
     !diagnostics?.includes("hardwareConcurrency") && !diagnostics?.includes("deviceMemory") &&
     !diagnostics?.includes("modelName") && !diagnostics?.includes("modelBytes"),
