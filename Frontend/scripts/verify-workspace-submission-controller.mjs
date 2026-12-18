@@ -445,7 +445,7 @@ assert.equal(observedSnapshot.generation.temperature, 0.2,
 assert.equal(snapshotReviewCalls, 1,
   "The Quick profile must enforce its own correction budget.");
 assert.deepEqual(observedReviewSnapshot.coding, {
-  autoContinue: false, fullReview: false, profile: "quick"
+  autoContinue: false, fullReview: true, profile: "quick"
 }, "The semantic review must use the same immutable settings snapshot as initial generation.");
 
 let fullReviewMode = "";
