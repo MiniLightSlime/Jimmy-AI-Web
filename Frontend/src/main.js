@@ -379,14 +379,14 @@ function updateModelInfoUI() {
     ? Number(nativeContext).toLocaleString() + " tokens"
     : "Unknown";
   developerRuntimeBackend.textContent = backend;
-  const runtime = activePerformanceConfig?.config || getPerformanceConfig().config;
+  const runtime = activePerformanceConfig || getPerformanceConfig().config;
   const effectiveContext = runtime.n_ctx;
   modelInfoEffectiveContext.textContent = effectiveContext.toLocaleString() + " tokens";
   developerEffectiveContext.textContent = effectiveContext.toLocaleString() + " tokens";
-  developerPerformanceProfile.textContent = activePerformanceConfig?.mode || performanceSettings.mode;
+  developerPerformanceProfile.textContent = performanceSettings.mode;
   developerBatch.textContent = runtime.n_batch + " / " + runtime.n_ubatch;
   developerThreads.textContent = String(runtime.n_threads);
-  developerMemoryClass.textContent = activePerformanceConfig?.memoryLimits?.memoryClass || getPerformanceConfig().memoryLimits.memoryClass;
+  developerMemoryClass.textContent = getPerformanceConfig().memoryLimits.memoryClass;
   developerSampling.textContent = [
     "T " + Number(generationSettings.temperature).toFixed(2),
     "K " + generationSettings.topK,
