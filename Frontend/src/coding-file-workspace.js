@@ -8,7 +8,7 @@ const ALLOWED_EXTENSIONS = new Set([
 
 function validateFilename(value) {
   const filename = typeof value === "string" ? value.trim() : "";
-  if (!/^[\\w .()-]+\\.[a-z0-9]{1,8}$/i.test(filename) || filename.includes("..")) {
+  if (!filename || filename.includes("/") || filename.includes(String.fromCharCode(92)) || filename.includes("..") || !/^[a-z0-9 _().-]+$/i.test(filename) || !filename.includes(".")) {
     throw new Error("Use a simple filename with a supported extension; directories and path traversal are not allowed.");
   }
   const extension = filename.split(".").pop().toLowerCase();
