@@ -853,7 +853,7 @@ try {
   const developerSettingsGroup = page.locator(".settings-group").filter({ hasText: "Technical model details" });
   await developerSettingsGroup.locator("summary").click();
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await page.locator('label[for="developer-mode-toggle"]').click({ force: true });
+  await page.locator('label[for="developer-mode-toggle"] .diagnostics-switch').click();
   assert(await page.locator("#developer-mode-toggle").isChecked() &&
     await page.locator("#developer-mode-panel").isVisible() &&
     await page.evaluate(() => localStorage.getItem("jimmyDeveloperModeEnabled") === "true"),
