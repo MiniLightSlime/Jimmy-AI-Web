@@ -1,3 +1,4 @@
+import { createCodingFileWorkspace } from "./coding-file-workspace.js";
 import { inspectCodingImplementation } from "./coding-pipeline.js";
 
 export const CODING_TOOL_DEFINITIONS = Object.freeze([
@@ -67,9 +68,10 @@ function summarizeSandbox(result) {
   };
 }
 
-export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox, maxSandboxRuns = 2 }) {
+export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox, maxSandboxRuns = 2, attachments = [] }) {
   if (typeof runHtmlInSandbox !== "function") throw new TypeError("A sandbox runner is required.");
 
+  const fileWorkspace = createCodingFileWorkspace(attachments);
   let sandboxRuns = 0;
   const sandboxRunLimit = Number.isFinite(Number(maxSandboxRuns))
     ? Math.max(0, Math.min(4, Math.floor(Number(maxSandboxRuns))))
@@ -80,6 +82,9 @@ export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox, ma
     if (!args || typeof args !== "object" || Array.isArray(args)) {
       throw new Error("Tool arguments must be a JSON object.");
     }
+
+    const fileResult = await fileWorkspace.execute(name, args);
+    if (fileResult) return fileResult;
 
     if (name === "inspect_code") {
       const code = validateText(args.code, "code");
@@ -111,4 +116,6 @@ export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox, ma
 
     throw new Error("Unknown or unavailable Coding tool: " + String(name || "unnamed"));
   };
+  executeCodingTool.getChangedFiles = fileWorkspace.getChangedFiles;
+  return executeCodingTool;
 }
