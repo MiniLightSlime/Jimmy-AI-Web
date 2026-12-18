@@ -72,3 +72,26 @@ export function inspectCodingImplementation(request, implementation) {
     categories: [...new Set(findings.map(finding => finding.category))]
   };
 }
+
+
+/**
+ * Resolve the Coding workflow into an explicit, predictable execution policy.
+ * Profiles trade additional model calls for stronger verification; sandbox
+ * execution and static checks remain available in every profile.
+ */
+export function getCodingPipelinePolicy(settings = {}) {
+  const profile = ["fast", "balanced", "thorough"].includes(settings.profile)
+    ? settings.profile
+    : "balanced";
+  const fullReview = profile === "thorough" || settings.fullReview === true;
+  const maxRepairAttempts = settings.autoFix === false
+    ? 0
+    : profile === "thorough" ? 2 : profile === "balanced" ? 1 : 0;
+  return {
+    profile,
+    generateAcceptanceTests: profile !== "fast",
+    runSemanticReview: profile !== "fast",
+    reviewMode: fullReview ? "full" : "requirements",
+    maxRepairAttempts
+  };
+}
