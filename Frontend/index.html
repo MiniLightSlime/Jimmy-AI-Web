@@ -267,8 +267,12 @@
     <section class="workspace-panel coding-workspace" id="coding-workspace" role="tabpanel" aria-labelledby="coding-tab" hidden>
       <div class="coding-toolbar">
         <div><h2>Coding</h2><p class="coding-progress" id="coding-progress" role="status" aria-live="polite" hidden></p></div>
-        <div class="workspace-heading-actions"><button class="clear-button" id="export-coding" type="button">Export</button><button class="clear-button" id="coding-clear-chat" type="button">New chat</button></div>
+        <div class="workspace-heading-actions coding-toolbar-actions">
+          <label class="coding-workflow-control" for="coding-workflow-profile"><span>Workflow</span><select id="coding-workflow-profile" aria-describedby="coding-workflow-help"><option value="quick">Quick</option><option value="balanced">Balanced</option><option value="thorough">Thorough</option></select></label>
+          <button class="clear-button" id="export-coding" type="button">Export</button><button class="clear-button" id="coding-clear-chat" type="button">New chat</button>
+        </div>
       </div>
+      <p class="performance-note coding-workflow-help" id="coding-workflow-help">Quick runs lightweight checks. Balanced adds acceptance tests and one repair. Thorough adds broader review and allows up to two verified repairs. More thorough workflows use more model time.</p>
       <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
         <div class="welcome" id="coding-welcome">
           <span class="welcome-mark" aria-hidden="true">J</span>
