@@ -53,7 +53,6 @@ export function createSubmissionDiagnostics({
         modelPresetId: getModelPresetId() || "unknown",
         codingSettings: mode === "coding" ? {
           autoContinue: Boolean(codingSettingsSnapshot.autoContinue),
-          autoFix: codingSettingsSnapshot.autoFix !== false,
           fullReview: codingSettingsSnapshot.fullReview === true,
           workflowProfile: codingSettingsSnapshot.profile || "balanced"
         } : null,
