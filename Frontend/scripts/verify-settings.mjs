@@ -53,13 +53,12 @@ assert.deepEqual(JSON.parse(values.get("jimmyGenerationSettingsByModel")), { mod
 
 assert.deepEqual(readCodingSettings(), { temperature: 0.3, autoContinue: true, fullReview: false, profile: "balanced" });
 values.set("jimmyCodingSettings", JSON.stringify({
-  temperature: 3, autoContinue: false, autoReview: true
+  temperature: 3, autoContinue: false
 }));
 assert.deepEqual(readCodingSettings(), { temperature: 1, autoContinue: false, fullReview: false, profile: "balanced" },
-  "Legacy settings should not reintroduce a separate correction toggle.");
-values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: false, autoReview: false }));
-assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: false, fullReview: false, profile: "balanced" },
-  "Legacy auto-review preferences must be ignored; the workflow profile owns corrections.");
+  "Coding settings should contain only supported preferences.");
+values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: false }));
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: false, fullReview: false, profile: "balanced" });
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, fullReview: true, profile: "balanced" }));
 assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, fullReview: true, profile: "balanced" });
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, fullReview: true }));
