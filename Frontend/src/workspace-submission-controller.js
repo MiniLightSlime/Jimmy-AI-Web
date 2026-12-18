@@ -144,6 +144,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       finishStage: finishDiagnosticStage,
       publish: publishDiagnostics
     } = diagnostics;
+    const toolStageStarts = new Map();
     let fullReviewCompleted = false;
     let requirementReviewCompleted = false;
     let correctionVerificationInconclusive = false;
@@ -237,15 +238,27 @@ export function createWorkspaceSubmissionController(dependencies) {
           maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? maxAutoContinuations : 0,
           originalRequest: messageContent,
           onToolProgress: progress => {
-            if (progress?.stage !== "tool-execution") return;
-            const label = progress.tool === "run_html"
-              ? "Running HTML in the sandbox…"
-              : progress.tool === "inspect_code"
-                ? "Inspecting implementation…"
-                : "Executing " + String(progress.tool || "tool") + "…";
-            setOutputProgress(label);
-            setStatus(label, "loading");
-            if (mode === "coding") setCodingProgress(label);
+            if (progress?.stage === "tool-execution") {
+              toolStageStarts.set(progress.call, startDiagnosticStage());
+              const label = progress.tool === "run_html"
+                ? "Running HTML in the sandbox…"
+                : progress.tool === "inspect_code"
+                  ? "Inspecting implementation…"
+                  : "Executing " + String(progress.tool || "tool") + "…";
+              setOutputProgress(label);
+              setStatus(label, "loading");
+              if (mode === "coding") setCodingProgress(label);
+              return;
+            }
+            if (progress?.stage === "tool-result") {
+              const startedAt = toolStageStarts.get(progress.call) ?? null;
+              toolStageStarts.delete(progress.call);
+              finishDiagnosticStage("tool-" + String(progress.tool || "unknown"), progress.status || "completed", startedAt, {
+                round: progress.round,
+                call: progress.call,
+                outcome: progress.result || null
+              });
+            }
           }
         });
       } catch (error) {
