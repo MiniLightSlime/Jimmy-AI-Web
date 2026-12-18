@@ -5,8 +5,8 @@ import { fitPromptMessages, getPromptSafeResponseLimit } from "../src/prompt-bud
 import { systemPrompt } from "../src/prompts.js";
 
 const tokenizeWords = async text => text.trim().split(/\s+/).filter(Boolean);
-assert.equal(DEFAULT_CONTEXT_SIZE, 6144);
-assert.equal(MAX_CONTEXT_SIZE, 6144);
+assert.equal(DEFAULT_CONTEXT_SIZE, 4096);
+assert.equal(MAX_CONTEXT_SIZE, 4096);
 const profiles = [
   { name: "2 GB LFM2.5-350M", memory: 2, native: 32768, expectedContext: DEFAULT_CONTEXT_SIZE },
   { name: "4 GB LFM2.5 Thinking", memory: 4, native: 32768, expectedContext: DEFAULT_CONTEXT_SIZE },
