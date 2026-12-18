@@ -852,7 +852,7 @@ try {
   await page.locator("#save-system-prompts").click();
   const developerSettingsGroup = page.locator(".settings-group").filter({ hasText: "Technical model details" });
   await developerSettingsGroup.locator("summary").click();
-  await page.locator("#developer-mode-toggle").scrollIntoViewIfNeeded();
+  await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   await page.locator("#developer-mode-toggle").check();
   assert(await page.locator("#developer-mode-panel").isVisible() &&
     await page.evaluate(() => localStorage.getItem("jimmyDeveloperModeEnabled") === "true"),
