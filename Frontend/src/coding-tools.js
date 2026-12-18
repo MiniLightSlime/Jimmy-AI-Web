@@ -1,6 +1,10 @@
 import { inspectCodingImplementation } from "./coding-pipeline.js";
 
 export const CODING_TOOL_DEFINITIONS = Object.freeze([
+  { type: "function", function: { name: "list_files", description: "List task-scoped attached and newly created files. This is not filesystem access.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  { type: "function", function: { name: "read_file", description: "Read an exact filename from the task-scoped file workspace.", parameters: { type: "object", properties: { filename: { type: "string" } }, required: ["filename"], additionalProperties: false } } },
+  { type: "function", function: { name: "write_file", description: "Stage complete replacement contents for an existing attached file. The original is preserved and a downloadable copy is offered.", parameters: { type: "object", properties: { filename: { type: "string" }, content: { type: "string" } }, required: ["filename", "content"], additionalProperties: false } } },
+  { type: "function", function: { name: "create_file", description: "Create a task-scoped text/code file that Jimmy offers as a download. No device filesystem is modified.", parameters: { type: "object", properties: { filename: { type: "string" }, content: { type: "string" } }, required: ["filename", "content"], additionalProperties: false } } },
   {
     type: "function",
     function: {
