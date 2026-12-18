@@ -81,6 +81,7 @@ const sendButton = document.querySelector("#send-button");
 const stopButton = document.querySelector("#stop-button");
 const clearButton = document.querySelector("#clear-chat");
 const savedChatList = document.querySelector("#saved-chat-list");
+const savedChatSearch = document.querySelector("#saved-chat-search");
 const chatSaveStatus = document.querySelector("#chat-save-status");
 const loadButton = document.querySelector("#load-model");
 const changeModelButton = document.querySelector("#change-model");
@@ -917,6 +918,7 @@ function updateWorkspaceModelContext(mode) {
 const savedChatController = createSavedChatController({
   store: savedChatStore,
   savedChatList,
+  savedChatSearch,
   chatSaveStatus,
   saveChatStore,
   createChatId,
@@ -948,6 +950,7 @@ const {
 } = savedChatController;
 restoreSavedChatWorkspaces();
 renderSavedChatList();
+savedChatSearch.addEventListener("input", renderSavedChatList);
 
 function exportWorkspaceTranscript(mode) {
   const transcript = getWorkspaceTranscript(mode);
