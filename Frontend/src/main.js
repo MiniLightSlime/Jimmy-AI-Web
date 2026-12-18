@@ -1442,7 +1442,7 @@ async function generateCodingWithTools(options) {
         stageMode: profile.id
       });
     } catch (error) {
-      if (!isToolCallingUnavailableError(error)) throw error;
+      if (!isToolCallingUnavailableError(error) || String(error?.partialReply || "").trim()) throw error;
       toolSupportUnavailable = true;
       return generateWithContinuations({
         ...options,
