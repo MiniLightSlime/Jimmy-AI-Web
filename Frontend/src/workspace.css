@@ -1178,3 +1178,5 @@ button[type="submit"]:hover:not(:disabled) {
 .thinking-toggle:disabled { opacity: .55; cursor: not-allowed; }
 .message-reasoning-status { padding: 0 12px 10px; color: #91a2bd; font-size: 10px; line-height: 1.45; }
 @media (max-width: 560px) { .thinking-toggle { min-height: 38px; padding: 0 8px; font-size: 10px; } .attach-button { flex-basis: 36px; width: 36px; height: 38px; } }
+
+.stop-button { order: 2; }
