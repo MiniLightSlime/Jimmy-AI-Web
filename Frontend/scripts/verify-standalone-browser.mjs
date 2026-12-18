@@ -34,11 +34,12 @@ try {
   }));
   console.log("Standalone startup state: " + JSON.stringify(startupState));
   const drawer = page.locator("#settings-drawer");
-  if (await drawer.getAttribute("data-open") !== "true") {
-    await page.locator("#settings-toggle").click();
+  const drawerToggle = page.locator("#settings-toggle");
+  if (await drawerToggle.getAttribute("aria-expanded") !== "true") {
+    await drawerToggle.click();
   }
   await page.waitForFunction(() =>
-    document.querySelector("#settings-drawer")?.dataset.open === "true" &&
+    document.querySelector("#settings-toggle")?.getAttribute("aria-expanded") === "true" &&
     document.querySelector(".settings-drawer-panel")?.getBoundingClientRect().width > 0
   );
   const sidebarNavigation = await page.evaluate(() => ({
