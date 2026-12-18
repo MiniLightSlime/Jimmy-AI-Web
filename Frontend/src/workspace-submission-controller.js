@@ -288,7 +288,8 @@ export function createWorkspaceSubmissionController(dependencies) {
           continuations: tokenStats.continuations || 0,
           toolRounds: Number(generation.toolRounds) || 0,
           toolCallsExecuted: Number(generation.toolCallsExecuted) || 0,
-          toolErrors: Number(generation.toolErrors) || 0
+          toolErrors: Number(generation.toolErrors) || 0,
+          toolSupportUnavailable: generation.toolSupportUnavailable === true
         }
       );
       streamBatcher.flush();
@@ -646,6 +647,9 @@ export function createWorkspaceSubmissionController(dependencies) {
         if (generation.toolErrors > 0) {
           note.textContent += " " + generation.toolErrors + " tool call" +
             (generation.toolErrors === 1 ? " returned an error." : "s returned errors.");
+        }
+        if (generation.toolSupportUnavailable) {
+          note.textContent += " This model's chat template does not support native tool calls; normal generation continued.";
         }
         if (acceptanceTestPlan && sandboxResult?.testResults) {
           note.textContent += " Acceptance tests: " + sandboxResult.testResults.passed + " passed, " + sandboxResult.testResults.failed + " failed (" + (sandboxResult.testResults.stepsPassed || 0) + "/" + ((sandboxResult.testResults.stepsPassed || 0) + (sandboxResult.testResults.stepsFailed || 0)) + " assertions passed).";
