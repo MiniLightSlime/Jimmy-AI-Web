@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-18
+
+### Fixed
+- Restore incremental response streaming in both Chat and Coding for all supported models.
+- Keep generated Coding output visible while browser verification and requirements review run.
+- Show separate reasoning content only when a model actually emits it, avoiding an empty placeholder panel.
+
+
 ## [0.12.1] - 2026-12-18
 
 ### Improved
