@@ -34,7 +34,8 @@ assert(sidebar.includes('id="sidebar-settings-toggle"') && sidebar.includes('id=
 assert(sidebar.includes('id="sidebar-split-view"'),
   "Split view must be reachable from the workspace sidebar.");
 
-const settingsContent = sidebar.slice(sidebar.indexOf('id="sidebar-settings-content"'), sidebar.indexOf("</section>"));
+const settingsStart = sidebar.indexOf('id="sidebar-settings-content"');
+const settingsContent = sidebar.slice(settingsStart, sidebar.indexOf("</aside>"));
 assert(settingsContent.includes('class="essential-settings settings-group-content"'),
   "The Settings dropdown should expose its essential controls directly, without nested menus.");
 assert(settingsContent.includes('id="crystal-theme"') &&
@@ -49,7 +50,7 @@ assert(!settingsContent.includes('<summary><span>Appearance</span>') &&
   !settingsContent.includes('<summary><span>Generation</span>'),
   "The simplified Settings menu must not expose multiple nested settings groups.");
 const downloadsStart = html.indexOf('id="downloads-workspace"');
-const downloadsEnd = html.indexOf('    </div>\\n  </main>', downloadsStart);
+const downloadsEnd = html.indexOf('<p class="model-download-disclosure"', downloadsStart);
 const downloadWorkspace = html.slice(downloadsStart, downloadsEnd);
 assert(downloadWorkspace.includes('Small · Under 500 MB') &&
   downloadWorkspace.includes('Medium · 500 MB–1 GB') &&
