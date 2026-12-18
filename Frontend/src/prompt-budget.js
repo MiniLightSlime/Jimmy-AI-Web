@@ -101,7 +101,7 @@ export async function fitPromptMessages(messages, {
         "Your message and Jimmy's instructions need approximately " + promptTokens +
         " prompt tokens (including tool history), but the active context can fit at most " + maximumPromptTokens +
         " while preserving chat-template overhead and a " + minimumReply +
-        "-token reply. Shorten the task or reduce the amount of tool output."
+        "-token reply. Shorten your message or reduce the amount of tool output."
       );
     }
     fittedMessages.splice(range.start, range.count);
