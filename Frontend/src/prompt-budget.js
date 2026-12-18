@@ -12,14 +12,14 @@ export function getPromptSafeResponseLimit(contextSize, requestedTokens, {
 
 function serializePromptMessages(messages) {
   return messages.map(message => {
-    const fields = ["role: " + message.role];
-    if (message.name) fields.push("name: " + message.name);
-    if (message.tool_call_id) fields.push("tool_call_id: " + message.tool_call_id);
-    if (message.content !== undefined && message.content !== null) {
-      fields.push("content: " + (typeof message.content === "string" ? message.content : JSON.stringify(message.content)));
-    }
-    if (Array.isArray(message.tool_calls)) fields.push("tool_calls: " + JSON.stringify(message.tool_calls));
-    return fields.join("\n");
+    let serialized = message.role + "\n" +
+      (message.content === undefined || message.content === null
+        ? ""
+        : typeof message.content === "string" ? message.content : JSON.stringify(message.content));
+    if (message.name) serialized += "\nname: " + message.name;
+    if (message.tool_call_id) serialized += "\ntool_call_id: " + message.tool_call_id;
+    if (Array.isArray(message.tool_calls)) serialized += "\ntool_calls: " + JSON.stringify(message.tool_calls);
+    return serialized;
   }).join("\n\n");
 }
 
