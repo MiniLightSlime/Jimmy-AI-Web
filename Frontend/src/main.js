@@ -1062,6 +1062,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
   let fittedPrompt = null;
   let outputTokensEstimated = null;
   let tokenCountMs = null;
+  let toolDefinitionTokens = 0;
   let samplingSnapshot = null;
   let modelPresetId = null;
   try {
@@ -1069,11 +1070,15 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     const thinkingForRequest = settingsSnapshot?.thinkingEnabled !== false;
     const requestMessages = applyModelReasoningGuidance(messages, getSelectedModelPreset(), thinkingForRequest ? "thinking" : "direct", thinkingForRequest);
     const promptFitStartedAt = diagnosticsEnabled ? performance.now() : null;
+    if (Array.isArray(requestMeta.tools) && requestMeta.tools.length) {
+      const toolTokens = await engine.tokenize(JSON.stringify(requestMeta.tools), { addSpecial: false });
+      toolDefinitionTokens = Array.isArray(toolTokens) ? toolTokens.length : 0;
+    }
     fittedPrompt = await fitPromptMessages(requestMessages, {
       tokenize: (content, options) => engine.tokenize(content, options),
       contextSize: contextSize,
       responseTokens: getEffectiveResponseLimit(),
-      reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
+      reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS + toolDefinitionTokens,
       minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
     });
     if (diagnosticsEnabled) promptFitMs = performance.now() - promptFitStartedAt;
@@ -1092,6 +1097,8 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
       max_tokens: fittedPrompt.responseTokens,
       ...createSamplingOptions(samplingSettings),
       ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
+      ...(Array.isArray(requestMeta.tools) && requestMeta.tools.length ? { tools: requestMeta.tools } : {}),
+      ...(requestMeta.toolChoice ? { tool_choice: requestMeta.toolChoice } : {}),
       abortSignal: signal,
       timings_per_token: diagnosticsEnabled || mode === "coding",
       stream: true
@@ -1130,6 +1137,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
         promptTokensReported: streamResult.usage?.promptTokens ?? null,
         promptMessagesTrimmed: fittedPrompt.trimmedMessages,
         promptBudget: fittedPrompt.promptBudget,
+        toolDefinitionTokens,
         requestedResponseTokens: fittedPrompt.requestedResponseTokens,
         responseAllowance: fittedPrompt.responseTokens,
         completionTokensReported: streamResult.usage?.completionTokens ?? null,
@@ -1175,6 +1183,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
         promptTokensReported: usage.promptTokens ?? null,
         promptMessagesTrimmed: fittedPrompt?.trimmedMessages ?? null,
         promptBudget: fittedPrompt?.promptBudget ?? null,
+        toolDefinitionTokens,
         requestedResponseTokens: fittedPrompt?.requestedResponseTokens ?? null,
         responseAllowance: fittedPrompt?.responseTokens ?? null,
         completionTokensReported: usage.completionTokens ?? null,
@@ -1232,6 +1241,8 @@ async function generateWithContinuations(options) {
   const stage = options.stage || "generation";
   const stageMode = options.stageMode || null;
   let reply = "";
+  let toolCalls = [];
+  let finishReason = null;
   let currentMessages = options.messages;
   let consecutiveEmptyContinuations = 0;
   for (let attempt = 0; attempt <= maxContinuations; attempt++) {
@@ -1244,7 +1255,14 @@ async function generateWithContinuations(options) {
         options.onChunk,
         options.onStreamReady,
         settingsSnapshot,
-        { stage, stageMode, attemptIndex: attempt, onReasoning: options.onReasoning }
+        {
+          stage,
+          stageMode,
+          attemptIndex: attempt,
+          onReasoning: options.onReasoning,
+          tools: options.tools,
+          toolChoice: options.tool_choice
+        }
       );
     } catch (error) {
       error = preservePartialReply(error, reply);
@@ -1297,6 +1315,8 @@ async function generateWithContinuations(options) {
     }
     const previousLength = reply.length;
     reply += request.streamResult.reply;
+    toolCalls = Array.isArray(request.streamResult.toolCalls) ? request.streamResult.toolCalls : [];
+    finishReason = request.streamResult.finishReason;
     addRequestTokenStats(stats, request, { stage, stageMode, attemptIndex: attempt }, runtimeDiagnosticsEnabled);
     if (signal.aborted || request.streamResult.stopped) break;
     if (!isLengthFinishReason(stats.finishReason)) break;
@@ -1324,7 +1344,7 @@ async function generateWithContinuations(options) {
     currentMessages = [...continuationBaseMessages, { role: "user", content: continuationPrompt }];
   }
   if (isLengthFinishReason(stats.finishReason)) stats.truncated = true;
-  return { reply: reply, stats: stats };
+  return { reply: reply, stats: stats, toolCalls, finishReason };
 }
 function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
