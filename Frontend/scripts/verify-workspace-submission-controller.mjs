@@ -475,6 +475,36 @@ assert.equal(reviewCalls, 2, "Full review must independently recheck any correct
 assert.equal(fullReviewMode, "correction");
 assert.equal(fullReview.state.conversations.coding.at(-1).content, correctedHtml);
 
+
+const thoroughHtml = "<!doctype html><html><body><button>Thorough</button></body></html>";
+let thoroughReviewCalls = 0;
+let thoroughSandboxCalls = 0;
+const thoroughWorkflow = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, autoFix: true, fullReview: false, profile: "thorough" },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    thoroughSandboxCalls += 1;
+    return { status: "passed", errors: [] };
+  },
+  reviewCodingOutput: async () => {
+    thoroughReviewCalls += 1;
+    return {
+      reply: thoroughReviewCalls === 1 ? correctedHtml
+        : thoroughReviewCalls === 2 ? thoroughHtml : "NO_CHANGES",
+      stats: { truncated: false }
+    };
+  }
+});
+await thoroughWorkflow.submit({ preventDefault() {} }, "coding");
+assert.equal(thoroughReviewCalls, 3, "Thorough mode should review after each of its two repair attempts.");
+assert.equal(thoroughSandboxCalls, 3, "Each Thorough-mode repair must be independently sandbox-verified.");
+assert.equal(thoroughWorkflow.state.conversations.coding.at(-1).content, thoroughHtml);
+assert.equal(thoroughWorkflow.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "ai-review").repairBudget, 2);
+
 sandboxCalls = 0;
 reviewCalls = 0;
 const unchangedFullReview = makeHarness(() => async ({ onChunk }) => {
