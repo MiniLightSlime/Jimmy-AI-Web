@@ -28,8 +28,14 @@ assert.deepEqual(getModelRuntimeConfig(32768), { n_ctx: 6144, n_batch: 256 });
 assert.deepEqual(getModelRuntimeConfig(131072, 128), { n_ctx: 6144, n_batch: 128 });
 assert.deepEqual(getModelRuntimeConfig(2048), { n_ctx: 2048, n_batch: 256 });
 assert.deepEqual(getModelRuntimeConfig(null), { n_ctx: 6144, n_batch: 256 });
+assert.deepEqual(getModelRuntimeConfig(32768, 256, 2048), { n_ctx: 2048, n_batch: 256 });
+assert.deepEqual(getModelRuntimeConfig(1024, 256, 4096), { n_ctx: 1024, n_batch: 256 },
+  "A model's native context length must remain an upper bound on the selected target.");
 assert.deepEqual(KV_CACHE_CONFIG, { cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
 
+const selectedContext = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 32768, contextTarget: 4096 });
+assert.equal(selectedContext.config.n_ctx, 4096,
+  "The selected context target should be applied without exceeding the shared maximum.");
 const fourB = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768 });
 const fourP = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 131072 });
 const conservative = buildPerformanceConfig({ profile: "conservative", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 131072 });
