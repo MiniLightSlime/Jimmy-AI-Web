@@ -33,7 +33,7 @@ export function createModelSessionController(dependencies) {
       loadProgress.hidden = true;
       loadWarning.hidden = true;
       loadButton.disabled = false;
-      loadButton.textContent = "Load selected model";
+      loadButton.textContent = "Load " + (getSelectedModel()?.name || "selected model");
       changeModelButton.hidden = false;
       changeModelButton.disabled = false;
       input.disabled = true;
@@ -53,8 +53,8 @@ export function createModelSessionController(dependencies) {
   
     loadButton.disabled = true;
     changeModelButton.disabled = true;
-    loadButton.textContent = "Loading model…";
-    modelNote.textContent = "Running compatibility checks before loading the model.";
+    loadButton.textContent = "Loading " + getSelectedModel().name + "…";
+    modelNote.textContent = "Loading " + getSelectedModel().name + " · running compatibility checks.";
     loadProgress.hidden = false;
     loadWarning.hidden = true;
     setLoadStartedAt(Date.now());
@@ -139,7 +139,8 @@ export function createModelSessionController(dependencies) {
       if (getWorkspaceTranscript("chat").length) welcome.hidden = true;
       if (getWorkspaceTranscript("coding").length) codingWelcome.hidden = true;
       input.placeholder = "Message Jimmy…";
-      loadButton.hidden = true;
+      loadButton.hidden = false;
+      loadButton.textContent = "Change model · " + getSelectedModel().name;
       modelNote.textContent = "Model ready.";
       setStatus(getActiveRuntimeBackend() === "webgpu-requested"
         ? "Ready · WebGPU requested"
@@ -183,7 +184,7 @@ export function createModelSessionController(dependencies) {
         setIsLoadingModel(false);
         if (cleanupSucceeded) {
           loadButton.disabled = false;
-          loadButton.textContent = "Try loading again";
+          loadButton.textContent = "Retry loading " + getSelectedModel().name;
           changeModelButton.hidden = false;
           changeModelButton.disabled = false;
         } else {
