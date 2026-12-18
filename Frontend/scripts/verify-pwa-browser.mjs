@@ -895,8 +895,9 @@ try {
   }));
   assert(!retryAction.disabled || /reload page/i.test(retryAction.label),
     "Failed model loading must leave a retry action enabled or explain that a page reload is required: " + JSON.stringify(retryAction));
-  assert(await page.locator("#change-model").isVisible(),
-    "Failed model loading must leave an alternate model picker available.");
+  assert(await page.locator("#change-model").isVisible() &&
+    await page.locator("#change-model").isEnabled(),
+    "Failed model loading must leave an enabled alternate model picker available.");
 
   const diagnostics = await page.locator("#diagnostic-log").textContent();
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
