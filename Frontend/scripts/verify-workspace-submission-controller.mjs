@@ -98,6 +98,7 @@ function makeHarness(generate, overrides = {}) {
     maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
     getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoFix: true, fullReview: false },
+    getThinkingEnabled: () => overrides.thinkingEnabled === true,
     getGenerationSettings: () => overrides.generationSettings || {
       temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
     },
@@ -138,6 +139,21 @@ assert.match(workspaceStyles, /prefers-reduced-motion:\s*reduce/,
   "Progress animation must respect reduced-motion preferences.");
 assert.doesNotMatch(workspaceStyles, /\.message--thinking::after/,
   "Thinking animation should apply to the message text, not appended decorative dots.");
+const codingThinkingAlwaysVisible = makeHarness(() => async ({ onChunk }) => {
+  onChunk("<html><body>Generated</body></html>");
+  return { reply: "<html><body>Generated</body></html>", stats: { truncated: false } };
+}, {
+  thinkingEnabled: true,
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => ({ status: "passed", errors: [] }),
+  reviewCodingOutput: async () => ({ reply: "NO_CHANGES", stats: { truncated: false } })
+});
+await codingThinkingAlwaysVisible.submit({ preventDefault() {} }, "coding");
+const codingThinkingPanel = thinkingOutput(codingThinkingAlwaysVisible).children.find(child => child.className === "message-reasoning");
+assert.ok(codingThinkingPanel, "Coding should show a Thinking panel when Thinking mode is enabled.");
+assert.equal(codingThinkingPanel.open, false, "Coding Thinking should auto-collapse after completion.");
+assert.match(codingThinkingPanel.children[1].textContent, /did not expose a separate reasoning stream/);
+
 const reasoningProgress = makeHarness(() => async ({ onReasoning, onChunk }) => {
   onReasoning?.("reasoning_content");
   onChunk("A generated answer.");
