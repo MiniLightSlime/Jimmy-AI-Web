@@ -53,7 +53,7 @@ export function getCodingWorkflowProfile(profileId, capabilities = {}) {
       sandboxUnavailable: true
     });
   }
-  const memoryClass = capabilities.memoryClass || "unknown";
+  const memoryClass = capabilities.memoryClass || "high";
   if (!["unknown", "low", "moderate"].includes(memoryClass)) return base;
 
   // Conservative devices still get the same stages, but fewer model/sandbox
