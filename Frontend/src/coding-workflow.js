@@ -2,19 +2,21 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   quick: Object.freeze({
     id: "quick",
     label: "Quick",
-    description: "Use up to 2 tool calls and 1 sandbox run; skip acceptance tests and AI review.",
+    description: "Use up to 2 tool calls and up to 2 total sandbox runs (1 model-requested run plus the final check); skip acceptance tests and AI review.",
     acceptanceTests: false,
     aiReview: false,
     reviewMode: "requirements",
     repairAttempts: 0,
     maxToolRounds: 1,
     maxToolCalls: 2,
-    maxSandboxRuns: 1
+    maxSandboxRuns: 4,
+    maxToolSandboxRuns: 2,
+    maxToolSandboxRuns: 1
   }),
   balanced: Object.freeze({
     id: "balanced",
     label: "Balanced",
-    description: "Use up to 6 tool calls and 2 sandbox runs; add acceptance tests and one verified repair.",
+    description: "Use up to 6 tool calls and up to 4 total sandbox runs (2 model-requested runs, the final check, and one repair check); add acceptance tests and one verified repair.",
     acceptanceTests: true,
     aiReview: true,
     reviewMode: "requirements",
@@ -26,14 +28,15 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   thorough: Object.freeze({
     id: "thorough",
     label: "Thorough",
-    description: "Use up to 10 tool calls and 3 sandbox runs; add broader review and up to two verified repairs.",
+    description: "Use up to 10 tool calls and up to 6 total sandbox runs (3 model-requested runs, the final check, and two repair checks); add broader review and up to two verified repairs.",
     acceptanceTests: true,
     aiReview: true,
     reviewMode: "full",
     repairAttempts: 2,
     maxToolRounds: 5,
     maxToolCalls: 10,
-    maxSandboxRuns: 3
+    maxSandboxRuns: 6,
+    maxToolSandboxRuns: 3
   })
 });
 
