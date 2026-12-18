@@ -67,9 +67,7 @@
               </section>
           <button class="sidebar-settings-toggle" id="sidebar-settings-toggle" type="button" aria-expanded="false" aria-controls="sidebar-settings-content">Settings <span aria-hidden="true">⌄</span></button>
           <div id="sidebar-settings-content" hidden>
-            <details class="settings-group essential-settings">
-              <summary><span>Essential settings</span><small>Appearance and performance</small></summary>
-              <div class="settings-group-content">
+            <div class="essential-settings settings-group-content">
                 <label class="settings-field" for="crystal-theme">Theme</label>
                 <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
                   <option value="quartz">Quartz</option><option value="amethyst" selected>Amethyst</option><option value="sapphire">Sapphire</option><option value="topaz">Topaz</option><option value="emerald">Emerald</option><option value="ruby">Ruby</option>
@@ -82,8 +80,7 @@
                 <p class="performance-note">A smaller context uses less memory. Model and device limits may reduce the effective value.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
-              </div>
-            </details>
+            </div>
             <div class="legacy-settings-controls" hidden aria-hidden="true">
               <input id="gpu-acceleration" type="checkbox">
               <input id="memory-override-enabled" type="checkbox">
