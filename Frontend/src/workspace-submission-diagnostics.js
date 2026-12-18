@@ -54,7 +54,8 @@ export function createSubmissionDiagnostics({
         codingSettings: mode === "coding" ? {
           autoContinue: Boolean(codingSettingsSnapshot.autoContinue),
           autoFix: codingSettingsSnapshot.autoFix !== false,
-          fullReview: codingSettingsSnapshot.fullReview === true
+          fullReview: codingSettingsSnapshot.fullReview === true,
+          workflowProfile: codingSettingsSnapshot.profile || "balanced"
         } : null,
         finalStatus,
         pipelineMs: Math.max(0, performance.now() - startedAt),
