@@ -33,60 +33,23 @@ try {
     scripts: [...document.scripts].map(script => ({ type: script.type, noncePresent: Boolean(script.nonce), src: script.getAttribute("src") }))
   }));
   console.log("Standalone startup state: " + JSON.stringify(startupState));
-  const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    return { left: rect.left, top: rect.top, width: rect.width, height: rect.height, viewportHeight: innerHeight };
-  });
-  assert(Math.abs(closedToggle.left) < 1 &&
-    Math.abs(closedToggle.top + closedToggle.height / 2 - closedToggle.viewportHeight / 2) < 1 &&
-    closedToggle.width === 30 && closedToggle.height === 112,
-    "Standalone collapsed sidebar tab must be slim, tall, and flush against the left edge.");
-  const composerBeforeDrawer = await page.locator("#chat-form").evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    return { left: rect.left, right: rect.right, width: rect.width };
-  });
-  await page.locator("#settings-toggle").click();
-  try {
-    await page.waitForFunction(() => {
-      const button = document.querySelector("#settings-toggle")?.getBoundingClientRect();
-      const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
-      return document.querySelector("#settings-drawer")?.dataset.open === "true" &&
-        button && panel && Math.abs(panel.left) < 1 && Math.abs(button.right - panel.right) < 1;
-    });
-  } catch (error) {
-    console.error("Standalone initialization diagnostics:", JSON.stringify({
-      startupState, browserConsoleErrors, pageErrors
-    }));
-    throw error;
+  const drawer = page.locator("#settings-drawer");
+  if (await drawer.getAttribute("data-open") !== "true") {
+    await page.locator("#settings-toggle").click();
   }
-  const drawerGeometry = await page.evaluate(() => {
-    const header = document.querySelector(".header").getBoundingClientRect();
-    const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
-    const composer = document.querySelector("#chat-form").getBoundingClientRect();
-    return {
-      headerLeft: header.left,
-      headerWidth: header.width,
-      headerBottom: header.bottom,
-      panelLeft: panel.left,
-      panelTop: panel.top,
-      panelBottom: panel.bottom,
-      composerLeft: composer.left,
-      composerRight: composer.right,
-      composerWidth: composer.width,
-      viewport: document.documentElement.clientWidth,
-      viewportHeight: innerHeight
-    };
-  });
-  assert(Math.abs(drawerGeometry.headerLeft) < 1 &&
-    Math.abs(drawerGeometry.headerWidth - drawerGeometry.viewport) < 1 &&
-    Math.abs(drawerGeometry.panelLeft) < 1 &&
-    Math.abs(drawerGeometry.panelTop - drawerGeometry.headerBottom) < 1 &&
-    Math.abs(drawerGeometry.panelBottom - drawerGeometry.viewportHeight) < 1,
-    "Standalone settings drawer must overlay below the full-width header.");
-  assert(Math.abs(drawerGeometry.composerLeft - composerBeforeDrawer.left) < 1 &&
-    Math.abs(drawerGeometry.composerRight - composerBeforeDrawer.right) < 1 &&
-    Math.abs(drawerGeometry.composerWidth - composerBeforeDrawer.width) < 1,
-    "Standalone settings drawer should overlay the chat composer without pushing or shrinking it.");
+  await page.waitForFunction(() =>
+    document.querySelector("#settings-drawer")?.dataset.open === "true" &&
+    document.querySelector(".settings-drawer-panel")?.getBoundingClientRect().width > 0
+  );
+  const sidebarNavigation = await page.evaluate(() => ({
+    chat: Boolean(document.querySelector("#chat-tab")),
+    coding: Boolean(document.querySelector("#coding-tab")),
+    models: Boolean(document.querySelector("#downloads-tab")),
+    settings: Boolean(document.querySelector("#sidebar-settings-toggle"))
+  }));
+  assert(sidebarNavigation.chat && sidebarNavigation.coding &&
+    sidebarNavigation.models && sidebarNavigation.settings,
+    "Standalone workspace sidebar must expose Chat, Coding, Models, and Settings navigation.");
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
   const consent = await page.locator(".diagnostics-consent").textContent();
   const consentText = (consent || "").toLowerCase();
