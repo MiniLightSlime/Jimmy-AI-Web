@@ -30,7 +30,7 @@ const MODEL_GENERATION_PRESETS = [
     contextSource: "Qwen3 model configuration",
     reasoning: true,
     reasoningTargetTokens: REASONING_TARGET_TOKENS,
-    reasoningGuidance: "Use a shared reasoning target of about 1,024 generated tokens as a soft limit, not a hard cutoff. Focus on the essential reasoning and then answer clearly.",
+    reasoningGuidance: "Use a shared reasoning target of about 1,024 generated reasoning tokens as a soft limit, not a hard cutoff. Focus on the essential reasoning and then answer clearly.",
     reasoningConfig: Object.freeze({ kind: "toggle", default: "direct", options: Object.freeze([{ value: "thinking", label: "Thinking" }, { value: "direct", label: "Direct (no thinking)" }]) }),
     settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1 })
   },
