@@ -461,17 +461,37 @@ try {
     infoSection.text.includes("SHA-256 checksums") &&
     infoSection.text.includes("Load a GGUF from your device or use the Download Models workspace."),
     "Model setup instructions and license links must be available in the sidebar information section.");
-  const closedToggle = await page.locator("#settings-toggle").evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    const style = getComputedStyle(element);
-    return { left: rect.left, top: rect.top, width: rect.width, height: rect.height, viewportHeight: innerHeight, borderLeft: style.borderLeftWidth, borderRadius: style.borderRadius };
+  const desktopSidebar = await page.evaluate(() => {
+    const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
+    const workspace = document.querySelector(".app-screen").getBoundingClientRect();
+    const toggle = getComputedStyle(document.querySelector("#settings-toggle"));
+    return {
+      panelLeft: panel.left,
+      panelWidth: panel.width,
+      workspaceLeft: workspace.left,
+      toggleDisplay: toggle.display,
+      drawerOpen: document.querySelector("#settings-drawer")?.dataset.open
+    };
   });
-  assert(Math.abs(closedToggle.left) < 1 &&
-    Math.abs(closedToggle.top + closedToggle.height / 2 - closedToggle.viewportHeight / 2) < 1 &&
-    closedToggle.width === 30 && closedToggle.height === 112 &&
-    closedToggle.borderLeft === "0px" &&
-    closedToggle.borderRadius === "0px 12px 12px 0px",
-    "The collapsed sidebar toggle must be a slim, tall tab flush against the left edge.");
+  assert(desktopSidebar.drawerOpen === "true" &&
+    Math.abs(desktopSidebar.panelLeft) < 1 &&
+    desktopSidebar.panelWidth >= 250 && desktopSidebar.panelWidth <= 290 &&
+    Math.abs(desktopSidebar.workspaceLeft - desktopSidebar.panelWidth) < 1 &&
+    desktopSidebar.toggleDisplay === "none",
+    "Desktop should keep a persistent left navigation sidebar beside the workspace.");
+
+  await page.locator("#split-view-toggle").click();
+  assert(await page.locator("#chat-workspace").isVisible() &&
+    await page.locator("#coding-workspace").isVisible() &&
+    await page.locator(".app-screen").getAttribute("data-split-view") === "true",
+    "Split view should show Chat and Coding side by side.");
+  await page.locator("#split-view-toggle").click();
+  assert(await page.locator("#chat-workspace").isVisible() && await page.locator("#coding-workspace").isHidden(),
+    "Exiting split view should restore the selected workspace.");
+  await page.locator("#model-info-details > summary").click();
+  assert(await page.locator(".model-info-popover").isVisible(),
+    "The header should expose compact model information on demand.");
+  await page.locator("#model-info-details > summary").click();
 
   const themeOptions = await page.locator("#crystal-theme option").evaluateAll(options =>
     options.map(option => ({ value: option.value, label: option.textContent.trim() }))
@@ -484,12 +504,12 @@ try {
   assert(JSON.stringify(themeOptions) === JSON.stringify(expectedThemes), "All six gemstone color themes must remain available.");
   assert(await page.locator("#crystal-theme").inputValue() === "amethyst",
     "New installations must default to the Amethyst theme.");
-  const appearanceGroup = page.locator("#performance-panel > details.settings-group").first();
+  const appearanceGroup = page.locator("#sidebar-settings-content > details.settings-group").first();
   assert(await appearanceGroup.evaluate(element => element.open === false),
     "Appearance settings should be collapsed by default.");
-  await page.locator("#settings-toggle").click();
-  assert(await page.locator("#settings-drawer").getAttribute("data-open") === "true",
-    "The settings toggle should open the overlay drawer.");
+  await page.locator("#sidebar-settings-toggle").click();
+  assert(await page.locator("#sidebar-settings-content").isVisible(),
+    "The Settings section should expand inside the sidebar.");
   await appearanceGroup.locator("summary").click();
   assert(await page.locator("#crystal-theme").isVisible(),
     "Opening Appearance settings should reveal the crystal theme selector.");
@@ -537,10 +557,7 @@ try {
     await page.locator("#chat-workspace").isHidden() &&
     await page.locator(".model-download-panel").isVisible(),
     "Download Models should replace the conversation workspace with the model library.");
-  // Close the settings drawer if it is open so it cannot intercept model-card interaction.
-  if (await page.locator("#settings-drawer").getAttribute("data-open") === "true") {
-    await page.locator("#settings-toggle").click();
-  }
+  // The persistent desktop sidebar sits beside the workspace and does not cover model cards.
   await page.locator(".model-card-details").first().locator("> summary").click();
   assert(await page.locator(".model-card-details[open]").count() === 1 &&
     await page.locator(".model-card-details").first().locator(".model-source-link").count() >= 1,
@@ -567,11 +584,10 @@ try {
     assert(active.name === theme.name && active.accent === theme.accent,
       "Selecting " + theme.name + " did not apply its crystal theme.");
   }
-  if (await page.locator("#settings-drawer").getAttribute("data-open") === "true") {
-    await page.locator("#settings-toggle").click();
-  }
-  assert(await page.locator("#settings-drawer").getAttribute("data-open") === "false",
-    "The settings drawer should be closed after its controls are tested.");
+  await page.locator("#sidebar-settings-toggle").click();
+  assert(await page.locator("#sidebar-settings-content").isHidden() &&
+    await page.locator("#settings-drawer").getAttribute("data-open") === "true",
+    "The Settings section should collapse while desktop navigation remains visible.");
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.evaluate(() => {
@@ -627,7 +643,6 @@ try {
   assert((await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
     "The active Coding transcript was not restored after reload.");
   await page.locator("#chat-tab").click();
-  await page.locator("#settings-toggle").click();
   assert(await page.locator("#saved-chat-list .saved-chat-open").count() === 3 &&
     (await page.locator("#saved-chat-list").innerText()).includes("Saved chat smoke test") &&
     (await page.locator("#saved-chat-list").innerText()).includes("Saved coding smoke test"),
@@ -640,15 +655,14 @@ try {
   await page.locator("#coding-tab").click();
   assert((await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
     "Opening a saved chat did not persist its active selection.");
-  await page.locator("#settings-toggle").click();
   page.once("dialog", dialog => dialog.accept());
   await page.locator('#saved-chat-list button[aria-label="Delete Delete this smoke test"]').click();
   assert(await page.locator("#saved-chat-list .saved-chat-open").count() === 2 &&
     !(await page.locator("#saved-chat-list").innerText()).includes("Delete this smoke test"),
     "Deleting a saved chat did not remove it from local history.");
   await page.locator("#chat-tab").click();
-  await page.locator("#settings-toggle").click();
-  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
+  assert(await page.locator("#settings-drawer").getAttribute("data-open") === "true",
+    "The desktop sidebar should remain visible after chat navigation.");
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const isolation = await page.evaluate(() => ({
     isolated: window.crossOriginIsolated,
@@ -660,54 +674,17 @@ try {
     await page.locator("html").getAttribute("data-crystal") === "ruby",
     "The selected gemstone theme was not restored after reload.");
 
-  const closedComposerGeometry = await page.locator("#chat-form").evaluate(element => {
+  const desktopComposerGeometry = await page.locator("#chat-form").evaluate(element => {
     const rect = element.getBoundingClientRect();
-    return { left: rect.left, right: rect.right, width: rect.width };
+    return { left: rect.left, width: rect.width };
   });
-  await page.locator("#settings-toggle").click();
-  await page.waitForFunction(() => {
-    const button = document.querySelector("#settings-toggle")?.getBoundingClientRect();
-    const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
-    return document.querySelector("#settings-drawer")?.dataset.open === "true" &&
-      button && panel && Math.abs(panel.left) < 1 && Math.abs(button.right - panel.right) < 1;
-  });
-  const openToggle = await page.locator("#settings-toggle").evaluate(element => {
-    const buttonRight = element.getBoundingClientRect().right;
-    const panel = document.querySelector(".settings-drawer-panel").getBoundingClientRect();
-    const button = element.getBoundingClientRect();
-    const header = document.querySelector(".header").getBoundingClientRect();
-    return {
-      buttonRight,
-      panelRight: panel.right,
-      panelLeft: panel.left,
-      panelTop: panel.top,
-      panelBottom: panel.bottom,
-      headerBottom: header.bottom,
-      viewportHeight: innerHeight,
-      buttonCenterY: button.top + button.height / 2,
-      viewportCenterY: innerHeight / 2
-    };
-  });
-  assert(Math.abs(openToggle.buttonRight - openToggle.panelRight) < 1 && Math.abs(openToggle.panelLeft) < 1 &&
-    Math.abs(openToggle.buttonCenterY - openToggle.viewportCenterY) < 1 &&
-    Math.abs(openToggle.panelTop - openToggle.headerBottom) < 1 &&
-    Math.abs(openToggle.panelBottom - openToggle.viewportHeight) < 1,
-    "The expanded sidebar must overlay below the header, fill the remaining height, and keep its toggle attached to the drawer edge.");
-  const composerGeometry = await page.locator("#chat-form").evaluate(element => {
+  const desktopWorkspaceGeometry = await page.locator(".app-screen").evaluate(element => {
     const rect = element.getBoundingClientRect();
-    return { left: rect.left, right: rect.right, width: rect.width, viewport: document.documentElement.clientWidth };
+    return { left: rect.left, width: rect.width };
   });
-  assert(Math.abs(composerGeometry.left - closedComposerGeometry.left) < 1 &&
-    Math.abs(composerGeometry.right - closedComposerGeometry.right) < 1 &&
-    Math.abs(composerGeometry.width - closedComposerGeometry.width) < 1 &&
-    composerGeometry.left < openToggle.panelRight,
-    "The settings drawer should overlay the composer without pushing or shrinking the bottom section.");
-  const headerGeometry = await page.locator(".header").evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    return { left: rect.left, width: rect.width, viewport: document.documentElement.clientWidth };
-  });
-  assert(Math.abs(headerGeometry.left) < 1 && Math.abs(headerGeometry.width - headerGeometry.viewport) < 1,
-    "The top header did not remain full-width while the settings drawer was open.");
+  assert(Math.abs(desktopWorkspaceGeometry.left - 270) < 2 &&
+    desktopComposerGeometry.left >= desktopWorkspaceGeometry.left,
+    "The desktop sidebar must reserve space rather than overlaying the conversation.");
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.waitForFunction(() => {
@@ -838,8 +815,8 @@ try {
   assert(performance === "Performance mode",
     "Performance mode must be selected without exposing detailed runtime settings in the normal UI.");
 
-  await page.locator("#settings-toggle").click();
-  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
+  await page.locator("#sidebar-settings-toggle").click();
+  await page.waitForFunction(() => document.querySelector("#sidebar-settings-content")?.hidden === true);
 
   let unexpectedDialog = "";
   page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
