@@ -42,6 +42,17 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
 
 export function getCodingWorkflowProfile(profileId, capabilities = {}) {
   const base = CODING_WORKFLOW_PROFILES[profileId] || CODING_WORKFLOW_PROFILES.balanced;
+  if (capabilities.sandboxAvailable === false) {
+    return Object.freeze({
+      ...base,
+      acceptanceTests: false,
+      maxToolSandboxRuns: 0,
+      maxSandboxRuns: 1,
+      repairAttempts: 0,
+      resourceAdjusted: true,
+      sandboxUnavailable: true
+    });
+  }
   const memoryClass = capabilities.memoryClass || "unknown";
   if (!["unknown", "low", "moderate"].includes(memoryClass)) return base;
 
@@ -63,7 +74,7 @@ export function getCodingWorkflowProfile(profileId, capabilities = {}) {
 }
 
 export function getCodingWorkflowStages(profileId, options = {}) {
-  const profile = getCodingWorkflowProfile(profileId);
+  const profile = getCodingWorkflowProfile(profileId, options.capabilities || {});
   const stages = ["planning", "generation", "static-analysis"];
   if (profile.acceptanceTests && options.hasRunnableHtml) stages.push("acceptance-test-design");
   if (options.hasCode) stages.push("sandbox-test");
