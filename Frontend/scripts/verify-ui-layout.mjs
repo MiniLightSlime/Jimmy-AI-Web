@@ -34,7 +34,7 @@ const appearanceEnd = html.indexOf("</details>", appearanceStart);
 const appearance = html.slice(appearanceStart, appearanceEnd);
 assert(appearance.includes("<span>Appearance</span>") && appearance.includes('id="crystal-theme"'),
   "The crystal theme selector must live inside the Appearance settings group.");
-assert.match(html, /<details class="settings-group">\s*<summary><span>Performance<\/span>/,
+assert.match(html, /<details class="settings-group"(?: id="[^"]+")?>\s*<summary><span>Performance<\/span>/,
   "Performance controls must be grouped and collapsed by default.");
 assert.match(html, /<details class="settings-group">\s*<summary><span>Generation<\/span>/,
   "Generation controls must have their own settings group.");
