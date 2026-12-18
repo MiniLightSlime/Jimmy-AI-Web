@@ -88,7 +88,7 @@ export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox }) 
 
     if (name === "run_html") {
       const html = validateText(args.html, "html");
-      if (!/<(?:!doctype\\s+html|html\\b)/i.test(html)) {
+      if (!/<(?:!doctype\s+html|html\b)/i.test(html)) {
         throw new Error("run_html requires a complete HTML document.");
       }
       const result = await runHtmlInSandbox(html);
