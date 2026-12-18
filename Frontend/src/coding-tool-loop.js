@@ -124,6 +124,16 @@ export async function runCodingToolLoop({
       }
       callsExecuted += 1;
       conversation.push(makeToolResultMessage(call, { ok: result?.ok !== false, ...result }));
+      onProgress({
+        stage: "tool-result",
+        tool: toolName,
+        round: rounds + 1,
+        call: callsExecuted,
+        status: result?.status || (result?.ok === false ? "failed" : "completed"),
+        result: result?.status
+          ? { status: result.status, errorCount: Array.isArray(result.errors) ? result.errors.length : 0 }
+          : { passed: typeof result?.passed === "boolean" ? result.passed : null, findingCount: result?.findingCount ?? null }
+      });
     }
     rounds += 1;
   }
