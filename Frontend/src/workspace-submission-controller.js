@@ -193,7 +193,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           signal: generationController.signal,
           settingsSnapshot,
           onReasoning: (piece, field) => {
-            if (typeof piece !== "string" || !piece) return;
+            if (!settingsSnapshot.thinkingEnabled || typeof piece !== "string" || !piece) return;
             if (field === undefined && ["reasoning_content", "reasoning", "analysis", "thinking"].includes(piece)) {
               const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
               setOutputProgress(progress);
