@@ -35,10 +35,6 @@
             <p>Model metadata is read locally from the selected GGUF file.</p>
           </div>
         </details>
-        <div class="workspace-tab-actions" aria-label="Model actions">
-          <button class="workspace-tab workspace-tab-action load-button" id="load-model" type="button">Load Model</button>
-          <button class="workspace-tab workspace-tab-action change-model-button" id="change-model" type="button" hidden>Change Model</button>
-        </div>
         <button class="split-view-toggle" id="split-view-toggle" type="button" aria-pressed="false">Split view</button>
         <span class="status" id="status" role="status">Not loaded</span>
         <span class="sr-only" id="response-announcement" role="status" aria-live="polite" aria-atomic="true"></span>
@@ -71,6 +67,24 @@
               </section>
           <button class="sidebar-settings-toggle" id="sidebar-settings-toggle" type="button" aria-expanded="false" aria-controls="sidebar-settings-content">Settings <span aria-hidden="true">⌄</span></button>
           <div id="sidebar-settings-content" hidden>
+            <details class="settings-group essential-settings">
+              <summary><span>Essential settings</span><small>Appearance and performance</small></summary>
+              <div class="settings-group-content">
+                <label class="settings-field" for="crystal-theme">Theme</label>
+                <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
+                  <option value="quartz">Quartz</option><option value="amethyst" selected>Amethyst</option><option value="sapphire">Sapphire</option><option value="topaz">Topaz</option><option value="emerald">Emerald</option><option value="ruby">Ruby</option>
+                </select>
+                <label class="settings-field essential-setting-label" for="performance-mode">Performance</label>
+                <select id="performance-mode"><option value="conservative">Conservative · lower memory use</option><option value="balanced">Balanced</option><option value="performance">Performance · faster when supported</option></select>
+                <p class="performance-summary" id="performance-summary"></p>
+                <label class="settings-field essential-setting-label" for="context-target">Context window</label>
+                <select id="context-target"><option value="2048">2,048 tokens · lower memory use</option><option value="4096">4,096 tokens · balanced</option><option value="6144" selected>6,144 tokens · maximum</option></select>
+                <p class="performance-note">A smaller context uses less memory. Model and device limits may reduce the effective value.</p>
+                <p class="performance-note" id="performance-note"></p>
+                <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
+              </div>
+            </details>
+            <div class="legacy-settings-controls" hidden aria-hidden="true">
           <h2 class="settings-title">SETTINGS</h2>
           <details class="settings-group">
             <summary><span>Appearance</span><small>Crystal color</small></summary>
@@ -244,13 +258,18 @@
               </section>
             </div>
           </details>
-          </div>
-        </section>
+
+            </div>
+          </div>        </section>
       </div>
     </aside>
     <div class="app-screen">
     <section class="model-toolbar" aria-label="Model status">
       <input id="model-picker" type="file" accept=".gguf,application/octet-stream" hidden>
+      <div class="model-load-action">
+        <button class="load-button model-load-button" id="load-model" type="button">Choose a model to load</button>
+        <button id="change-model" type="button" hidden tabindex="-1" aria-hidden="true">Change model</button>
+      </div>
       <p class="model-note" id="model-note" aria-live="polite">No model loaded.</p>
       <section class="load-progress" id="load-progress" hidden>
           <div class="load-progress-heading"><div><span class="load-progress-kicker">MODEL INITIALIZATION</span><h3 id="load-stage-title" aria-live="polite" aria-atomic="true">Preparing your model</h3></div><span id="load-elapsed" aria-hidden="true">Elapsed: 0:00</span></div>
@@ -333,8 +352,8 @@
                 <div><h3>Choose your model</h3><p>Compare sizes and capabilities, then choose a download source.</p></div>
                 <span class="model-download-count">7 models</span>
               </div>
-              <div class="model-catalog" aria-label="Available GGUF models">
-                <article class="model-catalog-card">
+              <div class="model-size-groups" aria-label="Models grouped by download size">
+                <section class="model-size-group" aria-labelledby="models-under-500"><div class="model-size-heading"><h3 id="models-under-500">Small · Under 500 MB</h3><span>Best for limited memory</span></div><div class="model-catalog">                <article class="model-catalog-card">
                   <details class="model-card-details">
                     <summary class="model-card-summary">
                       <span class="model-card-name"><strong>LFM2.5 · 350M QAD</strong><span class="model-fit-tag">Smallest</span></span>
@@ -359,8 +378,8 @@
                       <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen3-0.6B-Q4_K_M.gguf">GitHub</a></div>
                     </div>
                   </details>
-                </article>
-                <article class="model-catalog-card">
+                </article></div></section>
+                <section class="model-size-group" aria-labelledby="models-500-1000"><div class="model-size-heading"><h3 id="models-500-1000">Medium · 500 MB–1 GB</h3><span>More capable everyday models</span></div><div class="model-catalog">                <article class="model-catalog-card">
                   <details class="model-card-details">
                     <summary class="model-card-summary">
                       <span class="model-card-name"><strong>MiniCPM5 · 1B</strong><span class="model-fit-tag">Balanced</span></span>
@@ -411,8 +430,8 @@
                       <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/lmstudio-community/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><a class="model-source-link model-source-github" href="https://github.com/MiniLightSlime/Jimmy-AI-Web/releases/download/jimmy-models-v1/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf">GitHub</a></div>
                     </div>
                   </details>
-                </article>
-                <article class="model-catalog-card model-catalog-card-large">
+                </article></div></section>
+                <section class="model-size-group" aria-labelledby="models-over-1gb"><div class="model-size-heading"><h3 id="models-over-1gb">Large · Over 1 GB</h3><span>Requires substantially more memory</span></div><div class="model-catalog">                <article class="model-catalog-card model-catalog-card-large">
                   <details class="model-card-details">
                     <summary class="model-card-summary">
                       <span class="model-card-name"><strong>Gemma 4 · 12B IT</strong><span class="model-fit-tag model-fit-large">PC recommended</span></span>
@@ -424,7 +443,7 @@
                       <div class="model-catalog-actions"><a class="model-source-link" href="https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/40f93e48293c7a12c1608d2a8959d2084641f5fb/gemma-4-12B-it-Q4_0.gguf?download=true" target="_blank" rel="noreferrer">Hugging Face</a><span class="model-source-unavailable">GitHub mirror unavailable</span></div>
                     </div>
                   </details>
-                </article>
+                </article></div></section>
               </div>
               </div>
               <p class="model-download-disclosure">Downloads share your IP and selected model with the provider. Chats stay local. Your browser handles the large file transfer. Review each model's license before use.</p>
