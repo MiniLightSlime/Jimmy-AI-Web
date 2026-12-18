@@ -76,7 +76,7 @@
                 <select id="performance-mode"><option value="conservative">Conservative · lower memory use</option><option value="balanced">Balanced</option><option value="performance">Performance · faster when supported</option></select>
                 <p class="performance-summary" id="performance-summary"></p>
                 <label class="settings-field essential-setting-label" for="context-target">Context window</label>
-                <select id="context-target"><option value="2048">2,048 tokens · lower memory use</option><option value="4096">4,096 tokens · balanced</option><option value="6144" selected>4,096 tokens · maximum</option></select>
+                <select id="context-target" disabled aria-label="Shared context window"><option value="4096" selected>4,096 tokens · fixed for all models</option></select>
                 <p class="performance-note">Jimmy uses a shared 4,096-token context target across all models and devices. A model with a smaller native limit will use that lower limit.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
@@ -251,7 +251,6 @@
         <input id="message-input" type="text" maxlength="2500" placeholder="Load the model to start chatting…" required disabled autocomplete="off">
         <button id="send-button" type="submit" disabled>Send</button>
         <button id="chat-thinking-toggle" class="thinking-toggle" type="button" aria-pressed="true" aria-label="Thinking mode on" title="Thinking on · shared 1,024-token soft target">Thinking</button>
-        <button id="chat-thinking-toggle" class="thinking-toggle" type="button" aria-pressed="true" aria-label="Thinking mode on" title="Thinking on · shared 1,024-token soft target">Thinking</button>
         <button id="stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop generating">Stop</button>
       </div>
       <input id="chat-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
@@ -283,7 +282,6 @@
           <label class="sr-only" for="coding-input">Coding prompt</label>
           <input id="coding-input" type="text" maxlength="5000" placeholder="Describe what you want Jimmy to develop" required disabled autocomplete="off">
           <button id="coding-send-button" type="submit" disabled>Generate</button>
-          <button id="coding-thinking-toggle" class="thinking-toggle" type="button" aria-pressed="true" aria-label="Thinking mode on" title="Thinking on · shared 1,024-token soft target">Thinking</button>
           <button id="coding-thinking-toggle" class="thinking-toggle" type="button" aria-pressed="true" aria-label="Thinking mode on" title="Thinking on · shared 1,024-token soft target">Thinking</button>
           <button id="coding-stop-button" class="stop-button" type="button" disabled hidden aria-label="Stop code generation">Stop</button>
         </div>
