@@ -709,11 +709,10 @@ try {
   await page.waitForFunction(() => {
     const header = document.querySelector(".header")?.getBoundingClientRect();
     const panel = document.querySelector(".settings-drawer-panel")?.getBoundingClientRect();
-    return header && panel && Math.abs(panel.top - header.bottom) < 1 &&
+    return document.querySelector("#settings-drawer")?.dataset.open === "false" &&
+      header && panel && Math.abs(panel.top - header.bottom) < 1 &&
       Math.abs(panel.bottom - innerHeight) < 1;
   });
-  await page.locator("#settings-toggle").click();
-  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
   const closedMobileComposer = await page.locator("#chat-form").evaluate(element => {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, right: rect.right, width: rect.width };
