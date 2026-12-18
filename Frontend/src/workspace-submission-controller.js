@@ -154,6 +154,11 @@ export function createWorkspaceSubmissionController(dependencies) {
     const streamFadeDurationMs = 135;
     let codingPlan = null;
     const workflowProfile = getCodingWorkflowProfile(codingSettingsSnapshot.profile);
+    const repairBudget = codingSettingsSnapshot.autoFix === false
+      ? 0
+      : codingSettingsSnapshot.fullReview === true
+        ? Math.max(1, workflowProfile.repairAttempts)
+        : workflowProfile.repairAttempts;
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
@@ -176,7 +181,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           workflowProfile: workflowProfile.id,
           acceptanceTestsEnabled: workflowProfile.acceptanceTests,
           aiReviewEnabled: workflowProfile.aiReview,
-          repairBudget: codingSettingsSnapshot.autoFix === false ? 0 : workflowProfile.repairAttempts
+          repairBudget
         });
       }
       setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
@@ -510,7 +515,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 correctionRetries: correctionRetryCount,
                 reviewRounds: agentReviewCalls,
                 verificationRuns: agentVerificationRuns,
-                repairBudget: codingSettingsSnapshot.autoFix === false ? 0 : workflowProfile.repairAttempts,\n                workflowProfile: workflowProfile.id,
+                repairBudget,\n                workflowProfile: workflowProfile.id,
                 errorCategory: reviewErrorCategory
               }, reviewFinishedAt);
               reviewStageRecorded = true;
