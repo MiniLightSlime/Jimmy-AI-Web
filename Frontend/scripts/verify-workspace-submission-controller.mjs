@@ -149,6 +149,19 @@ assert.ok(thinkingOutput(reasoningProgress).textHistory.includes("Reasoning befo
 assert.ok(thinkingOutput(reasoningProgress).textHistory.includes("Generating code…"),
   "The thinking message should update when generation begins.");
 
+const visibleReasoning = makeHarness(() => async ({ onReasoning, onChunk }) => {
+  onReasoning?.("First thought. ", "reasoning_content");
+  onReasoning?.("Second thought.", "reasoning_content");
+  onChunk("A readable answer.");
+  return { reply: "A readable answer.", stats: { truncated: false } };
+});
+await visibleReasoning.submit({ preventDefault() {} }, "chat");
+const reasoningPanel = thinkingOutput(visibleReasoning).children.find(child => child.className === "message-reasoning");
+assert.ok(reasoningPanel, "Model-emitted reasoning should be attached to its response.");
+assert.equal(reasoningPanel.open, false, "Reasoning should collapse when the response completes.");
+assert.equal(reasoningPanel.children[1].textContent, "First thought. Second thought.");
+assert.equal(visibleReasoning.state.transcripts.chat.at(-1).content, "A readable answer.",
+  "Reasoning text must not be written to saved conversation history.");
 
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
