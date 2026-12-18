@@ -307,7 +307,7 @@ function updatePerformanceUI() {
   performanceMode.disabled = runtimeSettingsBusy;
   contextTargetSelect.value = String(performanceSettings.contextTarget);
   contextTargetSelect.disabled = runtimeSettingsBusy;
-  changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
+  changeModelButton.disabled = true;
 
   performanceNote.textContent = "Limits adjust automatically based on available memory.";
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
@@ -364,6 +364,9 @@ function updateModelInfoUI() {
   const backend = activeRuntimeBackend || "Not loaded";
   modelNameElement.textContent = modelName;
   modelInfoSummary.textContent = engine ? "Loaded locally" : selectedModel ? "Selected · not loaded" : "Local model";
+  if (!isLoadingModel) loadButton.textContent = engine
+    ? "Change model · " + modelName
+    : selectedModel ? "Load " + modelName : "Choose a model to load";
   modelInfoArchitecture.textContent = selectedModelMetadata?.architecture || "Not identified";
   modelInfoPreset.textContent = getSelectedModelPreset()?.label || "Default";
   modelInfoContext.textContent = Number.isFinite(Number(nativeContext)) && Number(nativeContext) > 0
@@ -1424,7 +1427,11 @@ for (const mode of ["chat", "coding"]) {
 
 stopButton.addEventListener("click", stopGeneration);
 codingStopButton.addEventListener("click", stopGeneration);
-loadButton.addEventListener("click", loadModel);
+loadButton.addEventListener("click", () => {
+  if (isLoadingModel || isGenerating || runtimeCleanupFailed) return;
+  if (engine) { modelPicker.value = ""; modelPicker.click(); return; }
+  loadModel();
+});
 changeModelButton.addEventListener("click", () => {
   if (isLoadingModel || isGenerating || runtimeCleanupFailed) return;
   modelPicker.value = "";
