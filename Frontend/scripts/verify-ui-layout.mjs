@@ -45,10 +45,10 @@ assert(settingsContent.includes('id="crystal-theme"') &&
   "Essential settings must retain theme, performance mode, context window, and runtime apply controls.");
 assert(settingsContent.includes('class="legacy-settings-controls" hidden'),
   "Advanced controls must stay hidden from the simplified Settings menu while preserving runtime compatibility.");
-assert(!settingsContent.includes('<summary><span>Appearance</span>') &&
-  !settingsContent.includes('<summary><span>Performance</span>') &&
-  !settingsContent.includes('<summary><span>Generation</span>'),
-  "The simplified Settings menu must not expose multiple nested settings groups.");
+const visibleSettingsContent = settingsContent.slice(0, settingsContent.indexOf('class="legacy-settings-controls"'));
+assert(!visibleSettingsContent.includes("<details") &&
+  !visibleSettingsContent.includes("<summary"),
+  "The simplified Settings menu must expose its essential controls without nested dropdowns.");
 const downloadsStart = html.indexOf('id="downloads-workspace"');
 const downloadsEnd = html.indexOf('<p class="model-download-disclosure"', downloadsStart);
 const downloadWorkspace = html.slice(downloadsStart, downloadsEnd);
