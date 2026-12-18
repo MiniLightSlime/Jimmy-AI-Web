@@ -889,9 +889,12 @@ try {
   assert(!unexpectedDialog, "Loading diagnostics requested separate consent instead of using the Settings toggle.");
   assert((await page.locator("#status").textContent()).includes("Model unavailable"),
     "A malformed test model did not reach the expected failed-load state.");
-  assert((await page.locator("#load-model").textContent()).includes("Retry loading") ||
-    (await page.locator("#load-model").textContent()).includes("Reload page"),
-    "Failed model loading did not restore a retry or safe-reload action.");
+  const retryAction = await page.locator("#load-model").evaluate(button => ({
+    disabled: button.disabled,
+    label: button.textContent || ""
+  }));
+  assert(!retryAction.disabled || /reload page/i.test(retryAction.label),
+    "Failed model loading must leave a retry action enabled or explain that a page reload is required: " + JSON.stringify(retryAction));
   assert(await page.locator("#change-model").isVisible(),
     "Failed model loading must leave an alternate model picker available.");
 
