@@ -643,6 +643,13 @@ try {
   assert((await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
     "The active Coding transcript was not restored after reload.");
   await page.locator("#chat-tab").click();
+  await page.locator("#saved-chat-search").fill("Saved coding smoke test");
+  assert(await page.locator("#saved-chat-list .saved-chat-open").count() === 1 &&
+    (await page.locator("#saved-chat-list").innerText()).includes("Saved coding smoke test"),
+    "Recent conversation search should filter by conversation title.");
+  await page.locator("#saved-chat-search").fill("");
+  assert(await page.locator("#saved-chat-list .saved-chat-open").count() === 3,
+    "Clearing conversation search should restore the full history list.");
   const chatExportDownload = page.waitForEvent("download");
   await page.locator("#export-chat").click();
   const chatDownload = await chatExportDownload;
