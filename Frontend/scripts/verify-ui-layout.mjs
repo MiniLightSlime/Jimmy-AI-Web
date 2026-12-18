@@ -59,6 +59,13 @@ assert(codingComposer.indexOf('id="coding-attach-button"') < codingComposer.inde
   "Coding attachments should be a plus control at the leading edge of the composer.");
 assert(codingComposer.includes('id="coding-thinking-toggle"') && codingComposer.indexOf('id="coding-thinking-toggle"') > codingComposer.indexOf('id="coding-send-button"'),
   "The Coding Thinking toggle should sit beside Generate.");
+assert.match(html, /id="context-target" disabled[^>]*>[\\s\\S]*?<option value="4096" selected>/);
+assert(!html.includes("6,144"), "The previous 6,144-token context cap must be retired.");
+const codingComposerStart = html.indexOf('<form class="composer coding-composer" id="coding-form">');
+const codingComposerEnd = html.indexOf("</form>", codingComposerStart);
+const codingComposer = html.slice(codingComposerStart, codingComposerEnd);
+assert(codingComposer.indexOf('id="coding-attach-button"') < codingComposer.indexOf('id="coding-input"') && codingComposer.includes('>+</button>'));
+assert(codingComposer.includes('id="coding-thinking-toggle"') && codingComposer.indexOf('id="coding-thinking-toggle"') > codingComposer.indexOf('id="coding-send-button"'));
 const downloadsStart = html.indexOf('id="downloads-workspace"');
 const downloadsEnd = html.indexOf('<p class="model-download-disclosure"', downloadsStart);
 const downloadWorkspace = html.slice(downloadsStart, downloadsEnd);
@@ -74,6 +81,10 @@ const chatComposerEnd = html.indexOf("</form>", chatComposerStart);
 const chatComposer = html.slice(chatComposerStart, chatComposerEnd);
 assert(!chatComposer.includes('id="crystal-theme"'),
   "The theme selector should not take up space in the chat composer.");
+assert(chatComposer.indexOf('id="chat-attach-button"') < chatComposer.indexOf('id="message-input"') && chatComposer.includes('>+</button>'),
+  "Chat attachments should be a plus control at the leading edge of the composer.");
+assert(chatComposer.includes('id="chat-thinking-toggle"') && chatComposer.indexOf('id="chat-thinking-toggle"') > chatComposer.indexOf('id="send-button"'),
+  "The Chat Thinking toggle should sit beside Send.");
 assert(chatComposer.indexOf('id="chat-attach-button"') < chatComposer.indexOf('id="message-input"') && chatComposer.includes('>+</button>'),
   "Chat attachments should be a plus control at the leading edge of the composer.");
 assert(chatComposer.includes('id="chat-thinking-toggle"') && chatComposer.indexOf('id="chat-thinking-toggle"') > chatComposer.indexOf('id="send-button"'),
@@ -107,7 +118,7 @@ const requiredIds = [
   "messages", "chat-form", "message-input", "chat-attach-button", "chat-thinking-toggle", "send-button",
   "stop-button", "chat-file-picker", "chat-attachments", "response-note",
   "coding-progress", "coding-clear-chat", "coding-conversation", "coding-welcome",
-  "coding-messages", "coding-form", "coding-input", "coding-attach-button", "coding-thinking-toggle",
+  "coding-messages", "coding-form", "coding-input", "coding-attach-button", "coding-thinking-toggle", "coding-thinking-toggle",
   "coding-file-picker", "coding-attachments"
 ];
 assert.doesNotMatch(html, /<details class="coding-settings"|<summary>Options<\/summary>|coding-temperature|coding-auto-continue|coding-auto-fix|coding-full-review/,
