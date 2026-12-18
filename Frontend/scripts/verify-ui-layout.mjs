@@ -48,7 +48,9 @@ assert(!settingsContent.includes('<summary><span>Appearance</span>') &&
   !settingsContent.includes('<summary><span>Performance</span>') &&
   !settingsContent.includes('<summary><span>Generation</span>'),
   "The simplified Settings menu must not expose multiple nested settings groups.");
-const downloadWorkspace = html.slice(html.indexOf('id="downloads-workspace"'), html.indexOf('</section>', html.indexOf('id="downloads-workspace"')));
+const downloadsStart = html.indexOf('id="downloads-workspace"');
+const downloadsEnd = html.indexOf('    </div>\\n  </main>', downloadsStart);
+const downloadWorkspace = html.slice(downloadsStart, downloadsEnd);
 assert(downloadWorkspace.includes('Small · Under 500 MB') &&
   downloadWorkspace.includes('Medium · 500 MB–1 GB') &&
   downloadWorkspace.includes('Large · Over 1 GB'),
