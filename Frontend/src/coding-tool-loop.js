@@ -115,7 +115,17 @@ export async function runCodingToolLoop({
         const args = parseArguments(call.function.arguments);
         result = await executeTool(toolName, args, signal);
       } catch (error) {
-        if (signal?.aborted || error?.name === "AbortError") throw error;
+        if (signal?.aborted || error?.name === "AbortError") {
+          onProgress({
+            stage: "tool-result",
+            tool: toolName,
+            round: rounds + 1,
+            call: callsExecuted + 1,
+            status: "stopped",
+            result: { errorCategory: "aborted" }
+          });
+          throw error;
+        }
         toolErrors += 1;
         result = {
           ok: false,
