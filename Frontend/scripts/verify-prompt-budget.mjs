@@ -105,6 +105,47 @@ const trimmed = await fitPromptMessages([
 assert.equal(trimmed.messages.at(-1).content, "latest question");
 assert.ok(trimmed.trimmedMessages > 0, "Old conversation history should be trimmed before rejecting the current prompt");
 
+
+const toolConversation = [
+  { role: "system", content: "system" },
+  { role: "user", content: "Keep this original coding task." },
+  {
+    role: "assistant",
+    content: null,
+    tool_calls: [{ id: "call_1", type: "function", function: { name: "run_html", arguments: JSON.stringify({ html: "<html>" }) } }]
+  },
+  { role: "tool", tool_call_id: "call_1", content: JSON.stringify({ status: "passed" }) }
+];
+const preservedTools = await fitPromptMessages(toolConversation, {
+  tokenize: tokenizeWords,
+  contextSize: 2048,
+  responseTokens: 512,
+  reserveTokens: 384,
+  minimumResponseTokens: 128,
+  preserveMessageIndices: [1]
+});
+assert.equal(preservedTools.messages[2].tool_calls[0].id, "call_1");
+assert.equal(preservedTools.messages[3].tool_call_id, "call_1");
+const oversizedToolHistory = [
+  ...toolConversation.slice(0, 2),
+  {
+    role: "assistant",
+    content: null,
+    tool_calls: [{ id: "large_call", type: "function", function: { name: "run_html", arguments: "code ".repeat(5000) } }]
+  },
+  { role: "tool", tool_call_id: "large_call", content: "result ".repeat(5000) }
+];
+const trimmedToolHistory = await fitPromptMessages(oversizedToolHistory, {
+  tokenize: tokenizeWords,
+  contextSize: 2048,
+  responseTokens: 512,
+  reserveTokens: 384,
+  minimumResponseTokens: 128,
+  preserveMessageIndices: [1]
+});
+assert.equal(trimmedToolHistory.messages.length, 2, "Old tool-call and tool-result pairs should be removed together.");
+assert.equal(trimmedToolHistory.messages[1].content, "Keep this original coding task.");
+
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 const theme = await readFile(new URL("../src/theme.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
