@@ -183,8 +183,12 @@
             <summary><span>Context</span><small>Runtime limit</small></summary>
             <div class="settings-group-content">
               <label class="settings-field" for="context-target">Context window</label>
-              <select id="context-target" disabled><option value="6144">6,144 tokens</option></select>
-              <p class="performance-note">Jimmy currently uses a shared 6,144-token context cap across models and devices so behavior stays consistent. Hardware safety settings still adapt automatically.</p>
+              <select id="context-target">
+                <option value="2048">2,048 tokens · lower memory use</option>
+                <option value="4096">4,096 tokens · balanced</option>
+                <option value="6144" selected>6,144 tokens · maximum</option>
+              </select>
+              <p class="performance-note">The maximum remains 6,144 tokens across models and devices. Choose a smaller target to reduce memory use; the selected model and hardware safety limits may lower the effective context further. Changing this while a model is loaded requires a restart.</p>
             </div>
           </details>
           <details class="settings-group">
