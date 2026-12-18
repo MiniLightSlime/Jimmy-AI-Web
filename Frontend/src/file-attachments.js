@@ -116,11 +116,11 @@ const REPLACEMENT_LABELS = Object.freeze({
 function findReplacementBlock(reply, attachment, count) {
   const blocks = blocksIn(reply);
   const filename = String(attachment.name || "").trim().toLowerCase();
-  const exact = blocks.find(block =>
+  const exact = blocks.filter(block =>
     block.label === filename ||
     block.label.startsWith(filename + " ") ||
     block.label.startsWith(filename + ":")
-  );
+  ).at(-1);
   if (exact) return exact;
   if (count !== 1) return null;
   const aliases = REPLACEMENT_LABELS[attachment.extension] || [];
@@ -140,7 +140,8 @@ function payloadFor(reply, attachment, count) {
   }
   return selected.content;
 }
-function editedName(name) {
+function editedName(name, isNew = false) {
+  if (isNew) return name;
   const dot = String(name).lastIndexOf(".");
   return dot > 0 ? name.slice(0, dot) + "-edited" + name.slice(dot) : name + "-edited";
 }
@@ -205,5 +206,5 @@ export async function createEditedFile(attachment, reply, attachmentCount = 1) {
     blob = await createEditedXlsx(attachment.file, payload);
     mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   } else blob = new Blob([payload], { type: mimeType });
-  return { blob, filename: editedName(attachment.name), mimeType };
+  return { blob, filename: editedName(attachment.name, attachment.isNew === true), mimeType };
 }
