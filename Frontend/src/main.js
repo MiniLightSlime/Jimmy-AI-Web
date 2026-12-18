@@ -297,6 +297,7 @@ function updatePerformanceUI() {
   updateReasoningControl();
   updateGenerationControlAvailability();
   updateModelProfileUI();
+  updateModelInfoUI();
   performanceMode.disabled = runtimeSettingsBusy;
   contextTargetSelect.value = String(performanceSettings.contextTarget);
   contextTargetSelect.disabled = runtimeSettingsBusy;
