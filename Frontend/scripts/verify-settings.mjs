@@ -30,14 +30,14 @@ assert.equal(clampNumber("0.75", 0, 1, 0.3), 0.75);
 assert.equal(clampNumber("invalid", 0, 1, 0.3), 0.3);
 
 assert.deepEqual(readPerformanceSettings(), {
-  mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 6144
+  mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 4096
 });
 values.set("jimmyPerformanceSettings", JSON.stringify({
   mode: "unknown", useGPU: true, memoryOverrideEnabled: true, memoryOverrideGB: 512, contextTarget: 8192
 }));
 const performance = readPerformanceSettings();
 assert.deepEqual(performance, {
-  mode: "balanced", useGPU: true, memoryOverrideEnabled: true, memoryOverrideGB: 256, contextTarget: 6144
+  mode: "balanced", useGPU: true, memoryOverrideEnabled: true, memoryOverrideGB: 256, contextTarget: 4096
 });
 migrateGpuPreferenceToCpuDefault(performance);
 assert.equal(performance.useGPU, false);
@@ -73,7 +73,7 @@ assert.equal(readDiagnosticsPreference(), false);
 saveDiagnosticsPreference(true);
 assert.equal(readDiagnosticsPreference(), true);
 savePerformanceSettings({ mode: "performance" });
-assert.deepEqual(JSON.parse(values.get("jimmyPerformanceSettings")), { mode: "performance" });
+assert.deepEqual(JSON.parse(values.get("jimmyPerformanceSettings")), { mode: "performance", contextTarget: 4096 });
 
 assert.equal(readCrystalTheme(), "amethyst");
 assert.equal(saveCrystalTheme("sapphire"), "sapphire");
