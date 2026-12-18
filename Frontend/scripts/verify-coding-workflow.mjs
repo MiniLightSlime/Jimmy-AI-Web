@@ -25,6 +25,12 @@ assert.equal(noSandbox.sandboxUnavailable, true);
 assert.equal(noSandbox.acceptanceTests, false);
 assert.equal(noSandbox.maxToolSandboxRuns, 0);
 assert.equal(noSandbox.repairAttempts, 0);
+assert.deepEqual(getCodingWorkflowStages("thorough", {
+  hasCode: true,
+  hasRunnableHtml: true,
+  capabilities: { memoryClass: "high", sandboxAvailable: false }
+}), ["understanding", "planning", "generation", "static-analysis", "ai-review"],
+"Browser-dependent stages should be omitted when the sandbox is unavailable.");
 assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxToolRounds), [1, 3, 5]);
 assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxToolCalls), [2, 6, 10]);
 assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxSandboxRuns), [2, 4, 6]);
