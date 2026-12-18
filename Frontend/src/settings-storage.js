@@ -27,14 +27,15 @@ export function saveDiagnosticsPreference(enabled) {
   }
 }
 export function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32 };
+  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 6144 };
   const saved = readStoredJson(PERFORMANCE_STORAGE_KEY);
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return defaults;
   return {
     mode: ["conservative", "balanced", "performance"].includes(saved.mode) ? saved.mode : defaults.mode,
     useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
     memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
-    memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB)
+    memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB),
+    contextTarget: clampInteger(saved.contextTarget, 1024, 6144, defaults.contextTarget)
   };
 }
 export function migrateGpuPreferenceToCpuDefault(settings) {
