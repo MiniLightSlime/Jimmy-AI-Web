@@ -37,7 +37,7 @@ async function* makeStream() {
 let clock = 0;
 const reasoningNotices = [];
 const result = await collectChatStream(makeStream(), {
-  onReasoning: field => reasoningNotices.push(field),
+  onReasoning: (piece, field) => reasoningNotices.push({ piece, field }),
   collectMetrics: true,
   now: () => {
     clock += 10;
@@ -59,23 +59,29 @@ assert.equal(result.metrics.reasoningChunkCount, 2);
 assert.equal(result.metrics.contentCharacters, "Visible reply".length);
 assert.equal(result.metrics.reasoningCharacters, "private reasoning ".length + "must not be copied".length);
 assert.deepEqual(result.metrics.reasoningFields, ["reasoning_content"]);
-assert.deepEqual(reasoningNotices, ["reasoning_content"],
-  "The stream should signal the first reasoning field without exposing its text.");
+assert.deepEqual(reasoningNotices, [
+  { piece: "private reasoning ", field: "reasoning_content" },
+  { piece: "must not be copied", field: "reasoning_content" }
+], "The live UI callback should receive each model-emitted reasoning chunk and its field.");
 assert.ok(Number.isFinite(result.metrics.timeToFirstChunkMs));
 assert.ok(Number.isFinite(result.metrics.timeToFirstContentMs));
 assert.ok(Number.isFinite(result.metrics.timeToFirstReasoningMs));
 assert.ok(Number.isFinite(result.metrics.visibleContentSpanMs));
 assert.ok(Number.isFinite(result.metrics.streamDurationMs));
+assert.equal("reasoning" in result, false,
+  "Reasoning text should be delivered only to the live UI callback, not retained in the stream result.");
 assert.doesNotMatch(JSON.stringify(result), /private reasoning|must not be copied/,
-  "Diagnostics must count reasoning metadata without retaining reasoning text.");
+  "Stream results and diagnostics must not retain reasoning text.");
 
 const noMetricsReasoningNotices = [];
 const withoutMetrics = await collectChatStream(makeStream(), {
-  onReasoning: field => noMetricsReasoningNotices.push(field)
+  onReasoning: (piece, field) => noMetricsReasoningNotices.push({ piece, field })
 });
 assert.equal(withoutMetrics.reply, "Visible reply");
-assert.deepEqual(noMetricsReasoningNotices, ["reasoning_content"],
-  "Reasoning progress must work even when detailed diagnostics are disabled.");
+assert.deepEqual(noMetricsReasoningNotices, [
+  { piece: "private reasoning ", field: "reasoning_content" },
+  { piece: "must not be copied", field: "reasoning_content" }
+], "Live reasoning display must work even when detailed diagnostics are disabled.");
 assert.equal(withoutMetrics.metrics, null,
   "Detailed stream instrumentation should stay off when diagnostics are disabled.");
 

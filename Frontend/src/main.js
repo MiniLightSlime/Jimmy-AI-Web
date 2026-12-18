@@ -81,6 +81,7 @@ const sendButton = document.querySelector("#send-button");
 const stopButton = document.querySelector("#stop-button");
 const clearButton = document.querySelector("#clear-chat");
 const savedChatList = document.querySelector("#saved-chat-list");
+const savedChatSearch = document.querySelector("#saved-chat-search");
 const chatSaveStatus = document.querySelector("#chat-save-status");
 const loadButton = document.querySelector("#load-model");
 const changeModelButton = document.querySelector("#change-model");
@@ -98,6 +99,7 @@ const runtimeDiagnosticsPanel = document.querySelector("#runtime-diagnostics-pan
 const runtimeDiagnosticsSummary = document.querySelector("#runtime-diagnostics-summary");
 const runtimeDiagnosticsLog = document.querySelector("#runtime-diagnostics-log");
 const performanceMode = document.querySelector("#performance-mode");
+const contextTargetSelect = document.querySelector("#context-target");
 const memoryOverrideEnabled = document.querySelector("#memory-override-enabled");
 const memoryOverrideGB = document.querySelector("#memory-override-gb");
 const performanceSummary = document.querySelector("#performance-summary");
@@ -111,11 +113,44 @@ const generationPresetNote = document.querySelector("#generation-preset-note");
 const applyPerformanceButton = document.querySelector("#apply-performance-settings");
 const crystalThemeSelect = document.querySelector("#crystal-theme");
 const responseNote = document.querySelector("#response-note");
+const modelNameElement = document.querySelector("#model-name");
+const modelInfoSummary = document.querySelector("#model-info-summary");
+const modelInfoArchitecture = document.querySelector("#model-info-architecture");
+const modelInfoPreset = document.querySelector("#model-info-preset");
+const modelInfoEffectiveContext = document.querySelector("#model-info-effective-context");
+const modelInfoContext = document.querySelector("#model-info-context");
+const modelInfoRuntime = document.querySelector("#model-info-runtime");
+const modelInfoSize = document.querySelector("#model-info-size");
+const splitViewToggle = document.querySelector("#split-view-toggle");
+const sidebarSplitView = document.querySelector("#sidebar-split-view");
+const sidebarSettingsToggle = document.querySelector("#sidebar-settings-toggle");
+const sidebarSettingsContent = document.querySelector("#sidebar-settings-content");
+const chatExportButton = document.querySelector("#export-chat");
+const codingExportButton = document.querySelector("#export-coding");
+const chatSystemPromptInput = document.querySelector("#chat-system-prompt");
+const codingSystemPromptInput = document.querySelector("#coding-system-prompt");
+const saveSystemPromptsButton = document.querySelector("#save-system-prompts");
+const systemPromptStatus = document.querySelector("#system-prompt-status");
+const developerModeToggle = document.querySelector("#developer-mode-toggle");
+const developerModePanel = document.querySelector("#developer-mode-panel");
+const developerModelName = document.querySelector("#developer-model-name");
+const developerModelArchitecture = document.querySelector("#developer-model-architecture");
+const developerModelContext = document.querySelector("#developer-model-context");
+const developerRuntimeBackend = document.querySelector("#developer-runtime-backend");
+const developerEffectiveContext = document.querySelector("#developer-effective-context");
+const developerPerformanceProfile = document.querySelector("#developer-performance-profile");
+const developerBatch = document.querySelector("#developer-batch");
+const developerThreads = document.querySelector("#developer-threads");
+const developerMemoryClass = document.querySelector("#developer-memory-class");
+const developerSampling = document.querySelector("#developer-sampling");
+const developerReasoningMode = document.querySelector("#developer-reasoning-mode");
 
+const settingsDrawerElement = document.querySelector("#settings-drawer");
+if (window.matchMedia?.("(min-width: 761px)").matches) settingsDrawerElement.dataset.open = "true";
 const { setOpen: setSettingsOpen } = createSettingsDrawerController({
   appElement: document.querySelector(".app"),
   headerElement: document.querySelector(".header"),
-  settingsDrawer: document.querySelector("#settings-drawer"),
+  settingsDrawer: settingsDrawerElement,
   settingsToggle: document.querySelector("#settings-toggle"),
   settingsPanel: document.querySelector("#performance-panel")
 });
@@ -147,7 +182,17 @@ const renderRuntimeDiagnostics = createRuntimeDiagnostics(runtimeDiagnosticsSumm
 let loadStartedAt = 0;
 let elapsedInterval = null;
 let engine = null;
-const workspaceState = createWorkspaceState(systemPrompt, codingSystemPrompt);
+function readSystemPromptOverride(key, fallback) {
+  try {
+    const stored = localStorage.getItem(key);
+    return stored ? { role: "system", content: stored.slice(0, 16000) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+let activeChatSystemPrompt = readSystemPromptOverride("jimmyChatSystemPrompt", systemPrompt);
+let activeCodingSystemPrompt = readSystemPromptOverride("jimmyCodingSystemPrompt", codingSystemPrompt);
+const workspaceState = createWorkspaceState(activeChatSystemPrompt, activeCodingSystemPrompt);
 let savedChatStore = loadChatStore();
 let pendingAttachments = { chat: [], coding: [] };
 let activeGenerationUI = null;
@@ -160,6 +205,8 @@ let loadAttemptId = 0;
 let runtimeCleanupFailed = false;
 let loadingDiagnosticsEnabled = readDiagnosticsPreference();
 let runtimeDiagnosticsEnabled = loadingDiagnosticsEnabled;
+let developerModeEnabled = false;
+try { developerModeEnabled = localStorage.getItem("jimmyDeveloperModeEnabled") === "true"; } catch {}
 
 let performanceSettings = readPerformanceSettings();
 migrateGpuPreferenceToCpuDefault(performanceSettings);
@@ -234,7 +281,8 @@ function getPerformanceConfig() {
     memory: detected.memory,
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
-    recommendedBatch: preset?.recommendedBatch || null
+    recommendedBatch: preset?.recommendedBatch || null,
+    contextTarget: performanceSettings.contextTarget
   });
 }
 function updatePerformanceUI() {
@@ -255,7 +303,10 @@ function updatePerformanceUI() {
   updateReasoningControl();
   updateGenerationControlAvailability();
   updateModelProfileUI();
+  updateModelInfoUI();
   performanceMode.disabled = runtimeSettingsBusy;
+  contextTargetSelect.value = String(performanceSettings.contextTarget);
+  contextTargetSelect.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
   performanceNote.textContent = "Limits adjust automatically based on available memory.";
@@ -306,6 +357,44 @@ function updateReasoningControl() {
   generationReasoning.value = current;
   generationReasoning.disabled = isGenerating || isLoadingModel;
 }
+function updateModelInfoUI() {
+  const modelName = selectedModel?.name || "No model loaded";
+  const fileSize = Number(selectedModel?.size);
+  const nativeContext = selectedModelMetadata?.contextLength;
+  const backend = activeRuntimeBackend || "Not loaded";
+  modelNameElement.textContent = modelName;
+  modelInfoSummary.textContent = engine ? "Loaded locally" : selectedModel ? "Selected · not loaded" : "Local model";
+  modelInfoArchitecture.textContent = selectedModelMetadata?.architecture || "Not identified";
+  modelInfoPreset.textContent = getSelectedModelPreset()?.label || "Default";
+  modelInfoContext.textContent = Number.isFinite(Number(nativeContext)) && Number(nativeContext) > 0
+    ? Number(nativeContext).toLocaleString() + " tokens"
+    : "Not reported";
+  modelInfoRuntime.textContent = backend;
+  modelInfoSize.textContent = Number.isFinite(fileSize) && fileSize > 0
+    ? (fileSize / (1024 ** 3)).toFixed(2) + " GB"
+    : "Not available";
+  developerModelName.textContent = modelName;
+  developerModelArchitecture.textContent = selectedModelMetadata?.architecture || "Unknown";
+  developerModelContext.textContent = Number.isFinite(Number(nativeContext)) && Number(nativeContext) > 0
+    ? Number(nativeContext).toLocaleString() + " tokens"
+    : "Unknown";
+  developerRuntimeBackend.textContent = backend;
+  const runtime = activePerformanceConfig || getPerformanceConfig().config;
+  const effectiveContext = runtime.n_ctx;
+  modelInfoEffectiveContext.textContent = effectiveContext.toLocaleString() + " tokens";
+  developerEffectiveContext.textContent = effectiveContext.toLocaleString() + " tokens";
+  developerPerformanceProfile.textContent = performanceSettings.mode;
+  developerBatch.textContent = runtime.n_batch + " / " + runtime.n_ubatch;
+  developerThreads.textContent = String(runtime.n_threads);
+  developerMemoryClass.textContent = getPerformanceConfig().memoryLimits.memoryClass;
+  developerSampling.textContent = [
+    "T " + Number(generationSettings.temperature).toFixed(2),
+    "K " + generationSettings.topK,
+    "P " + Number(generationSettings.topP).toFixed(2),
+    "Repeat " + Number(generationSettings.repeatPenalty).toFixed(2)
+  ].join(" · ");
+  developerReasoningMode.textContent = generationSettings.reasoningMode || "Model default";
+}
 function updateModelProfileUI() {
   const preset = getSelectedModelPreset();
   modelProfileSummary.textContent = preset?.label || "Default model settings.";
@@ -325,6 +414,7 @@ function updateGenerationControls() {
   generationSummary.textContent = "";
   updateGenerationControlAvailability();
   updateModelProfileUI();
+  updateModelInfoUI();
 }
 function saveGenerationSettings() {
   const key = getSelectedModelPreset()?.id || "unrecognized";
@@ -778,12 +868,12 @@ function getWorkspaceUI(mode) {
   if (mode === "coding") return {
     form: codingForm, input: codingInput, messages: codingMessagesElement,
     sendButton: codingSendButton, stopButton: codingStopButton,
-    clearButton: codingClearButton, scroll: codingScroll, systemPrompt: codingSystemPrompt,
+    clearButton: codingClearButton, scroll: codingScroll, systemPrompt: activeCodingSystemPrompt,
     attachButton: codingAttachButton, filePicker: codingFilePicker, attachmentList: codingAttachmentList
   };
   return {
     form, input, messages: messagesElement,
-    sendButton, stopButton, clearButton, scroll: conversationScroll, systemPrompt,
+    sendButton, stopButton, clearButton, scroll: conversationScroll, systemPrompt: activeChatSystemPrompt,
     attachButton: chatAttachButton, filePicker: chatFilePicker, attachmentList: chatAttachmentList
   };
 }
@@ -806,16 +896,18 @@ function setWorkspaceConversation(mode, next) {
   workspaceState.setConversation(mode, next);
 }
 function setActiveWorkspace(mode) {
-  const activeTabs = {
-    chat: chatTabButton,
-    coding: codingTabButton,
-    downloads: downloadsTabButton
-  };
-  chatWorkspacePanel.hidden = mode !== "chat";
-  codingWorkspacePanel.hidden = mode !== "coding";
+  const split = mode === "split";
+  document.querySelector(".app-screen").dataset.splitView = String(split);
+  splitViewToggle.setAttribute("aria-pressed", String(split));
+  sidebarSplitView.setAttribute("aria-pressed", String(split));
+  splitViewToggle.textContent = split ? "Exit split" : "Split view";
+  sidebarSplitView.textContent = split ? "Exit split view" : "Open split view";
+  const activeTabs = { chat: chatTabButton, coding: codingTabButton, downloads: downloadsTabButton };
+  chatWorkspacePanel.hidden = mode !== "chat" && !split;
+  codingWorkspacePanel.hidden = mode !== "coding" && !split;
   downloadsWorkspacePanel.hidden = mode !== "downloads";
   for (const [name, tab] of Object.entries(activeTabs)) {
-    const selected = name === mode;
+    const selected = split ? name === "chat" || name === "coding" : name === mode;
     tab.setAttribute("aria-selected", String(selected));
     tab.tabIndex = selected ? 0 : -1;
   }
@@ -823,6 +915,18 @@ function setActiveWorkspace(mode) {
 chatTabButton.addEventListener("click", () => setActiveWorkspace("chat"));
 codingTabButton.addEventListener("click", () => setActiveWorkspace("coding"));
 downloadsTabButton.addEventListener("click", () => setActiveWorkspace("downloads"));
+splitViewToggle.addEventListener("click", () => setActiveWorkspace(
+  document.querySelector(".app-screen").dataset.splitView === "true" ? "chat" : "split"
+));
+sidebarSplitView.addEventListener("click", () => setActiveWorkspace(
+  document.querySelector(".app-screen").dataset.splitView === "true" ? "chat" : "split"
+));
+sidebarSettingsToggle.addEventListener("click", () => {
+  const expanded = sidebarSettingsToggle.getAttribute("aria-expanded") === "true";
+  sidebarSettingsToggle.setAttribute("aria-expanded", String(!expanded));
+  sidebarSettingsContent.hidden = expanded;
+  if (!expanded) sidebarSettingsContent.querySelector("summary, input, select, textarea, button")?.focus();
+});
 function getWorkspaceTranscript(mode) {
   return workspaceState.getTranscript(mode);
 }
@@ -838,6 +942,7 @@ function updateWorkspaceModelContext(mode) {
 const savedChatController = createSavedChatController({
   store: savedChatStore,
   savedChatList,
+  savedChatSearch,
   chatSaveStatus,
   saveChatStore,
   createChatId,
@@ -869,6 +974,31 @@ const {
 } = savedChatController;
 restoreSavedChatWorkspaces();
 renderSavedChatList();
+savedChatSearch.addEventListener("input", renderSavedChatList);
+
+function exportWorkspaceTranscript(mode) {
+  const transcript = getWorkspaceTranscript(mode);
+  if (!transcript.length) {
+    setStatus("Nothing to export yet", "loading");
+    return;
+  }
+  const title = mode === "coding" ? "Jimmy Coding conversation" : "Jimmy conversation";
+  const markdown = ["# " + title, "", ...transcript.map(message =>
+    "## " + (message.role === "user" ? "You" : "Jimmy") + "\n\n" + message.content
+  )].join("\n\n");
+  const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "jimmy-" + mode + "-" + new Date().toISOString().slice(0, 10) + ".md";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+chatExportButton.addEventListener("click", () => exportWorkspaceTranscript("chat"));
+codingExportButton.addEventListener("click", () => exportWorkspaceTranscript("coding"));
+
 const workspaceTabs = [chatTabButton, codingTabButton, downloadsTabButton];
 for (const tab of workspaceTabs) {
   tab.addEventListener("keydown", event => {
@@ -1388,6 +1518,10 @@ crystalThemeSelect.addEventListener("change", () => {
 applyCrystalTheme(selectedCrystalTheme);
 updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
+contextTargetSelect.addEventListener("change", () => updatePerformanceSetting(
+  "contextTarget",
+  clampInteger(contextTargetSelect.value, 1024, 6144, 6144)
+));
 updatePerformanceUI();
 
 clearButton.addEventListener("click", () => startNewChat("chat"));
@@ -1399,6 +1533,38 @@ function recordStartupDiagnostics() {
 
 runtimeDiagnosticsToggle.checked = runtimeDiagnosticsEnabled;
 runtimeDiagnosticsPanel.hidden = !runtimeDiagnosticsEnabled;
+developerModeToggle.checked = developerModeEnabled;
+developerModePanel.hidden = !developerModeEnabled;
+developerModeToggle.addEventListener("change", () => {
+  developerModeEnabled = developerModeToggle.checked;
+  developerModePanel.hidden = !developerModeEnabled;
+  try { localStorage.setItem("jimmyDeveloperModeEnabled", String(developerModeEnabled)); } catch {}
+  updateModelInfoUI();
+});
+chatSystemPromptInput.value = activeChatSystemPrompt.content;
+codingSystemPromptInput.value = activeCodingSystemPrompt.content;
+saveSystemPromptsButton.addEventListener("click", () => {
+  const chatContent = chatSystemPromptInput.value.trim();
+  const codingContent = codingSystemPromptInput.value.trim();
+  if (!chatContent || !codingContent) {
+    systemPromptStatus.textContent = "Both system prompts must contain text.";
+    return;
+  }
+  activeChatSystemPrompt = { role: "system", content: chatContent.slice(0, 12000) };
+  activeCodingSystemPrompt = { role: "system", content: codingContent.slice(0, 16000) };
+  let stored = true;
+  try {
+    localStorage.setItem("jimmyChatSystemPrompt", activeChatSystemPrompt.content);
+    localStorage.setItem("jimmyCodingSystemPrompt", activeCodingSystemPrompt.content);
+  } catch { stored = false; }
+  for (const mode of ["chat", "coding"]) {
+    const conversation = workspaceState.getConversation(mode);
+    conversation[0] = mode === "coding" ? activeCodingSystemPrompt : activeChatSystemPrompt;
+  }
+  systemPromptStatus.textContent = stored
+    ? "System prompts saved on this device."
+    : "System prompts updated for this session; browser storage is unavailable.";
+});
 setActiveWorkspace("chat");
 updateReasoningControl();
 

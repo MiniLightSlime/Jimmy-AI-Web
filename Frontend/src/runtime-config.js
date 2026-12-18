@@ -1,16 +1,20 @@
-// Use one context target across devices and models; memory profiles still tune batch size and threads.
+// Use one configurable context target across models; the hard maximum stays 6144 tokens.
 export const DEFAULT_CONTEXT_SIZE = 6144;
 export const MAX_CONTEXT_SIZE = 6144;
 
 // Quantized KV cache reduces context memory compared with the default F16 cache.
 export const KV_CACHE_CONFIG = Object.freeze({ cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
 
-export function getModelRuntimeConfig(nativeContext = null, requestedBatch = 256) {
+export function getModelRuntimeConfig(nativeContext = null, requestedBatch = 256, requestedContext = DEFAULT_CONTEXT_SIZE) {
   const context = Number(nativeContext), batch = Number(requestedBatch);
+  const target = Number(requestedContext);
+  const contextTarget = Number.isFinite(target) && target > 0
+    ? Math.min(Math.floor(target), MAX_CONTEXT_SIZE)
+    : DEFAULT_CONTEXT_SIZE;
   return {
     n_ctx: Number.isFinite(context) && context > 0
-      ? Math.min(Math.floor(context), MAX_CONTEXT_SIZE)
-      : DEFAULT_CONTEXT_SIZE,
+      ? Math.min(Math.floor(context), contextTarget, MAX_CONTEXT_SIZE)
+      : contextTarget,
     n_batch: Number.isFinite(batch) && batch >= 32 ? Math.floor(batch) : 256
   };
 }
@@ -54,7 +58,7 @@ export function getMemorySafetyLimits(memoryGB) {
 
 export function buildPerformanceConfig({
   profile = "balanced", cores = 2, memory = null, multithreadingAvailable = false,
-  modelContextLength = null, recommendedBatch = null
+  modelContextLength = null, recommendedBatch = null, contextTarget = DEFAULT_CONTEXT_SIZE
 } = {}) {
   const mode = ["conservative", "balanced", "performance"].includes(profile) ? profile : "balanced";
   const cpuCores = Math.max(1, Number(cores) || 2);
@@ -62,7 +66,7 @@ export function buildPerformanceConfig({
   const adaptiveBatch = Number.isFinite(Number(recommendedBatch)) && Number(recommendedBatch) >= 32
     ? Number(recommendedBatch)
     : (memoryLimits.memoryClass === "high" || memoryLimits.memoryClass === "very-high" ? 512 : 256);
-  const requested = getModelRuntimeConfig(modelContextLength, adaptiveBatch);
+  const requested = getModelRuntimeConfig(modelContextLength, adaptiveBatch, contextTarget);
   const profileLimits = {
     conservative: { batch: 128, microbatch: 64, cpuShare: 0.25 },
     balanced: { batch: requested.n_batch, microbatch: 128, cpuShare: 0.5 },
