@@ -1150,11 +1150,10 @@ button[type="submit"]:hover:not(:disabled) {
 
 /* A single prominent model action replaces the old header load/change controls. */
 .model-toolbar { padding: 14px clamp(18px, 3vw, 34px) 10px; }
-.model-load-action { display: flex; justify-content: center; width: min(760px, 100%); margin: 0 auto 10px; }
+.model-load-action { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; width: min(760px, 100%); margin: 0 auto 10px; }
 .model-load-button { display: block; width: min(100%, 660px); min-height: 52px; padding: 13px 24px; border: 1px solid rgba(var(--crystal-rgb), .68); border-radius: 13px; background: linear-gradient(110deg, var(--crystal-gradient-start), var(--crystal-deep) 70%, #101a2c); color: #f4f7ff; font-size: 14px; font-weight: 780; letter-spacing: .01em; text-align: center; box-shadow: 0 7px 22px rgba(0, 0, 0, .24); }
 .model-load-button:hover:not(:disabled) { border-color: var(--crystal-bright); filter: brightness(1.12); transform: translateY(-1px); }
 .model-load-button:disabled { opacity: .78; cursor: progress; }
-#change-model { display: none !important; }
 .model-toolbar .model-note { text-align: center; }
 .model-size-groups { display: grid; gap: 24px; }
 .model-size-group { display: grid; gap: 10px; }
