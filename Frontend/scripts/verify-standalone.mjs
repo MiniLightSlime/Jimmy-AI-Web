@@ -206,17 +206,20 @@ const legacySettingsIndex = standaloneSidebar.indexOf('class="legacy-settings-co
 const legacySettingsTag = legacySettingsIndex >= 0
   ? standaloneSidebar.slice(legacySettingsIndex, standaloneSidebar.indexOf(">", legacySettingsIndex))
   : "";
-assert(standaloneSidebar.includes('id="sidebar-settings-toggle"') &&
-  standaloneSidebar.includes('id="sidebar-settings-content"') &&
-  standaloneSidebar.includes('class="essential-settings') &&
-  standaloneSidebar.includes('id="crystal-theme"') &&
-  standaloneSidebar.includes('id="performance-mode"') &&
-  standaloneSidebar.includes('id="context-target"') &&
-  standaloneSidebar.includes('value="4096"') &&
-  /\bhidden\b/.test(legacySettingsTag) &&
-  /\baria-hidden\b/.test(legacySettingsTag) &&
-  html.includes("Conversations stay on this device"),
-  "The standalone app must expose only essential Theme, Performance, and fixed Context controls in Settings.");
+const essentialSettingsChecks = {
+  toggle: standaloneSidebar.includes('id="sidebar-settings-toggle"'),
+  content: standaloneSidebar.includes('id="sidebar-settings-content"'),
+  essentialGroup: standaloneSidebar.includes('class="essential-settings'),
+  theme: standaloneSidebar.includes('id="crystal-theme"'),
+  performance: standaloneSidebar.includes('id="performance-mode"'),
+  context: standaloneSidebar.includes('id="context-target"'),
+  fixedContext: standaloneSidebar.includes('value="4096"'),
+  legacyHidden: /\bhidden\b/.test(legacySettingsTag),
+  legacyAriaHidden: /\baria-hidden\b/.test(legacySettingsTag),
+  localConversationNote: html.includes("Conversations stay on this device")
+};
+assert(Object.values(essentialSettingsChecks).every(Boolean),
+  "The standalone app must expose only essential Theme, Performance, and fixed Context controls in Settings: " + JSON.stringify(essentialSettingsChecks) + " · legacy tag: " + legacySettingsTag);
 assert(html.includes('id="chat-thinking-toggle"') && html.includes('id="coding-thinking-toggle"') &&
   html.includes('class="thinking-toggle"') &&
   html.includes('id="chat-attach-button"') && html.includes('id="coding-attach-button"'),
