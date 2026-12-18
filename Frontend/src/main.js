@@ -98,6 +98,7 @@ const runtimeDiagnosticsPanel = document.querySelector("#runtime-diagnostics-pan
 const runtimeDiagnosticsSummary = document.querySelector("#runtime-diagnostics-summary");
 const runtimeDiagnosticsLog = document.querySelector("#runtime-diagnostics-log");
 const performanceMode = document.querySelector("#performance-mode");
+const contextTargetSelect = document.querySelector("#context-target");
 const memoryOverrideEnabled = document.querySelector("#memory-override-enabled");
 const memoryOverrideGB = document.querySelector("#memory-override-gb");
 const performanceSummary = document.querySelector("#performance-summary");
@@ -271,7 +272,8 @@ function getPerformanceConfig() {
     memory: detected.memory,
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
-    recommendedBatch: preset?.recommendedBatch || null
+    recommendedBatch: preset?.recommendedBatch || null,
+    contextTarget: performanceSettings.contextTarget
   });
 }
 function updatePerformanceUI() {
@@ -293,6 +295,8 @@ function updatePerformanceUI() {
   updateGenerationControlAvailability();
   updateModelProfileUI();
   performanceMode.disabled = runtimeSettingsBusy;
+  contextTargetSelect.value = String(performanceSettings.contextTarget);
+  contextTargetSelect.disabled = runtimeSettingsBusy;
   changeModelButton.disabled = runtimeSettingsBusy || runtimeCleanupFailed;
 
   performanceNote.textContent = "Limits adjust automatically based on available memory.";
@@ -1487,6 +1491,10 @@ crystalThemeSelect.addEventListener("change", () => {
 applyCrystalTheme(selectedCrystalTheme);
 updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
+contextTargetSelect.addEventListener("change", () => updatePerformanceSetting(
+  "contextTarget",
+  clampInteger(contextTargetSelect.value, 1024, 6144, 6144)
+));
 updatePerformanceUI();
 
 clearButton.addEventListener("click", () => startNewChat("chat"));
