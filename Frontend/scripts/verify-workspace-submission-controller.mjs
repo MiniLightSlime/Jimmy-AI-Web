@@ -151,9 +151,10 @@ const codingThinkingAlwaysVisible = makeHarness(() => async ({ onChunk }) => {
 });
 await codingThinkingAlwaysVisible.submit({ preventDefault() {} }, "coding");
 const codingThinkingPanel = thinkingOutput(codingThinkingAlwaysVisible).children.find(child => child.className === "message-reasoning");
-assert.ok(codingThinkingPanel, "Coding should show a Thinking panel when Thinking mode is enabled.");
-assert.equal(codingThinkingPanel.open, false, "Coding Thinking should auto-collapse after completion.");
-assert.match(codingThinkingPanel.children[1].textContent, /did not expose a separate reasoning stream/);
+assert.equal(codingThinkingPanel, undefined,
+  "Coding should not show an empty reasoning panel when the model emits no separate reasoning stream.");
+assert.match(thinkingOutput(codingThinkingAlwaysVisible).textContent, /<html><body>Generated/,
+  "Coding must retain and display the generated response when no separate reasoning stream is available.");
 
 const reasoningProgress = makeHarness(() => async ({ onReasoning, onChunk }) => {
   onReasoning?.("reasoning_content");
@@ -303,11 +304,9 @@ const delayedCoding = makeHarness(() => async ({ onChunk }) => {
 });
 const delayedRun = delayedCoding.submit({ preventDefault() {} }, "coding");
 await new Promise(resolve => setTimeout(resolve, 0));
-assert.equal(delayedSandboxCalls, 1, "The agent should reach browser verification before revealing its implementation.");
-assert.ok(thinkingOutput(delayedCoding).textContent,
-  "Coding should keep a progress state visible while generated code is being tested.");
-assert.ok(!JSON.stringify(thinkingOutput(delayedCoding).children).includes(originalHtml),
-  "Generated code must not be appended to the visible progress bubble.");
+assert.equal(delayedSandboxCalls, 1, "The agent should reach browser verification after generating its implementation.");
+assert.ok(JSON.stringify(thinkingOutput(delayedCoding).children).includes(originalHtml),
+  "Generated code must stream into the visible Coding response while browser verification is running.");
 releaseFirstSandbox({ status: "passed", errors: [] });
 await delayedRun;
 assert.equal(delayedCoding.state.conversations.coding.at(-1).content, correctedHtml,
