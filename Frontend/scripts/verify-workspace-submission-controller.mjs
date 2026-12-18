@@ -166,7 +166,7 @@ assert.ok(codingProgressStatus.textHistory.includes("Reasoning before code…"),
   "The Coding Thinking panel should update when reasoning begins.");
 assert.ok(codingProgressStatus.textHistory.includes("Generating code…"),
   "The Coding Thinking panel should update when code generation begins.");
-assert.ok(reasoningProgress.state.statusHistory.includes("Testing HTML…"),
+assert.ok(reasoningProgress.state.statusHistory.includes("Checking implementation…"),
   "The application status should report the active Coding stage, not the concatenated Thinking panel contents.");
 assert.ok(!reasoningProgress.state.statusHistory.some(status => status.includes("Waiting for the model to provide separate reasoning text")),
   "Thinking panel explanatory text must not leak into the application status.");
