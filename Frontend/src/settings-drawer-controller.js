@@ -26,7 +26,7 @@ export function createSettingsDrawerController(options) {
     settingsPanel.inert = !isOpen;
     settingsPanel.setAttribute("aria-hidden", String(!isOpen));
     if (isOpen) {
-      settingsPanel.querySelector("summary, select, input, button")?.focus();
+      settingsPanel.querySelector(".sidebar-workspace-button, summary, select, input, button")?.focus();
     } else {
       settingsToggle.focus();
     }
