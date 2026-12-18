@@ -606,7 +606,11 @@ export function createWorkspaceSubmissionController(dependencies) {
                       : reviewUnavailableReason === "empty_response"
                         ? "AI review returned no usable correction; the latest complete implementation was kept."
                         : "AI review could not finish; the latest complete implementation was kept."
-              : requirementReviewCompleted
+              : !workflowProfile.aiReview
+                ? sandboxResult?.status === "passed"
+                  ? "Quick workflow completed its local browser checks; the additional AI review was skipped."
+                  : "Quick workflow completed without conclusive browser verification; the additional AI review was skipped."
+                : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
                   ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime and safe-control smoke checks; feature correctness is not guaranteed."
                   : sandboxResult?.status === "failed" && Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0
@@ -621,6 +625,15 @@ export function createWorkspaceSubmissionController(dependencies) {
                   : tokenStats.continuationFailed
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";
+        if (Number(generation.toolCallsExecuted) > 0) {
+          note.textContent += " Used " + generation.toolCallsExecuted + " local tool call" +
+            (generation.toolCallsExecuted === 1 ? "" : "s") + " (" + (generation.toolRounds || 0) + " round" +
+            (generation.toolRounds === 1 ? "" : "s") + ").";
+        }
+        if (generation.toolErrors > 0) {
+          note.textContent += " " + generation.toolErrors + " tool call" +
+            (generation.toolErrors === 1 ? " returned an error." : "s returned errors.");
+        }
         if (acceptanceTestPlan && sandboxResult?.testResults) {
           note.textContent += " Acceptance tests: " + sandboxResult.testResults.passed + " passed, " + sandboxResult.testResults.failed + " failed (" + (sandboxResult.testResults.stepsPassed || 0) + "/" + ((sandboxResult.testResults.stepsPassed || 0) + (sandboxResult.testResults.stepsFailed || 0)) + " assertions passed).";
         } else if (acceptanceTestPlanStatus === "unavailable") {
