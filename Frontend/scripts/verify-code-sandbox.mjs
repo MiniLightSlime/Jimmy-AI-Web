@@ -67,8 +67,8 @@ assert.match(agent, /repairAttempts >= maxRepairAttempts/,
   "Repeated repairs must remain bounded.");
 assert.match(app, /safe controls were smoke-tested/,
   "A successful review must describe the interaction smoke test without claiming complete feature verification");
-assert.match(codingSettings, /autoFix: true/,
-  "Automatic correction should remain enabled by default.");
+assert.match(codingSettings, /profile: "balanced"/,
+  "The Balanced workflow should remain the default correction policy.");
 assert.match(codingSettings, /fullReview: false/,
   "Full review should remain opt-in unless the Thorough workflow is selected.");
 assert.doesNotMatch(appHtml, /coding-auto-fix|coding-full-review|<summary>Options<\/summary>/,
