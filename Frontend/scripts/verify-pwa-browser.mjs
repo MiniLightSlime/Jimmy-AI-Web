@@ -421,7 +421,7 @@ try {
   assert(await workflowSelect.count() === 1, "The Coding workspace should expose its workflow selector.");
   await workflowSelect.selectOption("thorough");
   const storedCodingSettings = await page.evaluate(() => JSON.parse(localStorage.getItem("jimmyCodingSettings") || "{}"));
-  assert.equal(storedCodingSettings.profile, "thorough", "Changing the workflow should persist for the next task.");
+  assert(storedCodingSettings.profile === "thorough", "Changing the workflow should persist for the next task.");
   await workflowSelect.selectOption("balanced");
   assert(await page.locator("#coding-progress").count() === 1,
     "The Coding workspace should include a live review-status line.");
