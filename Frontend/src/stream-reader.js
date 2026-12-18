@@ -116,10 +116,6 @@ export async function collectChatStream(stream, {
           }
         }
         if (delta.reasoning_details && typeof delta.reasoning_details === "object") {
-          if (!reasoningNotified) {
-            reasoningNotified = true;
-            try { onReasoning("reasoning_details"); } catch {}
-          }
           if (collectMetrics) reasoningFields.add("reasoning_details");
         }
       }
