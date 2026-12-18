@@ -9,6 +9,7 @@ const review = await readFile(new URL("../src/coding-review.js", import.meta.url
 const agent = await readFile(new URL("../src/coding-agent-loop.js", import.meta.url), "utf8");
 const testPlan = await readFile(new URL("../src/coding-test-plan.js", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../src/coding-workflow.js", import.meta.url), "utf8");
+const codingSettings = await readFile(new URL("../src/settings-storage.js", import.meta.url), "utf8");
 const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const app = main + "\\n" + submission + "\\n" + agent;
 
@@ -66,10 +67,10 @@ assert.match(agent, /repairAttempts >= maxRepairAttempts/,
   "Repeated repairs must remain bounded.");
 assert.match(app, /safe controls were smoke-tested/,
   "A successful review must describe the interaction smoke test without claiming complete feature verification");
-assert.match(main, /autoFix: true/,
-  "The agent pipeline must automatically correct confirmed sandbox failures.");
-assert.match(main, /fullReview: false/,
-  "The pipeline must use its single automatic requirements review instead of a separate full-review option.");
+assert.match(codingSettings, /autoFix: true/,
+  "Automatic correction should remain enabled by default.");
+assert.match(codingSettings, /fullReview: false/,
+  "Full review should remain opt-in unless the Thorough workflow is selected.");
 assert.doesNotMatch(appHtml, /coding-auto-fix|coding-full-review|<summary>Options<\/summary>/,
   "Retired Coding options must not remain in the workspace UI.");
 
