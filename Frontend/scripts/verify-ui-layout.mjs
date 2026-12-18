@@ -59,13 +59,6 @@ assert(codingComposer.indexOf('id="coding-attach-button"') < codingComposer.inde
   "Coding attachments should be a plus control at the leading edge of the composer.");
 assert(codingComposer.includes('id="coding-thinking-toggle"') && codingComposer.indexOf('id="coding-thinking-toggle"') > codingComposer.indexOf('id="coding-send-button"'),
   "The Coding Thinking toggle should sit beside Generate.");
-assert.match(html, /id="context-target" disabled[^>]*>[\s\S]*?<option value="4096" selected>/);
-assert(!html.includes("6,144"), "The previous 6,144-token context cap must be retired.");
-const codingComposerStart = html.indexOf('<form class="composer coding-composer" id="coding-form">');
-const codingComposerEnd = html.indexOf("</form>", codingComposerStart);
-const codingComposer = html.slice(codingComposerStart, codingComposerEnd);
-assert(codingComposer.indexOf('id="coding-attach-button"') < codingComposer.indexOf('id="coding-input"') && codingComposer.includes('>+</button>'));
-assert(codingComposer.includes('id="coding-thinking-toggle"') && codingComposer.indexOf('id="coding-thinking-toggle"') > codingComposer.indexOf('id="coding-send-button"'));
 const downloadsStart = html.indexOf('id="downloads-workspace"');
 const downloadsEnd = html.indexOf('<p class="model-download-disclosure"', downloadsStart);
 const downloadWorkspace = html.slice(downloadsStart, downloadsEnd);
