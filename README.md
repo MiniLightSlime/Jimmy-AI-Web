@@ -27,8 +27,8 @@ Hugging Face hosts all seven models. GitHub mirrors the six smaller downloads. G
 - Separate Chat and Coding workspaces with saved conversations.
 - Local file attachments for common text, code, and document formats.
 - Automatic Coding requirements review, bounded correction, and browser acceptance testing for supported HTML/JavaScript programs.
-- Color themes and adjustable generation settings.
-- Optional diagnostics for troubleshooting.
+- Six color themes, three performance modes, and a shared 4,096-token context target.
+- A shared Thinking toggle with a soft 1,024-token reasoning target across all seven models.
 
 Coding derives acceptance checks from the request when possible, then combines static analysis, browser execution, interaction smoke tests, and an AI requirements review. It makes one correction attempt by default and keeps the latest complete implementation if issues remain. A passing smoke test does not guarantee every feature is correct. Browser execution is currently limited to HTML/JavaScript; other programming languages are not executed. The sandbox blocks network access and navigation, but synchronous JavaScript that never yields can still block its browser renderer. The current sandbox is not a hardened security boundary.
 
@@ -37,7 +37,7 @@ Coding derives acceptance checks from the request when possible, then combines s
 - Model inference and conversation processing happen in your browser.
 - Chats are saved in this browser and are not uploaded by Jimmy.
 - Attached files are processed locally; their contents are not saved, but filenames may remain in chat history.
-- Diagnostics are optional, stay in this browser, and are not sent automatically.
+- Jimmy does not send chats, attached files, or diagnostic data to a hosted AI service.
 - Download providers receive normal download information, such as your IP address and the model requested. The website host may also log ordinary page requests.
 
 Clearing the browser's site data removes saved chats and settings.
