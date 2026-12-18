@@ -442,8 +442,8 @@ assert.deepEqual(observedSnapshot.coding, {
 }, "Coding settings must be snapshotted before asynchronous generation.");
 assert.equal(observedSnapshot.generation.temperature, 0.2,
   "Sampling settings must be snapshotted before asynchronous generation.");
-assert.equal(snapshotReviewCalls, 2,
-  "The corrected candidate must be reviewed again using the submission's captured settings.");
+assert.equal(snapshotReviewCalls, 1,
+  "The captured autoFix=false setting must prevent a second correction review.");
 assert.deepEqual(observedReviewSnapshot.coding, {
   autoContinue: false, autoFix: false, fullReview: false
 }, "The semantic review must use the same immutable settings snapshot as initial generation.");
