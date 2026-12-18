@@ -15,6 +15,7 @@ assert.equal(getCodingWorkflowProfile("thorough").repairAttempts, 2);
 assert.equal(getCodingWorkflowProfile("thorough").reviewMode, "full");
 assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxToolRounds), [1, 3, 5]);
 assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxToolCalls), [2, 6, 10]);
+assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxSandboxRuns), [1, 2, 3]);
 assert.deepEqual(getCodingWorkflowStages("thorough", { hasCode: false, hasRunnableHtml: false }), [
   "planning", "generation", "static-analysis"
 ]);
