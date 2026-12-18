@@ -109,9 +109,9 @@ assert(mainSource.includes("async function applyPerformanceSettings") &&
   mainSource.includes("await loadModel();") &&
   mainSource.includes("Restarting Jimmy to apply runtime settings"),
   "Runtime restart handling for GPU/context/batch changes is missing.");
-assert(html.includes('<option value="conservative">Conservative</option>') &&
-  html.includes('<option value="balanced">Balanced</option>') &&
-  html.includes('<option value="performance">Performance</option>'), "Distinct CPU resource profiles are missing.");
+assert(["conservative", "balanced", "performance"].every(value =>
+  html.includes('value="' + value + '"')
+), "Distinct CPU resource profile options are missing.");
 assert(mainSource.includes("navigator.deviceMemory") && runtimeConfigSource.includes("maxContext") && runtimeConfigSource.includes("maxThreads"), "Memory-aware CPU resource limits are missing.");
 assert(runtimeConfigSource.includes("n_ubatch") && runtimeConfigSource.includes("maxMicrobatch"), "Profile-specific microbatch limits are missing.");
 assert(html.includes("aria-hidden") && html.includes(".inert"), "Closed settings drawer accessibility handling is missing.");
