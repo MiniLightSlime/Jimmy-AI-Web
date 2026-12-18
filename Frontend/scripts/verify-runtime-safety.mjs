@@ -286,7 +286,7 @@ assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id=
 assert.doesNotMatch(workspaceHtml, /id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"/,
   "The legacy Coding Options controls must be removed from the workspace.");
 assert.ok(workspaceHtml.includes('id="generation-reasoning"') &&
-  workspaceHtml.includes("Context uses a shared 6,144-token target across devices and models.") &&
+  workspaceHtml.includes("Jimmy uses a shared 4,096-token context target across all models and devices.") &&
   !workspaceHtml.includes('id="extended-context-toggle"'),
   "Model reasoning or the memory-aware testing context notice is missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
