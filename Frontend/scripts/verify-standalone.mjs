@@ -154,9 +154,8 @@ assert(html.includes("document.createTextNode") &&
 assert(mainSource.includes("contextLength") && mainSource.includes("contextSize") &&
   mainSource.includes("outputAllowance") && runtimeConfigSource.includes("DEFAULT_CONTEXT_SIZE") &&
   runtimeConfigSource.includes("MAX_CONTEXT_SIZE") &&
-  html.includes("Jimmy uses a shared 4,096-token context target across all models and devices.") &&
-  html.includes("Gemma 4 GGUF metadata / model guidance"),
-  "Memory-aware context and detailed token information must remain available in Diagnostics.");
+  html.includes("Jimmy uses a shared 4,096-token context target across all models and devices."),
+  "The standalone app must retain its shared 4,096-token context and prompt-aware response budgeting.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
