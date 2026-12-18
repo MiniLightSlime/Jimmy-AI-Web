@@ -120,7 +120,6 @@ try {
   });
   let unexpectedDialog = "";
   page.on("dialog", async dialog => { unexpectedDialog = dialog.message(); await dialog.dismiss(); });
-  await page.locator("#load-model").click();
   await page.waitForFunction(() => {
     const log = document.querySelector("#diagnostic-log")?.textContent || "";
     return log.includes("Runtime handoff") || log.includes("Load failed");
@@ -133,10 +132,19 @@ try {
   // the terminal UI state before selecting another model.
   await page.waitForFunction(() => {
     const status = document.querySelector("#status")?.textContent || "";
-    const loadButton = document.querySelector("#load-model")?.textContent || "";
-    return status.includes("Model unavailable") &&
-      (loadButton.includes("Try loading again") || loadButton.includes("Reload page"));
+    const retryButton = document.querySelector("#load-model");
+    const alternateButton = document.querySelector("#change-model");
+    return status.includes("Model unavailable") && retryButton && alternateButton &&
+      (!retryButton.disabled || /reload page/i.test(retryButton.textContent || "")) &&
+      !alternateButton.hidden;
   }, null, { timeout: 30000 });
+  const recoveryActions = await page.evaluate(() => ({
+    retryEnabled: !document.querySelector("#load-model")?.disabled,
+    alternateVisible: !document.querySelector("#change-model")?.hidden,
+    alternateEnabled: !document.querySelector("#change-model")?.disabled
+  }));
+  assert(recoveryActions.retryEnabled && recoveryActions.alternateVisible && recoveryActions.alternateEnabled,
+    "Standalone load failure must leave retry and alternate-model actions usable: " + JSON.stringify(recoveryActions));
 
   const diagnostics = await page.locator("#diagnostic-log").textContent();
   const gpuAdapterRequests = await page.evaluate(() => window.__jimmyGpuAdapterRequests);
@@ -158,19 +166,15 @@ try {
   if (await sidebarSettingsContent.evaluate(element => element.hidden)) {
     await page.locator("#sidebar-settings-toggle").click();
   }
-  const performanceSettingsGroup = page.locator("#performance-settings-group");
-  if (!(await performanceSettingsGroup.evaluate(element => element.open))) {
-    await performanceSettingsGroup.locator("summary").click();
-  }
   await page.locator("#performance-mode").selectOption("conservative");
   const standaloneThreadState = await page.evaluate(() => ({
-    summary: document.querySelector("#performance-summary")?.textContent || "",
+    performanceMode: document.querySelector("#performance-mode")?.value || "",
     hardwareConcurrency: navigator.hardwareConcurrency,
     deviceMemory: navigator.deviceMemory,
     crossOriginIsolated: window.crossOriginIsolated,
     sharedArrayBuffer: typeof SharedArrayBuffer
   }));
-  assert(standaloneThreadState.summary === "Conservative mode" &&
+  assert(standaloneThreadState.performanceMode === "conservative" &&
     standaloneThreadState.crossOriginIsolated === false &&
     standaloneThreadState.sharedArrayBuffer === "undefined",
     "Standalone Gemma preflight test did not select conservative mode without cross-origin isolation: " +
@@ -181,7 +185,6 @@ try {
     mimeType: "application/octet-stream",
     buffer: Buffer.from("GGUF")
   });
-  await page.locator("#load-model").click();
   const gemmaLoadNote = await page.locator("#model-note").textContent();
   const gemmaDiagnostics = await page.locator("#diagnostic-log").textContent();
   const hasAccurateThreadGuidance = [
