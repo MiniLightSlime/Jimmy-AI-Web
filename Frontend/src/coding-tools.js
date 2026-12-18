@@ -67,7 +67,9 @@ export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox, ma
   if (typeof runHtmlInSandbox !== "function") throw new TypeError("A sandbox runner is required.");
 
   let sandboxRuns = 0;
-  const sandboxRunLimit = Math.max(0, Math.min(4, Math.floor(maxSandboxRuns)));
+  const sandboxRunLimit = Number.isFinite(Number(maxSandboxRuns))
+    ? Math.max(0, Math.min(4, Math.floor(Number(maxSandboxRuns))))
+    : 2;
 
   return async function executeCodingTool(name, args, signal) {
     if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
