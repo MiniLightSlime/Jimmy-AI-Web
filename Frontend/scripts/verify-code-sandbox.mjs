@@ -8,6 +8,7 @@ const submission = await readFile(new URL("../src/workspace-submission-controlle
 const review = await readFile(new URL("../src/coding-review.js", import.meta.url), "utf8");
 const agent = await readFile(new URL("../src/coding-agent-loop.js", import.meta.url), "utf8");
 const testPlan = await readFile(new URL("../src/coding-test-plan.js", import.meta.url), "utf8");
+const workflow = await readFile(new URL("../src/coding-workflow.js", import.meta.url), "utf8");
 const appHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const app = main + "\\n" + submission + "\\n" + agent;
 
@@ -30,12 +31,14 @@ assert.doesNotMatch(sandbox, /nonce/,
 assert.match(app, /runHtmlInSandbox\(originalReply, undefined, acceptanceTestPlan\)/, "coding HTML must run requirement-derived tests in the sandbox");
 assert.match(app, /generateCodingTestPlan/, "Coding must generate acceptance tests from the user request and current implementation.");
 assert.match(testPlan, /parseCodingTestPlan/, "Generated test plans must be validated before execution.");
-assert.match(app, /const shouldRunAiReview = true/,
-  "Every generated code response must receive a semantic requirements audit.");
+assert.match(submission, /const shouldRunAiReview = workflowProfile\.aiReview \|\| codingSettingsSnapshot\.fullReview === true/,
+  "AI review must follow the selected workflow profile while honoring an explicit full-review preference.");
 assert.match(app, /runCodingAgentLoop/,
   "Coding must use the iterative agent controller rather than a single correction pass.");
-assert.match(app, /maxRepairAttempts:\s*1/,
-  "The default repair budget should stay small and bounded.");
+assert.match(submission, /maxRepairAttempts:\s*repairBudget/,
+  "The repair loop must use the bounded budget selected by the active workflow profile.");
+assert.match(workflow, /balanced:[\s\S]*?repairAttempts: 1/,
+  "Balanced mode must keep the default repair budget small.");
 assert.match(app, /verifyImplementation:\s*async/,
   "Every changed candidate must be independently executed and checked.");
 assert.match(app, /runHtmlInSandbox\(candidate, undefined, acceptanceTestPlan\)/,
