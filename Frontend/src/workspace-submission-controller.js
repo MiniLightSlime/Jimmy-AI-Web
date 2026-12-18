@@ -3,6 +3,7 @@ import { runCodingAgentLoop } from "./coding-agent-loop.js";
 import { extractRunnableHtml } from "./code-sandbox.js";
 import { createSubmissionDiagnostics } from "./workspace-submission-diagnostics.js";
 import { REASONING_TARGET_TOKENS } from "./model-generation-presets.js";
+import { getCodingWorkflowProfile } from "./coding-workflow.js";
 
 // Owns the shared chat/coding submission lifecycle. Workspace-specific UI and
 // runtime services are injected by main.js so this controller stays testable.
@@ -270,9 +271,10 @@ export function createWorkspaceSubmissionController(dependencies) {
           findingCategories: staticAudit.categories
         });
         const originalReply = reply;
-        const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
+        const workflowProfile = getCodingWorkflowProfile(codingSettingsSnapshot.profile);
+        const fullReviewEnabled = codingSettingsSnapshot.fullReview === true || workflowProfile.reviewMode === "full";
         const hasRunnableCode = looksLikeCode(originalReply);
-        if (extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
+        if (workflowProfile.acceptanceTests && extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
           acceptanceTestPlanStatus = "unavailable";
           const testPlanStartedAt = startDiagnosticStage();
           setOutputProgress("Designing acceptance tests…");
@@ -334,7 +336,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           // Every generated code response receives a semantic requirements audit.
           // Sandbox success only proves page-load/runtime health; timeouts and bridge
           // failures remain inconclusive and must not suppress this independent review.
-          const shouldRunAiReview = true;
+          const shouldRunAiReview = workflowProfile.aiReview;
           if (shouldRunAiReview) {
             const reviewMode = fullReviewEnabled ? "full" : "requirements";
             const reviewStartedAt = startDiagnosticStage();
@@ -468,7 +470,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 correctionRetries: correctionRetryCount,
                 reviewRounds: agentReviewCalls,
                 verificationRuns: agentVerificationRuns,
-                repairBudget: 1,
+                repairBudget: codingSettingsSnapshot.autoFix === false ? 0 : workflowProfile.repairAttempts,\n                workflowProfile: workflowProfile.id,
                 errorCategory: reviewErrorCategory
               }, reviewFinishedAt);
               reviewStageRecorded = true;
