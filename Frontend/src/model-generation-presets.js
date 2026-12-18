@@ -1,3 +1,5 @@
+export const REASONING_TARGET_TOKENS = 1024;
+
 const MODEL_GENERATION_PRESETS = [
   {
     id: "deepseek-coder-1.3b-instruct",
@@ -6,7 +8,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "DeepSeek-Coder 1.3B model card (greedy decoding)",
     contextLength: 16384,
     contextSource: "DeepSeek-Coder model card (16K window)",
-    settings: Object.freeze({ temperature: 0, topK: 50, topP: 0.95, repeatPenalty: 1 })
+    settings: Object.freeze({ temperature: 0, topK: 50, topP: 0.95, repeatPenalty: 1 })    reasoningTargetTokens: REASONING_TARGET_TOKENS,
   },
   {
     id: "qwen2.5-coder-1.5b-instruct",
@@ -15,7 +17,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "Qwen2.5-Coder-1.5B generation_config.json",
     contextLength: 32768,
     contextSource: "Qwen2.5-Coder model configuration",
-    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 })
+    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 })    reasoningTargetTokens: REASONING_TARGET_TOKENS,
   },
   {
     id: "qwen3-0.6b",
@@ -24,7 +26,10 @@ const MODEL_GENERATION_PRESETS = [
     source: "Qwen3 model card (non-thinking mode)",
     contextLength: 32768,
     contextSource: "Qwen3 model configuration",
-    chatTemplateKwargs: Object.freeze({ enable_thinking: false }),
+    reasoning: true,
+    reasoningTargetTokens: REASONING_TARGET_TOKENS,
+    reasoningGuidance: "Use a shared reasoning target of about 1,024 generated tokens as a soft limit, not a hard cutoff. Focus on the essential reasoning and then answer clearly.",
+    reasoningConfig: Object.freeze({ kind: "toggle", default: "direct", options: Object.freeze([{ value: "thinking", label: "Thinking" }, { value: "direct", label: "Direct (no thinking)" }]) }),
     settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1 })
   },
   {
@@ -34,7 +39,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "Liquid AI LFM2.5-350M model card",
     contextLength: 32768,
     contextSource: "Liquid AI model card",
-    settings: Object.freeze({ temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 })
+    settings: Object.freeze({ temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 })    reasoningTargetTokens: REASONING_TARGET_TOKENS,
   },
   {
     id: "minicpm5-1b",
@@ -43,7 +48,7 @@ const MODEL_GENERATION_PRESETS = [
     source: "MiniCPM5-1B model card (No-Think mode; lower-latency Coding default)",
     contextLength: 131072,
     reasoning: true,
-    reasoningTargetTokens: 1024,
+    reasoningTargetTokens: REASONING_TARGET_TOKENS,
     reasoningGuidance: "MiniCPM5-1B Thinking: Treat roughly 1,024 generated reasoning tokens as a soft target, not a hard limit. As you approach it, stop exploring secondary possibilities, finish the essential reasoning already underway, and transition to the final answer. Do not abruptly truncate a thought or sacrifice correctness just to meet the target.",
     contextSource: "MiniCPM5-1B model card (128K context)",
     settings: Object.freeze({ temperature: 0.7, topK: 40, topP: 0.95, repeatPenalty: 1 }),
@@ -95,8 +100,8 @@ export function getModelChatTemplateKwargs(preset, selectedMode = "auto") {
   return preset.chatTemplateKwargs ?? null;
 }
 
-export function getModelReasoningGuidance(preset, selectedMode = "auto") {
-  if (!preset?.reasoning || !preset.reasoningGuidance) return null;
+export function getModelReasoningGuidance(preset, selectedMode = "auto", thinkingEnabled = true) {
+  if (!thinkingEnabled || !preset?.reasoning || !preset.reasoningGuidance) return null;
   const config = preset.reasoningConfig;
   if (config) {
     const requested = selectedMode === "auto" || !selectedMode ? config.default : selectedMode;
@@ -107,9 +112,10 @@ export function getModelReasoningGuidance(preset, selectedMode = "auto") {
   return preset.reasoningGuidance;
 }
 
-export function applyModelReasoningGuidance(messages, preset, selectedMode = "auto") {
-  const guidance = getModelReasoningGuidance(preset, selectedMode);
-  if (!guidance || !Array.isArray(messages) || messages[0]?.role !== "system") return messages;
+export function applyModelReasoningGuidance(messages, preset, selectedMode = "auto", thinkingEnabled = true) {
+  if (!thinkingEnabled || !Array.isArray(messages) || messages[0]?.role !== "system") return messages;
+  const guidance = getModelReasoningGuidance(preset, selectedMode, true) ||
+    "Thinking mode is enabled. Work through the important parts of the task using up to about 1,024 generated reasoning tokens as a shared soft target, not a hard cutoff. Do not sacrifice correctness to meet the target; then provide a concise, useful answer.";
   return [
     { ...messages[0], content: messages[0].content + "\n\n" + guidance },
     ...messages.slice(1)
