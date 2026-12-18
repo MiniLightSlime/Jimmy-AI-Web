@@ -399,7 +399,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 initialAudit: staticAudit,
                 initialSandbox: sandboxResult,
                 signal: generationController.signal,
-                maxRepairAttempts: 1,
+                maxRepairAttempts: repairBudget,
                 initialReviewMode: reviewMode,
                 isImplementation: value => Boolean(value && looksLikeCode(value)),
                 reviewImplementation: async ({ code, context, mode, round }) => {
