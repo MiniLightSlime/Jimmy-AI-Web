@@ -375,7 +375,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           // Every generated code response receives a semantic requirements audit.
           // Sandbox success only proves page-load/runtime health; timeouts and bridge
           // failures remain inconclusive and must not suppress this independent review.
-          const shouldRunAiReview = workflowProfile.aiReview;
+          const shouldRunAiReview = workflowProfile.aiReview || codingSettingsSnapshot.fullReview === true;
           if (shouldRunAiReview) {
             const reviewMode = fullReviewEnabled ? "full" : "requirements";
             const reviewStartedAt = startDiagnosticStage();
@@ -623,7 +623,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                       : reviewUnavailableReason === "empty_response"
                         ? "AI review returned no usable correction; the latest complete implementation was kept."
                         : "AI review could not finish; the latest complete implementation was kept."
-              : !workflowProfile.aiReview
+               : !workflowProfile.aiReview && codingSettingsSnapshot.fullReview !== true
                 ? sandboxResult?.status === "passed"
                   ? "Quick workflow completed its local browser checks; the additional AI review was skipped."
                   : "Quick workflow completed without conclusive browser verification; the additional AI review was skipped."
