@@ -1079,7 +1079,8 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
       contextSize: contextSize,
       responseTokens: getEffectiveResponseLimit(),
       reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS + toolDefinitionTokens,
-      minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
+      minimumResponseTokens: MINIMUM_RESPONSE_TOKENS,
+      preserveMessageIndices: requestMeta.preserveMessageIndices || []
     });
     if (diagnosticsEnabled) promptFitMs = performance.now() - promptFitStartedAt;
 
@@ -1261,7 +1262,8 @@ async function generateWithContinuations(options) {
           attemptIndex: attempt,
           onReasoning: options.onReasoning,
           tools: options.tools,
-          toolChoice: options.tool_choice
+          toolChoice: options.tool_choice,
+          preserveMessageIndices: options.preserveMessageIndices || []
         }
       );
     } catch (error) {
