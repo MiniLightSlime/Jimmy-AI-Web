@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-18
+
+### Added
+- Introduce an LM Studio-inspired workspace with persistent desktop sidebar navigation for Chat, Coding, Models, recent conversations, and Settings, plus a responsive mobile drawer.
+- Add an optional Chat and Coding split view, searchable conversation history, and Markdown transcript exports.
+- Add editable Chat and Coding system prompts, configurable context targets, and an optional Developer Mode with additional runtime details.
+- Show model-emitted reasoning in a live, expandable Thinking section that automatically collapses after generation.
+
+### Improved
+- Move model loading and model status into the top header and add a model-information popover.
+- Preserve all six gemstone themes and the existing model library and download workflow.
+- Keep model reasoning transient; it is not saved in conversation history, exports, or diagnostics.
+
+
 ## [0.11.4] - 2026-12-17
 
 ### Improved
