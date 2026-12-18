@@ -64,7 +64,7 @@ export function saveGenerationSettingsByModel(settingsByModel) {
   }
 }
 export function readCodingSettings() {
-  const defaults = { temperature: 0.3, autoContinue: true, autoFix: true, fullReview: false };
+  const defaults = { temperature: 0.3, autoContinue: true, autoFix: true, fullReview: false, profile: "balanced" };
   const saved = readStoredJson(CODING_SETTINGS_STORAGE_KEY);
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return defaults;
   return {
@@ -77,7 +77,7 @@ export function readCodingSettings() {
   };
 }
 export function saveCodingSettings(settings) {
-  try { localStorage.setItem(CODING_SETTINGS_STORAGE_KEY, JSON.stringify(settings)); } catch {
+  try { localStorage.setItem(CODING_SETTINGS_STORAGE_KEY, JSON.stringify({ ...settings, profile: ["quick", "balanced", "thorough"].includes(settings?.profile) ? settings.profile : "balanced" })); } catch {
     // Coding settings remain active for this page session.
   }
 }
