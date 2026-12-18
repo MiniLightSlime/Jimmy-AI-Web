@@ -107,13 +107,19 @@ export function createWorkspaceSubmissionController(dependencies) {
     let reasoningDetails = null;
     let reasoningContent = null;
     let reasoningText = "";
-    let reasoningStatus = null;
+    let codingProgressElement = null;
     let currentOutputProgress = "Thinking…";
     const setOutputProgress = message => {
       currentOutputProgress = String(message);
-      if (mode === "coding" && reasoningDetails && reasoningStatus) reasoningStatus.textContent = currentOutputProgress;
+      if (mode === "coding" && codingProgressElement) codingProgressElement.textContent = currentOutputProgress;
       else output.textContent = currentOutputProgress;
     };
+    if (mode === "coding") {
+      codingProgressElement = document.createElement("div");
+      codingProgressElement.className = "message-reasoning-status";
+      codingProgressElement.textContent = "Preparing implementation…";
+      output.append(codingProgressElement);
+    }
     const workspaceConversation = getWorkspaceConversation(mode);
     workspaceConversation.push({ role: "user", content: messageContent });
     const diagnosticsEnabled = isRuntimeDiagnosticsEnabled();
@@ -196,13 +202,7 @@ export function createWorkspaceSubmissionController(dependencies) {
               reasoningContent = document.createElement("div");
               reasoningContent.className = "message-reasoning-content";
               reasoningDetails.append(summary, reasoningContent);
-              if (mode === "coding") {
-                reasoningStatus = document.createElement("div");
-                reasoningStatus.className = "message-reasoning-status";
-                output.replaceChildren(reasoningDetails, reasoningStatus);
-              } else {
-                output.replaceChildren(reasoningDetails);
-              }
+              output.append(reasoningDetails);
               const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
               setStatus(progress, "loading");
               if (mode === "coding") setCodingProgress(progress);
@@ -270,7 +270,6 @@ export function createWorkspaceSubmissionController(dependencies) {
         });
         const originalReply = reply;
         const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
-        output.className = "message message--thinking";
         const hasRunnableCode = looksLikeCode(originalReply);
         if (extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
           acceptanceTestPlanStatus = "unavailable";
