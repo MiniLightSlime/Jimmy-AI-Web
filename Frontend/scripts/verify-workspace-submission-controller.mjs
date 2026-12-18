@@ -390,14 +390,19 @@ assert.deepEqual(correctionDiagnostics.codingSettings, {
 });
 assert.equal(correctionDiagnostics.finalStatus, "completed");
 assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
-  "planning", "generation", "static-analysis", "sandbox-test", "ai-review", "final-verification"
+  "understanding", "planning", "generation", "static-analysis", "sandbox-test", "ai-review", "repair", "final-verification"
 ], "Coding diagnostics must preserve the actual iterative agent stage order.");
+assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.phase), [
+  "understand", "plan", "implement", "inspect", "execute", "diagnose", "repair", "verify"
+]);
 assert.equal(correctionDiagnostics.stages[0].status, "completed");
 assert.equal(correctionDiagnostics.stages[1].status, "completed");
-assert.equal(correctionDiagnostics.stages[2].status, "passed");
-assert.equal(correctionDiagnostics.stages[3].status, "failed");
-assert.equal(correctionDiagnostics.stages[4].status, "completed");
-assert.equal(correctionDiagnostics.stages[5].status, "passed");
+assert.equal(correctionDiagnostics.stages[2].status, "completed");
+assert.equal(correctionDiagnostics.stages[3].status, "passed");
+assert.equal(correctionDiagnostics.stages[4].status, "failed");
+assert.equal(correctionDiagnostics.stages[5].status, "completed");
+assert.equal(correctionDiagnostics.stages[6].status, "verified");
+assert.equal(correctionDiagnostics.stages[7].status, "passed");
 assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
   "generation", "ai-review", "ai-review"
 ], "Each independent review round must be represented in diagnostics.");
