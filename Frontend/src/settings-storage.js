@@ -73,7 +73,8 @@ export function readCodingSettings() {
     autoFix: typeof saved.autoFix === "boolean"
       ? saved.autoFix
       : typeof saved.autoReview === "boolean" ? saved.autoReview : defaults.autoFix,
-    fullReview: typeof saved.fullReview === "boolean" ? saved.fullReview : defaults.fullReview
+    fullReview: typeof saved.fullReview === "boolean" ? saved.fullReview : defaults.fullReview,
+    profile: ["quick", "balanced", "thorough"].includes(saved.profile) ? saved.profile : defaults.profile
   };
 }
 export function saveCodingSettings(settings) {
