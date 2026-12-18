@@ -61,9 +61,9 @@ values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinu
 assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: false, autoFix: false, fullReview: false, profile: "balanced" },
   "A previously disabled auto-review preference should keep automatic AI correction disabled.");
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true, profile: "balanced" }));
-assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true });
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true, profile: "balanced" });
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, fullReview: true }));
-assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true });
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true, profile: "balanced" });
 saveCodingSettings({ temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false });
 assert.deepEqual(JSON.parse(values.get("jimmyCodingSettings")), {
   temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false
