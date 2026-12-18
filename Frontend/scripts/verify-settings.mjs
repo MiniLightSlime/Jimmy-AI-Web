@@ -30,14 +30,14 @@ assert.equal(clampNumber("0.75", 0, 1, 0.3), 0.75);
 assert.equal(clampNumber("invalid", 0, 1, 0.3), 0.3);
 
 assert.deepEqual(readPerformanceSettings(), {
-  mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 4096
+  mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 4096, batchTarget: 128
 });
 values.set("jimmyPerformanceSettings", JSON.stringify({
   mode: "unknown", useGPU: true, memoryOverrideEnabled: true, memoryOverrideGB: 512, contextTarget: 8192
 }));
 const performance = readPerformanceSettings();
 assert.deepEqual(performance, {
-  mode: "balanced", useGPU: true, memoryOverrideEnabled: true, memoryOverrideGB: 256, contextTarget: 4096
+  mode: "balanced", useGPU: true, memoryOverrideEnabled: true, memoryOverrideGB: 256, contextTarget: 4096, batchTarget: 128
 });
 migrateGpuPreferenceToCpuDefault(performance);
 assert.equal(performance.useGPU, false);
@@ -45,6 +45,10 @@ assert.equal(JSON.parse(values.get("jimmyPerformanceSettings")).useGPU, false);
 values.set("jimmyPerformanceSettings", JSON.stringify({ mode: "balanced", contextTarget: 4096 }));
 assert.equal(readPerformanceSettings().contextTarget, 4096,
   "The context target should persist across sessions.");
+values.set("jimmyPerformanceSettings", JSON.stringify({ contextTarget: 2048, batchTarget: 256 }));
+assert.deepEqual(readPerformanceSettings(), {
+  mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 2048, batchTarget: 256
+}, "Context and batch targets should be restored from local settings.");
 
 values.set("jimmyGenerationSettingsByModel", JSON.stringify({ modelA: { temperature: 0.4 } }));
 assert.deepEqual(readGenerationSettingsByModel(), { modelA: { temperature: 0.4 } });
@@ -76,7 +80,7 @@ assert.equal(readDiagnosticsPreference(), false);
 saveDiagnosticsPreference(true);
 assert.equal(readDiagnosticsPreference(), true);
 savePerformanceSettings({ mode: "performance" });
-assert.deepEqual(JSON.parse(values.get("jimmyPerformanceSettings")), { mode: "performance", contextTarget: 4096 });
+assert.deepEqual(JSON.parse(values.get("jimmyPerformanceSettings")), { mode: "performance", contextTarget: 4096, batchTarget: 128 });
 
 assert.equal(readCrystalTheme(), "amethyst");
 assert.equal(saveCrystalTheme("sapphire"), "sapphire");
