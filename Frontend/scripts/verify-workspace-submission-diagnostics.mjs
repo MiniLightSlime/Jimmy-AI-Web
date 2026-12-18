@@ -34,6 +34,7 @@ assert.equal(captured.codingSettings.workflowProfile, "thorough");
 assert.equal(captured.output.characters, "complete response".length);
 assert.equal(captured.stages.length, 1);
 assert.equal(captured.stages[0].name, "generation");
+assert.equal(captured.stages[0].phase, "implement", "Diagnostics should group low-level stages into the explicit coding pipeline.");
 assert.equal(captured.tokens.contextSize, 6144);
 assert.equal(JSON.stringify(captured).includes("complete response"), false,
   "Diagnostics must not include generated response text.");
