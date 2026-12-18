@@ -1,0 +1,43 @@
+export const CODING_WORKFLOW_PROFILES = Object.freeze({
+  quick: Object.freeze({
+    id: "quick",
+    label: "Quick",
+    description: "Generate, run lightweight checks, and return sooner.",
+    acceptanceTests: false,
+    aiReview: false,
+    reviewMode: "requirements",
+    repairAttempts: 0
+  }),
+  balanced: Object.freeze({
+    id: "balanced",
+    label: "Balanced",
+    description: "Generate, test, review requirements, and make one verified repair.",
+    acceptanceTests: true,
+    aiReview: true,
+    reviewMode: "requirements",
+    repairAttempts: 1
+  }),
+  thorough: Object.freeze({
+    id: "thorough",
+    label: "Thorough",
+    description: "Add acceptance tests, broader review, and up to two verified repairs.",
+    acceptanceTests: true,
+    aiReview: true,
+    reviewMode: "full",
+    repairAttempts: 2
+  })
+});
+
+export function getCodingWorkflowProfile(profileId) {
+  return CODING_WORKFLOW_PROFILES[profileId] || CODING_WORKFLOW_PROFILES.balanced;
+}
+
+export function getCodingWorkflowStages(profileId, options = {}) {
+  const profile = getCodingWorkflowProfile(profileId);
+  const stages = ["planning", "generation", "static-analysis"];
+  if (profile.acceptanceTests && options.hasRunnableHtml) stages.push("acceptance-test-design");
+  if (options.hasCode) stages.push("sandbox-test");
+  if (profile.aiReview && options.hasCode) stages.push("ai-review");
+  if (profile.aiReview && options.hasCode && profile.repairAttempts > 0) stages.push("final-verification");
+  return stages;
+}
