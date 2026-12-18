@@ -1,4 +1,4 @@
-// Use one context target across devices and models; memory profiles still tune batch size and threads.
+// Use one configurable context target across models; the hard maximum stays 6144 tokens.
 export const DEFAULT_CONTEXT_SIZE = 6144;
 export const MAX_CONTEXT_SIZE = 6144;
 
