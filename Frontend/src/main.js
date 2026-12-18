@@ -1424,7 +1424,8 @@ async function generateCodingWithTools(options) {
   const executeTool = createCodingToolExecutor({
     originalRequest: options.originalRequest,
     runHtmlInSandbox,
-    maxSandboxRuns: profile.maxToolSandboxRuns
+    maxSandboxRuns: profile.maxToolSandboxRuns,
+    attachments: Array.isArray(options.attachments) ? options.attachments : []
   });
   let toolSupportUnavailable = false;
   const generate = async ({ messages, tools, tool_choice, preserveMessageIndices }) => {
@@ -1469,6 +1470,16 @@ async function generateCodingWithTools(options) {
     mergeStats: mergeTokenStats,
     onProgress: options.onToolProgress
   });
+  const stagedFiles = executeTool.getChangedFiles();
+  if (stagedFiles.length) {
+    const fileBlocks = stagedFiles.map(file => {
+      const label = file.kind === "xlsx" ? file.name + " csv" : file.name;
+      const fence = String.fromCharCode(96).repeat(3);
+      return "\\n\\n" + label + "\\n" + fence + label + "\\n" +
+        file.generatedContent + "\\n" + fence;
+    }).join("");
+    result.reply = String(result.reply || "") + fileBlocks;
+  }
   return { ...result, toolSupportUnavailable };
 }
 
