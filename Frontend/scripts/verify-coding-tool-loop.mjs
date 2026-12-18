@@ -9,6 +9,7 @@ const assistantCall = {
 };
 const calls = [];
 const toolResults = [];
+const progressEvents = [];
 let generationIndex = 0;
 const result = await runCodingToolLoop({
   messages: [{ role: "system", content: "Coding system" }, task],
@@ -23,12 +24,15 @@ const result = await runCodingToolLoop({
   executeTool: async (name, args) => {
     toolResults.push({ name, args });
     return { passed: true, findingCount: 0 };
-  }
+  },
+  onProgress: event => progressEvents.push(event)
 });
 assert.equal(result.reply, "The implementation is ready.");
 assert.equal(result.toolCallsExecuted, 1);
 assert.equal(result.toolRounds, 1);
 assert.equal(toolResults[0].name, "inspect_code");
+assert.deepEqual(progressEvents.map(event => event.stage), ["tool-execution", "tool-result"]);
+assert.equal(progressEvents[1].status, "completed");
 assert.equal(calls[0].tool_choice, "auto");
 assert.deepEqual(calls[0].preserveMessageIndices, [1]);
 const toolConversation = calls[1].messages;
