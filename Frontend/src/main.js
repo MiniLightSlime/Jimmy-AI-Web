@@ -329,7 +329,7 @@ function updatePerformanceUI() {
   performanceMode.disabled = runtimeSettingsBusy;
   contextTargetSelect.value = String(performanceSettings.contextTarget);
   contextTargetSelect.disabled = true;
-  changeModelButton.disabled = true;
+  changeModelButton.disabled = runtimeSettingsBusy;
 
   performanceNote.textContent = "Limits adjust automatically based on available memory.";
   applyPerformanceButton.disabled = !engine || !hasPendingRuntimeChanges() || isGenerating || isLoadingModel || runtimeCleanupFailed;
