@@ -77,7 +77,7 @@
                 <p class="performance-summary" id="performance-summary"></p>
                 <label class="settings-field essential-setting-label" for="context-target">Context window</label>
                 <select id="context-target"><option value="2048">2,048 tokens · lower memory use</option><option value="4096">4,096 tokens · balanced</option><option value="6144" selected>6,144 tokens · maximum</option></select>
-                <p class="performance-note">A smaller context uses less memory. Model and device limits may reduce the effective value.</p>
+                <p class="performance-note">Context uses a shared 6,144-token target across devices and models. A smaller context uses less memory; model and device limits may reduce the effective value.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
             </div>
