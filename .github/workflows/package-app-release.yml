@@ -232,10 +232,8 @@ jobs:
             if (await sidebarSettingsContent.evaluate(element => element.hidden)) {
               await page.locator("#sidebar-settings-toggle").click();
             }
-            const appearanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Appearance" });
-            if (!(await appearanceSettingsGroup.evaluate(element => element.open))) {
-              await appearanceSettingsGroup.locator("summary").click();
-            }
+            // Settings now uses one expandable sidebar section rather than
+            // the former per-category <details> groups.
             await page.locator("#crystal-theme").waitFor({ state: "visible" });
 
             const expectedThemes = ["quartz", "amethyst", "sapphire", "topaz", "emerald", "ruby"];
