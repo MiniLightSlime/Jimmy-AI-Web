@@ -202,6 +202,10 @@ assert(html.includes('id="chat-tab"') && html.includes('id="coding-tab"') &&
   standaloneModelToolbar.includes('id="load-model"') && !standaloneHeader.includes('id="load-model"') &&
   !standaloneHeader.includes('class="workspace-tabs"'),
   "The standalone app must keep Chat and Coding navigation in the sidebar and the model-loading action in the workspace toolbar.");
+const legacySettingsIndex = standaloneSidebar.indexOf('class="legacy-settings-controls"');
+const legacySettingsTag = legacySettingsIndex >= 0
+  ? standaloneSidebar.slice(legacySettingsIndex, standaloneSidebar.indexOf(">", legacySettingsIndex))
+  : "";
 assert(standaloneSidebar.includes('id="sidebar-settings-toggle"') &&
   standaloneSidebar.includes('id="sidebar-settings-content"') &&
   standaloneSidebar.includes('class="essential-settings') &&
@@ -209,8 +213,9 @@ assert(standaloneSidebar.includes('id="sidebar-settings-toggle"') &&
   standaloneSidebar.includes('id="performance-mode"') &&
   standaloneSidebar.includes('id="context-target"') &&
   standaloneSidebar.includes('value="4096"') &&
-  standaloneSidebar.includes('class="legacy-settings-controls" hidden') &&
-  standaloneSidebar.includes("Conversations stay on this device"),
+  /\\bhidden\\b/.test(legacySettingsTag) &&
+  /\\baria-hidden\\b/.test(legacySettingsTag) &&
+  html.includes("Conversations stay on this device"),
   "The standalone app must expose only essential Theme, Performance, and fixed Context controls in Settings.");
 assert(html.includes('id="chat-thinking-toggle"') && html.includes('id="coding-thinking-toggle"') &&
   html.includes('class="thinking-toggle"') &&
