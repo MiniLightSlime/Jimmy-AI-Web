@@ -34,6 +34,12 @@ assert.deepEqual(getModelRuntimeConfig(1024, 256, 4096), { n_ctx: 1024, n_batch:
 assert.deepEqual(KV_CACHE_CONFIG, { cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
 
 const selectedContext = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 32768, contextTarget: 4096 });
+const reducedContext = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 32768, contextTarget: 2048 });
+assert.equal(reducedContext.config.n_ctx, 2048);
+const reducedBatch = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 32768, batchTarget: 64 });
+assert.equal(reducedBatch.config.n_batch, 64);
+const clampedBatch = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768, batchTarget: 256 });
+assert.equal(clampedBatch.config.n_batch, 64, "The device memory safety limit must override a larger user batch target.");
 assert.equal(selectedContext.config.n_ctx, 4096,
   "The selected context target should be applied without exceeding the shared maximum.");
 const fourB = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768 });
