@@ -4,6 +4,7 @@ export function createSavedChatController(dependencies) {
   const {
     store,
     savedChatList,
+    savedChatSearch = null,
     chatSaveStatus,
     saveChatStore,
     createChatId,
@@ -49,6 +50,13 @@ export function createSavedChatController(dependencies) {
     return saved;
   }
 
+  function matchesSearch(chat) {
+    const query = String(savedChatSearch?.value || "").trim().toLowerCase();
+    if (!query) return true;
+    return [chat.title, chat.mode, ...chat.messages.map(message => message.content)]
+      .some(value => String(value || "").toLowerCase().includes(query));
+  }
+
   function createSavedChatListItem(chat) {
     const item = document.createElement("li");
     item.className = "saved-chat-item";
@@ -88,6 +96,7 @@ export function createSavedChatController(dependencies) {
       child.classList.contains("saved-chat-item") &&
       Number(child.dataset.updatedAt || 0) < Number(chat.updatedAt || 0)
     );
+    item.hidden = !matchesSearch(chat);
     savedChatList.insertBefore(item, nextOlder || null);
   }
 
@@ -97,11 +106,19 @@ export function createSavedChatController(dependencies) {
     if (!chats.length) {
       const empty = document.createElement("li");
       empty.className = "saved-chat-empty";
-      empty.textContent = "No saved chats yet.";
+      empty.textContent = "No saved conversations yet.";
       savedChatList.append(empty);
       return;
     }
-    for (const chat of chats) savedChatList.append(createSavedChatListItem(chat));
+    const filtered = chats.filter(matchesSearch);
+    if (!filtered.length) {
+      const empty = document.createElement("li");
+      empty.className = "saved-chat-empty";
+      empty.textContent = "No matching conversations.";
+      savedChatList.append(empty);
+      return;
+    }
+    for (const chat of filtered) savedChatList.append(createSavedChatListItem(chat));
   }
 
   function saveWorkspaceTranscript(mode) {
