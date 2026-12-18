@@ -204,6 +204,7 @@ export function createWorkspaceSubmissionController(dependencies) {
               reasoningDetails.append(summary, reasoningContent);
               output.append(reasoningDetails);
               const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
+              if (mode === "coding") setOutputProgress(progress);
               setStatus(progress, "loading");
               if (mode === "coding") setCodingProgress(progress);
             }
