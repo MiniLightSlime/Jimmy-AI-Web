@@ -51,26 +51,26 @@ assert.deepEqual(readGenerationSettingsByModel(), { modelA: { temperature: 0.4 }
 saveGenerationSettingsByModel({ modelB: { topK: 20 } });
 assert.deepEqual(JSON.parse(values.get("jimmyGenerationSettingsByModel")), { modelB: { topK: 20 } });
 
-assert.deepEqual(readCodingSettings(), { temperature: 0.3, autoContinue: true, autoFix: true, fullReview: false, profile: "balanced" });
+assert.deepEqual(readCodingSettings(), { temperature: 0.3, autoContinue: true, fullReview: false, profile: "balanced" });
 values.set("jimmyCodingSettings", JSON.stringify({
   temperature: 3, autoContinue: false, autoReview: true
 }));
-assert.deepEqual(readCodingSettings(), { temperature: 1, autoContinue: false, autoFix: true, fullReview: false, profile: "balanced" },
-  "Legacy autoReview should preserve automatic failure correction without enabling full review.");
+assert.deepEqual(readCodingSettings(), { temperature: 1, autoContinue: false, fullReview: false, profile: "balanced" },
+  "Legacy settings should not reintroduce a separate correction toggle.");
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: false, autoReview: false }));
-assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: false, autoFix: false, fullReview: false, profile: "balanced" },
-  "A previously disabled auto-review preference should keep automatic AI correction disabled.");
-values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true, profile: "balanced" }));
-assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true, profile: "balanced" });
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: false, fullReview: false, profile: "balanced" },
+  "Legacy auto-review preferences must be ignored; the workflow profile owns corrections.");
+values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, fullReview: true, profile: "balanced" }));
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, fullReview: true, profile: "balanced" });
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, fullReview: true }));
-assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true, profile: "balanced" });
+assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, fullReview: true, profile: "balanced" });
 values.set("jimmyCodingSettings", JSON.stringify({ profile: "thorough" }));
 assert.equal(readCodingSettings().profile, "thorough");
 values.set("jimmyCodingSettings", JSON.stringify({ profile: "unknown" }));
 assert.equal(readCodingSettings().profile, "balanced", "Unknown workflow profiles should safely fall back to Balanced.");
-saveCodingSettings({ temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false });
+saveCodingSettings({ temperature: 0.2, autoContinue: true, fullReview: false });
 assert.deepEqual(JSON.parse(values.get("jimmyCodingSettings")), {
-  temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false, profile: "balanced"
+  temperature: 0.2, autoContinue: true, fullReview: false, profile: "balanced"
 });
 
 assert.equal(readDiagnosticsPreference(), false);
