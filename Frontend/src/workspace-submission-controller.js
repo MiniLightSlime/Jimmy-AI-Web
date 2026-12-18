@@ -37,6 +37,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     generateWithContinuations,
     generateCodingWithTools = null,
     getCodingSettings,
+    getCodingCapabilities = () => ({}),
     getGenerationSettings = () => ({}),
     getThinkingEnabled = () => true,
     runHtmlInSandbox,
@@ -153,7 +154,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     let reviewUnavailableReason = null;
     const streamFadeDurationMs = 135;
     let codingPlan = null;
-    const workflowProfile = getCodingWorkflowProfile(codingSettingsSnapshot.profile);
+    const workflowProfile = getCodingWorkflowProfile(codingSettingsSnapshot.profile, getCodingCapabilities());
     const repairBudget = workflowProfile.repairAttempts;
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
