@@ -20,6 +20,11 @@ assert.equal(lowMemoryStandard.maxToolSandboxRuns, 1);
 assert.equal(lowMemoryStandard.maxSandboxRuns, 3);
 assert.equal(getCodingWorkflowProfile("thorough", { memoryClass: "high" }).maxToolCalls, 10,
   "Higher-memory devices should retain the full Thorough budget.");
+const noSandbox = getCodingWorkflowProfile("thorough", { memoryClass: "high", sandboxAvailable: false });
+assert.equal(noSandbox.sandboxUnavailable, true);
+assert.equal(noSandbox.acceptanceTests, false);
+assert.equal(noSandbox.maxToolSandboxRuns, 0);
+assert.equal(noSandbox.repairAttempts, 0);
 assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxToolRounds), [1, 3, 5]);
 assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxToolCalls), [2, 6, 10]);
 assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxSandboxRuns), [2, 4, 6]);
