@@ -8,7 +8,8 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
     reviewMode: "requirements",
     repairAttempts: 0,
     maxToolRounds: 1,
-    maxToolCalls: 2
+    maxToolCalls: 2,
+    maxSandboxRuns: 1
   }),
   balanced: Object.freeze({
     id: "balanced",
@@ -19,7 +20,8 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
     reviewMode: "requirements",
     repairAttempts: 1,
     maxToolRounds: 3,
-    maxToolCalls: 6
+    maxToolCalls: 6,
+    maxSandboxRuns: 2
   }),
   thorough: Object.freeze({
     id: "thorough",
@@ -30,7 +32,8 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
     reviewMode: "full",
     repairAttempts: 2,
     maxToolRounds: 5,
-    maxToolCalls: 10
+    maxToolCalls: 10,
+    maxSandboxRuns: 3
   })
 });
 
