@@ -8,7 +8,9 @@ export function createSettingsDrawerController(options) {
   } = options;
   const windowObject = options.windowObject || window;
   const documentObject = options.documentObject || document;
-  const hasPersistentSidebar = () => windowObject.matchMedia?.("(min-width: 761px)").matches === true;
+  const sidebarMediaQuery = windowObject.matchMedia?.("(min-width: 761px)") || null;
+  const hasPersistentSidebar = () => sidebarMediaQuery?.matches === true;
+  let persistentAtLastCheck = hasPersistentSidebar();
 
   function syncSettingsDrawerOffset() {
     appElement.style.setProperty("--settings-drawer-top", headerElement.getBoundingClientRect().height + "px");
@@ -31,6 +33,12 @@ export function createSettingsDrawerController(options) {
   }
 
   const onToggle = () => setSettingsOpen(settingsDrawer.dataset.open !== "true");
+  const onBreakpointChange = event => {
+    const isPersistent = typeof event?.matches === "boolean" ? event.matches : hasPersistentSidebar();
+    if (isPersistent) setSettingsOpen(true);
+    else if (persistentAtLastCheck) setSettingsOpen(false);
+    persistentAtLastCheck = isPersistent;
+  };
   const onKeydown = event => {
     if (event.key === "Escape" && settingsDrawer.dataset.open === "true" && !hasPersistentSidebar()) setSettingsOpen(false);
   };
@@ -57,6 +65,7 @@ export function createSettingsDrawerController(options) {
 
   settingsToggle.addEventListener("click", onToggle);
   documentObject.addEventListener("keydown", onKeydown);
+  sidebarMediaQuery?.addEventListener?.("change", onBreakpointChange);
 
   return {
     setOpen: setSettingsOpen,
@@ -66,6 +75,7 @@ export function createSettingsDrawerController(options) {
       if (resizeHandler) windowObject.removeEventListener("resize", resizeHandler);
       settingsToggle.removeEventListener("click", onToggle);
       documentObject.removeEventListener("keydown", onKeydown);
+      sidebarMediaQuery?.removeEventListener?.("change", onBreakpointChange);
     }
   };
 }
