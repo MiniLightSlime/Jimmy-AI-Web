@@ -2,7 +2,7 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   quick: Object.freeze({
     id: "quick",
     label: "Quick",
-    description: "Generate, run lightweight checks, and return sooner.",
+    description: "Use up to 2 tool calls and 1 sandbox run; skip acceptance tests and AI review.",
     acceptanceTests: false,
     aiReview: false,
     reviewMode: "requirements",
@@ -14,7 +14,7 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   balanced: Object.freeze({
     id: "balanced",
     label: "Balanced",
-    description: "Generate, test, review requirements, and make one verified repair.",
+    description: "Use up to 6 tool calls and 2 sandbox runs; add acceptance tests and one verified repair.",
     acceptanceTests: true,
     aiReview: true,
     reviewMode: "requirements",
@@ -26,7 +26,7 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   thorough: Object.freeze({
     id: "thorough",
     label: "Thorough",
-    description: "Add acceptance tests, broader review, and up to two verified repairs.",
+    description: "Use up to 10 tool calls and 3 sandbox runs; add broader review and up to two verified repairs.",
     acceptanceTests: true,
     aiReview: true,
     reviewMode: "full",
