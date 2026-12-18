@@ -750,6 +750,16 @@ try {
     Math.abs(mobileDrawerGeometry.composerWidth - closedMobileComposer.width) < 1 &&
     mobileDrawerGeometry.composerLeft < mobileDrawerGeometry.panelRight,
     "The mobile overlay drawer must track the wrapped header without moving or resizing the intentionally inset composer.");
+  await page.locator("#sidebar-split-view").click();
+  const mobileSplitGeometry = await page.locator(".app-screen").evaluate(element => ({
+    active: element.dataset.splitView === "true",
+    columns: getComputedStyle(element).gridTemplateColumns.split(" ").length
+  }));
+  assert(mobileSplitGeometry.active && mobileSplitGeometry.columns === 1 &&
+    await page.locator("#chat-workspace").isVisible() &&
+    await page.locator("#coding-workspace").isVisible(),
+    "Mobile split view should stack Chat and Coding without horizontal overflow.");
+  await page.locator("#sidebar-split-view").click();
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForFunction(() => {
     const header = document.querySelector(".header")?.getBoundingClientRect();
