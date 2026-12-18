@@ -1412,7 +1412,8 @@ async function generateCodingWithTools(options) {
   const profile = getCodingWorkflowProfile(options.settingsSnapshot?.coding?.profile);
   const executeTool = createCodingToolExecutor({
     originalRequest: options.originalRequest,
-    runHtmlInSandbox
+    runHtmlInSandbox,
+    maxSandboxRuns: profile.maxSandboxRuns
   });
   return runCodingToolLoop({
     messages: options.messages,
