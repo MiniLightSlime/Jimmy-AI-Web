@@ -243,6 +243,7 @@ function setThinkingEnabled(enabled) {
   syncThinkingToggles();
 }
 syncThinkingToggles();
+syncThinkingToggles();
 function getModelNativeContextLimit() {
   const metadataContext = Number(selectedModelMetadata?.contextLength);
   const preset = getSelectedModelPreset();
