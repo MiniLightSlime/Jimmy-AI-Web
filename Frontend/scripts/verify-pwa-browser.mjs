@@ -504,15 +504,22 @@ try {
   assert(JSON.stringify(themeOptions) === JSON.stringify(expectedThemes), "All six gemstone color themes must remain available.");
   assert(await page.locator("#crystal-theme").inputValue() === "amethyst",
     "New installations must default to the Amethyst theme.");
-  const appearanceGroup = page.locator("#sidebar-settings-content > details.settings-group").first();
-  assert(await appearanceGroup.evaluate(element => element.open === false),
-    "Appearance settings should be collapsed by default.");
+  assert(await page.locator("#sidebar-settings-content").isHidden(),
+    "The essential Settings dropdown should start collapsed.");
   await page.locator("#sidebar-settings-toggle").click();
-  assert(await page.locator("#sidebar-settings-content").isVisible(),
-    "The Settings section should expand inside the sidebar.");
-  await appearanceGroup.locator("summary").click();
-  assert(await page.locator("#crystal-theme").isVisible(),
-    "Opening Appearance settings should reveal the crystal theme selector.");
+  assert(await page.locator("#sidebar-settings-content").isVisible() &&
+    await page.locator("#sidebar-settings-toggle").getAttribute("aria-expanded") === "true",
+    "The Settings section should expand and expose its expanded state.");
+  assert(await page.locator("#crystal-theme").isVisible() &&
+    await page.locator("#performance-mode").isVisible() &&
+    await page.locator("#context-target").isVisible(),
+    "Opening Settings should expose the essential Theme, Performance, and Context controls.");
+  assert(await page.locator("#context-target").isDisabled() &&
+    await page.locator("#context-target").inputValue() === "4096",
+    "The context target should remain fixed at 4,096 tokens.");
+  assert(await page.locator("#sidebar-settings-content .essential-settings").isVisible() &&
+    await page.locator("#sidebar-settings-content .legacy-settings-controls").isHidden(),
+    "Advanced legacy controls should stay hidden while essential Settings remain available.");
 
   const sources = await page.evaluate(() => {
     const cards = [...document.querySelectorAll(".model-catalog-card")];
