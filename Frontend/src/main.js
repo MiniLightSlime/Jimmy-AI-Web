@@ -24,6 +24,7 @@ import { createModelSessionController } from "./model-session-controller.js";
 import { createSamplingOptions } from "./sampling-options.js";
 import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset, REASONING_TARGET_TOKENS } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
+import { getCodingWorkflowProfile } from "./coding-workflow.js";
 import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
@@ -39,9 +40,11 @@ import {
   DEFAULT_GENERATION_SETTINGS,
   migrateGpuPreferenceToCpuDefault,
   readDiagnosticsPreference,
+  readCodingSettings,
   readGenerationSettingsByModel,
   readPerformanceSettings,
   saveDiagnosticsPreference,
+  saveCodingSettings,
   saveGenerationSettingsByModel,
   savePerformanceSettings as persistPerformanceSettings
 } from "./settings-storage.js";
@@ -166,6 +169,7 @@ const codingStopButton = document.querySelector("#coding-stop-button");
 const codingClearButton = document.querySelector("#coding-clear-chat");
 const codingWelcome = document.querySelector("#coding-welcome");
 const codingProgress = document.querySelector("#coding-progress");
+const codingWorkflowSelect = document.querySelector("#coding-workflow-profile");
 const chatTabButton = document.querySelector("#chat-tab");
 const codingTabButton = document.querySelector("#coding-tab");
 const downloadsTabButton = document.querySelector("#downloads-tab");
@@ -220,7 +224,7 @@ try {
   const savedThinking = localStorage.getItem("jimmyThinkingEnabled");
   if (savedThinking !== null) thinkingEnabled = savedThinking === "true";
 } catch {}
-const codingSettings = Object.freeze({ autoContinue: true, autoFix: true, fullReview: false });
+let codingSettings = readCodingSettings();
 function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(selectedModel?.name);
@@ -1424,6 +1428,15 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
 
 form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
+if (codingWorkflowSelect) {
+  codingWorkflowSelect.value = codingSettings.profile;
+  codingWorkflowSelect.addEventListener("change", () => {
+    codingSettings = { ...codingSettings, profile: codingWorkflowSelect.value };
+    saveCodingSettings(codingSettings);
+    const profile = getCodingWorkflowProfile(codingSettings.profile);
+    codingWorkflowSelect.title = profile.description;
+  });
+}
 for (const mode of ["chat", "coding"]) {
   const ui = getWorkspaceUI(mode);
   ui.thinkingToggle.addEventListener("click", () => setThinkingEnabled(!thinkingEnabled));
