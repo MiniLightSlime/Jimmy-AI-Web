@@ -408,7 +408,7 @@ assert.equal(correctionDiagnostics.stages[4].repairBudget, 1);
 assert.doesNotMatch(JSON.stringify(correctionDiagnostics), /<html|Original|Corrected|test request/,
   "Detailed diagnostics must never include prompts or generated code.");
 
-const mutableCodingSettings = { autoContinue: false, fullReview: false, profile: "quick" };
+const mutableCodingSettings = { autoContinue: false, fullReview: true, profile: "quick" };
 const mutableGenerationSettings = {
   temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
 };
@@ -420,7 +420,7 @@ const settingsSnapshot = makeHarness(() => async options => {
   observedSnapshot = options.settingsSnapshot;
   observedContinuationLimit = options.maxContinuations;
   mutableCodingSettings.autoContinue = true;
-  mutableCodingSettings.fullReview = true;
+  mutableCodingSettings.fullReview = false;
   mutableCodingSettings.profile = "thorough";
   mutableGenerationSettings.temperature = 1.8;
   return { reply: originalHtml, stats: { truncated: false } };
@@ -438,7 +438,7 @@ const settingsSnapshot = makeHarness(() => async options => {
 await settingsSnapshot.submit({ preventDefault() {} }, "coding");
 assert.equal(observedContinuationLimit, 0, "Continuation behavior must use the settings captured when submission starts.");
 assert.deepEqual(observedSnapshot.coding, {
-  autoContinue: false, fullReview: false, profile: "quick"
+  autoContinue: false, fullReview: true, profile: "quick"
 }, "Coding settings must be snapshotted before asynchronous generation.");
 assert.equal(observedSnapshot.generation.temperature, 0.2,
   "Sampling settings must be snapshotted before asynchronous generation.");
