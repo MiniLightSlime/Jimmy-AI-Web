@@ -138,6 +138,12 @@ const developerModelArchitecture = document.querySelector("#developer-model-arch
 const developerModelContext = document.querySelector("#developer-model-context");
 const developerRuntimeBackend = document.querySelector("#developer-runtime-backend");
 const developerEffectiveContext = document.querySelector("#developer-effective-context");
+const developerPerformanceProfile = document.querySelector("#developer-performance-profile");
+const developerBatch = document.querySelector("#developer-batch");
+const developerThreads = document.querySelector("#developer-threads");
+const developerMemoryClass = document.querySelector("#developer-memory-class");
+const developerSampling = document.querySelector("#developer-sampling");
+const developerReasoningMode = document.querySelector("#developer-reasoning-mode");
 
 const settingsDrawerElement = document.querySelector("#settings-drawer");
 if (window.matchMedia?.("(min-width: 761px)").matches) settingsDrawerElement.dataset.open = "true";
@@ -373,9 +379,21 @@ function updateModelInfoUI() {
     ? Number(nativeContext).toLocaleString() + " tokens"
     : "Unknown";
   developerRuntimeBackend.textContent = backend;
-  const effectiveContext = activePerformanceConfig?.n_ctx || getPerformanceConfig().config.n_ctx;
+  const runtime = activePerformanceConfig?.config || getPerformanceConfig().config;
+  const effectiveContext = runtime.n_ctx;
   modelInfoEffectiveContext.textContent = effectiveContext.toLocaleString() + " tokens";
   developerEffectiveContext.textContent = effectiveContext.toLocaleString() + " tokens";
+  developerPerformanceProfile.textContent = activePerformanceConfig?.mode || performanceSettings.mode;
+  developerBatch.textContent = runtime.n_batch + " / " + runtime.n_ubatch;
+  developerThreads.textContent = String(runtime.n_threads);
+  developerMemoryClass.textContent = activePerformanceConfig?.memoryLimits?.memoryClass || getPerformanceConfig().memoryLimits.memoryClass;
+  developerSampling.textContent = [
+    "T " + Number(generationSettings.temperature).toFixed(2),
+    "K " + generationSettings.topK,
+    "P " + Number(generationSettings.topP).toFixed(2),
+    "Repeat " + Number(generationSettings.repeatPenalty).toFixed(2)
+  ].join(" · ");
+  developerReasoningMode.textContent = generationSettings.reasoningMode || "Model default";
 }
 function updateModelProfileUI() {
   const preset = getSelectedModelPreset();
