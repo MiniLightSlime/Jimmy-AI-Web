@@ -98,8 +98,8 @@ export async function fitPromptMessages(messages, {
     if (!range) {
       const maximumPromptTokens = context - reserve - minimumReply;
       throw new Error(
-        "Your message, tool history, and Jimmy's instructions need approximately " + promptTokens +
-        " prompt tokens, but the active context can fit at most " + maximumPromptTokens +
+        "Your message and Jimmy's instructions need approximately " + promptTokens +
+        " prompt tokens (including tool history), but the active context can fit at most " + maximumPromptTokens +
         " while preserving chat-template overhead and a " + minimumReply +
         "-token reply. Shorten the task or reduce the amount of tool output."
       );
