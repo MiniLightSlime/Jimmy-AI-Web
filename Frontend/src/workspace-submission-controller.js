@@ -618,9 +618,21 @@ export function createWorkspaceSubmissionController(dependencies) {
           setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
           output.className = "message message--assistant";
           renderAssistantMarkdown(output, partialReply);
+          if (reasoningDetails) {
+            reasoningDetails.open = false;
+            output.append(reasoningDetails);
+          }
           const stoppedNote = document.createElement("span");
           stoppedNote.className = "message-stopped-note";
           stoppedNote.textContent = "Stopped";
+          output.append(stoppedNote);
+        } else if (reasoningDetails) {
+          output.className = "message message--assistant";
+          reasoningDetails.open = false;
+          output.replaceChildren(reasoningDetails);
+          const stoppedNote = document.createElement("span");
+          stoppedNote.className = "message-stopped-note";
+          stoppedNote.textContent = "Stopped before a reply was produced.";
           output.append(stoppedNote);
         } else {
           output.remove();
@@ -648,10 +660,24 @@ export function createWorkspaceSubmissionController(dependencies) {
           setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
           output.className = "message message--assistant";
           renderAssistantMarkdown(output, partialReply);
+          if (reasoningDetails) {
+            reasoningDetails.open = false;
+            output.append(reasoningDetails);
+          }
           const partialNote = document.createElement("span");
           partialNote.className = "message-stopped-note";
           partialNote.textContent = "Generation was interrupted by an error. The partial response was saved.";
           output.append(partialNote);
+        } else if (reasoningDetails) {
+          workspaceConversation.pop();
+          setWorkspaceConversation(mode, workspaceConversation);
+          output.className = "message message--assistant";
+          reasoningDetails.open = false;
+          output.replaceChildren(reasoningDetails);
+          const failedNote = document.createElement("span");
+          failedNote.className = "message-stopped-note";
+          failedNote.textContent = "Generation ended before a reply was produced.";
+          output.append(failedNote);
         } else {
           workspaceConversation.pop();
           setWorkspaceConversation(mode, workspaceConversation);
@@ -661,6 +687,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         setStatus(getEngine() ? "Ready · generation error" : "Model unavailable", getEngine() ? "connected" : "offline");
       }
     } finally {
+      if (reasoningDetails) reasoningDetails.open = false;
       publishDiagnostics(reply.trim());
       streamBatcher.clear();
       if (getActiveGenerationController() === generationController) setActiveGenerationController(null);
