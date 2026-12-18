@@ -607,7 +607,7 @@ export function createWorkspaceSubmissionController(dependencies) {
               ? "Requirement review corrected the implementation, but browser verification was inconclusive."
               : reviewUnavailable
               ? reviewUnavailableReason === "auto_fix_disabled"
-                ? "AI review found a correction to make, but automatic fixes are disabled; the original implementation was kept."
+                ? "AI review could not clear every finding, and automatic fixes are disabled; the original implementation was kept."
                 : reviewUnavailableReason === "output_limit"
                   ? "AI review reached its output limit; the latest complete implementation was kept."
                   : reviewUnavailableReason === "verification_failed"
