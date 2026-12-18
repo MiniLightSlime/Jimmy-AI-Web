@@ -1418,7 +1418,7 @@ async function generateCodingWithTools(options) {
   const executeTool = createCodingToolExecutor({
     originalRequest: options.originalRequest,
     runHtmlInSandbox,
-    maxSandboxRuns: profile.maxSandboxRuns
+    maxSandboxRuns: profile.maxToolSandboxRuns
   });
   let toolSupportUnavailable = false;
   const generate = async ({ messages, tools, tool_choice, preserveMessageIndices }) => {
