@@ -1,6 +1,12 @@
 import { CODING_TOOL_DEFINITIONS } from "./coding-tools.js";
 
 const MAX_TOOL_ROUNDS = 5;
+const MAX_TOOL_CALLS = 12;
+
+function boundedInteger(value, fallback, maximum) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(0, Math.min(maximum, Math.floor(number))) : fallback;
+}
 
 function parseArguments(raw) {
   if (typeof raw !== "string" || !raw.trim()) throw new Error("The model returned empty tool arguments.");
@@ -34,8 +40,8 @@ export async function runCodingToolLoop({
   }
 
   const conversation = Array.isArray(messages) ? messages.slice() : [];
-  const roundLimit = Math.max(0, Math.min(MAX_TOOL_ROUNDS, Math.floor(maxToolRounds)));
-  const callLimit = Math.max(0, Math.min(12, Math.floor(maxToolCalls)));
+  const roundLimit = boundedInteger(maxToolRounds, 3, MAX_TOOL_ROUNDS);
+  const callLimit = boundedInteger(maxToolCalls, 6, MAX_TOOL_CALLS);
   let rounds = 0;
   let callsExecuted = 0;
   let toolErrors = 0;
@@ -76,9 +82,21 @@ export async function runCodingToolLoop({
       };
     }
 
-    const validCalls = calls.filter(call => typeof call?.id === "string" && call.id &&
-      typeof call?.function?.name === "string" && call.function.name)
-      .slice(0, callLimit - callsExecuted);
+    const seenIds = new Set();
+    const validCalls = [];
+    let malformedCalls = 0;
+    for (const call of calls) {
+      const validIdentity = typeof call?.id === "string" && call.id.trim() &&
+        typeof call?.function?.name === "string" && call.function.name.trim();
+      if (!validIdentity || seenIds.has(call.id)) {
+        malformedCalls += 1;
+        continue;
+      }
+      seenIds.add(call.id);
+      if (validCalls.length < callLimit - callsExecuted) validCalls.push(call);
+      else malformedCalls += 1;
+    }
+    toolErrors += malformedCalls;
     if (!validCalls.length) {
       conversation.push({
         role: "assistant",
@@ -143,6 +161,12 @@ export async function runCodingToolLoop({
         result: result?.status
           ? { status: result.status, errorCount: Array.isArray(result.errors) ? result.errors.length : 0 }
           : { passed: typeof result?.passed === "boolean" ? result.passed : null, findingCount: result?.findingCount ?? null }
+      });
+    }
+    if (malformedCalls > 0) {
+      conversation.push({
+        role: "user",
+        content: malformedCalls + " tool request(s) were ignored because they had missing or duplicate IDs, missing function names, or exceeded the remaining tool-call budget. Continue using valid tool results and do not repeat malformed requests."
       });
     }
     rounds += 1;
