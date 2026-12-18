@@ -154,7 +154,7 @@ assert(html.includes("document.createTextNode") &&
 assert(mainSource.includes("contextLength") && mainSource.includes("contextSize") &&
   mainSource.includes("outputAllowance") && runtimeConfigSource.includes("DEFAULT_CONTEXT_SIZE") &&
   runtimeConfigSource.includes("MAX_CONTEXT_SIZE") &&
-  html.includes("Context uses a shared 6,144-token target across devices and models.") &&
+  html.includes("Jimmy uses a shared 4,096-token context target across all models and devices.") &&
   html.includes("Gemma 4 GGUF metadata / model guidance"),
   "Memory-aware context and detailed token information must remain available in Diagnostics.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
@@ -196,27 +196,37 @@ console.log("Model weights are separate downloads.");
 
 const standaloneHeader = html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>"));
 const standaloneSidebar = html.slice(html.indexOf('<aside class="settings-drawer"'), html.indexOf("</aside>"));
+const standaloneModelToolbar = html.slice(html.indexOf('<section class="model-toolbar"'), html.indexOf("</section>", html.indexOf('<section class="model-toolbar"')));
 assert(html.includes('id="chat-tab"') && html.includes('id="coding-tab"') &&
   html.includes('id="chat-workspace"') && html.includes('id="coding-workspace"') &&
   standaloneSidebar.includes('id="chat-tab"') && standaloneSidebar.includes('id="coding-tab"') &&
-  standaloneHeader.includes('id="load-model"') && !standaloneHeader.includes('class="workspace-tabs"'),
-  "The standalone app must keep Chat and Coding navigation in the sidebar and model loading in the header.");
-assert(html.includes("<span>Appearance</span>") && html.includes("<span>Performance</span>") &&
-  html.includes("<span>Generation</span>") && html.includes("<span>Diagnostics</span>") &&
-  html.includes("<span>About and licenses</span>") &&
-  html.includes('id="crystal-theme"') &&
-  html.includes("Conversations stay on this device"),
-  "The standalone app must contain the grouped settings and simplified composer.");
+  standaloneModelToolbar.includes('id="load-model"') && !standaloneHeader.includes('id="load-model"') &&
+  !standaloneHeader.includes('class="workspace-tabs"'),
+  "The standalone app must keep Chat and Coding navigation in the sidebar and the model-loading action in the workspace toolbar.");
+assert(standaloneSidebar.includes('id="sidebar-settings-toggle"') &&
+  standaloneSidebar.includes('id="sidebar-settings-content"') &&
+  standaloneSidebar.includes('class="essential-settings') &&
+  standaloneSidebar.includes('id="crystal-theme"') &&
+  standaloneSidebar.includes('id="performance-mode"') &&
+  standaloneSidebar.includes('id="context-target"') &&
+  standaloneSidebar.includes('value="4096"') &&
+  standaloneSidebar.includes('class="legacy-settings-controls" hidden') &&
+  standaloneSidebar.includes("Conversations stay on this device"),
+  "The standalone app must expose only essential Theme, Performance, and fixed Context controls in Settings.");
+assert(html.includes('id="chat-thinking-toggle"') && html.includes('id="coding-thinking-toggle"') &&
+  html.includes('class="thinking-toggle"') &&
+  html.includes('id="chat-attach-button"') && html.includes('id="coding-attach-button"'),
+  "Both composers must contain their shared Thinking toggle and leading attachment action.");
 assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"') &&
   html.includes('id="coding-progress"') &&
   !/id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"|id="coding-settings"/.test(html) &&
   html.includes("Automatic requirement review and correction run after generation."),
   "The separate Coding workspace must use automatic agent review without the retired Options controls.");
-assert(html.includes("Context uses a shared 6,144-token target across devices and models.") &&
+assert(html.includes("Jimmy uses a shared 4,096-token context target across all models and devices.") &&
   !html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
-  "The memory-aware test context and model-specific reasoning/profile controls are missing.");
+  "The fixed context target and retained model-specific reasoning/profile metadata are missing.");
 assert(html.includes("per-request timing and token usage") &&
   html.includes("Reasoning text is never stored.") &&
   html.includes("No chats, prompts, generated code, file contents, browser capability details") &&
