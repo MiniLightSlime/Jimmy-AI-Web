@@ -151,6 +151,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     let reviewUnavailableReason = null;
     const streamFadeDurationMs = 135;
     let codingPlan = null;
+    const workflowProfile = getCodingWorkflowProfile(codingSettingsSnapshot.profile);
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
@@ -169,7 +170,11 @@ export function createWorkspaceSubmissionController(dependencies) {
         const planningStartedAt = startDiagnosticStage();
         codingPlan = buildCodingPlan(messageContent);
         finishDiagnosticStage("planning", "completed", planningStartedAt, {
-          requirementCount: codingPlan.requirements.length
+          requirementCount: codingPlan.requirements.length,
+          workflowProfile: workflowProfile.id,
+          acceptanceTestsEnabled: workflowProfile.acceptanceTests,
+          aiReviewEnabled: workflowProfile.aiReview,
+          repairBudget: codingSettingsSnapshot.autoFix === false ? 0 : workflowProfile.repairAttempts
         });
       }
       setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
@@ -271,7 +276,6 @@ export function createWorkspaceSubmissionController(dependencies) {
           findingCategories: staticAudit.categories
         });
         const originalReply = reply;
-        const workflowProfile = getCodingWorkflowProfile(codingSettingsSnapshot.profile);
         const fullReviewEnabled = codingSettingsSnapshot.fullReview === true || workflowProfile.reviewMode === "full";
         const hasRunnableCode = looksLikeCode(originalReply);
         if (workflowProfile.acceptanceTests && extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
