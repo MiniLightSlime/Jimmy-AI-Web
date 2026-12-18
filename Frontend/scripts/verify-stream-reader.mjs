@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { collectChatStream } from "../src/stream-reader.js";
 
 async function* toolStream() {
-  yield { choices: [{ delta: { tool_calls: [{ index: 0, id: "call_", function: { name: "run_", arguments: "{\\"html\\":" } }] } }] };
-  yield { choices: [{ delta: { tool_calls: [{ index: 0, function: { name: "html", arguments: "\\"<html></html>\\"}" } }] }, finish_reason: "tool_calls" }] };
+  const argumentsJson = JSON.stringify({ html: "<html></html>" });
+  yield { choices: [{ delta: { tool_calls: [{ index: 0, id: "call_", function: { name: "run_", arguments: argumentsJson.slice(0, 5) } }] } }] };
+  yield { choices: [{ delta: { tool_calls: [{ index: 0, function: { name: "html", arguments: argumentsJson.slice(5) } }] }, finish_reason: "tool_calls" }] };
 }
 const result = await collectChatStream(toolStream());
 assert.equal(result.finishReason, "tool_calls");
