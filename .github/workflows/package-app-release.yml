@@ -228,8 +228,10 @@ jobs:
               throw new Error("The redesigned model initialization status is missing.");
             }
 
-            await page.locator("#settings-toggle").click();
-            await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "true");
+            const sidebarSettingsContent = page.locator("#sidebar-settings-content");
+            if (await sidebarSettingsContent.evaluate(element => element.hidden)) {
+              await page.locator("#sidebar-settings-toggle").click();
+            }
             const appearanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Appearance" });
             if (!(await appearanceSettingsGroup.evaluate(element => element.open))) {
               await appearanceSettingsGroup.locator("summary").click();
