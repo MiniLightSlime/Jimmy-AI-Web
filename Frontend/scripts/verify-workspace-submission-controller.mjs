@@ -35,6 +35,7 @@ function makeHarness(generate, overrides = {}) {
     generating: false,
     activeController: null,
     status: "",
+    statusHistory: [],
     codingProgress: [],
     conversations: {
       chat: [{ role: "system", content: "Chat prompt" }],
@@ -68,7 +69,7 @@ function makeHarness(generate, overrides = {}) {
     getIsGenerating: () => state.generating,
     setIsGenerating: value => { state.generating = value; },
     getPendingAttachments: () => pending,
-    setStatus: value => { state.status = value; },
+    setStatus: value => { state.status = value; state.statusHistory.push(value); },
     setCodingProgress: value => { state.codingProgress.push(value); },
     buildAttachmentPrompt: text => text,
     codingWelcome: new FakeElement(),
@@ -165,6 +166,10 @@ assert.ok(codingProgressStatus.textHistory.includes("Reasoning before code…"),
   "The Coding Thinking panel should update when reasoning begins.");
 assert.ok(codingProgressStatus.textHistory.includes("Generating code…"),
   "The Coding Thinking panel should update when code generation begins.");
+assert.ok(reasoningProgress.state.statusHistory.includes("Testing HTML…"),
+  "The application status should report the active Coding stage, not the concatenated Thinking panel contents.");
+assert.ok(!reasoningProgress.state.statusHistory.some(status => status.includes("Waiting for the model to provide separate reasoning text")),
+  "Thinking panel explanatory text must not leak into the application status.");
 
 const visibleReasoning = makeHarness(() => async ({ onReasoning, onChunk }) => {
   onReasoning?.("First thought. ", "reasoning_content");
