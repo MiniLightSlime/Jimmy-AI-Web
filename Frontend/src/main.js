@@ -856,7 +856,7 @@ modelPicker.addEventListener("change", async () => {
 
   const selectionMemoryWarning = getModelMemoryWarning(file.size, getPerformanceConfig().hardware.memory);
   modelNote.textContent = `${file.name} selected.${selectionMemoryWarning ? " " + selectionMemoryWarning : ""}${loadBlockReason ? " " + loadBlockReason : ""}`;
-  loadButton.textContent = "Load selected model";
+  loadButton.textContent = "Load " + file.name;
   loadButton.disabled = isLoadingModel || runtimeCleanupFailed;
   changeModelButton.hidden = false;
   changeModelButton.disabled = isLoadingModel || runtimeCleanupFailed;
