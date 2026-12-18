@@ -154,6 +154,10 @@ try {
   // Use a deterministic one-thread profile. Balanced mode can request multiple
   // threads on some CI hosts, so it is not a reliable way to test Gemma's
   // single-thread safety gate.
+  const sidebarSettingsContent = page.locator("#sidebar-settings-content");
+  if (await sidebarSettingsContent.evaluate(element => element.hidden)) {
+    await page.locator("#sidebar-settings-toggle").click();
+  }
   const performanceSettingsGroup = page.locator("#performance-settings-group");
   if (!(await performanceSettingsGroup.evaluate(element => element.open))) {
     await performanceSettingsGroup.locator("summary").click();
