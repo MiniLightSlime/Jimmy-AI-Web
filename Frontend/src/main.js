@@ -1233,10 +1233,14 @@ async function generateWithContinuations(options) {
   const maxContinuations = Number.isFinite(options.maxContinuations)
     ? Math.max(0, options.maxContinuations)
     : MAX_AUTO_CONTINUATIONS;
-  const continuationBaseMessages = Array.isArray(options.messages) ? options.messages.slice(0, -1) : [];
-  const continuationTaskPrompt = options.messages?.at(-1)?.role === "user"
-    ? options.messages.at(-1).content
-    : (options.originalRequest || "");
+  const lastMessage = options.messages?.at(-1);
+  const continuationBaseMessages = Array.isArray(options.messages)
+    ? lastMessage?.role === "user" ? options.messages.slice(0, -1) : options.messages.slice()
+    : [];
+  const latestUserMessage = Array.isArray(options.messages)
+    ? [...options.messages].reverse().find(message => message?.role === "user")
+    : null;
+  const continuationTaskPrompt = latestUserMessage?.content || options.originalRequest || "";
   const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
     ? activePerformanceConfig.n_ctx
     : getPerformanceConfig().config.n_ctx;
