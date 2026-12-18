@@ -8,7 +8,7 @@ The user selects a separate GGUF file through the browser's file picker. Jimmy d
 
 ## Memory safety and model metadata
 
-Jimmy reads GGUF header metadata before loading. It uses model identity and native context metadata when available, so model-family capabilities and generation presets can be identified even if a filename changes. For consistent model testing, the runtime context is currently fixed at 6,144 tokens across all supported models and performance modes, unless a model's native context is lower. Gemstone themes are appearance-only and do not control output length. Filename matching is only a fallback when metadata is missing or incomplete.
+Jimmy reads GGUF header metadata before loading. It uses model identity and native context metadata when available, so model-family capabilities and generation presets can be identified even if a filename changes. For consistent model testing, the runtime context is fixed at 4,096 tokens across all supported models and performance modes, unless a model's native context is lower. Gemstone themes are appearance-only and do not control output length. Filename matching is only a fallback when metadata is missing or incomplete.
 
 Memory profiles adjust batch size, microbatch size, and worker count, but do not change the fixed runtime context. The browser's navigator.deviceMemory value is approximate total device memory, not free memory; when it is unavailable, Jimmy uses conservative batch and thread defaults. On lower-memory devices, very large model files trigger a warning and stricter batch limits. These safeguards reduce risk but cannot guarantee that a model will fit in the memory available to the browser.
 
@@ -41,7 +41,7 @@ npm run build
 
 For a standalone package, run `node scripts/make-standalone.mjs` after the build, then `npm run verify:standalone`. For a PWA package, install ImageMagick and run `npm run generate:icons`, `node scripts/create-pwa-site.mjs`, and `node scripts/verify-pwa-site.mjs`. Start from a fresh `npm run build` when switching package targets.
 
-The public GitHub Actions workflows build the GitHub Pages app from source, synchronize the generated static site to the repository root, and provide separate PWA and standalone packages. Browser smoke tests use a deliberately truncated GGUF file to verify worker startup and stream helpers; they do not validate full model quality. A separate manual workflow can load each of the six supported models and check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets basic requirements. This remains a smoke test, not a full model-quality evaluation.
+The public GitHub Actions workflows build the GitHub Pages app from source, synchronize the generated static site to the repository root, and provide separate PWA and standalone packages. Browser smoke tests use a deliberately truncated GGUF file to verify worker startup and stream helpers; they do not validate full model quality. A separate manual workflow can load each of the seven supported models and check instruction following and arithmetic, then structurally score and sandbox-execute generated HTML when it meets basic requirements. This remains a smoke test, not a full model-quality evaluation.
 
 ## Artwork and licensing
 
