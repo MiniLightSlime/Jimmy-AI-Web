@@ -393,6 +393,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             let reviewReason = "none";
             let reviewErrorCategory = null;
             let correctionRetryCount = 0;
+            let repairStageStartedAt = null;
             let agentReviewCalls = 0;
             let agentVerificationRuns = 0;
             try {
@@ -458,10 +459,19 @@ export function createWorkspaceSubmissionController(dependencies) {
                     milestones: Array.isArray(tested.milestones) ? tested.milestones : []
                   });
                   verificationStageRecorded = true;
+                  if (repairStageStartedAt !== null) {
+                    finishDiagnosticStage("repair", audit.passed && tested.status === "passed" ? "verified" : "findings", repairStageStartedAt, {
+                      repairAttempt: details.repairAttempts,
+                      findingCount: audit.findings.length,
+                      browserStatus: tested.status
+                    });
+                    repairStageStartedAt = null;
+                  }
                   return { audit, sandbox: tested };
                 },
                 onProgress: progress => {
                   if (progress.stage === "verification") {
+                    repairStageStartedAt = startDiagnosticStage();
                     setOutputProgress("Verifying correction " + (progress.round + 1) + "…");
                     setStatus(currentOutputProgress, "loading");
                     setCodingProgress(currentOutputProgress);
