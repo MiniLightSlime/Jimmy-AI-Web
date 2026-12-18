@@ -156,9 +156,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     const workflowProfile = getCodingWorkflowProfile(codingSettingsSnapshot.profile);
     const repairBudget = codingSettingsSnapshot.autoFix === false
       ? 0
-      : codingSettingsSnapshot.fullReview === true
-        ? Math.max(1, workflowProfile.repairAttempts)
-        : workflowProfile.repairAttempts;
+      : workflowProfile.repairAttempts;
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
