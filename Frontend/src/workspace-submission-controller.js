@@ -170,8 +170,13 @@ export function createWorkspaceSubmissionController(dependencies) {
       const recentMessages = workspaceConversation.slice(1).slice(-maxHistoryMessages);
       if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
       if (mode === "coding") {
-        const planningStartedAt = startDiagnosticStage();
+        const understandingStartedAt = startDiagnosticStage();
         codingPlan = buildCodingPlan(messageContent);
+        finishDiagnosticStage("understanding", "completed", understandingStartedAt, {
+          implementationIntent: codingPlan.implementationIntent,
+          requirementCount: codingPlan.requirements.length
+        });
+        const planningStartedAt = startDiagnosticStage();
         finishDiagnosticStage("planning", "completed", planningStartedAt, {
           requirementCount: codingPlan.requirements.length,
           workflowProfile: workflowProfile.id,
