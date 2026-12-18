@@ -479,7 +479,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                 reviewStatus = "failed";
                 reviewReason = agentResult.reason;
                 reviewUnavailable = true;
-                reviewUnavailableReason = agentResult.reason === "output_limit" ? "output_limit"
+                reviewUnavailableReason = codingSettingsSnapshot.autoFix === false ? "auto_fix_disabled"
+                  : agentResult.reason === "output_limit" ? "output_limit"
                   : agentResult.reason === "incomplete_response" || agentResult.reason === "empty_response"
                     ? agentResult.reason
                     : agentResult.audit?.findings?.length
@@ -605,9 +606,11 @@ export function createWorkspaceSubmissionController(dependencies) {
             : correctionVerificationInconclusive
               ? "Requirement review corrected the implementation, but browser verification was inconclusive."
               : reviewUnavailable
-              ? reviewUnavailableReason === "output_limit"
-                ? "AI review reached its output limit; the latest complete implementation was kept."
-                : reviewUnavailableReason === "verification_failed"
+              ? reviewUnavailableReason === "auto_fix_disabled"
+                ? "AI review found a correction to make, but automatic fixes are disabled; the original implementation was kept."
+                : reviewUnavailableReason === "output_limit"
+                  ? "AI review reached its output limit; the latest complete implementation was kept."
+                  : reviewUnavailableReason === "verification_failed"
                   ? "AI correction did not pass verification; the latest complete implementation was kept."
                   : reviewUnavailableReason === "no_correction"
                     ? "AI correction did not resolve every issue; the latest complete implementation was kept."
