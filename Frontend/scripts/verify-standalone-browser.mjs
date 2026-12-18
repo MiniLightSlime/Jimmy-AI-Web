@@ -91,9 +91,6 @@ try {
     !startupDiagnostics.includes("Startup runtime configuration"),
     "Standalone startup diagnostics were not added to the shared diagnostics log.");
 
-  await page.locator("#settings-toggle").click();
-  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
-
   await page.locator("#coding-tab").click();
   assert(await page.locator("#coding-input").getAttribute("placeholder") === "Describe what you want Jimmy to develop",
     "Standalone Coding composer prompt is incorrect.");
