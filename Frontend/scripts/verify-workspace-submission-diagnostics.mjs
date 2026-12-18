@@ -8,7 +8,7 @@ const diagnostics = createSubmissionDiagnostics({
   isEnabled: () => enabled,
   startedAt: performance.now(),
   mode: "coding",
-  codingSettingsSnapshot: { autoContinue: true, autoFix: true, fullReview: false, profile: "thorough" },
+  codingSettingsSnapshot: { autoContinue: true, fullReview: false, profile: "thorough" },
   getTokenStats: () => ({
     contextSize: 6144,
     promptTokens: 120,
@@ -29,6 +29,7 @@ diagnostics.publish("complete response");
 assert.equal(captured.finalStatus, "completed");
 assert.equal(captured.mode, "coding");
 assert.equal(captured.codingSettings.fullReview, false);
+assert.equal("autoFix" in captured.codingSettings, false);
 assert.equal(captured.codingSettings.workflowProfile, "thorough");
 assert.equal(captured.output.characters, "complete response".length);
 assert.equal(captured.stages.length, 1);
