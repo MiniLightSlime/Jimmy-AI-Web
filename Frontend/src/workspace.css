@@ -1190,7 +1190,7 @@ button[type="submit"]:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: var(--text-muted, #b8c5d8);
+  color: var(--muted);
   font-size: 0.82rem;
 }
 
@@ -1198,10 +1198,10 @@ button[type="submit"]:hover:not(:disabled) {
   min-height: 2rem;
   max-width: 9rem;
   padding: 0.35rem 0.55rem;
-  border: 1px solid var(--border, #30486b);
+  border: 1px solid var(--line);
   border-radius: 0.55rem;
-  background: var(--panel, #1b2b49);
-  color: var(--text, #fff);
+  background: var(--surface-raised);
+  color: #f2f5f1;
   font: inherit;
 }
 
