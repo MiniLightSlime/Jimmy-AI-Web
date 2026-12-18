@@ -123,7 +123,7 @@ assert(combinedCss.includes("linear-gradient(140deg, var(--crystal-gradient-star
   "The UI should retain the diagonal crystal accent treatment.");
 assert(combinedCss.includes("@media (max-width: 760px)") && combinedCss.includes("@media (max-width: 420px)"),
   "The redesigned layout must include tablet and narrow-mobile layouts.");
-assert(drawerController.includes('settingsPanel.querySelector("summary, select, input, button")?.focus();'),
+assert(drawerController.includes('settingsPanel.querySelector(".sidebar-workspace-button, summary, select, input, button")?.focus();'),
   "Opening the settings drawer must focus a visible settings control.");
 assert(html.includes("per-request timing and token usage") &&
   html.includes("Reasoning text is never stored.") &&
