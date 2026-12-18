@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-18
+
+### Improved
+- Center and consolidate model loading, show the active model during initialization, and make model switching available after recoverable load failures.
+- Group model downloads by file size and simplify Settings to the essential controls.
+- Add a shared Thinking toggle to Chat and Coding, with a 1,024-token reasoning target across models and a consistent 4,096-token context limit.
+- Improve Coding's live Thinking and progress display, and move attachment controls to the left side of the composer.
+
+### Fixed
+- Keep Coding progress labels separate from Thinking content and improve browser interaction checks for file and submit controls.
+- Update regression checks and documentation to validate current behavior rather than brittle UI wording.
+
 ## [0.12.0] - 2026-12-18
 
 ### Added
