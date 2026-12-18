@@ -63,7 +63,7 @@ function summarizeSandbox(result) {
   };
 }
 
-export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox, maxSandboxRuns = 1 }) {
+export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox, maxSandboxRuns = 2 }) {
   if (typeof runHtmlInSandbox !== "function") throw new TypeError("A sandbox runner is required.");
 
   let sandboxRuns = 0;
