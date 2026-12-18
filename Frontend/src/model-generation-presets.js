@@ -18,7 +18,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "Qwen2.5-Coder-1.5B generation_config.json",
     contextLength: 32768,
     contextSource: "Qwen2.5-Coder model configuration",
-    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 })    reasoningTargetTokens: REASONING_TARGET_TOKENS,
+    settings: Object.freeze({ temperature: 0.7, topK: 20, topP: 0.8, repeatPenalty: 1.1 }),
+    reasoningTargetTokens: REASONING_TARGET_TOKENS,
   },
   {
     id: "qwen3-0.6b",
@@ -40,7 +41,8 @@ const MODEL_GENERATION_PRESETS = [
     source: "Liquid AI LFM2.5-350M model card",
     contextLength: 32768,
     contextSource: "Liquid AI model card",
-    settings: Object.freeze({ temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 })    reasoningTargetTokens: REASONING_TARGET_TOKENS,
+    settings: Object.freeze({ temperature: 0.1, topK: 50, topP: 1, repeatPenalty: 1.05 }),
+    reasoningTargetTokens: REASONING_TARGET_TOKENS,
   },
   {
     id: "minicpm5-1b",
