@@ -77,7 +77,7 @@ export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox, ma
     ? Math.max(0, Math.min(4, Math.floor(Number(maxSandboxRuns))))
     : 2;
 
-  return async function executeCodingTool(name, args, signal) {
+  const executeCodingTool = async function executeCodingTool(name, args, signal) {
     if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
     if (!args || typeof args !== "object" || Array.isArray(args)) {
       throw new Error("Tool arguments must be a JSON object.");
