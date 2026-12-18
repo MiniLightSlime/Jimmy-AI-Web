@@ -1408,6 +1408,11 @@ async function generateCodingTestPlan(originalRequest, implementation, conversat
   if (generated.stats?.truncated) return { valid: false, tests: [], reason: "output_truncated", stats: generated.stats };
   return { ...parseCodingTestPlan(generated.reply), stats: generated.stats };
 }
+function isToolCallingUnavailableError(error) {
+  const message = String(error?.message || error || "");
+  return /(?:tool(?:[-_ ]?call(?:ing)?)?|function call).*(?:not supported|unsupported|unavailable|not available)|(?:not supported|unsupported|unavailable).*(?:tool|function call)|chat template.*(?:tool|function)/i.test(message);
+}
+
 async function generateCodingWithTools(options) {
   const profile = getCodingWorkflowProfile(options.settingsSnapshot?.coding?.profile);
   const executeTool = createCodingToolExecutor({
@@ -1415,24 +1420,50 @@ async function generateCodingWithTools(options) {
     runHtmlInSandbox,
     maxSandboxRuns: profile.maxSandboxRuns
   });
-  return runCodingToolLoop({
+  let toolSupportUnavailable = false;
+  const generate = async ({ messages, tools, tool_choice, preserveMessageIndices }) => {
+    if (toolSupportUnavailable) {
+      return generateWithContinuations({
+        ...options,
+        messages,
+        preserveMessageIndices,
+        stage: "generation",
+        stageMode: "tool-calling-unavailable"
+      });
+    }
+    try {
+      return await generateWithContinuations({
+        ...options,
+        messages,
+        tools,
+        tool_choice,
+        preserveMessageIndices,
+        stage: "tool-use",
+        stageMode: profile.id
+      });
+    } catch (error) {
+      if (!isToolCallingUnavailableError(error)) throw error;
+      toolSupportUnavailable = true;
+      return generateWithContinuations({
+        ...options,
+        messages,
+        preserveMessageIndices,
+        stage: "generation",
+        stageMode: "tool-calling-unavailable"
+      });
+    }
+  };
+  const result = await runCodingToolLoop({
     messages: options.messages,
     signal: options.signal,
     maxToolRounds: profile.maxToolRounds,
     maxToolCalls: profile.maxToolCalls,
-    generate: ({ messages, tools, tool_choice, preserveMessageIndices }) => generateWithContinuations({
-      ...options,
-      messages,
-      tools,
-      tool_choice,
-      preserveMessageIndices,
-      stage: "tool-use",
-      stageMode: profile.id
-    }),
+    generate,
     executeTool,
     mergeStats: mergeTokenStats,
     onProgress: options.onToolProgress
   });
+  return { ...result, toolSupportUnavailable };
 }
 
 const submitWorkspaceMessage = createWorkspaceSubmissionController({
