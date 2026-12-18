@@ -573,9 +573,9 @@ const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
   }
 });
 await disabledAutoFix.submit({ preventDefault() {} }, "coding");
-assert.equal(disabledAutoFixCalls, 2, "The agent should make one correction attempt by default.");
-assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, correctedHtml,
-  "The latest complete correction should be shown even when runtime errors remain.");
+assert.equal(disabledAutoFixCalls, 1, "Disabling auto-fix must prevent a correction generation.");
+assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, originalHtml,
+  "The original implementation should remain unchanged when auto-fix is disabled.");
 
 
 const incompleteSingleFileApp = `<!doctype html><html><head><script src="app.js"></script></head><body>
