@@ -1,0 +1,101 @@
+import { inspectCodingImplementation } from "./coding-pipeline.js";
+
+export const CODING_TOOL_DEFINITIONS = Object.freeze([
+  {
+    type: "function",
+    function: {
+      name: "inspect_code",
+      description: "Run Jimmy's static implementation checks against the user's coding request. Use this to check whether required behavior is visibly implemented before or after execution.",
+      parameters: {
+        type: "object",
+        properties: {
+          code: { type: "string", description: "The complete implementation to inspect." }
+        },
+        required: ["code"],
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "run_html",
+      description: "Run an HTML document in Jimmy's restricted local browser sandbox. Returns load status, runtime errors, and safe interaction smoke-test results. Use this to verify browser behavior; it cannot run Python or arbitrary system commands.",
+      parameters: {
+        type: "object",
+        properties: {
+          html: { type: "string", description: "A complete HTML document to run." }
+        },
+        required: ["html"],
+        additionalProperties: false
+      }
+    }
+  }
+]);
+
+const MAX_CODE_LENGTH = 120000;
+
+function validateText(value, label) {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(label + " must be a non-empty string.");
+  }
+  if (value.length > MAX_CODE_LENGTH) {
+    throw new Error(label + " exceeds Jimmy's " + MAX_CODE_LENGTH.toLocaleString() + "-character tool limit.");
+  }
+  return value;
+}
+
+function summarizeSandbox(result) {
+  return {
+    status: result?.status || "unavailable",
+    reason: result?.reason || null,
+    errorCategory: result?.errorCategory || null,
+    errors: (Array.isArray(result?.errors) ? result.errors : []).slice(0, 8).map(error => ({
+      message: String(error?.message || "Unknown runtime error").slice(0, 500),
+      line: Number.isFinite(error?.line) ? error.line : null
+    })),
+    interactions: result?.interactions ? {
+      tested: Number(result.interactions.tested) || 0,
+      responded: Number(result.interactions.responded) || 0,
+      unresponsive: (Array.isArray(result.interactions.unresponsive) ? result.interactions.unresponsive : []).slice(0, 8)
+    } : null,
+    lastStage: result?.lastStage || null
+  };
+}
+
+export function createCodingToolExecutor({ originalRequest, runHtmlInSandbox }) {
+  if (typeof runHtmlInSandbox !== "function") throw new TypeError("A sandbox runner is required.");
+
+  return async function executeCodingTool(name, args, signal) {
+    if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      throw new Error("Tool arguments must be a JSON object.");
+    }
+
+    if (name === "inspect_code") {
+      const code = validateText(args.code, "code");
+      const audit = inspectCodingImplementation(originalRequest, code);
+      return {
+        passed: audit.passed,
+        requirementCount: audit.requirementCount,
+        findingCount: audit.findings.length,
+        findings: audit.findings.slice(0, 16).map(finding => ({
+          category: finding.category,
+          detail: String(finding.detail).slice(0, 500)
+        }))
+      };
+    }
+
+    if (name === "run_html") {
+      const html = validateText(args.html, "html");
+      if (!/<(?:!doctype\\s+html|html\\b)/i.test(html)) {
+        throw new Error("run_html requires a complete HTML document.");
+      }
+      const result = await runHtmlInSandbox(html);
+      if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
+      return summarizeSandbox(result);
+    }
+
+    throw new Error("Unknown or unavailable Coding tool: " + String(name || "unnamed"));
+  };
+}
