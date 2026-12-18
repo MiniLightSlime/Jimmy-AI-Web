@@ -826,7 +826,9 @@ try {
   if (!(await appearanceSettingsGroup.evaluate(element => element.open))) {
     await appearanceSettingsGroup.locator("summary").click();
   }
-  const performanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Performance" });
+  const performanceSettingsGroup = page.locator(".settings-group").filter({
+    has: page.locator("summary").getByText("Performance", { exact: true })
+  });
   if (!(await performanceSettingsGroup.evaluate(element => element.open))) {
     await performanceSettingsGroup.locator("summary").click();
   }
