@@ -22,7 +22,7 @@ import { buildCodingReviewRequest } from "./coding-review.js";
 import { buildCodingTestPlanRequest, parseCodingTestPlan } from "./coding-test-plan.js";
 import { createModelSessionController } from "./model-session-controller.js";
 import { createSamplingOptions } from "./sampling-options.js";
-import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset } from "./model-generation-presets.js";
+import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset, REASONING_TARGET_TOKENS } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
 import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
@@ -176,6 +176,8 @@ const chatAttachButton = document.querySelector("#chat-attach-button");
 const chatFilePicker = document.querySelector("#chat-file-picker");
 const chatAttachmentList = document.querySelector("#chat-attachments");
 const codingAttachButton = document.querySelector("#coding-attach-button");
+const chatThinkingToggle = document.querySelector("#chat-thinking-toggle");
+const codingThinkingToggle = document.querySelector("#coding-thinking-toggle");
 const codingFilePicker = document.querySelector("#coding-file-picker");
 const codingAttachmentList = document.querySelector("#coding-attachments");
 const renderRuntimeDiagnostics = createRuntimeDiagnostics(runtimeDiagnosticsSummary, runtimeDiagnosticsLog);
@@ -213,6 +215,11 @@ migrateGpuPreferenceToCpuDefault(performanceSettings);
 let selectedCrystalTheme = readCrystalTheme();
 let generationSettings = { ...DEFAULT_GENERATION_SETTINGS };
 let generationSettingsByModel = readGenerationSettingsByModel();
+let thinkingEnabled = true;
+try {
+  const savedThinking = localStorage.getItem("jimmyThinkingEnabled");
+  if (savedThinking !== null) thinkingEnabled = savedThinking === "true";
+} catch {}
 const codingSettings = Object.freeze({ autoContinue: true, autoFix: true, fullReview: false });
 function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
@@ -220,6 +227,20 @@ function getSelectedModelPreset() {
 }
 function getSelectedModelChatTemplateKwargs(reasoningMode = generationSettings.reasoningMode) {
   return getModelChatTemplateKwargs(getSelectedModelPreset(), reasoningMode);
+}
+function syncThinkingToggles() {
+  for (const toggle of [chatThinkingToggle, codingThinkingToggle]) {
+    toggle.setAttribute("aria-pressed", String(thinkingEnabled));
+    toggle.setAttribute("aria-label", "Thinking mode " + (thinkingEnabled ? "on" : "off"));
+    toggle.title = thinkingEnabled
+      ? "Thinking on · shared 1,024-token soft target"
+      : "Thinking off · use direct model responses";
+  }
+}
+function setThinkingEnabled(enabled) {
+  thinkingEnabled = Boolean(enabled);
+  try { localStorage.setItem("jimmyThinkingEnabled", String(thinkingEnabled)); } catch {}
+  syncThinkingToggles();
 }
 function getModelNativeContextLimit() {
   const metadataContext = Number(selectedModelMetadata?.contextLength);
@@ -306,7 +327,7 @@ function updatePerformanceUI() {
   updateModelInfoUI();
   performanceMode.disabled = runtimeSettingsBusy;
   contextTargetSelect.value = String(performanceSettings.contextTarget);
-  contextTargetSelect.disabled = runtimeSettingsBusy;
+  contextTargetSelect.disabled = true;
   changeModelButton.disabled = true;
 
   performanceNote.textContent = "Limits adjust automatically based on available memory.";
@@ -872,12 +893,12 @@ function getWorkspaceUI(mode) {
     form: codingForm, input: codingInput, messages: codingMessagesElement,
     sendButton: codingSendButton, stopButton: codingStopButton,
     clearButton: codingClearButton, scroll: codingScroll, systemPrompt: activeCodingSystemPrompt,
-    attachButton: codingAttachButton, filePicker: codingFilePicker, attachmentList: codingAttachmentList
+    attachButton: codingAttachButton, thinkingToggle: codingThinkingToggle, filePicker: codingFilePicker, attachmentList: codingAttachmentList
   };
   return {
     form, input, messages: messagesElement,
     sendButton, stopButton, clearButton, scroll: conversationScroll, systemPrompt: activeChatSystemPrompt,
-    attachButton: chatAttachButton, filePicker: chatFilePicker, attachmentList: chatAttachmentList
+    attachButton: chatAttachButton, thinkingToggle: chatThinkingToggle, filePicker: chatFilePicker, attachmentList: chatAttachmentList
   };
 }
 const { renderPendingAttachments, addFilesToWorkspace, addEditedFileActions } = createAttachmentController({
@@ -1040,7 +1061,8 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
   let modelPresetId = null;
   try {
     const generationOptions = settingsSnapshot?.generation || generationSettings;
-    const requestMessages = applyModelReasoningGuidance(messages, getSelectedModelPreset(), generationOptions.reasoningMode);
+    const thinkingForRequest = settingsSnapshot?.thinkingEnabled !== false;
+    const requestMessages = applyModelReasoningGuidance(messages, getSelectedModelPreset(), thinkingForRequest ? "thinking" : "direct", thinkingForRequest);
     const promptFitStartedAt = diagnosticsEnabled ? performance.now() : null;
     fittedPrompt = await fitPromptMessages(requestMessages, {
       tokenize: (content, options) => engine.tokenize(content, options),
@@ -1052,10 +1074,10 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     if (diagnosticsEnabled) promptFitMs = performance.now() - promptFitStartedAt;
 
     const samplingSettings = generationOptions;
-    const templateKwargs = getSelectedModelChatTemplateKwargs(generationOptions.reasoningMode);
+    const templateKwargs = getSelectedModelChatTemplateKwargs(thinkingForRequest ? "thinking" : "direct");
     if (diagnosticsEnabled) {
       samplingSnapshot = createDiagnosticSamplingSnapshot(samplingSettings, templateKwargs);
-      samplingSnapshot.reasoningTargetTokens = getSelectedModelPreset()?.reasoningTargetTokens ?? null;
+      samplingSnapshot.reasoningTargetTokens = thinkingForRequest ? REASONING_TARGET_TOKENS : null;
       modelPresetId = getSelectedModelPreset()?.id || "unrecognized";
     }
 
@@ -1381,6 +1403,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   generateWithContinuations,
   getCodingSettings: () => ({ ...codingSettings }),
   getGenerationSettings: () => ({ ...generationSettings }),
+  getThinkingEnabled: () => thinkingEnabled,
   runHtmlInSandbox,
   reviewCodingOutput,
   generateCodingTestPlan,
@@ -1402,6 +1425,7 @@ form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
 for (const mode of ["chat", "coding"]) {
   const ui = getWorkspaceUI(mode);
+  ui.thinkingToggle.addEventListener("click", () => setThinkingEnabled(!thinkingEnabled));
   ui.attachButton.addEventListener("click", () => ui.filePicker.click());
   ui.filePicker.addEventListener("change", () => {
     const files = Array.from(ui.filePicker.files || []);
@@ -1527,7 +1551,7 @@ updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
 contextTargetSelect.addEventListener("change", () => updatePerformanceSetting(
   "contextTarget",
-  clampInteger(contextTargetSelect.value, 1024, 6144, 6144)
+  4096
 ));
 updatePerformanceUI();
 
