@@ -11,6 +11,7 @@ export function createSubmissionDiagnostics({
 }) {
   const stages = [];
   const phaseForStage = name => ({
+    understanding: "understand",
     planning: "plan",
     "acceptance-test-design": "plan",
     generation: "implement",
@@ -19,6 +20,7 @@ export function createSubmissionDiagnostics({
     "sandbox-test": "execute",
     "static-analysis": "inspect",
     "ai-review": "diagnose",
+    repair: "repair",
     "final-verification": "verify"
   })[name] || "workflow";
   let published = false;
