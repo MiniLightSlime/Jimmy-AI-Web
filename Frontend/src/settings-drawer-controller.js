@@ -47,6 +47,7 @@ export function createSettingsDrawerController(options) {
   }
 
   const initiallyOpen = hasPersistentSidebar() || settingsDrawer.dataset.open === "true";
+  settingsDrawer.dataset.open = String(initiallyOpen);
   appElement.dataset.settingsOpen = String(initiallyOpen);
   settingsToggle.setAttribute("aria-expanded", String(initiallyOpen));
   settingsToggle.setAttribute("aria-label", initiallyOpen ? "Close chats and settings" : "Open chats and settings");
