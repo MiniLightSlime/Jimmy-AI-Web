@@ -101,6 +101,9 @@ export function createWorkspaceSubmissionController(dependencies) {
     otherUI.clearButton.disabled = true;
   
     const output = addMessage("Thinking…", "thinking", ui.messages, ui.scroll);
+    let reasoningDetails = null;
+    let reasoningContent = null;
+    let reasoningText = "";
     const workspaceConversation = getWorkspaceConversation(mode);
     workspaceConversation.push({ role: "user", content: messageContent });
     const diagnosticsEnabled = isRuntimeDiagnosticsEnabled();
@@ -166,21 +169,33 @@ export function createWorkspaceSubmissionController(dependencies) {
           mode: mode,
           signal: generationController.signal,
           settingsSnapshot,
-          onReasoning: () => {
-            if (!output.classList.contains("message--thinking")) return;
-            const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
-            output.textContent = progress;
-            setStatus(progress, "loading");
-            if (mode === "coding") setCodingProgress(progress);
+          onReasoning: (piece, field) => {
+            if (typeof piece !== "string" || !piece) return;
+            if (!reasoningDetails) {
+              reasoningDetails = document.createElement("details");
+              reasoningDetails.className = "message-reasoning";
+              reasoningDetails.open = true;
+              const summary = document.createElement("summary");
+              summary.textContent = "Thinking · model-emitted text";
+              reasoningContent = document.createElement("div");
+              reasoningContent.className = "message-reasoning-content";
+              reasoningDetails.append(summary, reasoningContent);
+              output.replaceChildren(reasoningDetails);
+              const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
+              setStatus(progress, "loading");
+              if (mode === "coding") setCodingProgress(progress);
+            }
+            reasoningText += piece;
+            reasoningContent.textContent = reasoningText;
           },
           onChunk: piece => {
             if (mode !== "coding" && output.classList.contains("message--thinking")) {
               output.className = "message message--assistant";
-              output.replaceChildren();
+              if (!reasoningDetails) output.replaceChildren();
               setStatus("Replying…", "loading");
             }
             if (mode === "coding" && output.classList.contains("message--thinking")) {
-              output.textContent = "Generating code…";
+              if (!reasoningDetails) output.textContent = "Generating code…";
               setStatus("Generating code…", "loading");
               setCodingProgress("Generating code…");
             }
@@ -505,6 +520,10 @@ export function createWorkspaceSubmissionController(dependencies) {
       setWorkspaceConversation(mode, [ui.systemPrompt, ...recentHistory]);
       output.className = "message message--assistant";
       renderAssistantMarkdown(output, completedReply);
+      if (reasoningDetails) {
+        reasoningDetails.open = false;
+        output.append(reasoningDetails);
+      }
       const editableAttachments = sentAttachments.filter(attachment =>
         hasEditedFilePayload(completedReply, attachment, sentAttachments.length)
       );
