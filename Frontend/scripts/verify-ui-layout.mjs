@@ -55,7 +55,7 @@ assert(html.includes('id="clear-chat"') && html.includes('id="coding-clear-chat"
 
 const requiredIds = [
   "status", "response-announcement", "settings-toggle", "performance-panel",
-  "saved-chat-list", "sidebar-settings-toggle", "sidebar-settings-content",
+  "saved-chat-list", "saved-chat-search", "sidebar-settings-toggle", "sidebar-settings-content",
   "sidebar-split-view", "split-view-toggle", "model-name", "model-info-summary",
   "model-info-architecture", "model-info-context", "model-info-runtime", "model-info-size",
   "chat-system-prompt", "coding-system-prompt", "save-system-prompts", "system-prompt-status",
@@ -135,6 +135,8 @@ assert.match(main, /activeChatSystemPrompt = readSystemPromptOverride/,
   "User-customized system prompts must load from local storage.");
 assert.match(main, /developerModeToggle.addEventListener/,
   "Developer Mode must have a working preference control.");
+assert.match(main, /savedChatSearch.addEventListener\("input", renderSavedChatList\)/,
+  "Recent conversations should support live search.");
 assert.match(main, /sidebarSettingsContent.hidden = expanded/,
   "The Settings section must expand and collapse from the sidebar.");
 console.log("Jimmy workspace layout and responsive UI checks passed.");
