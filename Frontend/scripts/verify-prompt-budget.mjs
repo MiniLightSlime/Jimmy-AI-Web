@@ -162,8 +162,8 @@ assert.ok(!main.includes("MINIMUM_PROMPT_BUDGET_TOKENS"), "A fixed 1,280-token p
 assert.ok(theme.includes('return "amethyst";'), "Amethyst must be the default gemstone theme");
 assert.ok(!main.includes("responseLevel"), "Gemstone themes must not set output-token limits");
 assert.ok(html.includes('id="crystal-theme"'), "The UI must expose gemstone theme selection");
-assert.ok(html.includes("Jimmy uses a shared 4,096-token context target across all models and devices."), "The UI must explain the fixed 4,096-token context shared across models.");
+assert.ok(html.includes("Jimmy applies your targets within model and device safety limits.") && html.includes('id="context-target"'), "The UI must explain configurable context targets and safety clamping.");
 assert.ok(!html.includes('id="extended-context-toggle"'), "The temporary fixed-context test configuration must not expose an ineffective extended-context toggle.");
 assert.ok(!html.includes('id="response-level"'), "The old response-tier selector must be removed");
 
-console.log("Prompt-budget verification passed with a shared 4,096-token context target and automatic prompt-aware generation budgets.");
+console.log("Prompt-budget verification passed with configurable context targets and automatic prompt-aware generation budgets.");
