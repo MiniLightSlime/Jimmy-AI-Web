@@ -35,8 +35,8 @@ assert(sidebar.includes('id="sidebar-split-view"'),
   "Split view must be reachable from the workspace sidebar.");
 
 const settingsContent = sidebar.slice(sidebar.indexOf('id="sidebar-settings-content"'), sidebar.indexOf("</section>"));
-assert.match(settingsContent, /<details class="settings-group essential-settings">\\s*<summary><span>Essential settings<\\/span>/,
-  "The Settings menu should contain one consolidated essential-settings dropdown.");
+assert(settingsContent.includes('class="essential-settings settings-group-content"'),
+  "The Settings dropdown should expose its essential controls directly, without nested menus.");
 assert(settingsContent.includes('id="crystal-theme"') &&
   settingsContent.includes('id="performance-mode"') &&
   settingsContent.includes('id="context-target"') &&
