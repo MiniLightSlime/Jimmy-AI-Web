@@ -294,9 +294,11 @@ assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id=
 assert.doesNotMatch(workspaceHtml, /id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"/,
   "The legacy Coding Options controls must be removed from the workspace.");
 assert.ok(workspaceHtml.includes('id="generation-reasoning"') &&
-  workspaceHtml.includes("Jimmy uses a shared 4,096-token context target across all models and devices.") &&
+  workspaceHtml.includes('id="context-target"') &&
+  workspaceHtml.includes('id="batch-target"') &&
+  workspaceHtml.includes("Jimmy applies your targets within model and device safety limits.") &&
   !workspaceHtml.includes('id="extended-context-toggle"'),
-  "Model reasoning or the memory-aware testing context notice is missing.");
+  "Model reasoning or the configurable, safety-bounded runtime controls are missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
   runtimeSource.includes("finishReason") && codingSettingsSource.includes("autoContinue: true") &&
   mainSource.includes("maxContinuations: MAX_AUTO_CONTINUATIONS") &&
