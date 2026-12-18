@@ -154,15 +154,11 @@ try {
   // Use a deterministic one-thread profile. Balanced mode can request multiple
   // threads on some CI hosts, so it is not a reliable way to test Gemma's
   // single-thread safety gate.
-  await page.locator("#settings-toggle").click();
-  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "true");
   const performanceSettingsGroup = page.locator(".settings-group").filter({ hasText: "Performance" });
   if (!(await performanceSettingsGroup.evaluate(element => element.open))) {
     await performanceSettingsGroup.locator("summary").click();
   }
   await page.locator("#performance-mode").selectOption("conservative");
-  await page.locator("#settings-toggle").click();
-  await page.waitForFunction(() => document.querySelector("#settings-drawer")?.dataset.open === "false");
   const standaloneThreadState = await page.evaluate(() => ({
     summary: document.querySelector("#performance-summary")?.textContent || "",
     hardwareConcurrency: navigator.hardwareConcurrency,
