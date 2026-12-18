@@ -158,19 +158,20 @@ const reasoningProgress = makeHarness(() => async ({ onReasoning, onChunk }) => 
   onReasoning?.("reasoning_content");
   onChunk("A generated answer.");
   return { reply: "A generated answer.", stats: { truncated: false } };
-});
+}, { thinkingEnabled: true });
 await reasoningProgress.submit({ preventDefault() {} }, "coding");
-assert.ok(thinkingOutput(reasoningProgress).textHistory.includes("Reasoning before code…"),
-  "The thinking message should update when reasoning begins.");
-assert.ok(thinkingOutput(reasoningProgress).textHistory.includes("Generating code…"),
-  "The thinking message should update when generation begins.");
+const codingProgressStatus = thinkingOutput(reasoningProgress).children.find(child => child.className === "message-reasoning-status");
+assert.ok(codingProgressStatus.textHistory.includes("Reasoning before code…"),
+  "The Coding Thinking panel should update when reasoning begins.");
+assert.ok(codingProgressStatus.textHistory.includes("Generating code…"),
+  "The Coding Thinking panel should update when code generation begins.");
 
 const visibleReasoning = makeHarness(() => async ({ onReasoning, onChunk }) => {
   onReasoning?.("First thought. ", "reasoning_content");
   onReasoning?.("Second thought.", "reasoning_content");
   onChunk("A readable answer.");
   return { reply: "A readable answer.", stats: { truncated: false } };
-});
+}, { thinkingEnabled: true });
 await visibleReasoning.submit({ preventDefault() {} }, "chat");
 const reasoningPanel = thinkingOutput(visibleReasoning).children.find(child => child.className === "message-reasoning");
 assert.ok(reasoningPanel, "Model-emitted reasoning should be attached to its response.");
@@ -182,7 +183,7 @@ assert.equal(visibleReasoning.state.transcripts.chat.at(-1).content, "A readable
 const stoppedReasoning = makeHarness(() => async ({ onReasoning }) => {
   onReasoning?.("This thought arrived before stopping.", "reasoning_content");
   throw new DOMException("Stopped", "AbortError");
-});
+}, { thinkingEnabled: true });
 await stoppedReasoning.submit({ preventDefault() {} }, "chat");
 const stoppedReasoningPanel = thinkingOutput(stoppedReasoning).children.find(child => child.className === "message-reasoning");
 assert.ok(stoppedReasoningPanel && stoppedReasoningPanel.open === false,
