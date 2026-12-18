@@ -826,7 +826,7 @@ try {
   if (!(await appearanceSettingsGroup.evaluate(element => element.open))) {
     await appearanceSettingsGroup.locator("summary").click();
   }
-  const performanceSettingsGroup = page.locator(".settings-group").filter({ hasText: /^\\s*Performance\\b/ });
+  const performanceSettingsGroup = page.locator(".settings-group").filter({ hasText: /^\s*Performance\b/ });
   if (!(await performanceSettingsGroup.evaluate(element => element.open))) {
     await performanceSettingsGroup.locator("summary").click();
   }
