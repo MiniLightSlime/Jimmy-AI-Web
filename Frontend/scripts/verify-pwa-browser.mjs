@@ -643,6 +643,18 @@ try {
   assert((await page.locator("#coding-messages").innerText()).includes("This Coding conversation was restored."),
     "The active Coding transcript was not restored after reload.");
   await page.locator("#chat-tab").click();
+  const chatExportDownload = page.waitForEvent("download");
+  await page.locator("#export-chat").click();
+  const chatDownload = await chatExportDownload;
+  assert(chatDownload.suggestedFilename().endsWith(".md"),
+    "Chat export should download a Markdown transcript.");
+  await page.locator("#coding-tab").click();
+  const codingExportDownload = page.waitForEvent("download");
+  await page.locator("#export-coding").click();
+  const codingDownload = await codingExportDownload;
+  assert(codingDownload.suggestedFilename().endsWith(".md"),
+    "Coding export should download a Markdown transcript.");
+  await page.locator("#chat-tab").click();
   assert(await page.locator("#saved-chat-list .saved-chat-open").count() === 3 &&
     (await page.locator("#saved-chat-list").innerText()).includes("Saved chat smoke test") &&
     (await page.locator("#saved-chat-list").innerText()).includes("Saved coding smoke test"),
@@ -739,6 +751,7 @@ try {
     return header && panel && Math.abs(panel.top - header.bottom) < 1;
   });
 
+  await page.locator("#sidebar-settings-toggle").click();
   const diagnosticsSettingsGroup = page.locator(".settings-group").filter({ hasText: "Optional troubleshooting" });
   await diagnosticsSettingsGroup.locator("summary").click();
   await page.locator(".advanced-settings").evaluate(element => { element.scrollTop = element.scrollHeight; });
@@ -801,6 +814,33 @@ try {
   if (!(await performanceSettingsGroup.evaluate(element => element.open))) {
     await performanceSettingsGroup.locator("summary").click();
   }
+  const contextSettingsGroup = page.locator(".settings-group").filter({ hasText: "Runtime limit" });
+  await contextSettingsGroup.locator("summary").click();
+  await page.locator("#context-target").selectOption("4096");
+  assert(JSON.parse(await page.evaluate(() => localStorage.getItem("jimmyPerformanceSettings"))).contextTarget === 4096,
+    "The context target should persist when changed.");
+  await page.locator("#context-target").selectOption("6144");
+  const systemPromptsGroup = page.locator(".settings-group").filter({ hasText: "Customize Jimmy" });
+  await systemPromptsGroup.locator("summary").click();
+  const originalChatPrompt = await page.locator("#chat-system-prompt").inputValue();
+  const originalCodingPrompt = await page.locator("#coding-system-prompt").inputValue();
+  await page.locator("#chat-system-prompt").fill("Temporary browser test chat prompt.");
+  await page.locator("#coding-system-prompt").fill("Temporary browser test coding prompt.");
+  await page.locator("#save-system-prompts").click();
+  assert(await page.evaluate(() =>
+    localStorage.getItem("jimmyChatSystemPrompt") === "Temporary browser test chat prompt." &&
+    localStorage.getItem("jimmyCodingSystemPrompt") === "Temporary browser test coding prompt."
+  ), "Custom system prompts should be saved locally.");
+  await page.locator("#chat-system-prompt").fill(originalChatPrompt);
+  await page.locator("#coding-system-prompt").fill(originalCodingPrompt);
+  await page.locator("#save-system-prompts").click();
+  const developerSettingsGroup = page.locator(".settings-group").filter({ hasText: "Technical model details" });
+  await developerSettingsGroup.locator("summary").click();
+  await page.locator("#developer-mode-toggle").check();
+  assert(await page.locator("#developer-mode-panel").isVisible() &&
+    await page.evaluate(() => localStorage.getItem("jimmyDeveloperModeEnabled") === "true"),
+    "Developer Mode should reveal technical details and persist its preference.");
+  await page.locator("#developer-mode-toggle").uncheck();
   const modeBeforeThemeChange = (await page.locator("#performance-summary").textContent()) || "";
   await page.locator("#crystal-theme").selectOption("quartz");
   const modeAfterThemeChange = (await page.locator("#performance-summary").textContent()) || "";
