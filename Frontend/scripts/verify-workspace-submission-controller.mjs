@@ -157,7 +157,7 @@ assert.match(thinkingOutput(codingThinkingAlwaysVisible).textContent, /<html><bo
   "Coding must retain and display the generated response when no separate reasoning stream is available.");
 
 const reasoningProgress = makeHarness(() => async ({ onReasoning, onChunk }) => {
-  onReasoning?.("reasoning_content");
+  onReasoning?.("Reasoning starts.", "reasoning_content");
   onChunk("A generated answer.");
   return { reply: "A generated answer.", stats: { truncated: false } };
 }, { thinkingEnabled: true });
