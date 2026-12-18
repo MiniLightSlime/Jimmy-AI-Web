@@ -626,8 +626,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                         : "AI review could not finish; the latest complete implementation was kept."
                : !workflowProfile.aiReview && codingSettingsSnapshot.fullReview !== true
                 ? sandboxResult?.status === "passed"
-                  ? "Quick workflow completed its local browser checks; the additional AI review was skipped."
-                  : "Quick workflow completed without conclusive browser verification; the additional AI review was skipped."
+                  ? "Basic workflow completed its local browser checks; the additional AI review was skipped."
+                  : "Basic workflow completed without conclusive browser verification; the additional AI review was skipped."
                 : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
                   ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime and safe-control smoke checks; feature correctness is not guaranteed."
