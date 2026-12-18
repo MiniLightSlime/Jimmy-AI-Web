@@ -2,7 +2,7 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   quick: Object.freeze({
     id: "quick",
     label: "Quick",
-    description: "Use up to 2 tool calls and 2 total sandbox runs: one model-requested run and the final check. Skip acceptance tests and AI review.",
+    description: "Basic: use up to 2 tool calls and 2 total sandbox runs. Skip acceptance tests and AI review.",
     acceptanceTests: false,
     aiReview: false,
     reviewMode: "requirements",
@@ -15,7 +15,7 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   balanced: Object.freeze({
     id: "balanced",
     label: "Balanced",
-    description: "Use up to 6 tool calls and 4 total sandbox runs: two model-requested runs, the final check, and one repair check. Add acceptance tests and one verified repair.",
+    description: "Standard: use up to 6 tool calls and 4 total sandbox runs. Add acceptance tests, requirements review, and one verified repair.",
     acceptanceTests: true,
     aiReview: true,
     reviewMode: "requirements",
@@ -28,7 +28,7 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   thorough: Object.freeze({
     id: "thorough",
     label: "Thorough",
-    description: "Use up to 10 tool calls and 6 total sandbox runs: three model-requested runs, the final check, and two repair checks. Add broader review and up to two verified repairs.",
+    description: "Thorough: use up to 10 tool calls and 6 total sandbox runs. Add broader review and up to two verified repairs.",
     acceptanceTests: true,
     aiReview: true,
     reviewMode: "full",
@@ -40,8 +40,26 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   })
 });
 
-export function getCodingWorkflowProfile(profileId) {
-  return CODING_WORKFLOW_PROFILES[profileId] || CODING_WORKFLOW_PROFILES.balanced;
+export function getCodingWorkflowProfile(profileId, capabilities = {}) {
+  const base = CODING_WORKFLOW_PROFILES[profileId] || CODING_WORKFLOW_PROFILES.balanced;
+  const memoryClass = capabilities.memoryClass || "unknown";
+  if (!["unknown", "low", "moderate"].includes(memoryClass)) return base;
+
+  // Conservative devices still get the same stages, but fewer model/sandbox
+  // calls. These are ceilings, not promises: model and browser capabilities
+  // may further reduce what can run.
+  const limits = {
+    quick: { maxToolRounds: 1, maxToolCalls: 2, maxToolSandboxRuns: 1, repairAttempts: 0 },
+    balanced: { maxToolRounds: 2, maxToolCalls: 4, maxToolSandboxRuns: 1, repairAttempts: 1 },
+    thorough: { maxToolRounds: 3, maxToolCalls: 6, maxToolSandboxRuns: 2, repairAttempts: 1 }
+  }[base.id];
+  return Object.freeze({
+    ...base,
+    ...limits,
+    maxSandboxRuns: limits.maxToolSandboxRuns + 1 + limits.repairAttempts,
+    resourceAdjusted: true,
+    resourceClass: memoryClass
+  });
 }
 
 export function getCodingWorkflowStages(profileId, options = {}) {
