@@ -1,7 +1,7 @@
 export const CODING_WORKFLOW_PROFILES = Object.freeze({
   quick: Object.freeze({
     id: "quick",
-    label: "Quick",
+    label: "Basic",
     description: "Basic: use up to 2 tool calls and 2 total sandbox runs. Skip acceptance tests and AI review.",
     acceptanceTests: false,
     aiReview: false,
@@ -14,7 +14,7 @@ export const CODING_WORKFLOW_PROFILES = Object.freeze({
   }),
   balanced: Object.freeze({
     id: "balanced",
-    label: "Balanced",
+    label: "Standard",
     description: "Standard: use up to 6 tool calls and 4 total sandbox runs. Add acceptance tests, requirements review, and one verified repair.",
     acceptanceTests: true,
     aiReview: true,
