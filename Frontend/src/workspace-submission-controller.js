@@ -484,7 +484,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 reviewStatus = "failed";
                 reviewReason = agentResult.reason;
                 reviewUnavailable = true;
-                reviewUnavailableReason = codingSettingsSnapshot.autoFix === false ? "auto_fix_disabled"
+                reviewUnavailableReason = codingSettingsSnapshot.autoFix === false && agentResult.reason === "repair_budget_exhausted" ? "auto_fix_disabled"
                   : agentResult.reason === "output_limit" ? "output_limit"
                   : agentResult.reason === "incomplete_response" || agentResult.reason === "empty_response"
                     ? agentResult.reason
