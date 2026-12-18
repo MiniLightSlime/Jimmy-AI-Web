@@ -25,6 +25,8 @@ import { createSamplingOptions } from "./sampling-options.js";
 import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset, REASONING_TARGET_TOKENS } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
 import { getCodingWorkflowProfile } from "./coding-workflow.js";
+import { createCodingToolExecutor } from "./coding-tools.js";
+import { runCodingToolLoop } from "./coding-tool-loop.js";
 import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
@@ -1401,6 +1403,32 @@ async function generateCodingTestPlan(originalRequest, implementation, conversat
   if (generated.stats?.truncated) return { valid: false, tests: [], reason: "output_truncated", stats: generated.stats };
   return { ...parseCodingTestPlan(generated.reply), stats: generated.stats };
 }
+async function generateCodingWithTools(options) {
+  const profile = getCodingWorkflowProfile(options.settingsSnapshot?.coding?.profile);
+  const executeTool = createCodingToolExecutor({
+    originalRequest: options.originalRequest,
+    runHtmlInSandbox
+  });
+  return runCodingToolLoop({
+    messages: options.messages,
+    signal: options.signal,
+    maxToolRounds: profile.maxToolRounds,
+    maxToolCalls: profile.maxToolCalls,
+    generate: ({ messages, tools, tool_choice, preserveMessageIndices }) => generateWithContinuations({
+      ...options,
+      messages,
+      tools,
+      tool_choice,
+      preserveMessageIndices,
+      stage: "tool-use",
+      stageMode: profile.id
+    }),
+    executeTool,
+    mergeStats: mergeTokenStats,
+    onProgress: options.onToolProgress
+  });
+}
+
 const submitWorkspaceMessage = createWorkspaceSubmissionController({
   getWorkspaceUI,
   clearCompletionAnnouncement: () => { responseAnnouncement.textContent = ""; },
@@ -1428,6 +1456,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   isRuntimeDiagnosticsEnabled: () => runtimeDiagnosticsEnabled,
   maxHistoryMessages: MAX_HISTORY_MESSAGES,
   generateWithContinuations,
+  generateCodingWithTools,
   getCodingSettings: () => ({ ...codingSettings }),
   getGenerationSettings: () => ({ ...generationSettings }),
   getThinkingEnabled: () => thinkingEnabled,
