@@ -420,7 +420,7 @@ const settingsSnapshot = makeHarness(() => async options => {
   observedSnapshot = options.settingsSnapshot;
   observedContinuationLimit = options.maxContinuations;
   mutableCodingSettings.autoContinue = true;
-    mutableCodingSettings.fullReview = true;
+  mutableCodingSettings.fullReview = true;
   mutableCodingSettings.profile = "thorough";
   mutableGenerationSettings.temperature = 1.8;
   return { reply: originalHtml, stats: { truncated: false } };
