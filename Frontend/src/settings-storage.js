@@ -27,7 +27,7 @@ export function saveDiagnosticsPreference(enabled) {
   }
 }
 export function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 4096 };
+  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 4096, batchTarget: 128 };
   const saved = readStoredJson(PERFORMANCE_STORAGE_KEY);
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return defaults;
   return {
@@ -35,7 +35,8 @@ export function readPerformanceSettings() {
     useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
     memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
     memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB),
-    contextTarget: 4096
+    contextTarget: [1024, 2048, 4096].includes(Number(saved.contextTarget)) ? Number(saved.contextTarget) : defaults.contextTarget,
+    batchTarget: [64, 128, 256].includes(Number(saved.batchTarget)) ? Number(saved.batchTarget) : defaults.batchTarget
   };
 }
 export function migrateGpuPreferenceToCpuDefault(settings) {
@@ -50,7 +51,10 @@ export function migrateGpuPreferenceToCpuDefault(settings) {
   return settings;
 }
 export function savePerformanceSettings(settings) {
-  try { localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify({ ...settings, contextTarget: 4096 })); } catch {
+  try { localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify({ ...settings,
+    contextTarget: [1024, 2048, 4096].includes(Number(settings?.contextTarget)) ? Number(settings.contextTarget) : 4096,
+    batchTarget: [64, 128, 256].includes(Number(settings?.batchTarget)) ? Number(settings.batchTarget) : 128
+  })); } catch {
     // Settings still work for this page session if local storage is unavailable.
   }
 }
