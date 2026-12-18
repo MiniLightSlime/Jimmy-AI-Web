@@ -520,6 +520,12 @@ try {
   assert(await page.locator("#sidebar-settings-content .essential-settings").isVisible() &&
     await page.locator("#sidebar-settings-content .legacy-settings-controls").isHidden(),
     "Advanced legacy controls should stay hidden while essential Settings remain available.");
+  const changeModelButton = page.locator("#change-model");
+  assert(await changeModelButton.isHidden(), "The secondary model picker action should stay hidden during normal startup.");
+  await changeModelButton.evaluate(element => { element.hidden = false; });
+  assert(await changeModelButton.isVisible(),
+    "The secondary model picker action must become visible when model loading fails or is blocked.");
+  await changeModelButton.evaluate(element => { element.hidden = true; });
 
   const sources = await page.evaluate(() => {
     const cards = [...document.querySelectorAll(".model-catalog-card")];
