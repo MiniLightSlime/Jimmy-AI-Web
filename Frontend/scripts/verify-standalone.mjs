@@ -194,10 +194,13 @@ console.log("HTML size: " + (Buffer.byteLength(html) / 1024 / 1024).toFixed(1) +
 console.log("Model weights are separate downloads.");
 
 
+const standaloneHeader = html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>"));
+const standaloneSidebar = html.slice(html.indexOf('<aside class="settings-drawer"'), html.indexOf("</aside>"));
 assert(html.includes('id="chat-tab"') && html.includes('id="coding-tab"') &&
   html.includes('id="chat-workspace"') && html.includes('id="coding-workspace"') &&
-  html.slice(html.indexOf('<header class="header">'), html.indexOf("</header>")).includes('class="workspace-tabs"'),
-  "The standalone app must contain separate Chat and Coding tabs in the main header.");
+  standaloneSidebar.includes('id="chat-tab"') && standaloneSidebar.includes('id="coding-tab"') &&
+  standaloneHeader.includes('id="load-model"') && !standaloneHeader.includes('class="workspace-tabs"'),
+  "The standalone app must keep Chat and Coding navigation in the sidebar and model loading in the header.");
 assert(html.includes("<span>Appearance</span>") && html.includes("<span>Performance</span>") &&
   html.includes("<span>Generation</span>") && html.includes("<span>Diagnostics</span>") &&
   html.includes("<span>About and licenses</span>") &&
