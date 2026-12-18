@@ -97,7 +97,7 @@ const desktopController = createSettingsDrawerController({
   settingsDrawer: desktopDrawer,
   settingsToggle: desktopToggle,
   settingsPanel: desktopPanel,
-  windowObject: { matchMedia: () => ({ matches: true }) },
+  windowObject: { matchMedia: () => ({ matches: true }), ResizeObserver: FakeResizeObserver },
   documentObject: desktopDocument
 });
 assert.equal(desktopDrawer.dataset.open, "true",
