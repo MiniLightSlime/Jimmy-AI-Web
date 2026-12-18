@@ -107,27 +107,18 @@ export function createWorkspaceSubmissionController(dependencies) {
     let reasoningDetails = null;
     let reasoningContent = null;
     let reasoningText = "";
-    let reasoningStatus = null;
+    let codingProgressElement = null;
     let currentOutputProgress = "Thinking…";
     const setOutputProgress = message => {
       currentOutputProgress = String(message);
-      if (mode === "coding" && reasoningDetails && reasoningStatus) reasoningStatus.textContent = currentOutputProgress;
+      if (mode === "coding" && codingProgressElement) codingProgressElement.textContent = currentOutputProgress;
       else output.textContent = currentOutputProgress;
     };
-    if (mode === "coding" && settingsSnapshot.thinkingEnabled) {
-      reasoningDetails = document.createElement("details");
-      reasoningDetails.className = "message-reasoning";
-      reasoningDetails.open = true;
-      const summary = document.createElement("summary");
-      summary.textContent = "Thinking · " + REASONING_TARGET_TOKENS.toLocaleString() + "-token target";
-      reasoningContent = document.createElement("div");
-      reasoningContent.className = "message-reasoning-content";
-      reasoningContent.textContent = "Waiting for the model to provide separate reasoning text…";
-      reasoningStatus = document.createElement("div");
-      reasoningStatus.className = "message-reasoning-status";
-      reasoningStatus.textContent = "Preparing implementation…";
-      reasoningDetails.append(summary, reasoningContent);
-      output.replaceChildren(reasoningDetails, reasoningStatus);
+    if (mode === "coding") {
+      codingProgressElement = document.createElement("div");
+      codingProgressElement.className = "message-reasoning-status";
+      codingProgressElement.textContent = "Preparing implementation…";
+      output.append(codingProgressElement);
     }
     const workspaceConversation = getWorkspaceConversation(mode);
     workspaceConversation.push({ role: "user", content: messageContent });
@@ -162,7 +153,6 @@ export function createWorkspaceSubmissionController(dependencies) {
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
-        if (mode === "coding") return;
         const batch = document.createElement("span");
         batch.className = "message-text-batch";
         batch.textContent = batchText;
@@ -212,14 +202,9 @@ export function createWorkspaceSubmissionController(dependencies) {
               reasoningContent = document.createElement("div");
               reasoningContent.className = "message-reasoning-content";
               reasoningDetails.append(summary, reasoningContent);
-              if (mode === "coding") {
-                reasoningStatus = document.createElement("div");
-                reasoningStatus.className = "message-reasoning-status";
-                output.replaceChildren(reasoningDetails, reasoningStatus);
-              } else {
-                output.replaceChildren(reasoningDetails);
-              }
+              output.append(reasoningDetails);
               const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
+              if (mode === "coding") setOutputProgress(progress);
               setStatus(progress, "loading");
               if (mode === "coding") setCodingProgress(progress);
             }
@@ -258,9 +243,6 @@ export function createWorkspaceSubmissionController(dependencies) {
         throw error;
       }
       reply = generation.reply;
-      if (mode === "coding" && reasoningDetails && !reasoningText) {
-        reasoningContent.textContent = "This model did not expose a separate reasoning stream for this response. Coding progress is shown above.";
-      }
       tokenStats = generation.stats;
       if (tokenStats.truncated) diagnostics.setFinalStatus("truncated");
       finishDiagnosticStage(
@@ -289,7 +271,6 @@ export function createWorkspaceSubmissionController(dependencies) {
         });
         const originalReply = reply;
         const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
-        output.className = "message message--thinking";
         const hasRunnableCode = looksLikeCode(originalReply);
         if (extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
           acceptanceTestPlanStatus = "unavailable";
