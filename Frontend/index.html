@@ -272,7 +272,7 @@
           <button class="clear-button" id="export-coding" type="button">Export</button><button class="clear-button" id="coding-clear-chat" type="button">New chat</button>
         </div>
       </div>
-      <p class="performance-note coding-workflow-help" id="coding-workflow-help">Quick uses fewer tools and skips AI review. Balanced adds acceptance tests and one verified repair. Thorough uses more tools, broader review, and up to two verified repairs. Changes apply to the next task.</p>
+      <p class="performance-note coding-workflow-help" id="coding-workflow-help">Quick uses fewer tools and skips AI review. Balanced adds acceptance tests and one verified repair. Thorough uses more tools, broader review, and up to two verified repairs. Sandbox limits include model-requested runs, the final check, and repair checks. Changes apply to the next task.</p>
       <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
         <div class="welcome" id="coding-welcome">
           <span class="welcome-mark" aria-hidden="true">J</span>
@@ -293,7 +293,7 @@
         </div>
         <input id="coding-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
         <div class="attachment-list" id="coding-attachments" aria-live="polite" hidden></div>
-        <p class="performance-note coding-disclosure">Jimmy can inspect code and run HTML in a restricted local sandbox while working. The workflow profile controls acceptance tests, review depth, and repair budget. The sandbox cannot run Python or system commands, and it cannot interrupt synchronous infinite loops.</p>
+        <p class="performance-note coding-disclosure">Jimmy can inspect code and run HTML in a restricted local sandbox while working. The workflow profile controls tool-call limits, total sandbox runs, acceptance tests, review depth, and repair budget. The sandbox cannot run Python or system commands, and it cannot interrupt synchronous infinite loops.</p>
       </form>
       <p class="notice"></p>
     </section>
