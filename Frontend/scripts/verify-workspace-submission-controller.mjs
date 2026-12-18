@@ -195,6 +195,20 @@ const stoppedReasoningPanel = thinkingOutput(stoppedReasoning).children.find(chi
 assert.ok(stoppedReasoningPanel && stoppedReasoningPanel.open === false,
   "Visible reasoning should remain available but collapse when generation is stopped.");
 
+let finishChatStream;
+const streamingChat = makeHarness(() => async ({ onChunk }) => {
+  onChunk("Streaming chat reply.");
+  return await new Promise(resolve => {
+    finishChatStream = () => resolve({ reply: "Streaming chat reply.", stats: { truncated: false } });
+  });
+});
+const streamingChatRun = streamingChat.submit({ preventDefault() {} }, "chat");
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.ok(JSON.stringify(thinkingOutput(streamingChat).children).includes("Streaming chat reply."),
+  "Chat must display generated text before the model finishes its response.");
+finishChatStream();
+await streamingChatRun;
+
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
   return { reply: "A complete reply.", stats: { truncated: false } };
