@@ -311,7 +311,8 @@ function getPerformanceConfig() {
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
     recommendedBatch: preset?.recommendedBatch || null,
-    contextTarget: performanceSettings.contextTarget
+    contextTarget: performanceSettings.contextTarget,
+    batchTarget: performanceSettings.batchTarget
   });
 }
 function updatePerformanceUI() {
@@ -1659,7 +1660,11 @@ updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
 contextTargetSelect.addEventListener("change", () => updatePerformanceSetting(
   "contextTarget",
-  4096
+  clampInteger(contextTargetSelect.value, 1024, 4096, 4096)
+));
+if (batchTargetSelect) batchTargetSelect.addEventListener("change", () => updatePerformanceSetting(
+  "batchTarget",
+  clampInteger(batchTargetSelect.value, 64, 256, 128)
 ));
 updatePerformanceUI();
 
