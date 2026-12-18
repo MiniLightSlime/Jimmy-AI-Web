@@ -35,6 +35,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     isRuntimeDiagnosticsEnabled,
     maxHistoryMessages,
     generateWithContinuations,
+    generateCodingWithTools = null,
     getCodingSettings,
     getGenerationSettings = () => ({}),
     getThinkingEnabled = () => true,
@@ -185,7 +186,10 @@ export function createWorkspaceSubmissionController(dependencies) {
         ? { ...ui.systemPrompt, content: ui.systemPrompt.content + "\n\n" + buildCodingPlanInstruction(codingPlan) }
         : ui.systemPrompt;
       try {
-        generation = await generateWithContinuations({
+        const generateTask = mode === "coding" && typeof generateCodingWithTools === "function"
+          ? generateCodingWithTools
+          : generateWithContinuations;
+        generation = await generateTask({
           messages: [generationSystemPrompt, ...recentMessages],
           mode: mode,
           signal: generationController.signal,
@@ -231,7 +235,18 @@ export function createWorkspaceSubmissionController(dependencies) {
             streamBatcher.push(piece);
           },
           maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? maxAutoContinuations : 0,
-          originalRequest: messageContent
+          originalRequest: messageContent,
+          onToolProgress: progress => {
+            if (progress?.stage !== "tool-execution") return;
+            const label = progress.tool === "run_html"
+              ? "Running HTML in the sandbox…"
+              : progress.tool === "inspect_code"
+                ? "Inspecting implementation…"
+                : "Executing " + String(progress.tool || "tool") + "…";
+            setOutputProgress(label);
+            setStatus(label, "loading");
+            if (mode === "coding") setCodingProgress(label);
+          }
         });
       } catch (error) {
         if (error?.generationStats) tokenStats = error.generationStats;
@@ -255,7 +270,13 @@ export function createWorkspaceSubmissionController(dependencies) {
         "generation",
         generationController.signal.aborted ? "stopped" : tokenStats.truncated ? "truncated" : "completed",
         generationStageStartedAt,
-        { attempts: tokenStats.attempts || 0, continuations: tokenStats.continuations || 0 }
+        {
+          attempts: tokenStats.attempts || 0,
+          continuations: tokenStats.continuations || 0,
+          toolRounds: Number(generation.toolRounds) || 0,
+          toolCallsExecuted: Number(generation.toolCallsExecuted) || 0,
+          toolErrors: Number(generation.toolErrors) || 0
+        }
       );
       streamBatcher.flush();
       if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
