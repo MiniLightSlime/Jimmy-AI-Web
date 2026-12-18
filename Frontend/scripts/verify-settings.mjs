@@ -64,6 +64,10 @@ values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinu
 assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true, profile: "balanced" });
 values.set("jimmyCodingSettings", JSON.stringify({ temperature: 0.2, autoContinue: true, fullReview: true }));
 assert.deepEqual(readCodingSettings(), { temperature: 0.2, autoContinue: true, autoFix: true, fullReview: true, profile: "balanced" });
+values.set("jimmyCodingSettings", JSON.stringify({ profile: "thorough" }));
+assert.equal(readCodingSettings().profile, "thorough");
+values.set("jimmyCodingSettings", JSON.stringify({ profile: "unknown" }));
+assert.equal(readCodingSettings().profile, "balanced", "Unknown workflow profiles should safely fall back to Balanced.");
 saveCodingSettings({ temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false });
 assert.deepEqual(JSON.parse(values.get("jimmyCodingSettings")), {
   temperature: 0.2, autoContinue: true, autoFix: false, fullReview: false, profile: "balanced"
