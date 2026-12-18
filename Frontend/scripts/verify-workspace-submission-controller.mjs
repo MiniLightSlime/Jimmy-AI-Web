@@ -163,6 +163,15 @@ assert.equal(reasoningPanel.children[1].textContent, "First thought. Second thou
 assert.equal(visibleReasoning.state.transcripts.chat.at(-1).content, "A readable answer.",
   "Reasoning text must not be written to saved conversation history.");
 
+const stoppedReasoning = makeHarness(() => async ({ onReasoning }) => {
+  onReasoning?.("This thought arrived before stopping.", "reasoning_content");
+  throw new DOMException("Stopped", "AbortError");
+});
+await stoppedReasoning.submit({ preventDefault() {} }, "chat");
+const stoppedReasoningPanel = thinkingOutput(stoppedReasoning).children.find(child => child.className === "message-reasoning");
+assert.ok(stoppedReasoningPanel && stoppedReasoningPanel.open === false,
+  "Visible reasoning should remain available but collapse when generation is stopped.");
+
 const successful = makeHarness(() => async ({ onChunk }) => {
   onChunk("A complete reply.");
   return { reply: "A complete reply.", stats: { truncated: false } };
