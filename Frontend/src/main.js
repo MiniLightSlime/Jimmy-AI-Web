@@ -1430,6 +1430,7 @@ form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
 if (codingWorkflowSelect) {
   codingWorkflowSelect.value = codingSettings.profile;
+  codingWorkflowSelect.title = getCodingWorkflowProfile(codingSettings.profile).description;
   codingWorkflowSelect.addEventListener("change", () => {
     codingSettings = { ...codingSettings, profile: codingWorkflowSelect.value };
     saveCodingSettings(codingSettings);
