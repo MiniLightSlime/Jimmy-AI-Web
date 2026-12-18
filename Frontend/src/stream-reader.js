@@ -48,7 +48,6 @@ export async function collectChatStream(stream, {
   let firstContentAt = null;
   let lastContentAt = null;
   let firstReasoningAt = null;
-  let reasoningNotified = false;
   let chunkCount = 0;
   let contentChunkCount = 0;
   let reasoningChunkCount = 0;
@@ -105,7 +104,6 @@ export async function collectChatStream(stream, {
         for (const field of REASONING_DELTA_FIELDS) {
           const reasoningPiece = delta[field];
           if (typeof reasoningPiece !== "string" || !reasoningPiece) continue;
-          reasoningNotified = true;
           reasoning += reasoningPiece;
           try { onReasoning(reasoningPiece, field); } catch {}
           if (collectMetrics) {
