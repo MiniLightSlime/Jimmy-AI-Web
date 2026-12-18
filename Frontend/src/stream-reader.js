@@ -36,6 +36,7 @@ export async function collectChatStream(stream, {
   let reply = "";
   let finishReason = null;
   let runtimeTimings = null;
+  const toolCalls = new Map();
   const usage = {
     promptTokens: null,
     completionTokens: null,
@@ -81,7 +82,7 @@ export async function collectChatStream(stream, {
         if (firstChunkAt === null) firstChunkAt = now();
       }
       if (signal?.aborted) {
-        return { reply, stopped: true, finishReason, usage, timings: runtimeTimings, metrics: buildMetrics() };
+        return { reply, stopped: true, finishReason, usage, timings: runtimeTimings, toolCalls: [...toolCalls.values()], metrics: buildMetrics() };
       }
 
       if (chunk?.timings && typeof chunk.timings === "object") runtimeTimings = { ...chunk.timings };
@@ -97,6 +98,19 @@ export async function collectChatStream(stream, {
           lastContentAt = now();
         }
         onChunk(piece);
+      }
+
+      if (Array.isArray(delta?.tool_calls)) {
+        for (const call of delta.tool_calls) {
+          const index = Number.isInteger(call?.index) ? call.index : toolCalls.size;
+          if (!toolCalls.has(index)) {
+            toolCalls.set(index, { id: "", type: "function", function: { name: "", arguments: "" } });
+          }
+          const entry = toolCalls.get(index);
+          if (typeof call?.id === "string" && call.id) entry.id = call.id;
+          if (typeof call?.function?.name === "string") entry.function.name += call.function.name;
+          if (typeof call?.function?.arguments === "string") entry.function.arguments += call.function.arguments;
+        }
       }
 
       if (delta && typeof delta === "object") {
@@ -151,6 +165,7 @@ export async function collectChatStream(stream, {
     finishReason,
     usage,
     timings: runtimeTimings,
+    toolCalls: [...toolCalls.values()],
     metrics: buildMetrics()
   };
 }
