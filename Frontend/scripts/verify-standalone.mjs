@@ -213,8 +213,8 @@ assert(standaloneSidebar.includes('id="sidebar-settings-toggle"') &&
   standaloneSidebar.includes('id="performance-mode"') &&
   standaloneSidebar.includes('id="context-target"') &&
   standaloneSidebar.includes('value="4096"') &&
-  /\\bhidden\\b/.test(legacySettingsTag) &&
-  /\\baria-hidden\\b/.test(legacySettingsTag) &&
+  /\bhidden\b/.test(legacySettingsTag) &&
+  /\baria-hidden\b/.test(legacySettingsTag) &&
   html.includes("Conversations stay on this device"),
   "The standalone app must expose only essential Theme, Performance, and fixed Context controls in Settings.");
 assert(html.includes('id="chat-thinking-toggle"') && html.includes('id="coding-thinking-toggle"') &&
