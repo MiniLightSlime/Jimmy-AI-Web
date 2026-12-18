@@ -4,10 +4,10 @@ import { CODING_WORKFLOW_PROFILES, getCodingWorkflowProfile, getCodingWorkflowSt
 assert.deepEqual(Object.keys(CODING_WORKFLOW_PROFILES), ["quick", "balanced", "thorough"]);
 assert.equal(getCodingWorkflowProfile("unknown").id, "balanced");
 assert.deepEqual(getCodingWorkflowStages("quick", { hasCode: true, hasRunnableHtml: true }), [
-  "planning", "generation", "static-analysis", "sandbox-test"
+  "understanding", "planning", "generation", "static-analysis", "sandbox-test"
 ]);
 assert.deepEqual(getCodingWorkflowStages("balanced", { hasCode: true, hasRunnableHtml: true }), [
-  "planning", "generation", "static-analysis", "acceptance-test-design", "sandbox-test", "ai-review", "final-verification"
+  "understanding", "planning", "generation", "static-analysis", "acceptance-test-design", "sandbox-test", "ai-review", "repair", "final-verification"
 ]);
 assert.equal(getCodingWorkflowProfile("quick").repairAttempts, 0);
 assert.equal(getCodingWorkflowProfile("balanced").repairAttempts, 1);
@@ -32,6 +32,6 @@ assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowPr
 assert.deepEqual(["quick", "balanced", "thorough"].map(id => getCodingWorkflowProfile(id).maxSandboxRuns - getCodingWorkflowProfile(id).maxToolSandboxRuns - 1 - getCodingWorkflowProfile(id).repairAttempts), [0, 0, 0],
   "Each profile reserves enough total sandbox capacity for the final run and every permitted repair.");
 assert.deepEqual(getCodingWorkflowStages("thorough", { hasCode: false, hasRunnableHtml: false }), [
-  "planning", "generation", "static-analysis"
+  "understanding", "planning", "generation", "static-analysis"
 ]);
 console.log("Coding workflow profile checks passed.");
