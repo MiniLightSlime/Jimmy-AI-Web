@@ -236,7 +236,8 @@ assert.ok(codingReviewSource.includes('reviewMode === "correction"') &&
 assert.ok(codingReviewSource.includes('reasoningMode: "direct"') &&
   codingReviewSource.includes("temperature: 0.2"),
   "The review stage must use direct template mode and deterministic sampling without changing initial generation settings.");
-assert.ok(source.includes("const shouldRunAiReview = true") &&
+assert.ok(source.includes("const shouldRunAiReview = workflowProfile.aiReview || codingSettingsSnapshot.fullReview === true") &&
+  source.includes("maxRepairAttempts: repairBudget") &&
   source.includes("runCodingAgentLoop") &&
   source.includes("verifyImplementation") &&
   source.includes("hasRuntimeErrors") &&
