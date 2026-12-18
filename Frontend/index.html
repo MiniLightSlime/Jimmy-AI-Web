@@ -82,6 +82,8 @@
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
             </div>
             <div class="legacy-settings-controls" hidden aria-hidden="true">
+              <label for="gpu-acceleration">Use GPU (WebGPU)</label>
+              <p>Optional. Restart to apply. WebGPU may underperform CPU on some devices and is disabled by default.</p>
               <input id="gpu-acceleration" type="checkbox">
               <input id="memory-override-enabled" type="checkbox">
               <input id="memory-override-gb" type="number" value="32">
