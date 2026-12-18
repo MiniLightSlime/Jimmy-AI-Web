@@ -85,53 +85,13 @@
               </div>
             </details>
             <div class="legacy-settings-controls" hidden aria-hidden="true">
-          <h2 class="settings-title">SETTINGS</h2>
-          <details class="settings-group">
-            <summary><span>Appearance</span><small>Crystal color</small></summary>
-            <div class="settings-group-content">
-              <label class="settings-field" for="crystal-theme">Accent theme</label>
-              <select id="crystal-theme" class="crystal-theme-select" aria-label="Jimmy color theme">
-          <option value="quartz">Quartz</option>
-          <option value="amethyst" selected>Amethyst</option>
-          <option value="sapphire">Sapphire</option>
-          <option value="topaz">Topaz</option>
-          <option value="emerald">Emerald</option>
-          <option value="ruby">Ruby</option>
-        </select>
-              <p class="performance-note">Choose the color used across Jimmy.</p>
-            </div>
-          </details>
-          <details class="settings-group" id="performance-settings-group">
-            <summary><span>Performance</span><small>Memory and acceleration</small></summary>
-            <div class="settings-group-content">
-              <section class="performance-settings" aria-labelledby="performance-title">
-                <div class="performance-heading">
-                  <h3 id="performance-title">Runtime</h3>
-                  <label for="performance-mode">Mode</label>
-                  <select id="performance-mode">
-                    <option value="conservative">Conservative</option>
-                    <option value="balanced">Balanced</option>
-                    <option value="performance">Performance</option>
-                  </select>
-                </div>
-                <p class="performance-summary" id="performance-summary"></p>
-                <label class="gpu-setting" for="gpu-acceleration">
-                  <input id="gpu-acceleration" type="checkbox">
-                  Use GPU (WebGPU)
-                </label>
-                <p class="performance-note">Optional. Restart to apply.</p>
-                <label class="gpu-setting" for="memory-override-enabled"><input id="memory-override-enabled" type="checkbox"> Manually set installed RAM</label>
-                <label class="reasoning-setting" for="memory-override-gb">Installed RAM (GB)
-                  <input id="memory-override-gb" type="number" min="1" max="256" step="1" value="32" disabled>
-                </label>
-                <p class="performance-note">Enter installed RAM, not free RAM.</p>
-                <p class="performance-note">Context uses a shared 6,144-token target across devices and models.</p>
-                <p class="performance-note" id="performance-note"></p>
-                <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
-                
-              </section>
-            </div>
-          </details>
+              <input id="gpu-acceleration" type="checkbox">
+              <input id="memory-override-enabled" type="checkbox">
+              <input id="memory-override-gb" type="number" value="32">
+
+          
+          
+          
           <details class="settings-group">
             <summary><span>Generation</span><small>Sampling and reasoning</small></summary>
             <div class="settings-group-content">
@@ -197,18 +157,7 @@
               <p class="performance-note" id="system-prompt-status" role="status">Prompts stay on this device.</p>
             </div>
           </details>
-          <details class="settings-group">
-            <summary><span>Context</span><small>Runtime limit</small></summary>
-            <div class="settings-group-content">
-              <label class="settings-field" for="context-target">Context window</label>
-              <select id="context-target">
-                <option value="2048">2,048 tokens · lower memory use</option>
-                <option value="4096">4,096 tokens · balanced</option>
-                <option value="6144" selected>6,144 tokens · maximum</option>
-              </select>
-              <p class="performance-note">The maximum remains 6,144 tokens across models and devices. Choose a smaller target to reduce memory use; the selected model and hardware safety limits may lower the effective context further. Changing this while a model is loaded requires a restart.</p>
-            </div>
-          </details>
+          
           <details class="settings-group">
             <summary><span>Developer Mode</span><small>Technical model details</small></summary>
             <div class="settings-group-content">
@@ -259,7 +208,8 @@
             </div>
           </details>
 
-            </div>
+            
+</div>
           </div>        </section>
       </div>
     </aside>
