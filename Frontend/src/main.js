@@ -1420,7 +1420,7 @@ function isToolCallingUnavailableError(error) {
 }
 
 async function generateCodingWithTools(options) {
-  const profile = getCodingWorkflowProfile(options.settingsSnapshot?.coding?.profile);
+  const profile = getCodingWorkflowProfile(options.settingsSnapshot?.coding?.profile, getCodingCapabilities());
   const executeTool = createCodingToolExecutor({
     originalRequest: options.originalRequest,
     runHtmlInSandbox,
@@ -1472,6 +1472,14 @@ async function generateCodingWithTools(options) {
   return { ...result, toolSupportUnavailable };
 }
 
+function getCodingCapabilities() {
+  const runtime = getPerformanceConfig();
+  return {
+    memoryClass: runtime.memoryLimits?.memoryClass || "unknown",
+    sandboxAvailable: typeof MessageChannel === "function"
+  };
+}
+
 const submitWorkspaceMessage = createWorkspaceSubmissionController({
   getWorkspaceUI,
   clearCompletionAnnouncement: () => { responseAnnouncement.textContent = ""; },
@@ -1501,6 +1509,7 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   generateWithContinuations,
   generateCodingWithTools,
   getCodingSettings: () => ({ ...codingSettings }),
+  getCodingCapabilities,
   getGenerationSettings: () => ({ ...generationSettings }),
   getThinkingEnabled: () => thinkingEnabled,
   runHtmlInSandbox,
@@ -1524,11 +1533,11 @@ form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
 if (codingWorkflowSelect) {
   codingWorkflowSelect.value = codingSettings.profile;
-  codingWorkflowSelect.title = getCodingWorkflowProfile(codingSettings.profile).description;
+  codingWorkflowSelect.title = getCodingWorkflowProfile(codingSettings.profile, getCodingCapabilities()).description;
   codingWorkflowSelect.addEventListener("change", () => {
     codingSettings = { ...codingSettings, profile: codingWorkflowSelect.value };
     saveCodingSettings(codingSettings);
-    const profile = getCodingWorkflowProfile(codingSettings.profile);
+    const profile = getCodingWorkflowProfile(codingSettings.profile, getCodingCapabilities());
     codingWorkflowSelect.title = profile.description;
   });
 }
