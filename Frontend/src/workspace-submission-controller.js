@@ -171,6 +171,13 @@ export function createWorkspaceSubmissionController(dependencies) {
           settingsSnapshot,
           onReasoning: (piece, field) => {
             if (typeof piece !== "string" || !piece) return;
+            if (field === undefined && ["reasoning_content", "reasoning", "analysis", "thinking"].includes(piece)) {
+              const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
+              output.textContent = progress;
+              setStatus(progress, "loading");
+              if (mode === "coding") setCodingProgress(progress);
+              return;
+            }
             if (!reasoningDetails) {
               reasoningDetails = document.createElement("details");
               reasoningDetails.className = "message-reasoning";
