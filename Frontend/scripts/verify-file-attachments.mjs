@@ -291,7 +291,7 @@ await assert.rejects(
 
 const createdFile = { name: "generated.js", extension: "js", kind: "text", isNew: true, file: new Blob([], { type: "text/plain;charset=utf-8" }) };
 const fence = String.fromCharCode(96).repeat(3);
-const createdReply = "generated.js\\n" + fence + "generated.js\\nconsole.log(123);\\n" + fence;
+const createdReply = "generated.js\n" + fence + "generated.js\nconsole.log(123);\n" + fence;
 assert.equal(hasEditedFilePayload(createdReply, createdFile), true);
 const createdDownload = await createEditedFile(createdFile, createdReply);
 assert.equal(createdDownload.filename, "generated.js", "New files should keep their intended filename instead of receiving an -edited suffix.");
