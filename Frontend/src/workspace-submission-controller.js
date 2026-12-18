@@ -515,7 +515,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                 correctionRetries: correctionRetryCount,
                 reviewRounds: agentReviewCalls,
                 verificationRuns: agentVerificationRuns,
-                repairBudget,\n                workflowProfile: workflowProfile.id,
+                repairBudget,
+                workflowProfile: workflowProfile.id,
                 errorCategory: reviewErrorCategory
               }, reviewFinishedAt);
               reviewStageRecorded = true;
