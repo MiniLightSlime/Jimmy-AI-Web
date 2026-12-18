@@ -2,6 +2,7 @@ import { buildCodingPlan, buildCodingPlanInstruction, inspectCodingImplementatio
 import { runCodingAgentLoop } from "./coding-agent-loop.js";
 import { extractRunnableHtml } from "./code-sandbox.js";
 import { createSubmissionDiagnostics } from "./workspace-submission-diagnostics.js";
+import { REASONING_TARGET_TOKENS } from "./model-generation-presets.js";
 
 // Owns the shared chat/coding submission lifecycle. Workspace-specific UI and
 // runtime services are injected by main.js so this controller stays testable.
@@ -35,6 +36,7 @@ export function createWorkspaceSubmissionController(dependencies) {
     generateWithContinuations,
     getCodingSettings,
     getGenerationSettings = () => ({}),
+    getThinkingEnabled = () => true,
     runHtmlInSandbox,
     reviewCodingOutput,
     generateCodingTestPlan = async () => ({ tests: [], valid: false, reason: "unavailable" }),
@@ -60,7 +62,8 @@ export function createWorkspaceSubmissionController(dependencies) {
     clearCompletionAnnouncement();
     const settingsSnapshot = {
       generation: { ...(getGenerationSettings() || {}) },
-      coding: { ...(getCodingSettings() || {}) }
+      coding: { ...(getCodingSettings() || {}) },
+      thinkingEnabled: Boolean(getThinkingEnabled())
     };
     const codingSettingsSnapshot = settingsSnapshot.coding;
     if (getPendingAttachments()[mode].some(item => item.state === "loading")) {
@@ -104,6 +107,26 @@ export function createWorkspaceSubmissionController(dependencies) {
     let reasoningDetails = null;
     let reasoningContent = null;
     let reasoningText = "";
+    let reasoningStatus = null;
+    const setOutputProgress = message => {
+      if (mode === "coding" && reasoningDetails && reasoningStatus) reasoningStatus.textContent = message;
+      else output.textContent = message;
+    };
+    if (mode === "coding" && settingsSnapshot.thinkingEnabled) {
+      reasoningDetails = document.createElement("details");
+      reasoningDetails.className = "message-reasoning";
+      reasoningDetails.open = true;
+      const summary = document.createElement("summary");
+      summary.textContent = "Thinking · " + REASONING_TARGET_TOKENS.toLocaleString() + "-token target";
+      reasoningContent = document.createElement("div");
+      reasoningContent.className = "message-reasoning-content";
+      reasoningContent.textContent = "Waiting for the model to provide separate reasoning text…";
+      reasoningStatus = document.createElement("div");
+      reasoningStatus.className = "message-reasoning-status";
+      reasoningStatus.textContent = "Preparing implementation…";
+      reasoningDetails.append(summary, reasoningContent);
+      output.replaceChildren(reasoningDetails, reasoningStatus);
+    }
     const workspaceConversation = getWorkspaceConversation(mode);
     workspaceConversation.push({ role: "user", content: messageContent });
     const diagnosticsEnabled = isRuntimeDiagnosticsEnabled();
@@ -173,7 +196,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             if (typeof piece !== "string" || !piece) return;
             if (field === undefined && ["reasoning_content", "reasoning", "analysis", "thinking"].includes(piece)) {
               const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
-              output.textContent = progress;
+              setOutputProgress(progress);
               setStatus(progress, "loading");
               if (mode === "coding") setCodingProgress(progress);
               return;
@@ -183,11 +206,17 @@ export function createWorkspaceSubmissionController(dependencies) {
               reasoningDetails.className = "message-reasoning";
               reasoningDetails.open = true;
               const summary = document.createElement("summary");
-              summary.textContent = "Thinking · model-emitted text";
+              summary.textContent = "Thinking · " + REASONING_TARGET_TOKENS.toLocaleString() + "-token target";
               reasoningContent = document.createElement("div");
               reasoningContent.className = "message-reasoning-content";
               reasoningDetails.append(summary, reasoningContent);
-              output.replaceChildren(reasoningDetails);
+              if (mode === "coding") {
+                reasoningStatus = document.createElement("div");
+                reasoningStatus.className = "message-reasoning-status";
+                output.replaceChildren(reasoningDetails, reasoningStatus);
+              } else {
+                output.replaceChildren(reasoningDetails);
+              }
               const progress = mode === "coding" ? "Reasoning before code…" : "Reasoning…";
               setStatus(progress, "loading");
               if (mode === "coding") setCodingProgress(progress);
@@ -202,7 +231,7 @@ export function createWorkspaceSubmissionController(dependencies) {
               setStatus("Replying…", "loading");
             }
             if (mode === "coding" && output.classList.contains("message--thinking")) {
-              if (!reasoningDetails) output.textContent = "Generating code…";
+              setOutputProgress("Generating code…");
               setStatus("Generating code…", "loading");
               setCodingProgress("Generating code…");
             }
@@ -227,6 +256,9 @@ export function createWorkspaceSubmissionController(dependencies) {
         throw error;
       }
       reply = generation.reply;
+      if (mode === "coding" && reasoningDetails && !reasoningText) {
+        reasoningContent.textContent = "This model did not expose a separate reasoning stream for this response. Coding progress is shown above.";
+      }
       tokenStats = generation.stats;
       if (tokenStats.truncated) diagnostics.setFinalStatus("truncated");
       finishDiagnosticStage(
@@ -260,7 +292,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         if (extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
           acceptanceTestPlanStatus = "unavailable";
           const testPlanStartedAt = startDiagnosticStage();
-          output.textContent = "Designing acceptance tests…";
+          setOutputProgress("Designing acceptance tests…");
           setStatus(output.textContent, "loading");
           setCodingProgress(output.textContent);
           try {
@@ -345,7 +377,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   const label = round === 0
                     ? (mode === "full" ? "Full AI review…" : "Checking requested features…")
                     : "Repair review " + round + "…";
-                  output.textContent = label;
+                  setOutputProgress(label);
                   setStatus(label, "loading");
                   setCodingProgress(label);
                   const result = await reviewCodingOutput(
@@ -356,7 +388,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                   return result;
                 },
                 verifyImplementation: async (candidate, details) => {
-                  output.textContent = "Re-running browser and requirement tests…";
+                  setOutputProgress("Re-running browser and requirement tests…");
                   setStatus(output.textContent, "loading");
                   setCodingProgress(output.textContent);
                   const verificationStartedAt = startDiagnosticStage();
@@ -398,7 +430,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 },
                 onProgress: progress => {
                   if (progress.stage === "verification") {
-                    output.textContent = "Verifying correction " + (progress.round + 1) + "…";
+                    setOutputProgress("Verifying correction " + (progress.round + 1) + "…");
                     setStatus(output.textContent, "loading");
                     setCodingProgress(output.textContent);
                   }
