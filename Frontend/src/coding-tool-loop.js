@@ -41,13 +41,18 @@ export async function runCodingToolLoop({
   let toolErrors = 0;
   let combinedStats = null;
   let finalGeneration = null;
+  const initialTaskIndex = conversation.findLastIndex(message => message?.role === "user");
 
   const runGeneration = async toolChoice => {
     if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
     const result = await generate({
       messages: conversation,
       tools: CODING_TOOL_DEFINITIONS,
-      tool_choice: toolChoice
+      tool_choice: toolChoice,
+      preserveMessageIndices: [
+        ...(initialTaskIndex > 0 ? [initialTaskIndex] : []),
+        ...(toolChoice === "none" && conversation.at(-1)?.role === "user" ? [conversation.length - 1] : [])
+      ]
     });
     if (result?.stats) {
       if (!combinedStats) combinedStats = result.stats;
@@ -72,12 +77,12 @@ export async function runCodingToolLoop({
     }
 
     const validCalls = calls.filter(call => typeof call?.id === "string" && call.id &&
-      typeof call?.function?.name === "string" && call.function.name);
+      typeof call?.function?.name === "string" && call.function.name)
+      .slice(0, callLimit - callsExecuted);
     if (!validCalls.length) {
       conversation.push({
         role: "assistant",
-        content: finalGeneration.reply || null,
-        tool_calls: calls
+        content: finalGeneration.reply || "I could not form a valid tool request."
       });
       conversation.push({
         role: "user",
