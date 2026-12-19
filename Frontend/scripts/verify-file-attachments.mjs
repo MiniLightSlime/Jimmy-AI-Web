@@ -150,6 +150,19 @@ const markdownExport = await createEditedFile(markdownAttachment, markdownBlock)
 assert.equal(await markdownExport.blob.text(), markdownContent,
   "File block parsing must preserve nested Markdown fences, trailing spaces, and final newlines.");
 
+const windowsContent = "first line\\r\\nsecond line\\r\\n";
+const windowsAttachment = {
+  name: "settings.ini",
+  extension: "ini",
+  kind: "text",
+  isNew: true,
+  file: new Blob([], { type: "text/plain;charset=utf-8" })
+};
+const windowsBlock = formatReplacementFileBlock(windowsAttachment.name, windowsContent);
+const windowsExport = await createEditedFile(windowsAttachment, windowsBlock);
+assert.equal(await windowsExport.blob.text(), windowsContent,
+  "File block parsing must preserve Windows CRLF line endings.");
+
 const pdfSource = new File(["placeholder"], "notes.pdf", { type: "application/pdf" });
 const pdfAttachment = { id: "pdf-test", file: pdfSource, name: "notes.pdf", extension: "pdf", kind: "pdf", size: pdfSource.size, content: "Original text" };
 assert.equal(hasEditedFilePayload("A summary only.", pdfAttachment, 1), false);
