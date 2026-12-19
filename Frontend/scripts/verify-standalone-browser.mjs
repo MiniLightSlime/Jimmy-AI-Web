@@ -96,8 +96,9 @@ try {
     "Standalone Coding composer prompt is incorrect.");
   assert(await page.locator("#coding-settings, #coding-auto-continue, #coding-auto-fix, #coding-full-review").count() === 0,
     "Standalone Coding must not expose the retired Options controls.");
-  assert((await page.locator(".coding-disclosure").innerText()).includes("Automatic requirement review and correction"),
-    "Standalone Coding must explain that agent review and correction are automatic.");
+  assert((await page.locator("#coding-workflow-help").innerText()).includes("Standard adds acceptance tests and a verified repair.") &&
+    (await page.locator(".coding-disclosure").innerText()).includes("Your originals are never overwritten"),
+    "Standalone Coding must explain its workflow profiles and task-scoped file safety.");
   assert(await page.locator("#coding-progress").count() === 1,
     "The Coding workspace should include a live review-status line.");
   await page.evaluate(() => {
