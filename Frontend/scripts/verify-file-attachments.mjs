@@ -134,7 +134,7 @@ assert.equal(newFileExport.filename, "new-module.js",
 assert.equal(await newFileExport.blob.text(), "export const ready = true;",
   "New task file downloads should contain the staged file contents.");
 
-const markdownContent = "# Example\\n\\n````js\\nconsole.log('nested');\\n````\\n\\nKeep trailing spaces  \\n";
+const markdownContent = "# Example\n\n````js\nconsole.log('nested');\n````\n\nKeep trailing spaces  \n";
 const markdownAttachment = {
   name: "README.md",
   extension: "md",
