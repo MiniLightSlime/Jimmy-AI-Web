@@ -1480,7 +1480,11 @@ async function generateCodingWithTools(options) {
     }).join("");
     result.reply = String(result.reply || "") + fileBlocks;
   }
-  return { ...result, toolSupportUnavailable };
+  return {
+    ...result,
+    toolSupportUnavailable,
+    generatedFiles: stagedFiles.filter(file => file.isNew === true)
+  };
 }
 
 function getCodingCapabilities() {
