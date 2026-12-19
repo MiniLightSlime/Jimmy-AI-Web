@@ -235,11 +235,12 @@ assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"'
   !/id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"|id="coding-settings"/.test(html) &&
   html.includes("Automatic requirement review and correction run after generation."),
   "The separate Coding workspace must use automatic agent review without the retired Options controls.");
-assert(html.includes("Jimmy uses a shared 4,096-token context target across all models and devices.") &&
+assert(html.includes("Jimmy applies your targets within model and device safety limits.") &&
+  html.includes('id="context-target"') && html.includes('id="batch-target"') &&
   !html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
-  "The fixed context target and retained model-specific reasoning/profile metadata are missing.");
+  "Configurable context/batch targets and retained model-specific reasoning/profile metadata are missing.");
 assert(html.includes("per-request timing and token usage") &&
   html.includes("Reasoning text is never stored.") &&
   html.includes("No chats, prompts, generated code, file contents, browser capability details") &&
