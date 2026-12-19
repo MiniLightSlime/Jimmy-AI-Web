@@ -150,7 +150,7 @@ const markdownExport = await createEditedFile(markdownAttachment, markdownBlock)
 assert.equal(await markdownExport.blob.text(), markdownContent,
   "File block parsing must preserve nested Markdown fences, trailing spaces, and final newlines.");
 
-const windowsContent = "first line\\r\\nsecond line\\r\\n";
+const windowsContent = "first line\r\nsecond line\r\n";
 const windowsAttachment = {
   name: "settings.ini",
   extension: "ini",
