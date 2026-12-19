@@ -98,6 +98,7 @@ function makeHarness(generate, overrides = {}) {
     isRuntimeDiagnosticsEnabled: () => overrides.runtimeDiagnosticsEnabled === true,
     maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
+    generateCodingWithTools: overrides.generateCodingWithTools || null,
     getCodingSettings: () => overrides.codingSettings || { autoContinue: false, fullReview: false },
     getThinkingEnabled: () => overrides.thinkingEnabled === true,
     getGenerationSettings: () => overrides.generationSettings || {
@@ -115,8 +116,8 @@ function makeHarness(generate, overrides = {}) {
     getWorkspaceConversation: mode => state.conversations[mode],
     setWorkspaceConversation: (mode, messages) => { state.conversations[mode] = messages; },
     renderAssistantMarkdown: (element, text) => { element.textContent = text; },
-    hasEditedFilePayload: () => false,
-    addEditedFileActions: () => {}
+    hasEditedFilePayload: overrides.hasEditedFilePayload || (() => false),
+    addEditedFileActions: overrides.addEditedFileActions || (() => {})
   });
   return { submit: controller, state, ui };
 }
@@ -688,6 +689,34 @@ assert.equal(acceptanceReviewCalls, 2, "A failed requirement-driven test must tr
 assert.equal(receivedPlanCount, 2, "The same validated acceptance suite must be reused for each candidate.");
 assert.equal(acceptanceRepair.state.conversations.coding.at(-1).content, correctedHtml);
 assert.ok(acceptanceRepair.state.codingProgress.length > 0);
+
+const createdFile = {
+  name: "app.js",
+  extension: "js",
+  kind: "text",
+  isNew: true,
+  file: new Blob([], { type: "text/plain;charset=utf-8" }),
+  generatedContent: "console.log('created');"
+};
+let offeredGeneratedFiles = [];
+const generatedFileHarness = makeHarness(() => async () => ({
+  reply: "Created app.js.",
+  stats: { truncated: false }
+}), {
+  generateCodingWithTools: async () => ({
+    reply: "Created app.js.\\n\\napp.js\\n\x60\x60\x60app.js\\nconsole.log('created');\\n\x60\x60\x60",
+    stats: { truncated: false },
+    generatedFiles: [createdFile]
+  }),
+  hasEditedFilePayload: (_reply, attachment) => attachment.name === "app.js",
+  addEditedFileActions: (_output, attachments) => { offeredGeneratedFiles = attachments; },
+  looksLikeCode: () => false
+});
+await generatedFileHarness.submit({ preventDefault() {} }, "coding");
+assert.equal(offeredGeneratedFiles.length, 1,
+  "Files created by Coding tools must be included in the downloadable file actions.");
+assert.equal(offeredGeneratedFiles[0].name, "app.js");
+assert.equal(offeredGeneratedFiles[0].isNew, true);
 
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");
 
