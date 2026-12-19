@@ -325,7 +325,8 @@ assert.doesNotMatch(implementation, /4,096-token context/,
   "Attachment warnings must not retain the obsolete fixed 4,096-token context.");
 assert.match(implementation, /"markdown"/, "The .markdown extension must be supported.");
 assert.match(main, /hasEditedFilePayload/);
-assert.match(app, /editableAttachments = sentAttachments\.filter/);
+assert.match(app, /fileAttachments = \[\.\.\.sentAttachments, \.\.\.generatedFiles\][\s\S]*?editableAttachments = fileAttachments\.filter/,
+  "Downloaded edited copies must include both modified attachments and files created by the Coding agent.");
 
 const oversizedFile = {
   name: "oversized.txt",
