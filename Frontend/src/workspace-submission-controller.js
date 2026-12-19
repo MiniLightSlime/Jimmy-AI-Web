@@ -606,8 +606,10 @@ export function createWorkspaceSubmissionController(dependencies) {
         reasoningDetails.open = false;
         output.append(reasoningDetails);
       }
-      const editableAttachments = sentAttachments.filter(attachment =>
-        hasEditedFilePayload(completedReply, attachment, sentAttachments.length)
+      const generatedFiles = Array.isArray(generation.generatedFiles) ? generation.generatedFiles : [];
+      const fileAttachments = [...sentAttachments, ...generatedFiles];
+      const editableAttachments = fileAttachments.filter(attachment =>
+        hasEditedFilePayload(completedReply, attachment, fileAttachments.length)
       );
       if (editableAttachments.length) addEditedFileActions(output, editableAttachments, completedReply);
       if (fullReviewCompleted || correctionCompleted || reviewUnavailable || sandboxChecked || tokenStats.truncated) {
