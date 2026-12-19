@@ -60,19 +60,33 @@ function makePdf(text) {
   return new Blob([Uint8Array.from(pdf, character => character.charCodeAt(0) & 255)], { type: "application/pdf" });
 }
 function blocksIn(reply) {
-  const fence = String.fromCharCode(96).repeat(3), source = String(reply), blocks = [];
-  let cursor = 0;
-  while (true) {
-    const start = source.indexOf(fence, cursor);
-    if (start < 0) break;
-    const lineEnd = source.indexOf("\n", start + fence.length);
-    if (lineEnd < 0) break;
-    const end = source.indexOf(fence, lineEnd + 1);
-    if (end < 0) break;
-    blocks.push({ label: source.slice(start + fence.length, lineEnd).trim().toLowerCase(), content: source.slice(lineEnd + 1, end).replace(/\s+$/, "") });
-    cursor = end + fence.length;
+  const source = String(reply), blocks = [];
+  const openingPattern = /^ {0,3}(`{3,})([^\r\n]*)\r?\n/gm;
+  let opening;
+  while ((opening = openingPattern.exec(source))) {
+    const fenceLength = opening[1].length;
+    const closingPattern = new RegExp("^ {0,3}`{" + fenceLength + ",}[ \\t]*$", "gm");
+    closingPattern.lastIndex = openingPattern.lastIndex;
+    const closing = closingPattern.exec(source);
+    if (!closing) continue;
+    let content = source.slice(openingPattern.lastIndex, closing.index);
+    if (content.endsWith("\r\n")) content = content.slice(0, -2);
+    else if (content.endsWith("\n")) content = content.slice(0, -1);
+    blocks.push({ label: opening[2].trim().toLowerCase(), content });
+    openingPattern.lastIndex = closingPattern.lastIndex;
   }
   return blocks;
+}
+
+export function formatReplacementFileBlock(filename, content) {
+  const label = String(filename || "");
+  const source = String(content ?? "");
+  let longestBacktickRun = 0;
+  for (const match of source.matchAll(/`+/g)) {
+    longestBacktickRun = Math.max(longestBacktickRun, match[0].length);
+  }
+  const fence = "`".repeat(Math.max(3, longestBacktickRun + 1));
+  return "\n\n" + label + "\n" + fence + label + "\n" + source + "\n" + fence;
 }
 const REPLACEMENT_LABELS = Object.freeze({
   txt: ["txt", "text", "plain text", "plaintext"],
@@ -116,11 +130,11 @@ const REPLACEMENT_LABELS = Object.freeze({
 function findReplacementBlock(reply, attachment, count) {
   const blocks = blocksIn(reply);
   const filename = String(attachment.name || "").trim().toLowerCase();
-  const exact = blocks.find(block =>
+  const exact = blocks.filter(block =>
     block.label === filename ||
     block.label.startsWith(filename + " ") ||
     block.label.startsWith(filename + ":")
-  );
+  ).at(-1);
   if (exact) return exact;
   if (count !== 1) return null;
   const aliases = REPLACEMENT_LABELS[attachment.extension] || [];
@@ -140,7 +154,8 @@ function payloadFor(reply, attachment, count) {
   }
   return selected.content;
 }
-function editedName(name) {
+function editedName(name, isNew = false) {
+  if (isNew) return name;
   const dot = String(name).lastIndexOf(".");
   return dot > 0 ? name.slice(0, dot) + "-edited" + name.slice(dot) : name + "-edited";
 }
@@ -205,5 +220,5 @@ export async function createEditedFile(attachment, reply, attachmentCount = 1) {
     blob = await createEditedXlsx(attachment.file, payload);
     mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   } else blob = new Blob([payload], { type: mimeType });
-  return { blob, filename: editedName(attachment.name), mimeType };
+  return { blob, filename: editedName(attachment.name, attachment.isNew === true), mimeType };
 }

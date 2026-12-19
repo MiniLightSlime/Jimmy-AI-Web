@@ -24,12 +24,15 @@ import { createModelSessionController } from "./model-session-controller.js";
 import { createSamplingOptions } from "./sampling-options.js";
 import { applyModelReasoningGuidance, getModelChatTemplateKwargs, getModelGenerationPreset, REASONING_TARGET_TOKENS } from "./model-generation-presets.js";
 import { codingSystemPrompt, systemPrompt } from "./prompts.js";
+import { getCodingWorkflowProfile } from "./coding-workflow.js";
+import { createCodingToolExecutor } from "./coding-tools.js";
+import { runCodingToolLoop } from "./coding-tool-loop.js";
 import { buildPerformanceConfig, getModelMemoryWarning, getModelLoadBlockReason } from "./runtime-config.js";
 import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
 import { createStreamBatcher } from "./stream-batcher.js";
 import { runHtmlInSandbox } from "./code-sandbox.js";
-import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
+import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, formatReplacementFileBlock, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import { createChatId, loadChatStore, saveChatStore } from "./chat-storage.js";
 import { applyCrystalTheme, CRYSTAL_THEMES, readCrystalTheme, saveCrystalTheme } from "./theme.js";
@@ -39,9 +42,11 @@ import {
   DEFAULT_GENERATION_SETTINGS,
   migrateGpuPreferenceToCpuDefault,
   readDiagnosticsPreference,
+  readCodingSettings,
   readGenerationSettingsByModel,
   readPerformanceSettings,
   saveDiagnosticsPreference,
+  saveCodingSettings,
   saveGenerationSettingsByModel,
   savePerformanceSettings as persistPerformanceSettings
 } from "./settings-storage.js";
@@ -100,6 +105,7 @@ const runtimeDiagnosticsSummary = document.querySelector("#runtime-diagnostics-s
 const runtimeDiagnosticsLog = document.querySelector("#runtime-diagnostics-log");
 const performanceMode = document.querySelector("#performance-mode");
 const contextTargetSelect = document.querySelector("#context-target");
+const batchTargetSelect = document.querySelector("#batch-target");
 const memoryOverrideEnabled = document.querySelector("#memory-override-enabled");
 const memoryOverrideGB = document.querySelector("#memory-override-gb");
 const performanceSummary = document.querySelector("#performance-summary");
@@ -166,6 +172,7 @@ const codingStopButton = document.querySelector("#coding-stop-button");
 const codingClearButton = document.querySelector("#coding-clear-chat");
 const codingWelcome = document.querySelector("#coding-welcome");
 const codingProgress = document.querySelector("#coding-progress");
+const codingWorkflowSelect = document.querySelector("#coding-workflow-profile");
 const chatTabButton = document.querySelector("#chat-tab");
 const codingTabButton = document.querySelector("#coding-tab");
 const downloadsTabButton = document.querySelector("#downloads-tab");
@@ -220,7 +227,7 @@ try {
   const savedThinking = localStorage.getItem("jimmyThinkingEnabled");
   if (savedThinking !== null) thinkingEnabled = savedThinking === "true";
 } catch {}
-const codingSettings = Object.freeze({ autoContinue: true, autoFix: true, fullReview: false });
+let codingSettings = readCodingSettings();
 function getSelectedModelPreset() {
   return getModelGenerationPreset(selectedModelMetadata?.identity) ||
     getModelGenerationPreset(selectedModel?.name);
@@ -304,7 +311,8 @@ function getPerformanceConfig() {
     multithreadingAvailable: detected.multithreadingAvailable,
     modelContextLength: getModelNativeContextLimit(),
     recommendedBatch: preset?.recommendedBatch || null,
-    contextTarget: performanceSettings.contextTarget
+    contextTarget: performanceSettings.contextTarget,
+    batchTarget: performanceSettings.batchTarget
   });
 }
 function updatePerformanceUI() {
@@ -328,7 +336,11 @@ function updatePerformanceUI() {
   updateModelInfoUI();
   performanceMode.disabled = runtimeSettingsBusy;
   contextTargetSelect.value = String(performanceSettings.contextTarget);
-  contextTargetSelect.disabled = true;
+  contextTargetSelect.disabled = runtimeSettingsBusy;
+  if (batchTargetSelect) {
+    batchTargetSelect.value = String(performanceSettings.batchTarget);
+    batchTargetSelect.disabled = runtimeSettingsBusy;
+  }
   changeModelButton.disabled = runtimeSettingsBusy;
 
   performanceNote.textContent = "Limits adjust automatically based on available memory.";
@@ -1058,6 +1070,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
   let fittedPrompt = null;
   let outputTokensEstimated = null;
   let tokenCountMs = null;
+  let toolDefinitionTokens = 0;
   let samplingSnapshot = null;
   let modelPresetId = null;
   try {
@@ -1065,12 +1078,17 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
     const thinkingForRequest = settingsSnapshot?.thinkingEnabled !== false;
     const requestMessages = applyModelReasoningGuidance(messages, getSelectedModelPreset(), thinkingForRequest ? "thinking" : "direct", thinkingForRequest);
     const promptFitStartedAt = diagnosticsEnabled ? performance.now() : null;
+    if (Array.isArray(requestMeta.tools) && requestMeta.tools.length) {
+      const toolTokens = await engine.tokenize(JSON.stringify(requestMeta.tools), { addSpecial: false });
+      toolDefinitionTokens = Array.isArray(toolTokens) ? toolTokens.length : 0;
+    }
     fittedPrompt = await fitPromptMessages(requestMessages, {
       tokenize: (content, options) => engine.tokenize(content, options),
       contextSize: contextSize,
       responseTokens: getEffectiveResponseLimit(),
-      reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS,
-      minimumResponseTokens: MINIMUM_RESPONSE_TOKENS
+      reserveTokens: PROMPT_TEMPLATE_RESERVE_TOKENS + toolDefinitionTokens,
+      minimumResponseTokens: MINIMUM_RESPONSE_TOKENS,
+      preserveMessageIndices: requestMeta.preserveMessageIndices || []
     });
     if (diagnosticsEnabled) promptFitMs = performance.now() - promptFitStartedAt;
 
@@ -1088,6 +1106,8 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
       max_tokens: fittedPrompt.responseTokens,
       ...createSamplingOptions(samplingSettings),
       ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
+      ...(Array.isArray(requestMeta.tools) && requestMeta.tools.length ? { tools: requestMeta.tools } : {}),
+      ...(requestMeta.toolChoice ? { tool_choice: requestMeta.toolChoice } : {}),
       abortSignal: signal,
       timings_per_token: diagnosticsEnabled || mode === "coding",
       stream: true
@@ -1126,6 +1146,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
         promptTokensReported: streamResult.usage?.promptTokens ?? null,
         promptMessagesTrimmed: fittedPrompt.trimmedMessages,
         promptBudget: fittedPrompt.promptBudget,
+        toolDefinitionTokens,
         requestedResponseTokens: fittedPrompt.requestedResponseTokens,
         responseAllowance: fittedPrompt.responseTokens,
         completionTokensReported: streamResult.usage?.completionTokens ?? null,
@@ -1171,6 +1192,7 @@ async function requestGeneration(messages, mode, signal, onChunk, onStreamReady,
         promptTokensReported: usage.promptTokens ?? null,
         promptMessagesTrimmed: fittedPrompt?.trimmedMessages ?? null,
         promptBudget: fittedPrompt?.promptBudget ?? null,
+        toolDefinitionTokens,
         requestedResponseTokens: fittedPrompt?.requestedResponseTokens ?? null,
         responseAllowance: fittedPrompt?.responseTokens ?? null,
         completionTokensReported: usage.completionTokens ?? null,
@@ -1217,10 +1239,14 @@ async function generateWithContinuations(options) {
   const maxContinuations = Number.isFinite(options.maxContinuations)
     ? Math.max(0, options.maxContinuations)
     : MAX_AUTO_CONTINUATIONS;
-  const continuationBaseMessages = Array.isArray(options.messages) ? options.messages.slice(0, -1) : [];
-  const continuationTaskPrompt = options.messages?.at(-1)?.role === "user"
-    ? options.messages.at(-1).content
-    : (options.originalRequest || "");
+  const lastMessage = options.messages?.at(-1);
+  const continuationBaseMessages = Array.isArray(options.messages)
+    ? lastMessage?.role === "user" ? options.messages.slice(0, -1) : options.messages.slice()
+    : [];
+  const latestUserMessage = Array.isArray(options.messages)
+    ? [...options.messages].reverse().find(message => message?.role === "user")
+    : null;
+  const continuationTaskPrompt = latestUserMessage?.content || options.originalRequest || "";
   const contextSize = activePerformanceConfig && activePerformanceConfig.n_ctx
     ? activePerformanceConfig.n_ctx
     : getPerformanceConfig().config.n_ctx;
@@ -1228,6 +1254,8 @@ async function generateWithContinuations(options) {
   const stage = options.stage || "generation";
   const stageMode = options.stageMode || null;
   let reply = "";
+  let toolCalls = [];
+  let finishReason = null;
   let currentMessages = options.messages;
   let consecutiveEmptyContinuations = 0;
   for (let attempt = 0; attempt <= maxContinuations; attempt++) {
@@ -1240,7 +1268,15 @@ async function generateWithContinuations(options) {
         options.onChunk,
         options.onStreamReady,
         settingsSnapshot,
-        { stage, stageMode, attemptIndex: attempt, onReasoning: options.onReasoning }
+        {
+          stage,
+          stageMode,
+          attemptIndex: attempt,
+          onReasoning: options.onReasoning,
+          tools: options.tools,
+          toolChoice: options.tool_choice,
+          preserveMessageIndices: options.preserveMessageIndices || []
+        }
       );
     } catch (error) {
       error = preservePartialReply(error, reply);
@@ -1293,8 +1329,11 @@ async function generateWithContinuations(options) {
     }
     const previousLength = reply.length;
     reply += request.streamResult.reply;
+    toolCalls = Array.isArray(request.streamResult.toolCalls) ? request.streamResult.toolCalls : [];
+    finishReason = request.streamResult.finishReason;
     addRequestTokenStats(stats, request, { stage, stageMode, attemptIndex: attempt }, runtimeDiagnosticsEnabled);
     if (signal.aborted || request.streamResult.stopped) break;
+    if (toolCalls.length || finishReason === "tool_calls") break;
     if (!isLengthFinishReason(stats.finishReason)) break;
     if (reply.length === previousLength) {
       consecutiveEmptyContinuations += 1;
@@ -1320,7 +1359,7 @@ async function generateWithContinuations(options) {
     currentMessages = [...continuationBaseMessages, { role: "user", content: continuationPrompt }];
   }
   if (isLengthFinishReason(stats.finishReason)) stats.truncated = true;
-  return { reply: reply, stats: stats };
+  return { reply: reply, stats: stats, toolCalls, finishReason };
 }
 function looksLikeCode(text) {
   return text.indexOf(String.fromCharCode(96).repeat(3)) >= 0 ||
@@ -1375,6 +1414,85 @@ async function generateCodingTestPlan(originalRequest, implementation, conversat
   if (generated.stats?.truncated) return { valid: false, tests: [], reason: "output_truncated", stats: generated.stats };
   return { ...parseCodingTestPlan(generated.reply), stats: generated.stats };
 }
+function isToolCallingUnavailableError(error) {
+  const message = String(error?.message || error || "");
+  return /(?:tool(?:[-_ ]?call(?:ing)?)?|function call).*(?:not supported|unsupported|unavailable|not available)|(?:not supported|unsupported|unavailable).*(?:tool|function call)|chat template.*(?:tool|function)/i.test(message);
+}
+
+async function generateCodingWithTools(options) {
+  const profile = getCodingWorkflowProfile(options.settingsSnapshot?.coding?.profile, getCodingCapabilities());
+  const executeTool = createCodingToolExecutor({
+    originalRequest: options.originalRequest,
+    runHtmlInSandbox,
+    maxSandboxRuns: profile.maxToolSandboxRuns,
+    attachments: Array.isArray(options.attachments) ? options.attachments : []
+  });
+  let toolSupportUnavailable = false;
+  const generate = async ({ messages, tools, tool_choice, preserveMessageIndices }) => {
+    if (toolSupportUnavailable) {
+      return generateWithContinuations({
+        ...options,
+        messages,
+        preserveMessageIndices,
+        stage: "generation",
+        stageMode: "tool-calling-unavailable"
+      });
+    }
+    try {
+      return await generateWithContinuations({
+        ...options,
+        messages,
+        tools,
+        tool_choice,
+        preserveMessageIndices,
+        stage: "tool-use",
+        stageMode: profile.id
+      });
+    } catch (error) {
+      if (!isToolCallingUnavailableError(error) || String(error?.partialReply || "").trim()) throw error;
+      toolSupportUnavailable = true;
+      return generateWithContinuations({
+        ...options,
+        messages,
+        preserveMessageIndices,
+        stage: "generation",
+        stageMode: "tool-calling-unavailable"
+      });
+    }
+  };
+  const result = await runCodingToolLoop({
+    messages: options.messages,
+    signal: options.signal,
+    maxToolRounds: profile.maxToolRounds,
+    maxToolCalls: profile.maxToolCalls,
+    generate,
+    executeTool,
+    mergeStats: mergeTokenStats,
+    onProgress: options.onToolProgress
+  });
+  const stagedFiles = executeTool.getChangedFiles();
+  if (stagedFiles.length) {
+    const fileBlocks = stagedFiles.map(file => {
+      const label = file.kind === "xlsx" ? file.name + " csv" : file.name;
+      return formatReplacementFileBlock(label, file.generatedContent);
+    }).join("");
+    result.reply = String(result.reply || "") + fileBlocks;
+  }
+  return {
+    ...result,
+    toolSupportUnavailable,
+    generatedFiles: stagedFiles.filter(file => file.isNew === true)
+  };
+}
+
+function getCodingCapabilities() {
+  const runtime = getPerformanceConfig();
+  return {
+    memoryClass: runtime.memoryLimits?.memoryClass || "unknown",
+    sandboxAvailable: typeof MessageChannel === "function"
+  };
+}
+
 const submitWorkspaceMessage = createWorkspaceSubmissionController({
   getWorkspaceUI,
   clearCompletionAnnouncement: () => { responseAnnouncement.textContent = ""; },
@@ -1402,7 +1520,9 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
   isRuntimeDiagnosticsEnabled: () => runtimeDiagnosticsEnabled,
   maxHistoryMessages: MAX_HISTORY_MESSAGES,
   generateWithContinuations,
+  generateCodingWithTools,
   getCodingSettings: () => ({ ...codingSettings }),
+  getCodingCapabilities,
   getGenerationSettings: () => ({ ...generationSettings }),
   getThinkingEnabled: () => thinkingEnabled,
   runHtmlInSandbox,
@@ -1424,6 +1544,16 @@ const submitWorkspaceMessage = createWorkspaceSubmissionController({
 
 form.addEventListener("submit", event => submitWorkspaceMessage(event, "chat"));
 codingForm.addEventListener("submit", event => submitWorkspaceMessage(event, "coding"));
+if (codingWorkflowSelect) {
+  codingWorkflowSelect.value = codingSettings.profile;
+  codingWorkflowSelect.title = getCodingWorkflowProfile(codingSettings.profile, getCodingCapabilities()).description;
+  codingWorkflowSelect.addEventListener("change", () => {
+    codingSettings = { ...codingSettings, profile: codingWorkflowSelect.value };
+    saveCodingSettings(codingSettings);
+    const profile = getCodingWorkflowProfile(codingSettings.profile, getCodingCapabilities());
+    codingWorkflowSelect.title = profile.description;
+  });
+}
 for (const mode of ["chat", "coding"]) {
   const ui = getWorkspaceUI(mode);
   ui.thinkingToggle.addEventListener("click", () => setThinkingEnabled(!thinkingEnabled));
@@ -1552,7 +1682,11 @@ updateGenerationControls();
 performanceMode.addEventListener("change", () => updatePerformanceSetting("mode", performanceMode.value));
 contextTargetSelect.addEventListener("change", () => updatePerformanceSetting(
   "contextTarget",
-  4096
+  clampInteger(contextTargetSelect.value, 1024, 4096, 4096)
+));
+if (batchTargetSelect) batchTargetSelect.addEventListener("change", () => updatePerformanceSetting(
+  "batchTarget",
+  clampInteger(batchTargetSelect.value, 64, 256, 128)
 ));
 updatePerformanceUI();
 

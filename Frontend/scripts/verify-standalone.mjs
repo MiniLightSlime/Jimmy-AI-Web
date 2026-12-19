@@ -88,13 +88,17 @@ assert(html.includes("Checking WebAssembly builds") && html.includes("Reusing ca
   "Cached compatibility-aware preflight is missing.");
 // The standalone browser smoke test verifies the actual Blob Worker; minified local variable names are not asserted.
 assert(html.includes("classic-worker-ok"), "Classic Blob Worker test payload is missing.");
-assert(html.includes("active context can fit at most") &&
-  html.includes("Shorten your message to continue.") &&
-  html.includes("Context size per request:") &&
-  html.includes("Estimated prompt tokens combined:") &&
-  html.includes("Prompt history messages trimmed:") &&
-  html.includes("Maximum output tokens for this request:"),
-  "Automatic prompt-aware output sizing and per-request token diagnostics are missing from the standalone build.");
+const promptBudgetStrings = [
+  "active context can fit at most",
+  "Shorten your message or reduce the amount of tool output.",
+  "Context size per request:",
+  "Estimated prompt tokens combined:",
+  "Prompt history messages trimmed:",
+  "Maximum output tokens for this request:"
+];
+const missingPromptBudgetStrings = promptBudgetStrings.filter(value => !html.includes(value));
+assert(missingPromptBudgetStrings.length === 0,
+  "Automatic prompt-aware output sizing and per-request token diagnostics are missing from the standalone build: " + missingPromptBudgetStrings.join(" | "));
 assert(html.includes('id="gpu-acceleration"'), "GPU acceleration toggle is missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration" type="checkbox"') &&
   !html.includes('id="gpu-acceleration" type="checkbox" checked') &&
@@ -154,8 +158,10 @@ assert(html.includes("document.createTextNode") &&
 assert(mainSource.includes("contextLength") && mainSource.includes("contextSize") &&
   mainSource.includes("outputAllowance") && runtimeConfigSource.includes("DEFAULT_CONTEXT_SIZE") &&
   runtimeConfigSource.includes("MAX_CONTEXT_SIZE") &&
-  html.includes("Jimmy uses a shared 4,096-token context target across all models and devices."),
-  "The standalone app must retain its shared 4,096-token context and prompt-aware response budgeting.");
+  html.includes("Jimmy applies your targets within model and device safety limits.") &&
+  html.includes('id="context-target"') && html.includes('id="batch-target"') &&
+  ["1024", "2048", "4096", "64", "128", "256"].every(value => html.includes('value="' + value + '"')),
+  "The standalone app must retain configurable context/batch targets, safety clamping, and prompt-aware response budgeting.");
 assert(!html.includes("moduleWorkerExpected"), "Obsolete module-worker preflight remains in the package.");
 
 const projectLicense = await readFile(path.join(dist, "licenses/JIMMY-GPL-3.0.txt"), "utf8");
@@ -213,13 +219,15 @@ const essentialSettingsChecks = {
   theme: standaloneSidebar.includes('id="crystal-theme"'),
   performance: standaloneSidebar.includes('id="performance-mode"'),
   context: standaloneSidebar.includes('id="context-target"'),
-  fixedContext: standaloneSidebar.includes('value="4096"'),
+  batch: standaloneSidebar.includes('id="batch-target"'),
+  contextChoices: ["1024", "2048", "4096"].every(value => standaloneSidebar.includes('value="' + value + '"')),
+  batchChoices: ["64", "128", "256"].every(value => standaloneSidebar.includes('value="' + value + '"')),
   legacyHidden: /\bhidden\b/.test(legacySettingsTag),
   legacyAriaHidden: /\baria-hidden\b/.test(legacySettingsTag),
   localConversationNote: html.includes("Conversations stay on this device")
 };
 assert(Object.values(essentialSettingsChecks).every(Boolean),
-  "The standalone app must expose only essential Theme, Performance, and fixed Context controls in Settings: " + JSON.stringify(essentialSettingsChecks) + " · legacy tag: " + legacySettingsTag);
+  "The standalone app must expose essential Theme, Performance, and configurable Context/Batch controls in Settings: " + JSON.stringify(essentialSettingsChecks) + " · legacy tag: " + legacySettingsTag);
 assert(html.includes('id="chat-thinking-toggle"') && html.includes('id="coding-thinking-toggle"') &&
   html.includes('class="thinking-toggle"') &&
   html.includes('id="chat-attach-button"') && html.includes('id="coding-attach-button"'),
@@ -227,13 +235,15 @@ assert(html.includes('id="chat-thinking-toggle"') && html.includes('id="coding-t
 assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"') &&
   html.includes('id="coding-progress"') &&
   !/id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"|id="coding-settings"/.test(html) &&
-  html.includes("Automatic requirement review and correction run after generation."),
-  "The separate Coding workspace must use automatic agent review without the retired Options controls.");
-assert(html.includes("Jimmy uses a shared 4,096-token context target across all models and devices.") &&
+  html.includes('id="coding-workflow-help"') &&
+  html.includes("Standard adds acceptance tests and a verified repair."),
+  "The separate Coding workspace must expose its workflow profiles without the retired Options controls.");
+assert(html.includes("Jimmy applies your targets within model and device safety limits.") &&
+  html.includes('id="context-target"') && html.includes('id="batch-target"') &&
   !html.includes('id="extended-context-toggle"') &&
   html.includes('id="generation-reasoning"') &&
   html.includes('id="model-profile-summary"'),
-  "The fixed context target and retained model-specific reasoning/profile metadata are missing.");
+  "Configurable context/batch targets and retained model-specific reasoning/profile metadata are missing.");
 assert(html.includes("per-request timing and token usage") &&
   html.includes("Reasoning text is never stored.") &&
   html.includes("No chats, prompts, generated code, file contents, browser capability details") &&

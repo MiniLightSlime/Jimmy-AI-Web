@@ -10,6 +10,19 @@ export function createSubmissionDiagnostics({
   renderRuntimeDiagnostics
 }) {
   const stages = [];
+  const phaseForStage = name => ({
+    understanding: "understand",
+    planning: "plan",
+    "acceptance-test-design": "plan",
+    generation: "implement",
+    "tool-inspect_code": "inspect",
+    "tool-run_html": "execute",
+    "sandbox-test": "execute",
+    "static-analysis": "inspect",
+    "ai-review": "diagnose",
+    repair: "repair",
+    "final-verification": "verify"
+  })[name] || "workflow";
   let published = false;
   let finalStatus = "completed";
   const isActive = () => Boolean(enabled && isEnabled());
@@ -23,6 +36,7 @@ export function createSubmissionDiagnostics({
     const completedAt = Number.isFinite(finishedAt) ? finishedAt : performance.now();
     stages.push({
       name,
+      phase: phaseForStage(name),
       status,
       startedAtMs: stageStartedAt === null ? null : Math.max(0, stageStartedAt - startedAt),
       durationMs: stageStartedAt === null ? null : Math.max(0, completedAt - stageStartedAt),
@@ -53,8 +67,8 @@ export function createSubmissionDiagnostics({
         modelPresetId: getModelPresetId() || "unknown",
         codingSettings: mode === "coding" ? {
           autoContinue: Boolean(codingSettingsSnapshot.autoContinue),
-          autoFix: codingSettingsSnapshot.autoFix !== false,
-          fullReview: codingSettingsSnapshot.fullReview === true
+          fullReview: codingSettingsSnapshot.fullReview === true,
+          workflowProfile: codingSettingsSnapshot.profile || "balanced"
         } : null,
         finalStatus,
         pipelineMs: Math.max(0, performance.now() - startedAt),

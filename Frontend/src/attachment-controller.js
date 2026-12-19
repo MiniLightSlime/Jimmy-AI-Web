@@ -114,7 +114,7 @@ export function createAttachmentController({
     const actions = document.createElement("div");
     actions.className = "message-file-actions";
     const label = document.createElement("span");
-    label.textContent = "Edited copies";
+    label.textContent = "File downloads";
     actions.append(label);
     for (const attachment of attachments) {
       const button = document.createElement("button");

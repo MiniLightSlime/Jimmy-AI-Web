@@ -5,7 +5,8 @@ import {
   prepareFileAttachment,
   buildAttachmentPrompt,
   createEditedFile,
-  hasEditedFilePayload
+  hasEditedFilePayload,
+  formatReplacementFileBlock
 } from "../src/file-attachments.js";
 
 function crc32(bytes) {
@@ -115,6 +116,52 @@ assert.ok(!safeFilenamePrompt.includes("FILE 1: " + unsafeFilename));
 const edited = await createEditedFile(attachment, "```counter.js\nlet count = 1;\n```");
 assert.equal(edited.filename, "counter-edited.js");
 assert.match(await edited.blob.text(), /let count = 1/);
+
+const createdAttachment = {
+  name: "new-module.js",
+  extension: "js",
+  kind: "text",
+  isNew: true,
+  file: new Blob([], { type: "text/plain;charset=utf-8" })
+};
+const createdFence = String.fromCharCode(96).repeat(3);
+const newModuleReply = "Created a new file.\n\nnew-module.js\n" + createdFence + "new-module.js\nexport const ready = true;\n" + createdFence;
+assert.equal(hasEditedFilePayload(newModuleReply, createdAttachment), true,
+  "A newly created task file should be recognized as a downloadable file payload.");
+const newFileExport = await createEditedFile(createdAttachment, newModuleReply);
+assert.equal(newFileExport.filename, "new-module.js",
+  "New task files should keep their requested filename instead of receiving an -edited suffix.");
+assert.equal(await newFileExport.blob.text(), "export const ready = true;",
+  "New task file downloads should contain the staged file contents.");
+
+const markdownContent = "# Example\n\n````js\nconsole.log('nested');\n````\n\nKeep trailing spaces  \n";
+const markdownAttachment = {
+  name: "README.md",
+  extension: "md",
+  kind: "text",
+  isNew: true,
+  file: new Blob([], { type: "text/markdown;charset=utf-8" })
+};
+const markdownBlock = formatReplacementFileBlock(markdownAttachment.name, markdownContent);
+assert.match(markdownBlock, /`````README\.md/,
+  "Generated file blocks must use a fence longer than any backtick run in their content.");
+assert.equal(hasEditedFilePayload(markdownBlock, markdownAttachment), true);
+const markdownExport = await createEditedFile(markdownAttachment, markdownBlock);
+assert.equal(await markdownExport.blob.text(), markdownContent,
+  "File block parsing must preserve nested Markdown fences, trailing spaces, and final newlines.");
+
+const windowsContent = "first line\r\nsecond line\r\n";
+const windowsAttachment = {
+  name: "settings.ini",
+  extension: "ini",
+  kind: "text",
+  isNew: true,
+  file: new Blob([], { type: "text/plain;charset=utf-8" })
+};
+const windowsBlock = formatReplacementFileBlock(windowsAttachment.name, windowsContent);
+const windowsExport = await createEditedFile(windowsAttachment, windowsBlock);
+assert.equal(await windowsExport.blob.text(), windowsContent,
+  "File block parsing must preserve Windows CRLF line endings.");
 
 const pdfSource = new File(["placeholder"], "notes.pdf", { type: "application/pdf" });
 const pdfAttachment = { id: "pdf-test", file: pdfSource, name: "notes.pdf", extension: "pdf", kind: "pdf", size: pdfSource.size, content: "Original text" };
@@ -289,6 +336,13 @@ await assert.rejects(
   /Unsupported file type/
 );
 
+const createdFile = { name: "generated.js", extension: "js", kind: "text", isNew: true, file: new Blob([], { type: "text/plain;charset=utf-8" }) };
+const fence = String.fromCharCode(96).repeat(3);
+const newFileReply = "generated.js\n" + fence + "generated.js\nconsole.log(123);\n" + fence;
+assert.equal(hasEditedFilePayload(newFileReply, createdFile), true);
+const createdDownload = await createEditedFile(createdFile, newFileReply);
+assert.equal(createdDownload.filename, "generated.js", "New files should keep their intended filename instead of receiving an -edited suffix.");
+assert.match(await createdDownload.blob.text(), /console.log/);
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
 const officeArchive = await readFile(new URL("../src/office-archive.js", import.meta.url), "utf8");
 const pdfExtractor = await readFile(new URL("../src/pdf-extractor.js", import.meta.url), "utf8");
@@ -318,7 +372,8 @@ assert.doesNotMatch(implementation, /4,096-token context/,
   "Attachment warnings must not retain the obsolete fixed 4,096-token context.");
 assert.match(implementation, /"markdown"/, "The .markdown extension must be supported.");
 assert.match(main, /hasEditedFilePayload/);
-assert.match(app, /editableAttachments = sentAttachments\.filter/);
+assert.match(app, /fileAttachments = \[\.\.\.sentAttachments, \.\.\.generatedFiles\][\s\S]*?editableAttachments = fileAttachments\.filter/,
+  "Downloaded edited copies must include both modified attachments and files created by the Coding agent.");
 
 const oversizedFile = {
   name: "oversized.txt",

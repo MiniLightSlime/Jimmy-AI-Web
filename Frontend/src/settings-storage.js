@@ -27,7 +27,7 @@ export function saveDiagnosticsPreference(enabled) {
   }
 }
 export function readPerformanceSettings() {
-  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 4096 };
+  const defaults = { mode: "balanced", useGPU: false, memoryOverrideEnabled: false, memoryOverrideGB: 32, contextTarget: 4096, batchTarget: 128 };
   const saved = readStoredJson(PERFORMANCE_STORAGE_KEY);
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return defaults;
   return {
@@ -35,7 +35,8 @@ export function readPerformanceSettings() {
     useGPU: typeof saved.useGPU === "boolean" ? saved.useGPU : defaults.useGPU,
     memoryOverrideEnabled: saved.memoryOverrideEnabled === true,
     memoryOverrideGB: clampInteger(saved.memoryOverrideGB, 1, 256, defaults.memoryOverrideGB),
-    contextTarget: 4096
+    contextTarget: [1024, 2048, 4096].includes(Number(saved.contextTarget)) ? Number(saved.contextTarget) : defaults.contextTarget,
+    batchTarget: [64, 128, 256].includes(Number(saved.batchTarget)) ? Number(saved.batchTarget) : defaults.batchTarget
   };
 }
 export function migrateGpuPreferenceToCpuDefault(settings) {
@@ -50,7 +51,10 @@ export function migrateGpuPreferenceToCpuDefault(settings) {
   return settings;
 }
 export function savePerformanceSettings(settings) {
-  try { localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify({ ...settings, contextTarget: 4096 })); } catch {
+  try { localStorage.setItem(PERFORMANCE_STORAGE_KEY, JSON.stringify({ ...settings,
+    contextTarget: [1024, 2048, 4096].includes(Number(settings?.contextTarget)) ? Number(settings.contextTarget) : 4096,
+    batchTarget: [64, 128, 256].includes(Number(settings?.batchTarget)) ? Number(settings.batchTarget) : 128
+  })); } catch {
     // Settings still work for this page session if local storage is unavailable.
   }
 }
@@ -64,20 +68,18 @@ export function saveGenerationSettingsByModel(settingsByModel) {
   }
 }
 export function readCodingSettings() {
-  const defaults = { temperature: 0.3, autoContinue: true, autoFix: true, fullReview: false };
+  const defaults = { temperature: 0.3, autoContinue: true, fullReview: false, profile: "balanced" };
   const saved = readStoredJson(CODING_SETTINGS_STORAGE_KEY);
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return defaults;
   return {
     temperature: clampNumber(saved.temperature, 0, 1, defaults.temperature),
     autoContinue: typeof saved.autoContinue === "boolean" ? saved.autoContinue : defaults.autoContinue,
-    autoFix: typeof saved.autoFix === "boolean"
-      ? saved.autoFix
-      : typeof saved.autoReview === "boolean" ? saved.autoReview : defaults.autoFix,
-    fullReview: typeof saved.fullReview === "boolean" ? saved.fullReview : defaults.fullReview
+    fullReview: typeof saved.fullReview === "boolean" ? saved.fullReview : defaults.fullReview,
+    profile: ["quick", "balanced", "thorough"].includes(saved.profile) ? saved.profile : defaults.profile
   };
 }
 export function saveCodingSettings(settings) {
-  try { localStorage.setItem(CODING_SETTINGS_STORAGE_KEY, JSON.stringify(settings)); } catch {
+  try { localStorage.setItem(CODING_SETTINGS_STORAGE_KEY, JSON.stringify({ ...settings, profile: ["quick", "balanced", "thorough"].includes(settings?.profile) ? settings.profile : "balanced" })); } catch {
     // Coding settings remain active for this page session.
   }
 }

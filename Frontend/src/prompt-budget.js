@@ -11,7 +11,34 @@ export function getPromptSafeResponseLimit(contextSize, requestedTokens, {
 }
 
 function serializePromptMessages(messages) {
-  return messages.map(message => message.role + "\n" + message.content).join("\n\n");
+  return messages.map(message => {
+    let serialized = message.role + "\n" +
+      (message.content === undefined || message.content === null
+        ? ""
+        : typeof message.content === "string" ? message.content : JSON.stringify(message.content));
+    if (message.name) serialized += "\nname: " + message.name;
+    if (message.tool_call_id) serialized += "\ntool_call_id: " + message.tool_call_id;
+    if (Array.isArray(message.tool_calls)) serialized += "\ntool_calls: " + JSON.stringify(message.tool_calls);
+    return serialized;
+  }).join("\n\n");
+}
+
+function getRemovalRange(messages, pinnedIndices) {
+  let start = 1;
+  while (start < messages.length - 1 && pinnedIndices.has(start)) start += 1;
+  if (start >= messages.length - 1) return null;
+
+  const first = messages[start];
+  let end = start;
+  if (first.role === "user" && messages[start + 1]?.role === "assistant") {
+    end = start + 1;
+  }
+  if (messages[end]?.role === "assistant" && Array.isArray(messages[end].tool_calls)) {
+    while (messages[end + 1]?.role === "tool") end += 1;
+  } else if (first.role === "tool") {
+    while (messages[end + 1]?.role === "tool") end += 1;
+  }
+  return { start, count: end - start + 1 };
 }
 
 export async function fitPromptMessages(messages, {
@@ -19,7 +46,8 @@ export async function fitPromptMessages(messages, {
   contextSize,
   responseTokens,
   reserveTokens = 256,
-  minimumResponseTokens = 128
+  minimumResponseTokens = 128,
+  preserveMessageIndices = []
 }) {
   if (!Array.isArray(messages) || messages.length < 2) {
     throw new Error("A system prompt and current user message are required.");
@@ -38,7 +66,18 @@ export async function fitPromptMessages(messages, {
     throw new Error("The selected model context is too small for the prompt, chat-template overhead, and a minimum reply.");
   }
 
-  const fittedMessages = messages.map(message => ({ role: message.role, content: message.content }));
+  const fittedMessages = messages.map(message => ({
+    ...message,
+    ...(Array.isArray(message.tool_calls) ? {
+      tool_calls: message.tool_calls.map(call => ({
+        ...call,
+        function: call.function ? { ...call.function } : call.function
+      }))
+    } : {})
+  }));
+  const pinnedIndices = new Set(preserveMessageIndices.filter(index =>
+    Number.isInteger(index) && index > 0 && index < fittedMessages.length
+  ));
   let trimmedMessages = 0;
   while (true) {
     const tokenIds = await tokenize(serializePromptMessages(fittedMessages), { addSpecial: true });
@@ -55,18 +94,24 @@ export async function fitPromptMessages(messages, {
         trimmedMessages
       };
     }
-    if (fittedMessages.length <= 2) {
+    const range = getRemovalRange(fittedMessages, pinnedIndices);
+    if (!range) {
       const maximumPromptTokens = context - reserve - minimumReply;
       throw new Error(
         "Your message and Jimmy's instructions need approximately " + promptTokens +
-        " prompt tokens, but the active context can fit at most " + maximumPromptTokens +
+        " prompt tokens (including tool history), but the active context can fit at most " + maximumPromptTokens +
         " while preserving chat-template overhead and a " + minimumReply +
-        "-token reply. Shorten your message to continue."
+        "-token reply. Shorten your message or reduce the amount of tool output."
       );
     }
-    let removeCount = 1;
-    if (fittedMessages[1]?.role === "user" && fittedMessages[2]?.role === "assistant") removeCount = 2;
-    fittedMessages.splice(1, removeCount);
-    trimmedMessages += removeCount;
+    fittedMessages.splice(range.start, range.count);
+    const nextPinned = new Set();
+    for (const index of pinnedIndices) {
+      if (index < range.start) nextPinned.add(index);
+      else if (index >= range.start + range.count) nextPinned.add(index - range.count);
+    }
+    pinnedIndices.clear();
+    for (const index of nextPinned) pinnedIndices.add(index);
+    trimmedMessages += range.count;
   }
 }

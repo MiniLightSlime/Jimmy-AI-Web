@@ -98,7 +98,8 @@ function makeHarness(generate, overrides = {}) {
     isRuntimeDiagnosticsEnabled: () => overrides.runtimeDiagnosticsEnabled === true,
     maxHistoryMessages: overrides.maxHistoryMessages ?? 4,
     generateWithContinuations: generate(state),
-    getCodingSettings: () => overrides.codingSettings || { autoContinue: false, autoFix: true, fullReview: false },
+    generateCodingWithTools: overrides.generateCodingWithTools || null,
+    getCodingSettings: () => overrides.codingSettings || { autoContinue: false, fullReview: false },
     getThinkingEnabled: () => overrides.thinkingEnabled === true,
     getGenerationSettings: () => overrides.generationSettings || {
       temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
@@ -115,8 +116,8 @@ function makeHarness(generate, overrides = {}) {
     getWorkspaceConversation: mode => state.conversations[mode],
     setWorkspaceConversation: (mode, messages) => { state.conversations[mode] = messages; },
     renderAssistantMarkdown: (element, text) => { element.textContent = text; },
-    hasEditedFilePayload: () => false,
-    addEditedFileActions: () => {}
+    hasEditedFilePayload: overrides.hasEditedFilePayload || (() => false),
+    addEditedFileActions: overrides.addEditedFileActions || (() => {})
   });
   return { submit: controller, state, ui };
 }
@@ -386,29 +387,34 @@ assert.equal(autoCorrected.state.codingProgress.at(-1), "");
 const correctionDiagnostics = autoCorrected.state.runtimeDiagnostics.at(-1);
 assert.equal(correctionDiagnostics.mode, "coding");
 assert.deepEqual(correctionDiagnostics.codingSettings, {
-  autoContinue: false, autoFix: true, fullReview: false
+  autoContinue: false, fullReview: false, workflowProfile: "balanced"
 });
 assert.equal(correctionDiagnostics.finalStatus, "completed");
 assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.name), [
-  "planning", "generation", "static-analysis", "sandbox-test", "ai-review", "final-verification"
+  "understanding", "planning", "generation", "static-analysis", "sandbox-test", "ai-review", "repair", "final-verification"
 ], "Coding diagnostics must preserve the actual iterative agent stage order.");
+assert.deepEqual(correctionDiagnostics.stages.map(stage => stage.phase), [
+  "understand", "plan", "implement", "inspect", "execute", "diagnose", "repair", "verify"
+]);
 assert.equal(correctionDiagnostics.stages[0].status, "completed");
 assert.equal(correctionDiagnostics.stages[1].status, "completed");
-assert.equal(correctionDiagnostics.stages[2].status, "passed");
-assert.equal(correctionDiagnostics.stages[3].status, "failed");
-assert.equal(correctionDiagnostics.stages[4].status, "completed");
-assert.equal(correctionDiagnostics.stages[5].status, "passed");
+assert.equal(correctionDiagnostics.stages[2].status, "completed");
+assert.equal(correctionDiagnostics.stages[3].status, "passed");
+assert.equal(correctionDiagnostics.stages[4].status, "failed");
+assert.equal(correctionDiagnostics.stages[5].status, "completed");
+assert.equal(correctionDiagnostics.stages[6].status, "verified");
+assert.equal(correctionDiagnostics.stages[7].status, "passed");
 assert.deepEqual(correctionDiagnostics.requests.map(request => request.stage), [
   "generation", "ai-review", "ai-review"
 ], "Each independent review round must be represented in diagnostics.");
 assert.equal(correctionDiagnostics.tokens.attempts, 3);
-assert.equal(correctionDiagnostics.stages[4].reviewRounds, 2);
-assert.equal(correctionDiagnostics.stages[4].verificationRuns, 1);
-assert.equal(correctionDiagnostics.stages[4].repairBudget, 1);
+assert.equal(correctionDiagnostics.stages[5].reviewRounds, 2);
+assert.equal(correctionDiagnostics.stages[5].verificationRuns, 1);
+assert.equal(correctionDiagnostics.stages[5].repairBudget, 1);
 assert.doesNotMatch(JSON.stringify(correctionDiagnostics), /<html|Original|Corrected|test request/,
   "Detailed diagnostics must never include prompts or generated code.");
 
-const mutableCodingSettings = { autoContinue: false, autoFix: false, fullReview: false };
+const mutableCodingSettings = { autoContinue: false, fullReview: true, profile: "quick" };
 const mutableGenerationSettings = {
   temperature: 0.2, topK: 40, topP: 0.9, repeatPenalty: 1.05, reasoningMode: "auto"
 };
@@ -420,8 +426,8 @@ const settingsSnapshot = makeHarness(() => async options => {
   observedSnapshot = options.settingsSnapshot;
   observedContinuationLimit = options.maxContinuations;
   mutableCodingSettings.autoContinue = true;
-  mutableCodingSettings.autoFix = true;
-  mutableCodingSettings.fullReview = true;
+  mutableCodingSettings.fullReview = false;
+  mutableCodingSettings.profile = "thorough";
   mutableGenerationSettings.temperature = 1.8;
   return { reply: originalHtml, stats: { truncated: false } };
 }, {
@@ -438,14 +444,14 @@ const settingsSnapshot = makeHarness(() => async options => {
 await settingsSnapshot.submit({ preventDefault() {} }, "coding");
 assert.equal(observedContinuationLimit, 0, "Continuation behavior must use the settings captured when submission starts.");
 assert.deepEqual(observedSnapshot.coding, {
-  autoContinue: false, autoFix: false, fullReview: false
+  autoContinue: false, fullReview: true, profile: "quick"
 }, "Coding settings must be snapshotted before asynchronous generation.");
 assert.equal(observedSnapshot.generation.temperature, 0.2,
   "Sampling settings must be snapshotted before asynchronous generation.");
-assert.equal(snapshotReviewCalls, 2,
-  "The corrected candidate must be reviewed again using the submission's captured settings.");
+assert.equal(snapshotReviewCalls, 1,
+  "The Quick profile must enforce its own correction budget.");
 assert.deepEqual(observedReviewSnapshot.coding, {
-  autoContinue: false, autoFix: false, fullReview: false
+  autoContinue: false, fullReview: true, profile: "quick"
 }, "The semantic review must use the same immutable settings snapshot as initial generation.");
 
 let fullReviewMode = "";
@@ -474,6 +480,36 @@ await fullReview.submit({ preventDefault() {} }, "coding");
 assert.equal(reviewCalls, 2, "Full review must independently recheck any corrected candidate.");
 assert.equal(fullReviewMode, "correction");
 assert.equal(fullReview.state.conversations.coding.at(-1).content, correctedHtml);
+
+
+const thoroughHtml = "<!doctype html><html><body><button>Thorough</button></body></html>";
+let thoroughReviewCalls = 0;
+let thoroughSandboxCalls = 0;
+const thoroughWorkflow = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, fullReview: false, profile: "thorough" },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    thoroughSandboxCalls += 1;
+    return { status: "passed", errors: [] };
+  },
+  reviewCodingOutput: async () => {
+    thoroughReviewCalls += 1;
+    return {
+      reply: thoroughReviewCalls === 1 ? correctedHtml
+        : thoroughReviewCalls === 2 ? thoroughHtml : "NO_CHANGES",
+      stats: { truncated: false }
+    };
+  }
+});
+await thoroughWorkflow.submit({ preventDefault() {} }, "coding");
+assert.equal(thoroughReviewCalls, 3, "Thorough mode should review after each of its two repair attempts.");
+assert.equal(thoroughSandboxCalls, 3, "Each Thorough-mode repair must be independently sandbox-verified.");
+assert.equal(thoroughWorkflow.state.conversations.coding.at(-1).content, thoroughHtml);
+assert.equal(thoroughWorkflow.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "ai-review").repairBudget, 2);
 
 sandboxCalls = 0;
 reviewCalls = 0;
@@ -559,25 +595,6 @@ await skippedSandbox.submit({ preventDefault() {} }, "coding");
 assert.equal(skippedReviewCalls, 2, "Code snippets must receive a requirements audit and a post-correction review even when browser execution is unavailable.");
 assert.equal(skippedSandbox.state.conversations.coding.at(-1).content, "const answer = 43;");
 
-let disabledAutoFixCalls = 0;
-const disabledAutoFix = makeHarness(() => async ({ onChunk }) => {
-  onChunk(originalHtml);
-  return { reply: originalHtml, stats: { truncated: false } };
-}, {
-  codingSettings: { autoContinue: false, autoFix: false, fullReview: false },
-  looksLikeCode: value => /<html/i.test(value),
-  runHtmlInSandbox: async () => ({ status: "failed", errors: [{ message: "runtime error" }] }),
-  reviewCodingOutput: async () => {
-    disabledAutoFixCalls += 1;
-    return { reply: correctedHtml, stats: { truncated: false } };
-  }
-});
-await disabledAutoFix.submit({ preventDefault() {} }, "coding");
-assert.equal(disabledAutoFixCalls, 2, "The agent should make one correction attempt by default.");
-assert.equal(disabledAutoFix.state.conversations.coding.at(-1).content, correctedHtml,
-  "The latest complete correction should be shown even when runtime errors remain.");
-
-
 const incompleteSingleFileApp = `<!doctype html><html><head><script src="app.js"></script></head><body>
   <main><h1>Example app</h1><button id="actionButton">Run</button></main>
   <script>
@@ -591,7 +608,7 @@ const staticAuditRejected = makeHarness(() => async ({ onChunk }) => {
   return { reply: incompleteSingleFileApp, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  codingSettings: { autoContinue: false, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "bridge did not start", errors: [] }),
   reviewCodingOutput: async (_request, _reply, _history, _signal, context, mode) => {
@@ -619,7 +636,7 @@ const tutorialRejected = makeHarness(() => async ({ onChunk }) => {
   return { reply: tutorialOnlyReply, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  codingSettings: { autoContinue: false, fullReview: false },
   looksLikeCode: () => false,
   runHtmlInSandbox: async () => ({ status: "skipped", reason: "No complete HTML document was found.", errors: [] }),
   reviewCodingOutput: async () => {
@@ -673,6 +690,34 @@ assert.equal(receivedPlanCount, 2, "The same validated acceptance suite must be 
 assert.equal(acceptanceRepair.state.conversations.coding.at(-1).content, correctedHtml);
 assert.ok(acceptanceRepair.state.codingProgress.length > 0);
 
+const createdFile = {
+  name: "app.js",
+  extension: "js",
+  kind: "text",
+  isNew: true,
+  file: new Blob([], { type: "text/plain;charset=utf-8" }),
+  generatedContent: "console.log('created');"
+};
+let offeredGeneratedFiles = [];
+const generatedFileHarness = makeHarness(() => async () => ({
+  reply: "Created app.js.",
+  stats: { truncated: false }
+}), {
+  generateCodingWithTools: async () => ({
+    reply: "Created app.js.\\n\\napp.js\\n\x60\x60\x60app.js\\nconsole.log('created');\\n\x60\x60\x60",
+    stats: { truncated: false },
+    generatedFiles: [createdFile]
+  }),
+  hasEditedFilePayload: (_reply, attachment) => attachment.name === "app.js",
+  addEditedFileActions: (_output, attachments) => { offeredGeneratedFiles = attachments; },
+  looksLikeCode: () => false
+});
+await generatedFileHarness.submit({ preventDefault() {} }, "coding");
+assert.equal(offeredGeneratedFiles.length, 1,
+  "Files created by Coding tools must be included in the downloadable file actions.");
+assert.equal(offeredGeneratedFiles[0].name, "app.js");
+assert.equal(offeredGeneratedFiles[0].isNew, true);
+
 console.log("Workspace submission and sandbox-review lifecycle tests passed.");
 
 
@@ -682,7 +727,7 @@ const timedOutSandbox = makeHarness(() => async ({ onChunk }) => {
   return { reply: originalHtml, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  codingSettings: { autoContinue: false, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "timeout", errorCategory: "bridge_startup_timeout", reason: "watchdog elapsed", errors: [] }),
   reviewCodingOutput: async (_request, code) => {
@@ -705,7 +750,7 @@ const infrastructureFailure = makeHarness(() => async ({ onChunk }) => {
   return { reply: originalHtml, stats: { truncated: false } };
 }, {
   runtimeDiagnosticsEnabled: true,
-  codingSettings: { autoContinue: false, autoFix: true, fullReview: false },
+  codingSettings: { autoContinue: false, fullReview: false },
   looksLikeCode: value => /<html/i.test(value),
   runHtmlInSandbox: async () => ({ status: "failed", reason: "private message bridge unavailable", errors: [] }),
   reviewCodingOutput: async (_request, code) => {
@@ -721,3 +766,30 @@ assert.equal(infrastructureFailure.state.conversations.coding.at(-1).content, co
 
 assert.equal(infrastructureFailure.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "sandbox-test").errorCategory, "sandbox_error",
   "A sandbox bridge failure without page errors must be classified as infrastructure, not a generated-code runtime error.");
+
+
+let quickFullReviewCalls = 0;
+let quickFullReviewSandboxRuns = 0;
+const quickFullReview = makeHarness(() => async ({ onChunk }) => {
+  onChunk(originalHtml);
+  return { reply: originalHtml, stats: { truncated: false } };
+}, {
+  runtimeDiagnosticsEnabled: true,
+  codingSettings: { autoContinue: false, fullReview: true, profile: "quick" },
+  looksLikeCode: value => /<html/i.test(value),
+  runHtmlInSandbox: async () => {
+    quickFullReviewSandboxRuns += 1;
+    return { status: "passed", errors: [] };
+  },
+  reviewCodingOutput: async () => {
+    quickFullReviewCalls += 1;
+    return { reply: correctedHtml, stats: { truncated: false } };
+  }
+});
+await quickFullReview.submit({ preventDefault() {} }, "coding");
+assert.equal(quickFullReviewCalls, 1, "A full-review override may request a review in Quick mode.");
+assert.equal(quickFullReviewSandboxRuns, 1, "Quick mode must not exceed its total sandbox budget.");
+assert.equal(quickFullReview.state.conversations.coding.at(-1).content, originalHtml,
+  "Review depth must not silently increase the selected profile's repair budget.");
+assert.equal(quickFullReview.state.runtimeDiagnostics.at(-1).stages.find(stage => stage.name === "ai-review").repairBudget, 0,
+  "Diagnostics must report the profile's actual repair budget.");

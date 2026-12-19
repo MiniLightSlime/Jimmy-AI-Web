@@ -76,8 +76,10 @@
                 <select id="performance-mode"><option value="conservative">Conservative · lower memory use</option><option value="balanced">Balanced</option><option value="performance">Performance · faster when supported</option></select>
                 <p class="performance-summary" id="performance-summary"></p>
                 <label class="settings-field essential-setting-label" for="context-target">Context window</label>
-                <select id="context-target" disabled aria-label="Shared context window"><option value="4096" selected>4,096 tokens · fixed for all models</option></select>
-                <p class="performance-note">Jimmy uses a shared 4,096-token context target across all models and devices. A model with a smaller native limit will use that lower limit.</p>
+                <select id="context-target" aria-label="Target context window"><option value="1024">1,024 tokens · lowest memory</option><option value="2048">2,048 tokens · balanced</option><option value="4096" selected>4,096 tokens · largest supported</option></select>
+                <label class="settings-field essential-setting-label" for="batch-target">Prompt batch size</label>
+                <select id="batch-target" aria-label="Target prompt batch size"><option value="64">64 · lowest memory</option><option value="128" selected>128 · balanced</option><option value="256">256 · faster when supported</option></select>
+                <p class="performance-note">Jimmy applies your targets within model and device safety limits. A smaller model context, low-memory device, or conservative performance profile can reduce the effective values. Changes require a runtime restart.</p>
                 <p class="performance-note" id="performance-note"></p>
                 <button class="apply-performance-button" id="apply-performance-settings" type="button" disabled>Apply and restart</button>
             </div>
@@ -267,8 +269,12 @@
     <section class="workspace-panel coding-workspace" id="coding-workspace" role="tabpanel" aria-labelledby="coding-tab" hidden>
       <div class="coding-toolbar">
         <div><h2>Coding</h2><p class="coding-progress" id="coding-progress" role="status" aria-live="polite" hidden></p></div>
-        <div class="workspace-heading-actions"><button class="clear-button" id="export-coding" type="button">Export</button><button class="clear-button" id="coding-clear-chat" type="button">New chat</button></div>
+        <div class="workspace-heading-actions coding-toolbar-actions">
+          <label class="coding-workflow-control" for="coding-workflow-profile"><span>Workflow</span><select id="coding-workflow-profile" aria-describedby="coding-workflow-help"><option value="quick">Basic</option><option value="balanced">Standard</option><option value="thorough">Thorough</option></select></label>
+          <button class="clear-button" id="export-coding" type="button">Export</button><button class="clear-button" id="coding-clear-chat" type="button">New chat</button>
+        </div>
       </div>
+      <p class="performance-note coding-workflow-help" id="coding-workflow-help">Basic uses fewer tools and skips AI review. Standard adds acceptance tests and a verified repair. Thorough uses more tools, broader review, and up to two verified repairs. On memory-limited devices, Jimmy automatically lowers tool and sandbox budgets. Tool support is model-dependent; unsupported models fall back to normal generation.</p>
       <section class="conversation coding-conversation" id="coding-conversation" aria-label="Coding conversation">
         <div class="welcome" id="coding-welcome">
           <span class="welcome-mark" aria-hidden="true">J</span>
@@ -289,7 +295,7 @@
         </div>
         <input id="coding-file-picker" class="file-picker" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.rs,.go,.sh,.sql,.yaml,.yml,.toml,.ini,.log,.svg,.srt,.vtt,.tex,.rtf,.pdf,.docx,.xlsx,application/pdf,application/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
         <div class="attachment-list" id="coding-attachments" aria-live="polite" hidden></div>
-        <p class="performance-note coding-disclosure">Automatic requirement review and correction run after generation. Browser smoke tests cover HTML only and cannot interrupt synchronous infinite loops.</p>
+        <p class="performance-note coding-disclosure">Jimmy can list and read files attached to this task, stage edits, and create text/code files for download. Your originals are never overwritten and Jimmy cannot access arbitrary device folders. It can also inspect code and run HTML in a restricted local sandbox. Basic, Standard, and Thorough control tool-call limits, sandbox runs, acceptance tests, review depth, and repair budget. The sandbox cannot run Python or system commands, and it cannot interrupt synchronous infinite loops.</p>
       </form>
       <p class="notice"></p>
     </section>

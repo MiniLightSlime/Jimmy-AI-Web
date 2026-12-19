@@ -34,6 +34,12 @@ assert.deepEqual(getModelRuntimeConfig(1024, 256, 4096), { n_ctx: 1024, n_batch:
 assert.deepEqual(KV_CACHE_CONFIG, { cache_type_k: "q8_0", cache_type_v: "q8_0", flash_attn: true });
 
 const selectedContext = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 32768, contextTarget: 4096 });
+const reducedContext = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 32768, contextTarget: 2048 });
+assert.equal(reducedContext.config.n_ctx, 2048);
+const reducedBatch = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 8, multithreadingAvailable: true, modelContextLength: 32768, batchTarget: 64 });
+assert.equal(reducedBatch.config.n_batch, 64);
+const clampedBatch = buildPerformanceConfig({ profile: "performance", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768, batchTarget: 256 });
+assert.equal(clampedBatch.config.n_batch, 64, "The device memory safety limit must override a larger user batch target.");
 assert.equal(selectedContext.config.n_ctx, 4096,
   "The selected context target should be applied without exceeding the shared maximum.");
 const fourB = buildPerformanceConfig({ profile: "balanced", cores: 8, memory: 4, multithreadingAvailable: true, modelContextLength: 32768 });
@@ -236,7 +242,8 @@ assert.ok(codingReviewSource.includes('reviewMode === "correction"') &&
 assert.ok(codingReviewSource.includes('reasoningMode: "direct"') &&
   codingReviewSource.includes("temperature: 0.2"),
   "The review stage must use direct template mode and deterministic sampling without changing initial generation settings.");
-assert.ok(source.includes("const shouldRunAiReview = true") &&
+assert.ok(source.includes("const shouldRunAiReview = workflowProfile.aiReview || codingSettingsSnapshot.fullReview === true") &&
+  source.includes("maxRepairAttempts: repairBudget") &&
   source.includes("runCodingAgentLoop") &&
   source.includes("verifyImplementation") &&
   source.includes("hasRuntimeErrors") &&
@@ -275,6 +282,7 @@ console.log("Runtime safety tests passed.");
 
 const workspaceHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const mainSource = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+const codingSettingsSource = await readFile(new URL("../src/settings-storage.js", import.meta.url), "utf8");
 const generationDiagnostics = await readFile(new URL("../src/generation-diagnostics.js", import.meta.url), "utf8");
 const baseStyles = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
 const workspaceStyles = await readFile(new URL("../src/workspace.css", import.meta.url), "utf8");
@@ -286,11 +294,13 @@ assert.ok(workspaceHtml.includes('id="chat-tab"') && workspaceHtml.includes('id=
 assert.doesNotMatch(workspaceHtml, /id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"/,
   "The legacy Coding Options controls must be removed from the workspace.");
 assert.ok(workspaceHtml.includes('id="generation-reasoning"') &&
-  workspaceHtml.includes("Jimmy uses a shared 4,096-token context target across all models and devices.") &&
+  workspaceHtml.includes('id="context-target"') &&
+  workspaceHtml.includes('id="batch-target"') &&
+  workspaceHtml.includes("Jimmy applies your targets within model and device safety limits.") &&
   !workspaceHtml.includes('id="extended-context-toggle"'),
-  "Model reasoning or the memory-aware testing context notice is missing.");
+  "Model reasoning or the configurable, safety-bounded runtime controls are missing.");
 assert.ok(mainSource.includes("codingConversation") && mainSource.includes("getModelChatTemplateKwargs") &&
-  runtimeSource.includes("finishReason") && mainSource.includes("autoContinue: true") &&
+  runtimeSource.includes("finishReason") && codingSettingsSource.includes("autoContinue: true") &&
   mainSource.includes("maxContinuations: MAX_AUTO_CONTINUATIONS") &&
   generationDiagnostics.includes("inferred_length") && generationDiagnostics.includes("request.generatedTokens >="),
   "Separate coding history, model reasoning, or token-aware continuation is missing.");

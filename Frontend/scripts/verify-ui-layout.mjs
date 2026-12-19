@@ -41,6 +41,7 @@ assert(settingsContent.includes('class="essential-settings settings-group-conten
 assert(settingsContent.includes('id="crystal-theme"') &&
   settingsContent.includes('id="performance-mode"') &&
   settingsContent.includes('id="context-target"') &&
+  settingsContent.includes('id="batch-target"') &&
   settingsContent.includes('id="apply-performance-settings"'),
   "Essential settings must retain theme, performance mode, context window, and runtime apply controls.");
 assert(settingsContent.includes('class="legacy-settings-controls" hidden'),
@@ -49,9 +50,12 @@ const visibleSettingsContent = settingsContent.slice(0, settingsContent.indexOf(
 assert(!visibleSettingsContent.includes("<details") &&
   !visibleSettingsContent.includes("<summary"),
   "The simplified Settings menu must expose its essential controls without nested dropdowns.");
-assert.match(html, /id="context-target" disabled[^>]*>[\s\S]*?<option value="4096" selected>/,
-  "The context target must be fixed at 4,096 tokens for every model.");
-assert(!html.includes("6,144"), "The previous 6,144-token context target must be retired.");
+assert.match(html, /id="context-target"[^>]*>[\s\S]*?<option value="1024">[\s\S]*?<option value="2048">[\s\S]*?<option value="4096" selected>/,
+  "The context target should expose the supported 1K, 2K, and 4K choices.");
+assert.match(html, /id="batch-target"[^>]*>[\s\S]*?<option value="64">[\s\S]*?<option value="128" selected>[\s\S]*?<option value="256">/,
+  "The prompt batch target should expose safe 64, 128, and 256 choices.");
+assert.doesNotMatch(html, /id="context-target" disabled/,
+  "The context target must be adjustable before restarting the runtime.");
 const codingComposerStart = html.indexOf('<form class="composer coding-composer" id="coding-form">');
 const codingComposerEnd = html.indexOf("</form>", codingComposerStart);
 const codingComposer = html.slice(codingComposerStart, codingComposerEnd);
@@ -108,12 +112,13 @@ const requiredIds = [
   "stop-button", "chat-file-picker", "chat-attachments", "response-note",
   "coding-progress", "coding-clear-chat", "coding-conversation", "coding-welcome",
   "coding-messages", "coding-form", "coding-input", "coding-attach-button", "coding-thinking-toggle",
-  "coding-file-picker", "coding-attachments"
+  "coding-file-picker", "coding-attachments", "coding-workflow-profile", "coding-workflow-help"
 ];
 assert.doesNotMatch(html, /<details class="coding-settings"|<summary>Options<\/summary>|coding-temperature|coding-auto-continue|coding-auto-fix|coding-full-review/,
   "The retired Coding Options panel and its controls must not appear in the workspace.");
-assert.doesNotMatch(main, /codingTemperature|codingAutoContinue|codingAutoFix|codingFullReview|readCodingSettings|persistCodingSettings/,
+assert.doesNotMatch(main, /codingTemperature|codingAutoContinue|codingAutoFix|codingFullReview/,
   "The Coding workspace must not retain dead references to retired option controls or saved settings.");
+assert.match(main, /readCodingSettings/, "Coding workflow preferences must load from persistent settings.");
 assert.match(main, /const samplingSettings = generationOptions;/,
   "Coding must use the selected model sampling preset instead of a separate temperature override.");
 for (const id of requiredIds) {

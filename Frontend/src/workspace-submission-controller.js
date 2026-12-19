@@ -3,6 +3,7 @@ import { runCodingAgentLoop } from "./coding-agent-loop.js";
 import { extractRunnableHtml } from "./code-sandbox.js";
 import { createSubmissionDiagnostics } from "./workspace-submission-diagnostics.js";
 import { REASONING_TARGET_TOKENS } from "./model-generation-presets.js";
+import { getCodingWorkflowProfile } from "./coding-workflow.js";
 
 // Owns the shared chat/coding submission lifecycle. Workspace-specific UI and
 // runtime services are injected by main.js so this controller stays testable.
@@ -34,7 +35,9 @@ export function createWorkspaceSubmissionController(dependencies) {
     isRuntimeDiagnosticsEnabled,
     maxHistoryMessages,
     generateWithContinuations,
+    generateCodingWithTools = null,
     getCodingSettings,
+    getCodingCapabilities = () => ({}),
     getGenerationSettings = () => ({}),
     getThinkingEnabled = () => true,
     runHtmlInSandbox,
@@ -72,7 +75,6 @@ export function createWorkspaceSubmissionController(dependencies) {
     }
     const sentAttachments = getPendingAttachments()[mode].filter(item => item.state === "ready");
     const messageContent = buildAttachmentPrompt(text, sentAttachments);
-    for (const attachment of sentAttachments) attachment.content = "";
     const visibleText = text + (sentAttachments.length
       ? "\n\nAttached: " + sentAttachments.map(item => item.name).join(", ")
       : "");
@@ -142,6 +144,7 @@ export function createWorkspaceSubmissionController(dependencies) {
       finishStage: finishDiagnosticStage,
       publish: publishDiagnostics
     } = diagnostics;
+    const toolStageStarts = new Map();
     let fullReviewCompleted = false;
     let requirementReviewCompleted = false;
     let correctionVerificationInconclusive = false;
@@ -150,6 +153,8 @@ export function createWorkspaceSubmissionController(dependencies) {
     let reviewUnavailableReason = null;
     const streamFadeDurationMs = 135;
     let codingPlan = null;
+    const workflowProfile = getCodingWorkflowProfile(codingSettingsSnapshot.profile, getCodingCapabilities());
+    const repairBudget = workflowProfile.repairAttempts;
     let staticAudit = null;
     const streamBatcher = createStreamBatcher({
       onBatch: batchText => {
@@ -165,10 +170,19 @@ export function createWorkspaceSubmissionController(dependencies) {
       const recentMessages = workspaceConversation.slice(1).slice(-maxHistoryMessages);
       if (recentMessages[0] && recentMessages[0].role === "assistant") recentMessages.shift();
       if (mode === "coding") {
-        const planningStartedAt = startDiagnosticStage();
+        const understandingStartedAt = startDiagnosticStage();
         codingPlan = buildCodingPlan(messageContent);
-        finishDiagnosticStage("planning", "completed", planningStartedAt, {
+        finishDiagnosticStage("understanding", "completed", understandingStartedAt, {
+          implementationIntent: codingPlan.implementationIntent,
           requirementCount: codingPlan.requirements.length
+        });
+        const planningStartedAt = startDiagnosticStage();
+        finishDiagnosticStage("planning", "completed", planningStartedAt, {
+          requirementCount: codingPlan.requirements.length,
+          workflowProfile: workflowProfile.id,
+          acceptanceTestsEnabled: workflowProfile.acceptanceTests,
+          aiReviewEnabled: workflowProfile.aiReview,
+          repairBudget
         });
       }
       setStatus(mode === "coding" ? "Writing code…" : "Thinking…", "loading");
@@ -179,7 +193,10 @@ export function createWorkspaceSubmissionController(dependencies) {
         ? { ...ui.systemPrompt, content: ui.systemPrompt.content + "\n\n" + buildCodingPlanInstruction(codingPlan) }
         : ui.systemPrompt;
       try {
-        generation = await generateWithContinuations({
+        const generateTask = mode === "coding" && typeof generateCodingWithTools === "function"
+          ? generateCodingWithTools
+          : generateWithContinuations;
+        generation = await generateTask({
           messages: [generationSystemPrompt, ...recentMessages],
           mode: mode,
           signal: generationController.signal,
@@ -225,7 +242,31 @@ export function createWorkspaceSubmissionController(dependencies) {
             streamBatcher.push(piece);
           },
           maxContinuations: mode === "coding" && codingSettingsSnapshot.autoContinue ? maxAutoContinuations : 0,
-          originalRequest: messageContent
+          originalRequest: messageContent,
+          attachments: mode === "coding" ? sentAttachments : [],
+          onToolProgress: progress => {
+            if (progress?.stage === "tool-execution") {
+              toolStageStarts.set(progress.call, startDiagnosticStage());
+              const label = progress.tool === "run_html"
+                ? "Running HTML in the sandbox…"
+                : progress.tool === "inspect_code"
+                  ? "Inspecting implementation…"
+                  : "Executing " + String(progress.tool || "tool") + "…";
+              setOutputProgress(label);
+              setStatus(label, "loading");
+              if (mode === "coding") setCodingProgress(label);
+              return;
+            }
+            if (progress?.stage === "tool-result") {
+              const startedAt = toolStageStarts.get(progress.call) ?? null;
+              toolStageStarts.delete(progress.call);
+              finishDiagnosticStage("tool-" + String(progress.tool || "unknown"), progress.status || "completed", startedAt, {
+                round: progress.round,
+                call: progress.call,
+                outcome: progress.result || null
+              });
+            }
+          }
         });
       } catch (error) {
         if (error?.generationStats) tokenStats = error.generationStats;
@@ -242,6 +283,7 @@ export function createWorkspaceSubmissionController(dependencies) {
         );
         throw error;
       }
+      for (const attachment of sentAttachments) attachment.content = "";
       reply = generation.reply;
       tokenStats = generation.stats;
       if (tokenStats.truncated) diagnostics.setFinalStatus("truncated");
@@ -249,7 +291,14 @@ export function createWorkspaceSubmissionController(dependencies) {
         "generation",
         generationController.signal.aborted ? "stopped" : tokenStats.truncated ? "truncated" : "completed",
         generationStageStartedAt,
-        { attempts: tokenStats.attempts || 0, continuations: tokenStats.continuations || 0 }
+        {
+          attempts: tokenStats.attempts || 0,
+          continuations: tokenStats.continuations || 0,
+          toolRounds: Number(generation.toolRounds) || 0,
+          toolCallsExecuted: Number(generation.toolCallsExecuted) || 0,
+          toolErrors: Number(generation.toolErrors) || 0,
+          toolSupportUnavailable: generation.toolSupportUnavailable === true
+        }
       );
       streamBatcher.flush();
       if (generationController.signal.aborted) throw new DOMException("The generation was stopped.", "AbortError");
@@ -270,9 +319,9 @@ export function createWorkspaceSubmissionController(dependencies) {
           findingCategories: staticAudit.categories
         });
         const originalReply = reply;
-        const fullReviewEnabled = codingSettingsSnapshot.fullReview === true;
+        const fullReviewEnabled = codingSettingsSnapshot.fullReview === true || workflowProfile.reviewMode === "full";
         const hasRunnableCode = looksLikeCode(originalReply);
-        if (extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
+        if (workflowProfile.acceptanceTests && extractRunnableHtml(originalReply) && codingPlan?.implementationIntent) {
           acceptanceTestPlanStatus = "unavailable";
           const testPlanStartedAt = startDiagnosticStage();
           setOutputProgress("Designing acceptance tests…");
@@ -334,7 +383,7 @@ export function createWorkspaceSubmissionController(dependencies) {
           // Every generated code response receives a semantic requirements audit.
           // Sandbox success only proves page-load/runtime health; timeouts and bridge
           // failures remain inconclusive and must not suppress this independent review.
-          const shouldRunAiReview = true;
+          const shouldRunAiReview = workflowProfile.aiReview || codingSettingsSnapshot.fullReview === true;
           if (shouldRunAiReview) {
             const reviewMode = fullReviewEnabled ? "full" : "requirements";
             const reviewStartedAt = startDiagnosticStage();
@@ -344,6 +393,7 @@ export function createWorkspaceSubmissionController(dependencies) {
             let reviewReason = "none";
             let reviewErrorCategory = null;
             let correctionRetryCount = 0;
+            let repairStageStartedAt = null;
             let agentReviewCalls = 0;
             let agentVerificationRuns = 0;
             try {
@@ -353,7 +403,7 @@ export function createWorkspaceSubmissionController(dependencies) {
                 initialAudit: staticAudit,
                 initialSandbox: sandboxResult,
                 signal: generationController.signal,
-                maxRepairAttempts: 1,
+                maxRepairAttempts: repairBudget,
                 initialReviewMode: reviewMode,
                 isImplementation: value => Boolean(value && looksLikeCode(value)),
                 reviewImplementation: async ({ code, context, mode, round }) => {
@@ -409,10 +459,19 @@ export function createWorkspaceSubmissionController(dependencies) {
                     milestones: Array.isArray(tested.milestones) ? tested.milestones : []
                   });
                   verificationStageRecorded = true;
+                  if (repairStageStartedAt !== null) {
+                    finishDiagnosticStage("repair", audit.passed && tested.status === "passed" ? "verified" : "findings", repairStageStartedAt, {
+                      repairAttempt: details.repairAttempts,
+                      findingCount: audit.findings.length,
+                      browserStatus: tested.status
+                    });
+                    repairStageStartedAt = null;
+                  }
                   return { audit, sandbox: tested };
                 },
                 onProgress: progress => {
                   if (progress.stage === "verification") {
+                    repairStageStartedAt = startDiagnosticStage();
                     setOutputProgress("Verifying correction " + (progress.round + 1) + "…");
                     setStatus(currentOutputProgress, "loading");
                     setCodingProgress(currentOutputProgress);
@@ -468,7 +527,8 @@ export function createWorkspaceSubmissionController(dependencies) {
                 correctionRetries: correctionRetryCount,
                 reviewRounds: agentReviewCalls,
                 verificationRuns: agentVerificationRuns,
-                repairBudget: 1,
+                repairBudget,
+                workflowProfile: workflowProfile.id,
                 errorCategory: reviewErrorCategory
               }, reviewFinishedAt);
               reviewStageRecorded = true;
@@ -546,8 +606,10 @@ export function createWorkspaceSubmissionController(dependencies) {
         reasoningDetails.open = false;
         output.append(reasoningDetails);
       }
-      const editableAttachments = sentAttachments.filter(attachment =>
-        hasEditedFilePayload(completedReply, attachment, sentAttachments.length)
+      const generatedFiles = Array.isArray(generation.generatedFiles) ? generation.generatedFiles : [];
+      const fileAttachments = [...sentAttachments, ...generatedFiles];
+      const editableAttachments = fileAttachments.filter(attachment =>
+        hasEditedFilePayload(completedReply, attachment, fileAttachments.length)
       );
       if (editableAttachments.length) addEditedFileActions(output, editableAttachments, completedReply);
       if (fullReviewCompleted || correctionCompleted || reviewUnavailable || sandboxChecked || tokenStats.truncated) {
@@ -565,8 +627,8 @@ export function createWorkspaceSubmissionController(dependencies) {
               ? "Requirement review corrected the implementation, but browser verification was inconclusive."
               : reviewUnavailable
               ? reviewUnavailableReason === "output_limit"
-                ? "AI review reached its output limit; the latest complete implementation was kept."
-                : reviewUnavailableReason === "verification_failed"
+                  ? "AI review reached its output limit; the latest complete implementation was kept."
+                  : reviewUnavailableReason === "verification_failed"
                   ? "AI correction did not pass verification; the latest complete implementation was kept."
                   : reviewUnavailableReason === "no_correction"
                     ? "AI correction did not resolve every issue; the latest complete implementation was kept."
@@ -579,7 +641,11 @@ export function createWorkspaceSubmissionController(dependencies) {
                       : reviewUnavailableReason === "empty_response"
                         ? "AI review returned no usable correction; the latest complete implementation was kept."
                         : "AI review could not finish; the latest complete implementation was kept."
-              : requirementReviewCompleted
+               : !workflowProfile.aiReview && codingSettingsSnapshot.fullReview !== true
+                ? sandboxResult?.status === "passed"
+                  ? "Basic workflow completed its local browser checks; the additional AI review was skipped."
+                  : "Basic workflow completed without conclusive browser verification; the additional AI review was skipped."
+                : requirementReviewCompleted
                 ? sandboxResult?.status === "passed"
                   ? "Automatic requirement review complete. The HTML sandbox passed its load/runtime and safe-control smoke checks; feature correctness is not guaranteed."
                   : sandboxResult?.status === "failed" && Array.isArray(sandboxResult.errors) && sandboxResult.errors.length > 0
@@ -594,6 +660,18 @@ export function createWorkspaceSubmissionController(dependencies) {
                   : tokenStats.continuationFailed
                   ? "A continuation failed; the partial response was kept."
                   : "The response reached its output limit and may be incomplete.";
+        if (Number(generation.toolCallsExecuted) > 0) {
+          note.textContent += " Used " + generation.toolCallsExecuted + " local tool call" +
+            (generation.toolCallsExecuted === 1 ? "" : "s") + " (" + (generation.toolRounds || 0) + " round" +
+            (generation.toolRounds === 1 ? "" : "s") + ").";
+        }
+        if (generation.toolErrors > 0) {
+          note.textContent += " " + generation.toolErrors + " tool call" +
+            (generation.toolErrors === 1 ? " returned an error." : "s returned errors.");
+        }
+        if (generation.toolSupportUnavailable) {
+          note.textContent += " This model's chat template does not support native tool calls; normal generation continued.";
+        }
         if (acceptanceTestPlan && sandboxResult?.testResults) {
           note.textContent += " Acceptance tests: " + sandboxResult.testResults.passed + " passed, " + sandboxResult.testResults.failed + " failed (" + (sandboxResult.testResults.stepsPassed || 0) + "/" + ((sandboxResult.testResults.stepsPassed || 0) + (sandboxResult.testResults.stepsFailed || 0)) + " assertions passed).";
         } else if (acceptanceTestPlanStatus === "unavailable") {
