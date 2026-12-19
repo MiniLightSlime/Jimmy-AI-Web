@@ -88,13 +88,17 @@ assert(html.includes("Checking WebAssembly builds") && html.includes("Reusing ca
   "Cached compatibility-aware preflight is missing.");
 // The standalone browser smoke test verifies the actual Blob Worker; minified local variable names are not asserted.
 assert(html.includes("classic-worker-ok"), "Classic Blob Worker test payload is missing.");
-assert(html.includes("active context can fit at most") &&
-  html.includes("Shorten your message or reduce the amount of tool output.") &&
-  html.includes("Context size per request:") &&
-  html.includes("Estimated prompt tokens combined:") &&
-  html.includes("Prompt history messages trimmed:") &&
-  html.includes("Maximum output tokens for this request:"),
-  "Automatic prompt-aware output sizing and per-request token diagnostics are missing from the standalone build.");
+const promptBudgetStrings = [
+  "active context can fit at most",
+  "Shorten your message or reduce the amount of tool output.",
+  "Context size per request:",
+  "Estimated prompt tokens combined:",
+  "Prompt history messages trimmed:",
+  "Maximum output tokens for this request:"
+];
+const missingPromptBudgetStrings = promptBudgetStrings.filter(value => !html.includes(value));
+assert(missingPromptBudgetStrings.length === 0,
+  "Automatic prompt-aware output sizing and per-request token diagnostics are missing from the standalone build: " + missingPromptBudgetStrings.join(" | "));
 assert(html.includes('id="gpu-acceleration"'), "GPU acceleration toggle is missing from the standalone build.");
 assert(html.includes('id="gpu-acceleration" type="checkbox"') &&
   !html.includes('id="gpu-acceleration" type="checkbox" checked') &&
