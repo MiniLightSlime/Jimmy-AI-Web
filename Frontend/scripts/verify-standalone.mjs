@@ -89,7 +89,7 @@ assert(html.includes("Checking WebAssembly builds") && html.includes("Reusing ca
 // The standalone browser smoke test verifies the actual Blob Worker; minified local variable names are not asserted.
 assert(html.includes("classic-worker-ok"), "Classic Blob Worker test payload is missing.");
 assert(html.includes("active context can fit at most") &&
-  html.includes("Shorten your message to continue.") &&
+  html.includes("Shorten your message or reduce the amount of tool output.") &&
   html.includes("Context size per request:") &&
   html.includes("Estimated prompt tokens combined:") &&
   html.includes("Prompt history messages trimmed:") &&
