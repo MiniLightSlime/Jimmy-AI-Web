@@ -524,9 +524,19 @@ try {
     await page.locator("#performance-mode").isVisible() &&
     await page.locator("#context-target").isVisible(),
     "Opening Settings should expose the essential Theme, Performance, and Context controls.");
-  assert(await page.locator("#context-target").isDisabled() &&
+  assert(!(await page.locator("#context-target").isDisabled()) &&
     await page.locator("#context-target").inputValue() === "4096",
-    "The context target should remain fixed at 4,096 tokens.");
+    "The context target should be adjustable and default to 4,096 tokens.");
+  assert(!(await page.locator("#batch-target").isDisabled()) &&
+    await page.locator("#batch-target").inputValue() === "128",
+    "The prompt batch target should be adjustable and default to 128.");
+  await page.locator("#context-target").selectOption("2048");
+  await page.locator("#batch-target").selectOption("64");
+  const savedRuntimeTargets = await page.evaluate(() => JSON.parse(localStorage.getItem("jimmyPerformanceSettings") || "{}"));
+  assert(savedRuntimeTargets.contextTarget === 2048 && savedRuntimeTargets.batchTarget === 64,
+    "Context and batch targets should persist when changed.");
+  await page.locator("#context-target").selectOption("4096");
+  await page.locator("#batch-target").selectOption("128");
   assert(await page.locator("#sidebar-settings-content .essential-settings").isVisible() &&
     await page.locator("#sidebar-settings-content .legacy-settings-controls").isHidden(),
     "Advanced legacy controls should stay hidden while essential Settings remain available.");
