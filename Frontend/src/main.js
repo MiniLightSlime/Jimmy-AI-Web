@@ -32,7 +32,7 @@ import { inspectGgufMetadata } from "./gguf-metadata.js";
 import { collectChatStream, preservePartialReply } from "./stream-reader.js";
 import { createStreamBatcher } from "./stream-batcher.js";
 import { runHtmlInSandbox } from "./code-sandbox.js";
-import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
+import { prepareFileAttachment, buildAttachmentPrompt, createEditedFile, hasEditedFilePayload, formatReplacementFileBlock, LARGE_FILE_WARNING_BYTES } from "./file-attachments.js";
 import { renderAssistantMarkdown } from "./markdown-renderer.js";
 import { createChatId, loadChatStore, saveChatStore } from "./chat-storage.js";
 import { applyCrystalTheme, CRYSTAL_THEMES, readCrystalTheme, saveCrystalTheme } from "./theme.js";
@@ -1474,9 +1474,7 @@ async function generateCodingWithTools(options) {
   if (stagedFiles.length) {
     const fileBlocks = stagedFiles.map(file => {
       const label = file.kind === "xlsx" ? file.name + " csv" : file.name;
-      const fence = String.fromCharCode(96).repeat(3);
-      return "\n\n" + label + "\n" + fence + label + "\n" +
-        file.generatedContent + "\n" + fence;
+      return formatReplacementFileBlock(label, file.generatedContent);
     }).join("");
     result.reply = String(result.reply || "") + fileBlocks;
   }
