@@ -5,7 +5,8 @@ import {
   prepareFileAttachment,
   buildAttachmentPrompt,
   createEditedFile,
-  hasEditedFilePayload
+  hasEditedFilePayload,
+  formatReplacementFileBlock
 } from "../src/file-attachments.js";
 
 function crc32(bytes) {
@@ -132,6 +133,22 @@ assert.equal(newFileExport.filename, "new-module.js",
   "New task files should keep their requested filename instead of receiving an -edited suffix.");
 assert.equal(await newFileExport.blob.text(), "export const ready = true;",
   "New task file downloads should contain the staged file contents.");
+
+const markdownContent = "# Example\\n\\n````js\\nconsole.log('nested');\\n````\\n\\nKeep trailing spaces  \\n";
+const markdownAttachment = {
+  name: "README.md",
+  extension: "md",
+  kind: "text",
+  isNew: true,
+  file: new Blob([], { type: "text/markdown;charset=utf-8" })
+};
+const markdownBlock = formatReplacementFileBlock(markdownAttachment.name, markdownContent);
+assert.match(markdownBlock, /`````README\.md/,
+  "Generated file blocks must use a fence longer than any backtick run in their content.");
+assert.equal(hasEditedFilePayload(markdownBlock, markdownAttachment), true);
+const markdownExport = await createEditedFile(markdownAttachment, markdownBlock);
+assert.equal(await markdownExport.blob.text(), markdownContent,
+  "File block parsing must preserve nested Markdown fences, trailing spaces, and final newlines.");
 
 const pdfSource = new File(["placeholder"], "notes.pdf", { type: "application/pdf" });
 const pdfAttachment = { id: "pdf-test", file: pdfSource, name: "notes.pdf", extension: "pdf", kind: "pdf", size: pdfSource.size, content: "Original text" };
