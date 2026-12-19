@@ -51,14 +51,22 @@ export async function runCodingToolLoop({
 
   const runGeneration = async toolChoice => {
     if (signal?.aborted) throw new DOMException("The coding task was stopped.", "AbortError");
+    const latestToolCallIndex = conversation.findLastIndex(message =>
+      message?.role === "assistant" && Array.isArray(message.tool_calls)
+    );
+    const latestToolExchange = latestToolCallIndex >= 0
+      ? Array.from({ length: conversation.length - latestToolCallIndex }, (_, index) => latestToolCallIndex + index)
+      : [];
+    const preserveMessageIndices = [...new Set([
+      ...(initialTaskIndex > 0 ? [initialTaskIndex] : []),
+      ...latestToolExchange,
+      ...(toolChoice === "none" && conversation.at(-1)?.role === "user" ? [conversation.length - 1] : [])
+    ])];
     const result = await generate({
       messages: conversation,
       tools: CODING_TOOL_DEFINITIONS,
       tool_choice: toolChoice,
-      preserveMessageIndices: [
-        ...(initialTaskIndex > 0 ? [initialTaskIndex] : []),
-        ...(toolChoice === "none" && conversation.at(-1)?.role === "user" ? [conversation.length - 1] : [])
-      ]
+      preserveMessageIndices
     });
     if (result?.stats) {
       if (!combinedStats) combinedStats = result.stats;
