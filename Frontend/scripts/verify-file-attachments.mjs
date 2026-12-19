@@ -123,8 +123,8 @@ const createdAttachment = {
   isNew: true,
   file: new Blob([], { type: "text/plain;charset=utf-8" })
 };
-const fence = String.fromCharCode(96).repeat(3);
-const createdReply = "Created a new file.\n\nnew-module.js\n" + fence + "new-module.js\nexport const ready = true;\n" + fence;
+const createdFence = String.fromCharCode(96).repeat(3);
+const createdReply = "Created a new file.\n\nnew-module.js\n" + createdFence + "new-module.js\nexport const ready = true;\n" + createdFence;
 assert.equal(hasEditedFilePayload(createdReply, createdAttachment), true,
   "A newly created task file should be recognized as a downloadable file payload.");
 const createdExport = await createEditedFile(createdAttachment, createdReply);
