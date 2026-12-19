@@ -60,19 +60,32 @@ function makePdf(text) {
   return new Blob([Uint8Array.from(pdf, character => character.charCodeAt(0) & 255)], { type: "application/pdf" });
 }
 function blocksIn(reply) {
-  const fence = String.fromCharCode(96).repeat(3), source = String(reply), blocks = [];
-  let cursor = 0;
-  while (true) {
-    const start = source.indexOf(fence, cursor);
-    if (start < 0) break;
-    const lineEnd = source.indexOf("\n", start + fence.length);
-    if (lineEnd < 0) break;
-    const end = source.indexOf(fence, lineEnd + 1);
-    if (end < 0) break;
-    blocks.push({ label: source.slice(start + fence.length, lineEnd).trim().toLowerCase(), content: source.slice(lineEnd + 1, end).replace(/\s+$/, "") });
-    cursor = end + fence.length;
+  const lines = String(reply).split(/\r?\n/), blocks = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const opening = lines[index].match(/^ {0,3}(`{3,})(.*)$/);
+    if (!opening) continue;
+    const fenceLength = opening[1].length;
+    const label = opening[2].trim().toLowerCase();
+    for (let end = index + 1; end < lines.length; end += 1) {
+      const closing = lines[end].match(/^ {0,3}(`{3,})[ \t]*$/);
+      if (!closing || closing[1].length < fenceLength) continue;
+      blocks.push({ label, content: lines.slice(index + 1, end).join("\n") });
+      index = end;
+      break;
+    }
   }
   return blocks;
+}
+
+export function formatReplacementFileBlock(filename, content) {
+  const label = String(filename || "");
+  const source = String(content ?? "");
+  let longestBacktickRun = 0;
+  for (const match of source.matchAll(/`+/g)) {
+    longestBacktickRun = Math.max(longestBacktickRun, match[0].length);
+  }
+  const fence = "`".repeat(Math.max(3, longestBacktickRun + 1));
+  return "\n\n" + label + "\n" + fence + label + "\n" + source + "\n" + fence;
 }
 const REPLACEMENT_LABELS = Object.freeze({
   txt: ["txt", "text", "plain text", "plaintext"],
