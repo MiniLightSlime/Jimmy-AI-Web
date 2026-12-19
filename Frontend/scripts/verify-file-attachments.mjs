@@ -124,13 +124,13 @@ const createdAttachment = {
   file: new Blob([], { type: "text/plain;charset=utf-8" })
 };
 const createdFence = String.fromCharCode(96).repeat(3);
-const createdReply = "Created a new file.\n\nnew-module.js\n" + createdFence + "new-module.js\nexport const ready = true;\n" + createdFence;
-assert.equal(hasEditedFilePayload(createdReply, createdAttachment), true,
+const newFileReply = "Created a new file.\n\nnew-module.js\n" + createdFence + "new-module.js\nexport const ready = true;\n" + createdFence;
+assert.equal(hasEditedFilePayload(newFileReply, createdAttachment), true,
   "A newly created task file should be recognized as a downloadable file payload.");
-const createdExport = await createEditedFile(createdAttachment, createdReply);
-assert.equal(createdExport.filename, "new-module.js",
+const newFileExport = await createEditedFile(createdAttachment, newFileReply);
+assert.equal(newFileExport.filename, "new-module.js",
   "New task files should keep their requested filename instead of receiving an -edited suffix.");
-assert.equal(await createdExport.blob.text(), "export const ready = true;",
+assert.equal(await newFileExport.blob.text(), "export const ready = true;",
   "New task file downloads should contain the staged file contents.");
 
 const pdfSource = new File(["placeholder"], "notes.pdf", { type: "application/pdf" });
@@ -308,9 +308,9 @@ await assert.rejects(
 
 const createdFile = { name: "generated.js", extension: "js", kind: "text", isNew: true, file: new Blob([], { type: "text/plain;charset=utf-8" }) };
 const fence = String.fromCharCode(96).repeat(3);
-const createdReply = "generated.js\n" + fence + "generated.js\nconsole.log(123);\n" + fence;
-assert.equal(hasEditedFilePayload(createdReply, createdFile), true);
-const createdDownload = await createEditedFile(createdFile, createdReply);
+const newFileReply = "generated.js\n" + fence + "generated.js\nconsole.log(123);\n" + fence;
+assert.equal(hasEditedFilePayload(newFileReply, createdFile), true);
+const createdDownload = await createEditedFile(createdFile, newFileReply);
 assert.equal(createdDownload.filename, "generated.js", "New files should keep their intended filename instead of receiving an -edited suffix.");
 assert.match(await createdDownload.blob.text(), /console.log/);
 const implementation = await readFile(new URL("../src/file-attachments.js", import.meta.url), "utf8");
