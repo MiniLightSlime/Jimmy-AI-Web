@@ -235,8 +235,9 @@ assert(html.includes('id="chat-thinking-toggle"') && html.includes('id="coding-t
 assert(html.includes('id="coding-messages"') && html.includes('id="coding-form"') &&
   html.includes('id="coding-progress"') &&
   !/id="coding-auto-continue"|id="coding-auto-fix"|id="coding-full-review"|id="coding-settings"/.test(html) &&
-  html.includes("Automatic requirement review and correction run after generation."),
-  "The separate Coding workspace must use automatic agent review without the retired Options controls.");
+  html.includes('id="coding-workflow-help"') &&
+  html.includes("Standard adds acceptance tests and a verified repair."),
+  "The separate Coding workspace must expose its workflow profiles without the retired Options controls.");
 assert(html.includes("Jimmy applies your targets within model and device safety limits.") &&
   html.includes('id="context-target"') && html.includes('id="batch-target"') &&
   !html.includes('id="extended-context-toggle"') &&
