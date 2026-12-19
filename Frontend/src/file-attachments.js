@@ -60,19 +60,20 @@ function makePdf(text) {
   return new Blob([Uint8Array.from(pdf, character => character.charCodeAt(0) & 255)], { type: "application/pdf" });
 }
 function blocksIn(reply) {
-  const lines = String(reply).split(/\r?\n/), blocks = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const opening = lines[index].match(/^ {0,3}(`{3,})(.*)$/);
-    if (!opening) continue;
+  const source = String(reply), blocks = [];
+  const openingPattern = /^ {0,3}(`{3,})([^\r\n]*)\r?\n/gm;
+  let opening;
+  while ((opening = openingPattern.exec(source))) {
     const fenceLength = opening[1].length;
-    const label = opening[2].trim().toLowerCase();
-    for (let end = index + 1; end < lines.length; end += 1) {
-      const closing = lines[end].match(/^ {0,3}(`{3,})[ \t]*$/);
-      if (!closing || closing[1].length < fenceLength) continue;
-      blocks.push({ label, content: lines.slice(index + 1, end).join("\n") });
-      index = end;
-      break;
-    }
+    const closingPattern = new RegExp("^ {0,3}`{" + fenceLength + ",}[ \\t]*$", "gm");
+    closingPattern.lastIndex = openingPattern.lastIndex;
+    const closing = closingPattern.exec(source);
+    if (!closing) continue;
+    let content = source.slice(openingPattern.lastIndex, closing.index);
+    if (content.endsWith("\r\n")) content = content.slice(0, -2);
+    else if (content.endsWith("\n")) content = content.slice(0, -1);
+    blocks.push({ label: opening[2].trim().toLowerCase(), content });
+    openingPattern.lastIndex = closingPattern.lastIndex;
   }
   return blocks;
 }
