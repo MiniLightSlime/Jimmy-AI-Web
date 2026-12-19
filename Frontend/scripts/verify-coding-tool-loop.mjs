@@ -36,6 +36,8 @@ assert.equal(progressEvents[1].status, "completed");
 assert.equal(calls[0].tool_choice, "auto");
 assert.deepEqual(calls[0].preserveMessageIndices, [1]);
 const toolConversation = calls[1].messages;
+assert.deepEqual(calls[1].preserveMessageIndices, [1, 2, 3],
+  "The current task and the latest complete tool-call/result exchange must survive prompt trimming.");
 assert.equal(toolConversation[2].role, "assistant");
 assert.equal(toolConversation[2].tool_calls[0].id, "call_1");
 assert.equal(toolConversation[3].role, "tool");
@@ -58,7 +60,8 @@ const budgetResult = await runCodingToolLoop({
 });
 assert.equal(budgetResult.toolCallsExecuted, 1);
 assert.equal(finalChoice.tool_choice, "none");
-assert.deepEqual(finalChoice.preserveMessageIndices, [1, finalChoice.messages.length - 1]);
+assert.deepEqual(finalChoice.preserveMessageIndices, [1, 2, 3, finalChoice.messages.length - 1],
+  "Budget-exhaustion finalization must retain the latest tool results as well as the task.");
 
 const abortController = new AbortController();
 const abortedProgress = [];
