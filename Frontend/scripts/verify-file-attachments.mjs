@@ -124,10 +124,10 @@ const createdAttachment = {
   file: new Blob([], { type: "text/plain;charset=utf-8" })
 };
 const createdFence = String.fromCharCode(96).repeat(3);
-const newFileReply = "Created a new file.\n\nnew-module.js\n" + createdFence + "new-module.js\nexport const ready = true;\n" + createdFence;
-assert.equal(hasEditedFilePayload(newFileReply, createdAttachment), true,
+const newModuleReply = "Created a new file.\n\nnew-module.js\n" + createdFence + "new-module.js\nexport const ready = true;\n" + createdFence;
+assert.equal(hasEditedFilePayload(newModuleReply, createdAttachment), true,
   "A newly created task file should be recognized as a downloadable file payload.");
-const newFileExport = await createEditedFile(createdAttachment, newFileReply);
+const newFileExport = await createEditedFile(createdAttachment, newModuleReply);
 assert.equal(newFileExport.filename, "new-module.js",
   "New task files should keep their requested filename instead of receiving an -edited suffix.");
 assert.equal(await newFileExport.blob.text(), "export const ready = true;",
