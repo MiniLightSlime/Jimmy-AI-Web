@@ -116,6 +116,22 @@ const edited = await createEditedFile(attachment, "```counter.js\nlet count = 1;
 assert.equal(edited.filename, "counter-edited.js");
 assert.match(await edited.blob.text(), /let count = 1/);
 
+const createdAttachment = {
+  name: "new-module.js",
+  extension: "js",
+  kind: "text",
+  isNew: true,
+  file: new Blob([], { type: "text/plain;charset=utf-8" })
+};
+const createdReply = "Created a new file.\\n\\nnew-module.js\\n```new-module.js\\nexport const ready = true;\\n```";
+assert.equal(hasEditedFilePayload(createdReply, createdAttachment), true,
+  "A newly created task file should be recognized as a downloadable file payload.");
+const createdExport = await createEditedFile(createdAttachment, createdReply);
+assert.equal(createdExport.filename, "new-module.js",
+  "New task files should keep their requested filename instead of receiving an -edited suffix.");
+assert.equal(await createdExport.blob.text(), "export const ready = true;",
+  "New task file downloads should contain the staged file contents.");
+
 const pdfSource = new File(["placeholder"], "notes.pdf", { type: "application/pdf" });
 const pdfAttachment = { id: "pdf-test", file: pdfSource, name: "notes.pdf", extension: "pdf", kind: "pdf", size: pdfSource.size, content: "Original text" };
 assert.equal(hasEditedFilePayload("A summary only.", pdfAttachment, 1), false);
