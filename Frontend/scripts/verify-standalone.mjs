@@ -219,13 +219,15 @@ const essentialSettingsChecks = {
   theme: standaloneSidebar.includes('id="crystal-theme"'),
   performance: standaloneSidebar.includes('id="performance-mode"'),
   context: standaloneSidebar.includes('id="context-target"'),
-  fixedContext: standaloneSidebar.includes('value="4096"'),
+  batch: standaloneSidebar.includes('id="batch-target"'),
+  contextChoices: ["1024", "2048", "4096"].every(value => standaloneSidebar.includes('value="' + value + '"')),
+  batchChoices: ["64", "128", "256"].every(value => standaloneSidebar.includes('value="' + value + '"')),
   legacyHidden: /\bhidden\b/.test(legacySettingsTag),
   legacyAriaHidden: /\baria-hidden\b/.test(legacySettingsTag),
   localConversationNote: html.includes("Conversations stay on this device")
 };
 assert(Object.values(essentialSettingsChecks).every(Boolean),
-  "The standalone app must expose only essential Theme, Performance, and fixed Context controls in Settings: " + JSON.stringify(essentialSettingsChecks) + " · legacy tag: " + legacySettingsTag);
+  "The standalone app must expose essential Theme, Performance, and configurable Context/Batch controls in Settings: " + JSON.stringify(essentialSettingsChecks) + " · legacy tag: " + legacySettingsTag);
 assert(html.includes('id="chat-thinking-toggle"') && html.includes('id="coding-thinking-toggle"') &&
   html.includes('class="thinking-toggle"') &&
   html.includes('id="chat-attach-button"') && html.includes('id="coding-attach-button"'),
